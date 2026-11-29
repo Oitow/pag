@@ -19,11 +19,15 @@
 <label>Asset-Fokus</label><select id="focus"><option value="all">Gesamtszene</option><option value="tree">Riesenbaum</option><option value="rock">Felsen</option><option value="flora">Unterwuchs</option></select>
 <label>Qualität</label><select id="quality"><option value="auto">Automatisch</option><option value="low">Mobil</option><option value="high">Desktop</option></select>
 <p><button id="save">Profil als JSON exportieren</button></p>
-<div id="help">Desktop: Maus ziehen / scrollen, WASD. Handy: ziehen = drehen, zwei Finger = zoomen. Keine externen Texturen.</div>
+<div id="help">Desktop: Maus ziehen / scrollen, W/S. Handy: ziehen = drehen, zwei Finger = zoomen. Keine externen Texturen.</div>
 </aside><div id="controls"><button id="forward">↑</button></div><div id="info">Initialisiere …</div>
 <script type="module">
 import * as THREE from 'three';
-import { createRng } from '../../engine/core/rng.js';
+import { rng as createRng, hashSeed } from '../../engine/core/rng.js';
+import { createAssetCache } from '../../engine/models/natur/natur-assets.js';
+import { baueAstbaum } from '../../engine/models/natur/astbaum.js';
+import { createRiesenbaum } from '../../engine/models/natur/riesenbaum.js';
+import { createGaussWolke } from '../../engine/render/gauss-wolke.js';
 const $=id=>document.getElementById(id), values={organic:78,scale:72,density:68,fog:66,magic:24};
 const canvas=$('view'),renderer=new THREE.WebGLRenderer({canvas,antialias:!matchMedia('(max-width:700px)').matches,powerPreference:'high-performance'});
 renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;
@@ -34,28 +38,40 @@ const mat=(color,roughness=1)=>new THREE.MeshStandardMaterial({color,roughness,s
 const bark=mat('#514a3b'),leaves=mat('#344d39'),fern=mat('#52684b'),stone=mat('#747b78'),ground=mat('#38483a'),soil=mat('#3d3b32'),glow= new THREE.MeshBasicMaterial({color:'#73c5b4'});
 const world=new THREE.Group();scene.add(world);let seed=23817;let rng=()=>Math.random();let hero=null;let focusPoints={all:new THREE.Vector3(0,8,0),tree:new THREE.Vector3(-7,25,-7),rock:new THREE.Vector3(11,2,7),flora:new THREE.Vector3(0,1,0)};
 function rand(a=0,b=1){return a+(b-a)*rng()}
-function cylinderBetween(a,b,r1,r2,material,segments=7){const delta=new THREE.Vector3().subVectors(b,a);const geo=new THREE.CylinderGeometry(r2,r1,delta.length(),segments,1);const m=new THREE.Mesh(geo,material);m.position.copy(a).addScaledVector(delta,.5);m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),delta.normalize());return m}
-function tree(x,z,height,heroTree=false){const g=new THREE.Group();g.position.set(x,0,z);world.add(g);let y=0,prev=new THREE.Vector3(0,0,0);const lean=rand(-.08,.08)*(1+values.organic/90),layers=heroTree?9:6;let crownHeight=height*.54;const baseRadius=height*(heroTree?.058:.032);
-for(let i=1;i<=layers;i++){const t=i/layers;const next=new THREE.Vector3(Math.sin(t*3.8)*lean*height, t*height*.75,Math.cos(t*3.1)*lean*height*.65);g.add(cylinderBetween(prev,next,baseRadius*(1-t*.68),baseRadius*(1-t*.84),bark,heroTree?11:7));prev=next;
-if(i>=2){let n=heroTree?5:3;for(let b=0;b<n;b++){const angle=b*6.283/n+i*2.4+rand(-.4,.4);const reach=height*(heroTree?.30:.19)*(1-t*.45)*rand(.65,1.1);let end=next.clone().add(new THREE.Vector3(Math.cos(angle)*reach,reach*.16+rand(-2,3),Math.sin(angle)*reach));g.add(cylinderBetween(next,end,baseRadius*(.35-t*.13),.15,bark,5));const leafCount=heroTree?3:2;for(let k=0;k<leafCount;k++){let p=next.clone().lerp(end,.65+k*.16);p.y+=rand(0,height*.10);const leaf=new THREE.Mesh(new THREE.IcosahedronGeometry(height*(heroTree?.11:.085)*rand(.65,1.2),1),leaves);leaf.position.copy(p);leaf.scale.set(rand(.7,1.4),rand(.5,.9),rand(.7,1.3));leaf.rotation.set(rand(-.2,.2),rand(0,6.28),rand(-.2,.2));g.add(leaf)}}}}
-if(heroTree){for(let k=0;k<8;k++){const a=k*Math.PI/4,from=new THREE.Vector3(Math.cos(a)*baseRadius*1.9,.1,Math.sin(a)*baseRadius*1.9),to=new THREE.Vector3(0,height*.13,0);g.add(cylinderBetween(from,to,.35,baseRadius*.85,bark,5))}}
-return g}
-function rock(x,z,s=1){const mesh=new THREE.Mesh(new THREE.IcosahedronGeometry(s,1),stone);mesh.position.set(x,s*.42,z);mesh.scale.set(rand(.7,1.7),rand(.45,1.1),rand(.8,1.6));mesh.rotation.set(rand(-.2,.2),rand(0,6.28),rand(-.2,.2));world.add(mesh);return mesh}
-function plant(x,z,s=1){const g=new THREE.Group();g.position.set(x,0,z);world.add(g);for(let j=0;j<6;j++){const a=j*Math.PI/3+rand(-.2,.2),h=s*rand(.8,1.5);let geo=new THREE.PlaneGeometry(s*.28,h,1,2);const pos=geo.attributes.position;pos.setY(0,0);pos.setY(1,0);pos.setX(2,rand(-.2,.2));pos.setX(3,rand(-.2,.2));geo.computeVertexNormals();const f=new THREE.Mesh(geo,fern);f.position.set(Math.cos(a)*s*.25,h*.48,Math.sin(a)*s*.25);f.rotation.set(-.5,a,-.35);g.add(f)}}
-function makeWorld(){while(world.children.length){const o=world.children[0];world.remove(o);o.traverse(c=>{if(c.isMesh && c.geometry)c.geometry.dispose()})}
-rng=createRng(seed);const terrain=new THREE.Mesh(new THREE.PlaneGeometry(210,210,1,1),ground);terrain.rotation.x=-Math.PI/2;world.add(terrain);
-const path=new THREE.Mesh(new THREE.PlaneGeometry(5.1,190),soil);path.rotation.x=-Math.PI/2;path.position.y=.018;world.add(path);
-hero=tree(-7,-7,(35+values.scale*.75),true);focusPoints.tree.set(-7,hero.position.y+(35+values.scale*.75)*.44,-7);
-for(let i=0;i<Math.floor(18+values.density*.32);i++){let x=rand(-89,89),z=rand(-89,89);if(Math.abs(x)<7) x+=x>=0?10:-10;if(Math.hypot(x+7,z+7)<25)continue;tree(x,z,rand(11,26)*(0.7+values.scale/175))}
-for(let i=0;i<28;i++)rock(rand(-80,80),rand(-80,80),rand(.3,3.5));rock(11,7,4.2);
-for(let i=0;i<Math.floor(values.density*4.2);i++){let x=rand(-80,80),z=rand(-80,80);if(Math.abs(x)<3)continue;plant(x,z,rand(.25,1.5))}
-for(let i=0;i<Math.floor(values.magic*.36);i++){let a=rand(-75,75),b=rand(-75,75);const m=new THREE.Mesh(new THREE.SphereGeometry(rand(.09,.27),7,6),glow);m.position.set(a,rand(.5,4),b);world.add(m)}
-updateMood()}
+const natureMaterial=new THREE.MeshStandardMaterial({vertexColors:true,roughness:1,side:THREE.DoubleSide});
+let cache, giant, cloud, owned=[];
+function makeWorld(){
+ world.clear(); cache?.dispose(); giant?.dispose(); cloud?.dispose(); for(const g of owned)g.dispose(); owned=[];
+ const detail=$('quality').value==='high'?2:1;
+ cache=createAssetCache({seed,varianten:3,detail,jahreszeit:'sommer'});
+ rng=createRng(seed);
+ const terrainGeo=new THREE.PlaneGeometry(210,210,64,64);owned.push(terrainGeo);
+ const p=terrainGeo.attributes.position,colors=[];
+ for(let i=0;i<p.count;i++){const x=p.getX(i),z=p.getY(i);const c=new THREE.Color('#394737').lerp(new THREE.Color('#625744'),.5+.5*Math.sin(x*.14+Math.cos(z*.21)*2)*Math.cos(z*.17));colors.push(c.r,c.g,c.b);}
+ terrainGeo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
+ const terrain=new THREE.Mesh(terrainGeo,natureMaterial);terrain.rotation.x=-Math.PI/2;world.add(terrain);
+ const pathGeo=new THREE.PlaneGeometry(5.1,190);owned.push(pathGeo);const path=new THREE.Mesh(pathGeo,soil);path.rotation.x=-Math.PI/2;path.position.y=.018;world.add(path);
+ const height=45+values.scale*.85;
+ giant=createRiesenbaum({seed:hashSeed(seed,'hero'),hoehe:height,stammRadius:height*.05,wurzeln:5+Math.round(values.organic/20),wurzelWeite:height*.19,detail:0,bogen:true});
+ hero=new THREE.Mesh(giant.geometrie,natureMaterial);hero.position.set(-7,0,-7);world.add(hero);
+ cloud=createGaussWolke();cloud.fuege(giant.splats);cloud.mesh.position.copy(hero.position);world.add(cloud.mesh);
+ focusPoints.tree.set(-7,height*.32,-7);
+ const batches=new Map(),dummy=new THREE.Object3D();
+ function add(typ,x,z,s,v){const key=typ+'#'+v;let b=batches.get(key);if(!b){let a;if(typ==='eiche'){a=baueAstbaum(typ,hashSeed(seed,key),{detail:0,dichte:.55});owned.push(a.geometrie)}else a=cache.holen(typ,v);if(!a)return;b={a,items:[]};batches.set(key,b)}dummy.position.set(x,0,z);dummy.rotation.set(0,rand(0,Math.PI*2),0);dummy.scale.setScalar(s);dummy.updateMatrix();b.items.push(dummy.matrix.clone())}
+ for(let i=0;i<Math.floor(18+values.density*.65);i++){let x=rand(-95,95),z=rand(-95,95);if(Math.abs(x)<7||Math.hypot(x+7,z+7)<24)continue;add('eiche',x,z,rand(.8,1.8)*(0.7+values.scale/175),i%3)}
+ for(let i=0;i<36;i++)add(i%2?'fels':'findling',rand(-80,80),rand(-80,80),rand(.5,2.8),i%3);
+ add('findling',11,7,3,0);
+ const types=['wedelfarn','moospolster','laubstreu','busch_unterholz','pilz','ast'];
+ for(let i=0;i<Math.floor(values.density*8);i++){let x=rand(-75,75),z=rand(-75,75);if(Math.abs(x)<3)continue;add(types[i%types.length],x,z,rand(.6,1.6),i%3)}
+ for(const b of batches.values()){const mesh=new THREE.InstancedMesh(b.a.geometrie,natureMaterial,b.items.length);b.items.forEach((m,i)=>mesh.setMatrixAt(i,m));mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();world.add(mesh)}
+ const count=Math.floor(values.magic*.36);if(count){const geo=new THREE.SphereGeometry(.12,7,6);owned.push(geo);const m=new THREE.InstancedMesh(geo,glow,count);for(let i=0;i<count;i++){dummy.position.set(rand(-75,75),rand(.5,4),rand(-75,75));dummy.rotation.set(0,0,0);dummy.scale.setScalar(rand(.5,1.5));dummy.updateMatrix();m.setMatrixAt(i,dummy.matrix)}world.add(m)}
+ updateMood()
+}
 function updateMood(){const m=$('preset').value, moods={daemmerwald:['#a3b5b3','#7a9996','#ffc18b',2.25,0.0006],morgen:['#c1d1c7','#a9b9b0','#ffddae',2.35,.00028],nacht:['#172933','#233c43','#6f8cba',.65,.0007],gold:['#dbc2a2','#9b8f74','#ffb564',2.8,.00022]};let d=moods[m];scene.background=new THREE.Color(d[0]);scene.fog=new THREE.FogExp2(d[1],d[4]+values.fog*.000032);sun.color.set(d[2]);sun.intensity=d[3];ambient.intensity=m==='nacht'?.65:1.3;glow.color.set(m==='nacht'?'#7fffd4':'#73c5b4')}
 for(let k of Object.keys(values)){$(k).addEventListener('input',()=>{values[k]=Number($(k).value);$(k+'Value').textContent=values[k];if(k==='fog')updateMood()});$(k).addEventListener('change',()=>{if(k!=='fog')makeWorld()})}
 $('preset').addEventListener('change',updateMood);$('random').onclick=()=>{seed=(seed*1664525+1013904223)>>>0;makeWorld()};$('toggle').onclick=()=>{$('panel').hidden=!$('panel').hidden};$('save').onclick=()=>{const blob=new Blob([JSON.stringify({name:'Organic Mythic Fantasy',version:1,seed,preset:$('preset').value,...values},null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='pag-style-profil.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
-$('quality').onchange=()=>{renderer.setPixelRatio($('quality').value==='low'?1:$('quality').value==='high'?Math.min(devicePixelRatio,2):Math.min(devicePixelRatio,1.5))};
-let yaw=.65,pitch=.26,distance=42,drag=false,lastX=0,lastY=0,keys={};const center=new THREE.Vector3(0,7,0);$('focus').onchange=()=>{center.copy(focusPoints[$('focus').value]);};function pointerDown(e){if(e.target!==canvas)return;drag=true;lastX=e.clientX;lastY=e.clientY;canvas.setPointerCapture(e.pointerId)}canvas.onpointerdown=pointerDown;canvas.onpointerup=()=>drag=false;canvas.onpointermove=e=>{if(!drag)return;yaw-=(e.clientX-lastX)*.005;pitch=Math.max(-.08,Math.min(1.35,pitch+(e.clientY-lastY)*.004));lastX=e.clientX;lastY=e.clientY};canvas.onwheel=e=>{distance=Math.max(8,Math.min(140,distance*(1+Math.sign(e.deltaY)*.1)))};
+$('quality').onchange=()=>{renderer.setPixelRatio($('quality').value==='low'?1:$('quality').value==='high'?Math.min(devicePixelRatio,2):Math.min(devicePixelRatio,1.5));makeWorld()};
+let yaw=.65,pitch=.26,distance=42,drag=false,lastX=0,lastY=0,keys={};const center=new THREE.Vector3(0,7,0);$('focus').onchange=()=>{center.copy(focusPoints[$('focus').value]);};function pointerDown(e){if(e.target!==canvas)return;drag=true;lastX=e.clientX;lastY=e.clientY;canvas.setPointerCapture(e.pointerId)}canvas.onpointerdown=pointerDown;canvas.onpointerup=canvas.onpointercancel=()=>drag=false;canvas.onpointermove=e=>{if(!drag)return;yaw-=(e.clientX-lastX)*.005;pitch=Math.max(-.08,Math.min(1.35,pitch+(e.clientY-lastY)*.004));lastX=e.clientX;lastY=e.clientY};canvas.onwheel=e=>{distance=Math.max(8,Math.min(140,distance*(1+Math.sign(e.deltaY)*.1)))};
 let lastPinch=null;canvas.addEventListener('touchmove',e=>{if(e.touches.length===2){const a=e.touches[0],b=e.touches[1],d=Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY);if(lastPinch!==null)distance=Math.max(8,Math.min(140,distance*lastPinch/d));lastPinch=d}});canvas.addEventListener('touchend',()=>lastPinch=null);onkeydown=e=>keys[e.key.toLowerCase()]=true;onkeyup=e=>keys[e.key.toLowerCase()]=false;let walk=false;$('forward').onpointerdown=()=>walk=true;$('forward').onpointerup=()=>walk=false;
 makeWorld();if(matchMedia('(max-width:700px)').matches)$('panel').hidden=true;
 let frames=0,last=performance.now(),fps=0;function animate(t){requestAnimationFrame(animate);const dt=Math.min((t-last)/1000,.05);last=t;frames++;if(frames%25===0)fps=Math.round(1/Math.max(dt,.001));if(keys.w||keys.arrowup||walk){center.x-=Math.sin(yaw)*dt*9;center.z-=Math.cos(yaw)*dt*9}if(keys.s||keys.arrowdown){center.x+=Math.sin(yaw)*dt*9;center.z+=Math.cos(yaw)*dt*9}
