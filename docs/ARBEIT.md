@@ -20,6 +20,8 @@
 
 | PAG Studio (Zusammenführung: Startseite, Studio-Manifest, Architekturplan) | ChatGPT | `chatgpt/studio-integration` | 30.11. | Zentrale Navigation ohne Modulverschiebungen |
 
+| Unified World Studio (`testfeld/`, Integration) | ChatGPT | `chatgpt/unified-world-studio` | 30.11. | Gemeinsame Welt-Arbeitsoberfläche |
+
 ## Geteilte Dateien (nur beim Zusammenführen ändern)
 Diese Dateien fasst nur der **Zusammenführ-Schritt** an (ein eigener Branch/PR, nachdem die Modul-PRs drin sind),
 sonst gibt es Konflikte zwischen den KIs:

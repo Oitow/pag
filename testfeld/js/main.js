@@ -82,3 +82,6 @@ setInterval(() => {
     + ` · ${spiel.fps.toFixed(0)} fps · ${ri.calls} Calls · ${(ri.triangles / 1000).toFixed(0)} k △`;
   if (t !== letzteInfo) { letzteInfo = t; info.textContent = t; }
 }, 500);
+
+import { studio } from './world-studio.js';
+studio({spiel,register:MODUL_REGISTER,auswahl:laufend,sprung});
