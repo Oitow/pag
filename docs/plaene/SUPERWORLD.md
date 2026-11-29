@@ -15,4 +15,6 @@ WorldQuery: Höhe, Normale, Material, Wasser, Klima, Biom, Kollisionsabfrage. Ge
 ## Abnahme
 Je Schritt spielbarer vertikaler Schnitt statt neuer isolierter Demo. Seed reproduzierbar, keine schwebenden Assets, Figur kollidiert mit sichtbarem Boden, mobile Bedienung frei von dauerhaften Entwickleroverlays. Messbare FPS, Draw Calls, Speicher und Ladezeiten; keine garantierten FPS ohne Messung. Maximal fünf gezielte Tests pro Aufgabe, visuelle Prüfung nach AGENTS.md.
 ## Status
-Strategie beschlossen; Integration, Planet-Übergänge, Editor und Persistenz sind Entwicklungsaufgaben, nicht als fertig zu betrachten. Bestehende Spiele und Labore bleiben erreichbar.
+Der [Planetenatlas](https://oitow.github.io/pag/labore/erde/?atlas=1) setzt den ersten Teil von Schritt 2 um. Er nutzt Höhe, Klima, Gestein und Landeflächen aus der bestehenden Erde-Welt. Die Figur startet auf derselben Kugel im Gehmodus; der Atlas bleibt über die Schaltfläche oben erreichbar. Jeder Landeplatz ist innerhalb derselben Welt über `?landung=Breite,Länge` reproduzierbar. Bei abweichendem Planeten gehören `seed` und `r` ebenfalls zum Link.
+
+Ein gemeinsamer Weltvertrag für planetare und lokale Generatoren sowie der Editor sind weiter offen.
