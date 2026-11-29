@@ -24,14 +24,16 @@ const url = leseUrl(location.search);
 const nur = url.werte.nur || null;
 const stufe = url.werte.labor ? 'labor' : 'testfeld';
 const klasse = ['krieger', 'waldlaeufer', 'magier'].includes(url.werte.klasse) ? url.werte.klasse : 'krieger';
-const MODULE = moduleFuer({ stufe, nur });
+const modus = url.werte.modus || 'erkunden';
+const MODULE = moduleFuer({ stufe, nur }).filter(m => nur || modus === 'tutorial' || m.name !== 'tutorial');
+document.body.dataset.modus = modus;
 
 const spiel = await createSpiel({
   canvas: $('c'), module: MODULE, seed: 1207, fehler: zeigeFehler,
   optionen: {
     spieler: { name: 'Tester' },
     fortschritt: { name: 'Tester', klasse },
-    kampf: { klasse },
+    kampf: { klasse, leisteUnten: 145 },
     entitaeten: { zielRahmen: false },
     oberflaeche: { name: 'Tester', pause: (an) => spiel?.pause(an), entwickler: { module: MODULE.map((m) => m.name), info: MODUL_INFO } },
   },
