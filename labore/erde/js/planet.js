@@ -31,6 +31,8 @@ import { createFernSchatten } from './fernschatten.js';
 import { createBodenNetz } from './boden-netz.js';
 import { createGrasTeppich, GRAS_EBENE } from './gras-teppich.js';
 import { createGrabFeld } from './graben-feld.js';
+import { createAtlas } from './atlas.js';
+import { landepunktVon, leseLandepunkt } from './atlas-landung.js';
 
 const P = new URLSearchParams(location.search);
 const SEED = +(P.get('seed') || 7);
@@ -740,7 +742,7 @@ document.getElementById('aNehmen').onclick = () => handle('nehmen');
 document.getElementById('aGraben').onclick = () => handle('graben');
 document.getElementById('aBauen').onclick = () => handle('bauen');
 addEventListener('keydown', (e) => {
-  if (e.repeat) return;
+  if (e.repeat || atlas.offen()) return;
   if (e.code === 'KeyF') handle('nehmen');
   if (e.code === 'KeyG') handle('graben');
   if (e.code === 'KeyB') handle('bauen');
@@ -862,7 +864,7 @@ wendeGrafikAn(!P.get('grafik'));
 
 // ---------- Steuerung ----------
 const tasten = new Set();
-addEventListener('keydown', (e) => tasten.add(e.code));
+addEventListener('keydown', (e) => { if (!atlas.offen()) tasten.add(e.code); });
 addEventListener('keyup', (e) => tasten.delete(e.code));
 const stick = { id: null, x0: 0, y0: 0, x: 0, y: 0 };
 const blickZ = { id: null, x: 0, y: 0 };
@@ -935,10 +937,9 @@ const KW = 360, KH = 180;
 const KARTEN = ['Höhe', 'Gestein', 'Klima'];
 let karteModus = -1; // -1 = aus
 const kf = [0, 0, 0];
-function zeichneKarte() {
-  karteEl.width = KW; karteEl.height = KH;
-  const modus = KARTEN[karteModus];
-  const ctx = karteEl.getContext('2d'), bildDaten = ctx.createImageData(KW, KH), px = bildDaten.data;
+function zeichneKarte(ziel, modus) {
+  ziel.width = KW; ziel.height = KH;
+  const ctx = ziel.getContext('2d'), bildDaten = ctx.createImageData(KW, KH), px = bildDaten.data;
   const g = GITTER.neueGewichte();
   for (let y = 0; y < KH; y++) for (let x = 0; x < KW; x++) {
     const lat = (0.5 - (y + 0.5) / KH) * Math.PI, lon = ((x + 0.5) / KW) * 2 * Math.PI;
@@ -958,6 +959,7 @@ function zeichneKarte() {
     const i = (y * KW + x) * 4; px[i] = r; px[i + 1] = gg; px[i + 2] = b; px[i + 3] = 255;
   }
   ctx.putImageData(bildDaten, 0, 0);
+  if (ziel !== karteEl) return;
   const chip = (rgb, t) => `<b style="background:rgb(${rgb.map((v) => Math.min(255, v * 300 | 0))})"></b>${t}`;
   document.getElementById('legende').innerHTML =
     modus === 'Gestein' ? GESTEIN_NAME.map((n, i) => chip(GESTEIN_FARBE[i], n)).join('') :
@@ -968,7 +970,7 @@ function zeichneKarte() {
 document.getElementById('bKarte').onclick = (e) => {
   karteModus = karteModus + 1 >= KARTEN.length ? -1 : karteModus + 1;
   const an = karteModus >= 0;
-  if (an) zeichneKarte();
+  if (an) zeichneKarte(karteEl, KARTEN[karteModus]);
   karteBox.style.display = an ? 'block' : 'none';
   e.currentTarget.classList.toggle('on', an);
   e.currentTarget.textContent = an ? 'Karte: ' + KARTEN[karteModus] : 'Karte';
@@ -986,6 +988,33 @@ function karteMarker() {
   const lat = Math.asin(d.y), lon = (Math.atan2(d.z, d.x) + 2 * Math.PI) % (2 * Math.PI);
   punktEl.style.left = (lon / (2 * Math.PI)) * 100 + '%'; punktEl.style.top = (0.5 - lat / Math.PI) * 100 + '%';
 }
+
+// ---------- Superworld: Landung auf der bestehenden Erde-Welt ----------
+function landeImAtlas({ punkt, daten }) {
+  oben.fromArray(daten.d);
+  heimat.copy(oben);
+  cam.copy(oben).multiplyScalar(R + daten.hoehe + AUGE);
+  const lon = THREE.MathUtils.degToRad(punkt.laenge);
+  vorn.set(-Math.sin(lon), 0, Math.cos(lon));  // nach Osten, auch an den Polen tangential
+  neigung = -0.08;
+  sonneZu(oben);
+  setzeGehen(true);
+  MENUE.auf = false;
+  menueZeigen();
+  if (location.protocol === 'file:') return;
+  const url = new URL(location.href);
+  url.searchParams.set('seed', SEED);
+  url.searchParams.set('r', R / 1000);
+  url.searchParams.set('landung', [punkt.breite.toFixed(5), punkt.laenge.toFixed(5)].join(','));
+  history.replaceState(null, '', url);
+}
+
+const atlasDialog = document.getElementById('atlas');
+const atlas = createAtlas({ dialog: atlasDialog, planet, zeichneKarte, lande: landeImAtlas });
+const atlasStart = P.get('atlas') === '1' || P.has('landung');
+const bAtlas = document.getElementById('bAtlas');
+bAtlas.hidden = !atlasStart;
+bAtlas.onclick = () => { tasten.clear(); atlas.zeige(); };
 
 // ---------- Schleife ----------
 const hud = document.getElementById('ortInfo');
@@ -1026,6 +1055,13 @@ const ladeEl = document.getElementById('load');
 function bild() {
   const jetzt = performance.now(), dt = Math.min(0.1, (jetzt - alt) / 1000);
   alt = jetzt;
+  if (atlas.offen()) {
+    atlasDialog.addEventListener('close', () => {
+      alt = performance.now();
+      requestAnimationFrame(bild);
+    }, { once: true });
+    return;
+  }
   fpsT += dt; fpsN++; if (fpsT > 0.5) { fps = fpsN / fpsT; fpsT = 0; fpsN = 0; }
 
   oben.copy(cam).normalize();
@@ -1291,6 +1327,16 @@ addEventListener('resize', () => {
   renderer.setSize(innerWidth, innerHeight);
 });
 setzeOrt(P.get('ort') || 'orbit');
+if (atlasStart) {
+  const punkt = leseLandepunkt(P.get('landung'));
+  const ziel = atlas.waehle(punkt || landepunktVon(orte.wald));
+  if (punkt && ziel) landeImAtlas(ziel);
+  else {
+    MENUE.auf = false;
+    menueZeigen();
+    atlas.zeige();
+  }
+}
 if (P.get('nei')) neigung = THREE.MathUtils.degToRad(+P.get('nei'));
 if (P.get('ueber')) { setzeGehen(false); cam.setLength(R + boden(cam) + +P.get('ueber')); }   // Testschalter: so viele m über dem Boden schweben   // Testschalter: Blick-Neigung in Grad
 // Testschalter: ?wetter=regen|schnee|gewitter|nebel|sturm|klar … und ?uhr=19 (Ortszeit)

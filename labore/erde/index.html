@@ -82,6 +82,26 @@ a.b{text-decoration:none}
 }
 @media(min-width:641px){#aktionen #bWerkzeuge,#bTempoFix{display:none}}
 #kpunkt{position:absolute;width:10px;height:10px;margin:-5px;border-radius:50%;background:#ffd04a;border:2px solid #000;pointer-events:none}
+#bAtlas{min-width:0;min-height:44px;font:inherit;font-size:13px}
+@media(max-width:640px){body:has(#bAtlas:not([hidden])) #hud{max-width:calc(100vw / var(--ui,1) - 208px)}}
+#atlas{box-sizing:border-box;width:min(640px,calc(100vw - 24px));max-height:calc(100dvh - 24px);margin:auto;padding:clamp(12px,3vw,22px);overflow:auto;touch-action:pan-y;background:#14232b;color:#eef3fa;border:1px solid #617580;border-radius:14px}
+#atlas::backdrop{background:rgba(3,8,16,.7)}
+body:has(#atlas[open])>canvas,body:has(#atlas[open])>#load{visibility:hidden}
+#atlas :is(header,footer){display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+#atlas h1{font-size:clamp(19px,5vw,25px);margin:0}
+#atlas p{margin:8px 0;font-size:14px}
+#atlas :is(button,input,select){box-sizing:border-box;min-height:44px;font:inherit;font-size:14px;color:inherit;background:#253c47;border:1px solid #78909a;border-radius:8px;padding:8px 10px}
+#atlas button{cursor:pointer}
+#atlas button[type=submit]{font-weight:700;background:#e9cf91;color:#17242c}
+#atlas button:disabled{opacity:.5;cursor:default}
+#atlas label{display:grid;gap:3px;font-size:13px}
+#atlas select{margin:8px 0}
+#atlas .karte{position:relative;overflow:hidden;background:#071a2a;border:1px solid #617580;border-radius:9px}
+#atlas-karte{width:100%;aspect-ratio:2/1;cursor:crosshair}
+#atlas-marker{position:absolute;width:12px;height:12px;transform:translate(-50%,-50%);border:2px solid #14232b;box-shadow:0 0 0 1px #fff;border-radius:50%;background:#ffd47c;pointer-events:none}
+#atlas .koordinaten{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}
+#atlas input{width:100%}
+#atlas a{color:#c4dbec;font-size:14px}
 </style>
 </head>
 <body>
@@ -92,7 +112,7 @@ a.b{text-decoration:none}
   <label>Wasser<meter id="vWasser" min="0" max="100"></meter></label>
 </div></div>
 <div id="rechts" class="ui">
-  <div class="kopf"><div class="b" id="bMenue" title="Menü auf/zu">☰</div><div class="b gelb" id="bGehen">🚶 Gehen</div></div>
+  <div class="kopf"><button class="b" id="bAtlas" type="button" aria-haspopup="dialog" aria-controls="atlas" hidden>Atlas</button><div class="b" id="bMenue" title="Menü auf/zu">☰</div><div class="b gelb" id="bGehen">🚶 Gehen</div></div>
   <div id="menue">
     <div class="titel">Orte</div>
     <div class="raster">
@@ -119,6 +139,23 @@ a.b{text-decoration:none}
 </div>
 <div id="hochrunter" class="ui"><div class="b" id="hoch">▲</div><div class="b" id="runter">▼</div></div>
 <div id="karteBox"><canvas id="karte"></canvas><div id="kpunkt"></div><div id="legende"></div></div>
+<dialog id="atlas" aria-labelledby="atlas-titel">
+  <header><h1 id="atlas-titel">Superworld · Planetenatlas</h1><button id="atlas-schliessen" type="button" autofocus>Schließen</button></header>
+  <p>Wähle einen Punkt auf der Karte oder gib die Koordinaten ein.</p>
+  <label>Kartenebene
+    <select id="atlas-ebene"><option>Höhe</option><option>Klima</option><option>Gestein</option></select>
+  </label>
+  <div class="karte"><canvas id="atlas-karte" aria-label="Planetenkarte"></canvas><span id="atlas-marker" hidden></span></div>
+  <form>
+    <div class="koordinaten">
+      <label>Breite (°)<input type="number" name="breite" min="-90" max="90" step="any" required></label>
+      <label>Länge (°)<input type="number" name="laenge" min="-180" max="180" step="any" required></label>
+    </div>
+    <p id="atlas-auswahl"></p>
+    <p id="atlas-status" role="status"></p>
+    <footer><button id="atlas-landen" type="submit">Zu Fuß landen</button><a href="../../">PAG Superworld</a></footer>
+  </form>
+</dialog>
 <div id="aktionen" class="ui"><div class="b" id="aNehmen">✋ Nehmen</div><button class="b" id="bWerkzeuge" aria-expanded="false" aria-controls="werkzeuge">Werkzeuge</button><div id="werkzeuge"><button class="b" id="aBenutzen" type="button">Benutzen</button><div class="b" id="aGraben">⛏ Graben</div><div class="b" id="aBauen">⛰ Aufschütten</div></div></div>
 <div id="grafikBox" class="ui"></div>
 <div id="meldung"></div>
