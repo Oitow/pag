@@ -11,7 +11,7 @@
 | `engine/` | 🧰 Baukasten: alle Bausteine + Spiel-Module (`engine/spiel/modul-*.js`) | wer für das Modul eingetragen ist ([`docs/ARBEIT.md`](docs/ARBEIT.md)) |
 | `labore/<x>/` | 🔬 Labore: Bausteine einzeln ansehen/feintunen | zuständige KI des Bereichs |
 | `testfeld/` | 🧪 gemeinsames Testfeld: alle Module zusammen, `?nur=<modul>` einzeln | nur der Zusammenführ-Schritt ändert Code hier |
-| `erlenwacht/` | 🏰 das echte Spiel: nur Module auf Stufe `spiel` | nur der Zusammenführ-Schritt |
+| `erlenwacht/` | 🏰 eigenständiges RPG: nur Module auf Stufe `spiel` | nur der Zusammenführ-Schritt |
 | `spiele/<x>/` | 🎮 eigenständige Spiele + alte Prototypen (meist ohne Engine) | nur wenn Goi genau dieses Spiel nennt |
 | `docs/` | Stand, Regeln, Baupläne (`docs/plaene/`), Bilder (`docs/bilder/`) | |
 | `tests/`, `tools/` | Spiel-Daten-Tests, Smoke-Test, Build, Bildschirmfotos, Katalog | |
@@ -23,12 +23,12 @@ Ablauf **Labor → Testfeld → Spiel** und wann ein Modul aufsteigen darf: [`do
 |---|---|
 | Wo stehen wir? / Wer arbeitet woran? | `docs/STAND.md` · `docs/ARBEIT.md` · Festlegungen: `docs/ENTSCHEIDUNGEN.md` |
 | Module, Stufen, Zuständigkeit | `docs/MODULE.md` · `engine/spiel/module-register.js` · Verträge: `docs/plaene/ERLENWACHT-MODULE.md` |
-| Wie soll es aussehen? | `docs/ART-DIRECTION.md` – Pflicht für jede neue Welt / jedes neue Modell |
+| Wie soll es aussehen? | `docs/ART-DIRECTION.md` – regionale Stilprofile und gemeinsame Qualitätsregeln |
 | SDF, Gauß-Splats, Budgets | `docs/RENDER-TECHNIK.md` |
 | Testen, Bilder machen, Cloud ohne Netz | `docs/TESTEN.md` |
 | Baukasten / Engine-Fahrplan / MMO-Plan | `docs/plaene/BAUKASTEN-PLAN.md`, `docs/plaene/ENGINE-FAHRPLAN.md`, `docs/plaene/ERLENWACHT-MMO-PLAN.md` |
 | Baupläne | `docs/plaene/WELT-DAEMMERWALD.md`, `WELT-ENKLAVE.md`, `FIGUREN-SYSTEM.md`, `KAMPF-SYSTEM.md`, `NATUR-ASSETS.md` |
-Ziel: das MMO **Erlenwacht**. Gebaut und ausprobiert wird hier in PAG; umgezogen (Repo `Oitow/Erlenwacht`) erst, wenn ein Gebiet spielbar ist.
+Ziel: **PAG Superworld**, eine eigenständige spielbare universelle Sandbox. Verbindlicher Fahrplan: `docs/plaene/SUPERWORLD.md`. Erde, Dämmerwald, Erlenwacht und andere Projekte sind gleichwertige Quellen für wiederverwendbare Systeme; kein einzelner Stil ist global vorgeschrieben. Erlenwacht bleibt ein eigenständiges Spiel.
 
 ## Mehrere KIs gleichzeitig – so gibt es keinen Salat
 1. **Vor dem Start** in `docs/ARBEIT.md` eintragen: Bereich/Modul, KI, Branch. Steht der Bereich schon drin → nicht anfassen, Goi fragen.
