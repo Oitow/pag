@@ -18,6 +18,8 @@
 | Erde-Labor (`labore/erde`) + geteilte Natur-Assets/Mond nach `engine/` | Claude (+ Agents) | `claude/erde-aufraeumen`, danach `claude/erde-*` | 24.11. | Spiel-Module auf dem Planeten: Überleben, Herstellen, Bauen, Tiere, Gleiter, Schmiede, Tagebuch, Figur (fertig auf `claude/erde-nacht`), Felder (läuft) |
 | Tree Lab (`labore/treeclaude/`) – prozedurale Bäume Eiche/Birke/Kiefer, Wald-LOD, Messfahrt | Claude | `claude/treeclaude` | 26.11. | Exemplar + begehbarer Wald, 3 Stile, Benchmark, kleine API |
 
+| PAG Studio (Zusammenführung: Startseite, Studio-Manifest, Architekturplan) | ChatGPT | `chatgpt/studio-integration` | 30.11. | Zentrale Navigation ohne Modulverschiebungen |
+
 ## Geteilte Dateien (nur beim Zusammenführen ändern)
 Diese Dateien fasst nur der **Zusammenführ-Schritt** an (ein eigener Branch/PR, nachdem die Modul-PRs drin sind),
 sonst gibt es Konflikte zwischen den KIs:
