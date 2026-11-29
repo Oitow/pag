@@ -80,7 +80,7 @@ export const OBERFLAECHE_MODUL = {
     epBahn.append(epFuell); rahmen.element.append(epBahn);
     const zielRahmen = createZielRahmen({ eltern: ui, ecke: 'oben-mitte', breite: 190 });
     zielRahmen.element.style.top = 'calc(env(safe-area-inset-top) + 78px)';   // unter dem Spieler-Rahmen, nichts überdeckt sich
-    const hud = createHud({ eltern: ui, unten: 300 });
+    const hud = createHud({ eltern: ui, unten: render.handy ? 190 : 300, maxMeldungen: render.handy ? 2 : 4 });
     const welt = api.welt();
     let menue = null, minikarte = null;
     const pausiere = (an) => { if (!render.test) o.pause?.(an); };
@@ -91,6 +91,21 @@ export const OBERFLAECHE_MODUL = {
     menueKnopf.addEventListener('click', (e) => { e.stopPropagation(); menue.schalte('start'); });
     for (const t of ['pointerdown', 'touchstart']) menueKnopf.addEventListener(t, (e) => e.stopPropagation());
     ui.append(menueKnopf);
+    // Auf Touch-Geräten bleiben Chat und Karte auf Abruf verfügbar.
+    if (render.handy) {
+      chat.element.style.display = 'none';
+      minikarte.element.style.display = 'none';
+      rahmen.element.style.width = '116px';
+      zielRahmen.element.style.width = '140px';
+      zielRahmen.element.style.top = 'calc(env(safe-area-inset-top) + 55px)';
+      const kurz = document.createElement('div');
+      kurz.style.cssText = 'position:fixed;right:8px;top:calc(env(safe-area-inset-top) + 58px);display:flex;gap:5px;pointer-events:auto;z-index:4';
+      for (const [titel,aktion] of [['Karte',()=>menue.zeige('karte')],['Chat',()=>{const an=chat.element.style.display==='none';chat.element.style.display=an?'':'none';chat.gross(an)}]]) {
+        const b=document.createElement('button');b.textContent=titel;b.style.cssText='min-height:44px;background:#18251ed9;color:#eee;border:1px solid #657568;border-radius:8px;padding:5px 9px;font:12px system-ui;touch-action:manipulation';b.onclick=aktion;kurz.append(b);
+      }
+      for(const t of ['pointerdown','touchstart'])kurz.addEventListener(t,e=>e.stopPropagation());
+      ui.append(kurz);ab.push(()=>kurz.remove());
+    }
     const fenster = baueFenster({ menue, render, chat, api, opt: o, ereignisse: bus, karte: minikarte });
 
     // --- Einblendung (Stufenaufstieg, Besiegt) ---
@@ -150,7 +165,7 @@ export const OBERFLAECHE_MODUL = {
         if (sig !== sigZ) { sigZ = sig; zielRahmen.zeige({ name: ze.name || ze.art, stufe: ze.daten?.stufe, leben: ze.leben, lebenMax: ze.lebenMax, feindlich: ze.team === 'feind' }); }
         zielRahmen.update(dtA);
       } else if (sigZ) { sigZ = ''; zielRahmen.zeige(null); }
-      minikarte.update(dtA); hud.update(dtA);
+      if (!render.handy || menue.offen) minikarte.update(dtA); hud.update(dtA);
     };
     raf = requestAnimationFrame(tick);
 
