@@ -22,6 +22,8 @@
 
 | Unified World Studio (`testfeld/`, Integration) | ChatGPT | `chatgpt/unified-world-studio` | 30.11. | Gemeinsame Welt-Arbeitsoberfläche |
 
+| Superworld Projektstrategie (Integration) | ChatGPT | `chatgpt/superworld-vision` | 30.11. | Vision, Hub und Agentenregeln |
+
 ## Geteilte Dateien (nur beim Zusammenführen ändern)
 Diese Dateien fasst nur der **Zusammenführ-Schritt** an (ein eigener Branch/PR, nachdem die Modul-PRs drin sind),
 sonst gibt es Konflikte zwischen den KIs:

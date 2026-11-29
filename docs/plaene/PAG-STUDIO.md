@@ -11,7 +11,7 @@
 - `spiele/`: eigenständige Experimente, nichts löschen.
 
 ## Stil
-Dämmerwald und ART-DIRECTION.md sind Referenz. Organic Mythic ist ein Labor, kein zweiter verbindlicher Stilstandard. Stilprofile sollen später getrennt von Qualitätsbudgets in der Engine liegen.
+Kein einzelnes Labor ist verbindliche Referenz. Erde, Dämmerwald, Organic Mythic und weitere Profile sind gleichwertige Quellen. Übergeordnet gilt [SUPERWORLD.md](SUPERWORLD.md). Stilprofile sollen später getrennt von Qualitätsbudgets in der Engine liegen.
 
 ## Konsolidierung
 1. Studio-Navigation mit Suche und Typfilter (dieser PR).

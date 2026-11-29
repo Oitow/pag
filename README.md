@@ -1,4 +1,6 @@
-# 🎮 PAG – Baukasten, Testfeld und das MMO Erlenwacht
+# 🌍 PAG Superworld – universelle spielbare Weltplattform
+
+**Vision:** Eine eigenständige Sandbox vom Planeten bis zum Grashalm, mit gemeinsamen Generatoren, Figuren, Simulation und Welteditor. [Superworld-Fahrplan](docs/plaene/SUPERWORLD.md). Das Testfeld ist die aktuelle Integrationsbasis, noch nicht die fertige Superworld. Erlenwacht bleibt ein eigenständiges RPG.
 
 **[Projektübersicht öffnen](https://oitow.github.io/pag/)** · [Erlenwacht starten](https://oitow.github.io/pag/erlenwacht/) · [Testfeld starten](https://oitow.github.io/pag/testfeld/)
 
@@ -12,7 +14,7 @@
 engine/        🧰 Baukasten: Bausteine + Spiel-Module (engine/spiel/modul-*.js)
 labore/        🔬 Labore: Bausteine einzeln ansehen und feintunen
 testfeld/      🧪 Gemeinsames Testfeld: alle Module zusammen (oder ?nur=<modul> einzeln)
-erlenwacht/    🏰 Das echte Spiel: nur fertige Module
+erlenwacht/    🏰 Eigenständiges RPG: nur fertige Module
 spiele/        🎮 Eigenständige Spiele und alte Prototypen
 docs/          📚 Stand, Regeln, Baupläne (docs/plaene/), Bilder
 tests/ tools/  ✅ Tests, Smoke-Test, Build, Bildschirmfotos

@@ -1,7 +1,6 @@
 # 🎨 Art-Direction – wie unsere Welten aussehen sollen
 
-> Gilt für alle neuen Welten ab dem Dämmerwald (MMO „Erlenwacht“). Alte Labore (Voxel-Tiere, PS1-Look) bleiben, wie sie sind.
-> Kurzform: **düster, groß, weich, echt** – nicht bunt, klein, kantig, Spielzeug.
+> Superworld unterstützt mehrere gleichwertige Stilprofile: Erde/natürlich, Dämmerwald/monumental, fremde Welten und bewusst stilisierte Regionen. Die folgenden Licht-, Farb- und Formregeln beschreiben das Profil Dämmerwald, nicht einen globalen Zwang. Maßstab, Lesbarkeit, konsistente Materialien und Performance gelten profilübergreifend. Mesh, SDF und Splats werden nach Eignung gewählt.
 
 ## 1 · Größe (wichtigste Regel)
 - Der Mensch ist **1.8 m**. Jede Größe wird in Metern festgelegt und daran gemessen. Nichts „nach Gefühl“ skalieren.
