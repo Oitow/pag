@@ -9,8 +9,8 @@
 <style>
   :root { --panel: rgba(14,18,22,.8); --text: #eef1f4; --dim: #a6b0ba; --akzent: #e0b56a; --rand: rgba(255,255,255,.12); }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-  html, body { margin: 0; height: 100%; overflow: hidden; background: #1b2226; color: var(--text); font: 14px/1.35 system-ui, -apple-system, "Segoe UI", sans-serif; touch-action: none; user-select: none; -webkit-user-select: none; }
-  #c { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #1b2226; color: var(--text); font: 14px/1.35 system-ui, -apple-system, "Segoe UI", sans-serif; touch-action: auto; user-select: none; -webkit-user-select: none; }
+  #c { touch-action:none; position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
   .panel { background: var(--panel); border: 1px solid var(--rand); border-radius: 10px; backdrop-filter: blur(4px); }
   #info { position: fixed; left: 164px; right: 60px; top: calc(max(8px, env(safe-area-inset-top)) + 2px); font-size: 11px; color: var(--dim); pointer-events: none; z-index: 4; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 1px 3px #000; }
   #info b { color: var(--text); }
@@ -24,6 +24,7 @@
   #testfeld b { color: var(--akzent); }
   #testfeld select { font-size: 12px; margin-top: 4px; max-width: 100%; }
 #world-studio{position:fixed;right:8px;top:54px;z-index:7;width:min(340px,calc(100vw - 16px));pointer-events:none}#world-studio button,#world-studio section{pointer-events:auto}#ws-toggle{float:right}#world-studio section{clear:both;background:#17241ff5;border:1px solid #607564;border-radius:12px;padding:12px;max-height:65dvh;overflow:auto;touch-action:pan-y;user-select:text}#world-studio h2{font-size:18px;margin:0}#world-studio h3{font-size:14px;margin:12px 0 4px}#world-studio label{display:block;margin:5px 0}#world-studio button,#world-studio select,#world-studio input{font:inherit;color:#eef1f4;background:#293c32;border:1px solid #718777;border-radius:6px;padding:6px;max-width:100%}#world-studio a{color:#e0b56a}#world-studio pre{white-space:pre-wrap;font-size:12px}#world-studio [hidden]{display:none}#world-studio input[type=checkbox]{accent-color:#9dbb87}
+@media (pointer:coarse){#info{display:none}#testfeld{display:none}#world-studio{top:calc(env(safe-area-inset-top) + 110px)}#ws-toggle{min-height:44px}#world-studio section{max-height:60dvh;overscroll-behavior:contain}#world-studio select,#world-studio button,#world-studio input:not([type=checkbox]){min-height:44px}#world-studio label{padding:3px 0}}
 </style>
 </head>
 <body>
