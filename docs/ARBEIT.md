@@ -20,6 +20,8 @@
 
 | PAG Studio (Zusammenführung: Startseite, Studio-Manifest, Architekturplan) | ChatGPT | `chatgpt/studio-integration` | 30.11. | Zentrale Navigation ohne Modulverschiebungen |
 
+| Natur-Generator-Studio (`labore/natur-generatoren/`) | ChatGPT | `chatgpt/natur-generator-studio` | 30.11. | Vorhandene Generatoren und Scatter gemeinsam testen |
+
 ## Geteilte Dateien (nur beim Zusammenführen ändern)
 Diese Dateien fasst nur der **Zusammenführ-Schritt** an (ein eigener Branch/PR, nachdem die Modul-PRs drin sind),
 sonst gibt es Konflikte zwischen den KIs:
