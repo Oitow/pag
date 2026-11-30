@@ -1,8 +1,10 @@
 # 🌍 Wildgrund (Erde-Labor)
 
 Erfundener Planet (Standard R = 100 km) vom Orbit bis zum Boden, zu Fuß begehbar, mit Geologie, Klima, Wetter, Natur und Graben.
-Ausprobieren: `https://oitow.github.io/pag/labore/erde/` · Baum-Galerie: `labore/erde/baeume.html` (`?art=eiche`, `?zeit=herbst`, `?nah=1`) · Sprungmarken `?ort=orbit|berg|kueste|strand|boden|himmel|fluss|ufer|see|vulkan|krater|wald|tafel|biom0…9|gestein0…4`
+Ausprobieren: `https://oitow.github.io/pag/labore/erde/` · Baum-Galerie: `labore/erde/baeume.html` (`?art=eiche`, `?zeit=herbst`, `?nah=1`) · Sprungmarken `?ort=orbit|berg|kueste|fjord|strand|boden|himmel|fluss|ufer|see|vulkan|krater|wald|tafel|biom0…9|gestein0…4`
 · Testschalter `?grafik=Niedrig|Mittel|Hoch|Ultra`, `?gras=0…4`, `?nei=-12` (Blick-Neigung °), `?info=kurz|aus`, `?ton=aus`, `?belichtung=1.3`, `?test=1` (kein Spielstand), `?hunger=0.2`, `?tasche=voll`, `?herstellen=offen`, `?bautest=1`, `?tiere=test|aus`, `?ueberleben=aus`, `?schmiedetest=1`, `?gleiter=1&flug=1` (300 m) / `&flug=800`, `?tagebuch=offen|aus`, `?feldtest=1`, `?wetter=regen|schnee|gewitter|nebel|sturm|klar`, `?uhr=19` (Ortszeit), `?seed=`, `?r=` (km), `?neu=1`.
+
+**Küstenpanorama** im Ortsmenü oder mit `?ort=fjord` öffnet eine prozedural gewählte Gebirgsküste im Flugmodus. Die Suche staffelt Wasser, Ufer und Bergketten im Blickfeld und läuft erst beim Sprung.
 
 ## Module (`js/`, reine Logik ohne THREE wo möglich → Tests in `tests/erde-*.test.mjs`)
 | Datei | Aufgabe |
@@ -22,6 +24,9 @@ Ausprobieren: `https://oitow.github.io/pag/labore/erde/` · Baum-Galerie: `labor
 | `natur-streu.js` → `natur.js` | Natur je 80-m-Kachel streuen (Worker) → InstancedMesh, Wind, nah/mittel/fern. Laubbäume + Kiefer/Pinie aus `engine/models/natur/astbaum.js` (echte Äste, Zweige, Blätter): nah bis 16 m (~5k △), nah bis 25 m, mittel bis 50 m, weit bis 90 m; fern **Impostor** (`engine/render/baum-impostor.js`: Foto des nahen Modells aus 8 Richtungen, 2 △ je Baum, alle Baumarten) |
 | `gras-teppich.js` | **Gras überall** auf der Grafikkarte: Höhenkarte der gezeichneten Kacheln (Ebene 5, alle ~20 m neu) → Halme in 2–3 Ringen um die Kamera (weltfestes Raster, Wind, Gegenlicht, Schatten), kein Gras im Wasser/in Gruben/an Steilhängen; Menge/Trockenheit je Punkt aus `kachel-bau.js` (`grasAm`). Regler „Gras“ aus…sehr viel, `?gras=0…4` |
 | `zeit-wetter.js` | Uhr (engine `zeit`), Wetter (engine `wetter`), Regen/Schnee (engine `niederschlag`) auf der Kugel |
+| `planet-panoramen.js` | sucht für den aktuellen Seed einen Aussichtspunkt an einer Bergküste |
+| `planet-licht.js`, `planet-oberflaeche.js` | radialer Himmelsverlauf, gemeinsame Farben für Himmel und Wasser; Tiefenfarbe, Schaum, Felsfalten und pixelgefilterte Wellen |
+| `planet-fernwald.js` | zeichnet einen Punkt pro Baum oder Baumgruppe mit eigenen Kronenprofilen und radialem Wuchs |
 | `planet.js` | Seite: Steuerung, Kamera, Himmel, Sonnenschatten, Mond, Grafik-Stufe, HUD, Karte |
 | `erweiterungen.js` | Andock-Stelle für Spiel-Module (Vertrag oben in der Datei); Plan: `docs/plaene/ERDE-UEBERLEBEN.md` |
 | `ueberleben.js` (+ `-regeln`) | Leben, Hunger, Durst, Körperwärme (Wetter, Nässe, Kleidung, Feuer, Dach), Essen, Trinken, Tod/Aufwachen, Lava |

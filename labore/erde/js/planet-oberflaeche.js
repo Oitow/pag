@@ -1,0 +1,178 @@
+// Gemeinsames Planetenmaterial für die Gelände-Kacheln und den Voxel-Modus.
+import * as THREE from 'three';
+import { PLANET_HIMMEL_GLSL } from './planet-licht.js';
+
+export const SCHICHT_PER = Math.PI * 2 * 100;
+export const BODEN_PER = 4096;
+
+// Nahdetail des Bodens: Wertrauschen, Zellen modulo Periode (BODEN_PER * Frequenz) → kein Sprung, wenn die Kamera die Wrap-Grenze quert
+const BODEN_RAUSCHEN = `
+float bHash(vec3 c, float per) { vec3 q = fract(mod(c, per) * 0.1031); q += dot(q, q.zyx + 31.32); return fract((q.x + q.y) * q.z); }
+float bRausch(vec3 p, float f) {
+  vec3 x = p * f, i = floor(x), u = x - i; u = u * u * (3.0 - 2.0 * u); float per = ${BODEN_PER.toFixed(1)} * f;
+  return mix(mix(mix(bHash(i, per), bHash(i + vec3(1,0,0), per), u.x), mix(bHash(i + vec3(0,1,0), per), bHash(i + vec3(1,1,0), per), u.x), u.y),
+             mix(mix(bHash(i + vec3(0,0,1), per), bHash(i + vec3(1,0,1), per), u.x), mix(bHash(i + vec3(0,1,1), per), bHash(i + vec3(1,1,1), per), u.x), u.y), u.z);
+}
+`;
+export function createPlanetOberflaeche({ lochGlsl, licht }) {
+  const bodenMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0 });
+  const wasserU = { ...licht, uHohl: { value: 1 }, uWasserQ: { value: 1 }, wZeit: { value: 0 }, wasserCam: { value: new THREE.Vector3() }, wWind: { value: 0 }, bodenVers: { value: new THREE.Vector4() }, uFuell: { value: 0 } };
+  bodenMat.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, wasserU);
+    sh.vertexShader = 'attribute vec2 gras;\nvarying vec2 vGras;\nattribute float nass;\nattribute float hohl;\nvarying float vHohl;\nattribute vec3 land;\nvarying vec3 vLand;\nuniform vec3 wasserCam;\nvarying float vNass;\nvarying vec2 vWasserRand;\nvarying vec3 vWelt;\nvarying vec3 vObenW;\nvarying vec3 vRelW;\n' + sh.vertexShader
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef VOXEL\nvHohl = 1.0;\nvGras = vec2(0.0);\n#else\nvHohl = hohl;\nvGras = gras;\n#endif\nvNass = nass;\nvLand = land;\nvRelW = (modelMatrix * vec4(position, 1.0)).xyz;\nvWelt = vRelW + wasserCam;\nvObenW = normalize(vWelt);\nfloat nassEcke = step(0.5, nass);\nvWasserRand = vec2((length(vWelt) - length(wasserCam)) * nassEcke, nassEcke);');
+    sh.fragmentShader = 'varying vec2 vGras;\nuniform float wZeit;\nuniform float uHohl;\nuniform float uWasserQ;\nvarying float vHohl;\nuniform float wWind;\nvarying vec3 vLand;\nvarying float vNass;\nvarying vec2 vWasserRand;\nfloat wT;\nfloat wSchaum;\nvarying vec3 vWelt;\nvarying vec3 vObenW;\nuniform vec3 wasserCam;\nuniform vec4 bodenVers;\nuniform float uFuell;\n' + lochGlsl + BODEN_RAUSCHEN + PLANET_HIMMEL_GLSL + sh.fragmentShader
+      // vNass = Wassertiefe (0.5 = Uferlinie, ±3.2 m): flaches Wasser klar (Grund scheint durch), Schaumsaum, nasser Sand
+      .replace('#include <color_fragment>', `#include <color_fragment>
+  vec3 dpx = dFdx(-vViewPosition), dpy = dFdy(-vViewPosition);
+  float bPix = max(max(length(dpx), length(dpy)), 1e-4);
+  float distanz = length(vViewPosition);
+  wT = smoothstep(0.498, 0.511, vNass);
+  if (wT > 0.01 && vWasserRand.y < 0.999) {
+    // Die Tiefenmaske glättet den Saum; die Höhe der nassen Eckpunkte hält das Wasser am Pegel.
+    // So leuchten steile Dreiecke an Klippen nicht bis hoch über die eigentliche Uferlinie blau auf.
+    float pegel = vWasserRand.x / max(vWasserRand.y, 1e-4);
+    float ueberWasser = length(vWelt) - length(wasserCam) - pegel;
+    wT *= 1.0 - smoothstep(0.10, 1.20, ueberWasser);
+  }
+  #ifndef VOXEL
+  if (wT < 0.5 && imLoch(vRelW)) discard;   // Grabstellen zeigen Voxel, der Wasserspiegel bleibt sichtbar.
+  #endif
+  vec3 landFarbe = vLand * (1.0 - 0.28 * smoothstep(0.40, 0.495, vNass));
+  wSchaum = 0.0;
+  if (wT > 0.01) {
+    float flach = 1.0 - smoothstep(0.514, 0.86, vNass);
+    float tief = smoothstep(0.60, 0.98, vNass);
+    vec3 wasserFarbe = diffuseColor.rgb * mix(vec3(0.60, 1.04, 0.92), vec3(0.35, 0.56, 0.70), tief);
+    vec3 grund = vLand * vec3(0.69, 0.88, 0.83);
+    wasserFarbe = mix(wasserFarbe, grund, flach * 0.62);
+    float saum = smoothstep(0.499, 0.513, vNass) * (1.0 - smoothstep(0.540, 0.604, vNass));
+    if (saum > 0.001 && distanz < 700.0) {
+      // Wellen laufen über die Tiefenkonturen zum Strand. Die Bewegung bricht entlang der Küste in Flecken auf.
+      float abschnitt = sin(dot(vWelt, vec3(0.044, -0.068, 0.081)));
+      float rolle = sin(vNass * 155.0 + wZeit * 1.9 + abschnitt * 1.8);
+      float flecken = smoothstep(-0.3, 0.75, abschnitt);
+      wSchaum = saum * (0.16 + 0.62 * smoothstep(0.25, 0.82, rolle) * flecken)
+             * (1.0 - smoothstep(120.0, 700.0, distanz));
+      wasserFarbe = mix(wasserFarbe, vec3(0.66, 0.80, 0.77), wSchaum);
+    }
+    diffuseColor.rgb = mix(landFarbe, wasserFarbe, wT);
+  } else diffuseColor.rgb = landFarbe;`)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+  roughnessFactor = mix(roughnessFactor, mix(0.20, 0.57, wSchaum), wT);`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+  if (wT > 0.01) {
+    vec3 up = normalize(vObenW);
+    vec3 hang = vec3(0.0);
+    // Lange Dünung bleibt vom Gleiter aus sichtbar. Kleine Rippen überblenden nach Pixelgröße.
+    vec3 a = vec3(0.056, 0.092, -0.031);
+    vec3 b = vec3(-0.145, 0.105, 0.182);
+    float grob = 1.0 - smoothstep(2.5, 13.0, bPix);
+    if (grob > 0.01) {
+      float phaseA = dot(vWelt, a) - wZeit * 0.56;
+      float phaseB = dot(vWelt, b) - wZeit * 0.9;
+      hang += grob * (a * cos(phaseA + 0.7 * sin(phaseB))
+            + b * cos(phaseB - 0.72 * phaseA) * 0.29) * 0.52;
+    }
+    float fein = (1.0 - smoothstep(0.20, 0.85, bPix)) * min(1.0, uWasserQ);
+    if (fein > 0.01) {
+      vec3 windwelle = vec3(0.76, -0.22, 0.48);
+      vec3 quer = vec3(-0.51, 1.22, 0.81);
+      hang += fein * (windwelle * cos(dot(vWelt, windwelle) - wZeit * 1.64)
+            + quer * cos(dot(vWelt, quer) - wZeit * 2.28) * 0.42) * (0.036 + 0.035 * wWind);
+    }
+    if (uWasserQ > 1.5 && bPix < 0.21) {
+      float kraeusel = 1.0 - smoothstep(0.06, 0.21, bPix);
+      vec3 c = vec3(1.44, -2.3, 1.74);
+      hang += normalize(c) * cos(dot(vWelt, c) + wZeit * 2.8) * kraeusel * 0.026;
+    }
+    hang -= up * dot(hang, up);
+    vec3 nW = normalize(up + hang * wT * (1.0 - 0.8 * wSchaum));
+    normal = normalize(mix(normal, mat3(viewMatrix) * nW, wT));
+  }`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+  { // Boden-Detail (Land): großflächige Farbflecken, Erdstellen, Körnung, Felsstruktur, Bump.
+    // An die WELT geheftet: vRelW (Lage relativ zum Spieler) + Versatz aus JS – nicht an die Kamera (sonst rutscht das Muster
+    // mit Kopfwippen/3.-Person-Kamera mit). Jede Wellenlänge blendet aus, sobald sie kleiner als ~3 Pixel wird (kein Flimmern).
+    vec3 bP = vRelW + bodenVers.xyz;
+    float bLand = (1.0 - wT) * (1.0 - wSchaum) * (1.0 - smoothstep(0.55, 0.72, diffuseColor.r - diffuseColor.b));
+    if (bLand > 0.01) {
+      vec3 nW = normalize(transpose(mat3(viewMatrix)) * normal);
+      float bSteil = 1.0 - dot(nW, vObenW);
+      vec3 c = diffuseColor.rgb;
+      float sat = max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b));
+      float gras = smoothstep(-0.03, 0.03, c.g - c.r) * smoothstep(0.03, 0.1, c.g - c.b);
+      float fels = max(1.0 - smoothstep(0.05, 0.15, sat), smoothstep(0.3, 0.55, bSteil) * (1.0 - gras * 0.5));
+      float a32 = 1.0 - smoothstep(0.08, 0.3, bPix / 32.0), a8 = 1.0 - smoothstep(0.08, 0.3, bPix / 8.0);
+      float a4 = 1.0 - smoothstep(0.1, 0.35, bPix / 4.0), a1 = 1.0 - smoothstep(0.1, 0.35, bPix / 1.0);
+      float a128 = 1.0 - smoothstep(8.0, 34.0, bPix), a05 = 1.0 - smoothstep(0.05, 0.175, bPix);
+      float massiv = a128 > 0.01 ? mix(0.5, bRausch(bP, 1.0 / 128.0), a128) : 0.5;
+      float m1 = a32 > 0.01 ? mix(0.5, bRausch(bP, 1.0 / 32.0), a32) : 0.5;
+      float m2 = a8 > 0.01 ? mix(0.5, bRausch(bP, 0.125), a8) : 0.5;
+      float e1 = a4 > 0.01 ? mix(0.5, bRausch(bP, 0.25), a4) : 0.5;
+      float g1 = a1 > 0.01 ? mix(0.5, bRausch(bP, 1.0), a1) : 0.5;
+      float g2 = a05 > 0.01 ? mix(0.5, bRausch(bP, 2.0), a05) : 0.5;
+      // 1) großflächig: hell/dunkel + Gras mal trocken-gelblich, mal satt-grün
+      c *= 1.0 + (m1 - 0.5) * 0.26 + (m2 - 0.5) * 0.18;
+      c = mix(c, c * vec3(1.13, 1.06, 0.72), gras * smoothstep(0.55, 0.8, m1) * 0.7);
+      c = mix(c, c * vec3(0.8, 1.02, 0.84), gras * (1.0 - smoothstep(0.20, 0.45, m2)) * 0.55);
+      // 2) offene Erde: weiche Flecken (kein harter Rand), an Hängen öfter
+      float erde = smoothstep(0.6, 0.8, e1 * 0.55 + m2 * 0.45 + 0.12 * smoothstep(0.1, 0.35, bSteil)) * (1.0 - fels) * (0.35 + 0.65 * gras);
+      c = mix(c, vec3(0.34, 0.27, 0.19) * (0.85 + 0.3 * m1), erde * 0.7);
+      // 3) Körnung: Halme/Krümel (Gras feiner und kontrastreicher, Erde gröber)
+      float korn = (g1 - 0.5) * 0.22 + (g2 - 0.5) * 0.28;
+      c *= 1.0 + korn * (1.0 - 0.5 * fels);
+      // Faltungsbänder und Geröll sind an die Position gebunden und auch am Gegenhang sichtbar.
+      float band = 0.0;
+      if (fels > 0.01 && a128 > 0.01) {
+        // Der Radiusanteil ist im Double-Präzisions-Versatz enthalten. Die Krümmung bleibt lokal erhalten.
+        float hoeheW = dot(vRelW, (wasserCam + vWelt) / max(1.0, length(wasserCam) + length(vWelt))) + bodenVers.w;
+        float falte = 185.0 * (massiv - 0.5) + 30.0 * (m1 - 0.5);
+        float grob = cos((hoeheW + falte) * 0.07 + 4.0 * massiv) * a128;
+        float lagen = a32 > 0.01 ? cos((hoeheW + falte) * 0.27 + 1.3 * m2) * a32 : 0.0;
+        band = (grob * 0.65 + lagen * 0.35) * smoothstep(0.14, 0.62, bSteil);
+        float riss = (1.0 - smoothstep(0.025, 0.15, abs(e1 - 0.5))) * a4;
+        float schutt = smoothstep(0.42, 0.70, massiv * 0.70 + m1 * 0.30)
+                     * smoothstep(0.08, 0.30, bSteil) * (1.0 - smoothstep(0.42, 0.73, bSteil));
+        vec3 schiefer = c * vec3(0.79, 0.88, 0.97);
+        vec3 sediment = c * vec3(1.22, 1.08, 0.88);
+        vec3 gestein = mix(schiefer, sediment, clamp(0.44 + 0.37 * band + massiv - 0.5, 0.0, 1.0));
+        gestein *= 1.0 + 0.12 * band + 0.43 * (massiv - 0.5) - 0.11 * riss + 0.18 * schutt;
+        c = mix(c, gestein, fels);
+      }
+      // 5) Gras-Teppich: Boden unter dem Gras dunkler/grüner (Wurzelschatten); fern trägt die Farbe allein das Gras-Bild
+      float gM = vGras.x * (0.6 + 0.8 * m2) * (1.0 - fels);
+      vec3 gF = mix(vec3(0.07, 0.17, 0.03), vec3(0.33, 0.28, 0.1), clamp(vGras.y + 0.3 * (m1 - 0.5), 0.0, 1.0));
+      c = mix(c, mix(c, gF, 0.55) * 0.8, clamp(gM, 0.0, 1.0) * 0.7);
+      diffuseColor.rgb = mix(diffuseColor.rgb, c, bLand);
+      // Bump: glattes Höhenfeld (cm) aus denselben Rauschen → keine Kantenlinien; per Bildschirmableitung in die Normale
+      float hoehe = m2 * 0.6 + e1 * 0.5 + g1 * 0.35 + g2 * 0.2 + fels * band * 0.6 - erde * 0.25;
+      vec3 r1 = cross(dpy, normal), r2 = cross(normal, dpx); float det = dot(dpx, r1);
+      float hs = (0.05 + 0.1 * fels) * bLand * (1.0 - smoothstep(30.0, 90.0, distanz));
+      vec2 dh = vec2(dFdx(hoehe), dFdy(hoehe)) * hs;
+      normal = normalize(max(abs(det), 1e-10) * normal - sign(det) * (dh.x * r1 + dh.y * r2));
+    }
+  }`)
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+  { // Gelände-Verdeckung (Mulden, Täler, Hangfüße): weniger Himmelslicht, etwas weniger Sonne
+    float ao = mix(1.0, vHohl, uHohl * (1.0 - wT));
+    reflectedLight.indirectDiffuse *= ao; reflectedLight.indirectSpecular *= ao;
+    reflectedLight.directDiffuse *= mix(1.0, ao, 0.35);
+  }`)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+  totalEmissiveRadiance += diffuseColor.rgb * smoothstep(0.72, 0.9, diffuseColor.r - diffuseColor.b) * 1.6; // Lava glüht
+  #ifdef VOXEL
+  totalEmissiveRadiance += diffuseColor.rgb * uFuell;   // Streulicht in Gruben/Tunneln (sonst schwarz) – Schichten bleiben lesbar
+  #endif
+  if (wT > 0.01) {
+    vec3 zumAuge = normalize(vViewPosition);
+    float gesicht = 1.0 - clamp(dot(normal, zumAuge), 0.0, 1.0);
+    float fresnel = 0.022 + 0.64 * pow(gesicht, 4.0);
+    vec3 spiegel = transpose(mat3(viewMatrix)) * reflect(-zumAuge, normal);
+    vec3 spiegelFarbe = planetHimmelsfarbe(spiegel, normalize(vObenW));
+    totalEmissiveRadiance += spiegelFarbe * fresnel * wT * (1.0 - 0.8 * wSchaum);
+  }`);
+  };
+  bodenMat.customProgramCacheKey = () => 'erde-boden-kuestenpanorama';
+  return { material: bodenMat, uniforms: wasserU };
+}

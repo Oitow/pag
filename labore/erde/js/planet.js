@@ -8,7 +8,7 @@ import { berechneGeologie, GESTEIN_NAME } from './geologie.js';
 import { biom, BIOM_NAME, tempAm, waldDichte } from './klima.js';
 import { streuKacheln, streueKachel, streuStufe, STREU_ARTEN, STRIDE } from './natur-streu.js';
 import { createNatur, ZIEL_HOEHE } from './natur.js';
-import { installiereDunst, aktualisiereDunst, DUNST_GLSL } from './dunst.js';
+import { installiereDunst, aktualisiereDunst } from './dunst.js';
 import { createMond } from '../../../engine/render/mond.js';
 import { createEingriffe } from './eingriffe.js';
 import { createVoxelErde, LOCH_MAX } from './voxel-erde.js';
@@ -32,6 +32,10 @@ import { createBodenNetz } from './boden-netz.js';
 import { createGehboden } from './planet-gehboden.js';
 import { createGrasTeppich, GRAS_EBENE } from './gras-teppich.js';
 import { createGrabFeld } from './graben-feld.js';
+import { createPlanetFernwald } from './planet-fernwald.js';
+import { findeKuestenpanorama } from './planet-panoramen.js';
+import { createPlanetLicht } from './planet-licht.js';
+import { BODEN_PER, createPlanetOberflaeche, SCHICHT_PER } from './planet-oberflaeche.js';
 import { createPlanetMinikarte } from './planet-minikarte.js';
 import { findePlanetSpawn, landepunktVon, leseLandepunkt, planetSpawn } from './planet-spawn.js';
 
@@ -89,6 +93,7 @@ sonne.position.copy(SONNE);
 const SCHATTEN = 40, SCHATTEN_KARTE = Math.min(innerWidth, innerHeight) < 700 ? 1024 : 2048;
 let SCHATTEN_TEXEL = (2 * SCHATTEN) / SCHATTEN_KARTE;   // ändert sich mit der Grafik-Einstellung
 sonne.castShadow = true;
+sonne.shadow.autoUpdate = false;
 sonne.shadow.mapSize.set(SCHATTEN_KARTE, SCHATTEN_KARTE);
 Object.assign(sonne.shadow.camera, { left: -SCHATTEN, right: SCHATTEN, top: SCHATTEN, bottom: -SCHATTEN, near: 1, far: 700 });
 sonne.shadow.camera.updateProjectionMatrix();
@@ -102,16 +107,6 @@ scene.add(sonne, sonne.target, fern.licht, fern.licht.target, himmelLicht, new T
 installiereDunst(); // vor dem ersten Material: Nebel-Bausteine ersetzen
 scene.fog = new THREE.FogExp2(0x9cc4ec, 0);
 
-// Nahdetail des Bodens: Wertrauschen, Zellen modulo Periode (1024 m * Frequenz) → kein Sprung, wenn die Kamera die Wrap-Grenze quert
-const BODEN_RAUSCHEN = `
-float bHash(vec3 c, float per) { vec3 q = fract(mod(c, per) * 0.1031); q += dot(q, q.zyx + 31.32); return fract((q.x + q.y) * q.z); }
-float bRausch(vec3 p, float f) {
-  vec3 x = p * f, i = floor(x), u = x - i; u = u * u * (3.0 - 2.0 * u); float per = 1024.0 * f;
-  return mix(mix(mix(bHash(i, per), bHash(i + vec3(1,0,0), per), u.x), mix(bHash(i + vec3(0,1,0), per), bHash(i + vec3(1,1,0), per), u.x), u.y),
-             mix(mix(bHash(i + vec3(0,0,1), per), bHash(i + vec3(1,0,1), per), u.x), mix(bHash(i + vec3(0,1,1), per), bHash(i + vec3(1,1,1), per), u.x), u.y), u.z);
-}
-`;
-const bodenMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0 });
 // Loch-Maske: in Voxel-Säulen (Grabstellen) wird das Höhenfeld ausgeschnitten – Mitte/Achsen kommen kamerarelativ aus voxel-erde.js
 const LOCH_GLSL = `uniform vec4 uLochM[${LOCH_MAX}]; uniform vec4 uLochA[${LOCH_MAX}]; uniform vec4 uLochB[${LOCH_MAX}]; uniform int uLochN;
 varying vec3 vRelW;
@@ -124,122 +119,8 @@ bool imLoch(vec3 p) {
   return false;
 }
 `;
-// Wasser: glatt (Sonnenglanz), wandernde Wellen in der Normalen, Himmel spiegelt sich im flachen Blickwinkel (Fresnel).
-// Weltlage = Kachellage relativ zur Kamera + Kamera (wasserCam) → Wellen bleiben beim Fliegen am Ort.
-// bodenVers = Kameralage modulo 1024 m und Kamera-Radius modulo Schicht-Periode – in JS (double) gerechnet, sonst wackelt das Muster (float32 bei 1e5 m ≈ 1 cm)
-const SCHICHT_PER = Math.PI * 2 * 20 / 11;
-const wasserU = { uHohl: { value: 1 }, uWasserQ: { value: 1 }, wZeit: { value: 0 }, wasserCam: { value: new THREE.Vector3() }, wHimmel: { value: new THREE.Color() }, bodenVers: { value: new THREE.Vector4() }, uFuell: { value: 0 } };
-bodenMat.onBeforeCompile = (sh) => {
-  Object.assign(sh.uniforms, wasserU);
-  sh.vertexShader = 'attribute vec2 gras;\nvarying vec2 vGras;\nattribute float nass;\nattribute float hohl;\nvarying float vHohl;\nattribute vec3 land;\nvarying vec3 vLand;\nuniform vec3 wasserCam;\nvarying float vNass;\nvarying vec3 vWelt;\nvarying vec3 vObenW;\nvarying vec3 vRelW;\n' + sh.vertexShader
-    .replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef VOXEL\nvHohl = 1.0;\nvGras = vec2(0.0);\n#else\nvHohl = hohl;\nvGras = gras;\n#endif\nvNass = nass;\nvLand = land;\nvRelW = (modelMatrix * vec4(position, 1.0)).xyz;\nvWelt = vRelW + wasserCam;\nvObenW = normalize(vWelt);');
-  sh.fragmentShader = 'varying vec2 vGras;\nuniform float wZeit;\nuniform float uHohl;\nuniform float uWasserQ;\nvarying float vHohl;\nuniform vec3 wHimmel;\nvarying vec3 vLand;\nvarying float vNass;\nfloat wT;\nfloat wSchaum;\nvarying vec3 vWelt;\nvarying vec3 vObenW;\nuniform vec3 wasserCam;\nuniform vec4 bodenVers;\nuniform float uFuell;\n' + LOCH_GLSL + BODEN_RAUSCHEN + sh.fragmentShader
-    // vNass = Wassertiefe (0.5 = Uferlinie, ±3.2 m): flaches Wasser klar (Grund scheint durch), Schaumsaum, nasser Sand
-    .replace('#include <color_fragment>', `#include <color_fragment>
-wT = smoothstep(0.497, 0.51, vNass);
-#ifndef VOXEL
-if (wT < 0.5 && imLoch(vRelW)) discard;   // Grabstelle: hier zeigen die Voxel den Boden (Wasserfläche bleibt)
-#endif
-// Kies im Flachwasser, blaugrüner Übergang und dunklere Fahrrinne.
-float wGrund = 1.0 - smoothstep(0.50, 0.76, vNass);
-float wTief = smoothstep(0.60, 0.96, vNass);
-vec3 wFarbe = mix(diffuseColor.rgb * vec3(0.80, 1.03, 0.96),
-                  diffuseColor.rgb * vec3(0.48, 0.71, 0.83), wTief);
-wFarbe = mix(wFarbe, vLand * vec3(0.80, 0.92, 0.85), 0.78 * wGrund);
-diffuseColor.rgb = mix(vLand, wFarbe, wT);
-diffuseColor.rgb *= 1.0 - 0.32 * smoothstep(0.44, 0.497, vNass) * (1.0 - wT);
-float wFern = 1.0 - smoothstep(60.0, 420.0, length(vViewPosition));
-float wSaum = smoothstep(0.497, 0.505, vNass) * (1.0 - smoothstep(0.512, 0.545, vNass));
-float wWel = 0.5 + 0.5 * sin(dot(vWelt, vec3(0.71, 0.53, 0.62)) * 0.9 - wZeit * 1.4 + 1.7 * sin(dot(vWelt, vec3(-0.3, 0.6, 0.45)) * 0.35 + wZeit * 0.3));
-wSchaum = wSaum * (0.4 + 0.6 * smoothstep(0.3, 0.8, wWel)) * wFern;
-diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.9, 0.94, 0.95), wSchaum * 0.8);`)
-    .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.12, wT * (1.0 - wSchaum));')
-    .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-if (wT > 0.01) {
-  vec3 p = vWelt * 0.45; float t = wZeit;
-  vec3 st = vec3(sin(p.x * 1.1 + t * 1.3) + 0.6 * sin((p.y + p.z) * 2.3 - t * 1.7),
-                 sin(p.y * 0.9 - t * 1.1) + 0.6 * sin((p.z - p.x) * 2.1 + t * 1.5),
-                 sin(p.z * 1.0 + t * 0.9) + 0.6 * sin((p.x + p.y) * 1.9 + t * 1.2));
-  float wD = length(vViewPosition);
-  if (uWasserQ > 1.5) {   // Wasser-Detail Hoch: feine Kräusel (Wind), quer laufend – bricht die Spiegelung auf
-    vec3 q = vWelt * 2.3;
-    st += 0.45 * (1.0 - smoothstep(8.0, 70.0, wD)) * vec3(sin(q.x * 1.7 - t * 3.1 + sin(q.z * 0.9)), sin(q.y * 1.5 + t * 2.7 + sin(q.x * 1.1)), sin(q.z * 1.9 - t * 2.9 + sin(q.y * 0.8)));
-  }
-  st -= vObenW * dot(st, vObenW);                       // nur in der Wasserebene kippen
-  float nahW = 1.0 - smoothstep(25.0, 140.0 + 160.0 * uWasserQ, wD);   // fern: keine Wellen (sonst Gittermuster)
-  vec3 nW = normalize(vObenW + st * 0.07 * wT * nahW * min(1.0, uWasserQ + 0.35));
-  normal = normalize((viewMatrix * vec4(nW, 0.0)).xyz);
-}`)
-    .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-{ // Boden-Detail (Land): großflächige Farbflecken, Erdstellen, Körnung, Felsstruktur, Bump.
-  // An die WELT geheftet: vRelW (Lage relativ zum Spieler) + Versatz aus JS – nicht an die Kamera (sonst rutscht das Muster
-  // mit Kopfwippen/3.-Person-Kamera mit). Jede Wellenlänge blendet aus, sobald sie kleiner als ~3 Pixel wird (kein Flimmern).
-  vec3 bP = vRelW + bodenVers.xyz;
-  vec3 dpx = dFdx(-vViewPosition), dpy = dFdy(-vViewPosition);
-  float bPix = max(max(length(dpx), length(dpy)), 1e-4);
-  float bLand = (1.0 - wT) * (1.0 - wSchaum) * (1.0 - smoothstep(0.55, 0.72, diffuseColor.r - diffuseColor.b));
-  if (bLand > 0.01) {
-    vec3 nW = normalize(transpose(mat3(viewMatrix)) * normal);
-    float bSteil = 1.0 - dot(nW, vObenW);
-    vec3 c = diffuseColor.rgb;
-    float sat = max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b));
-    float gras = smoothstep(-0.03, 0.03, c.g - c.r) * smoothstep(0.03, 0.1, c.g - c.b);
-    float fels = max(1.0 - smoothstep(0.05, 0.15, sat), smoothstep(0.3, 0.55, bSteil) * (1.0 - gras * 0.5));
-    float a32 = 1.0 - smoothstep(0.08, 0.3, bPix / 32.0), a8 = 1.0 - smoothstep(0.08, 0.3, bPix / 8.0);
-    float a4 = 1.0 - smoothstep(0.1, 0.35, bPix / 4.0), a1 = 1.0 - smoothstep(0.1, 0.35, bPix / 1.0);
-    float a05 = 1.0 - smoothstep(0.1, 0.35, bPix / 0.5), a012 = 1.0 - smoothstep(0.1, 0.35, bPix / 0.125);
-    float m1 = mix(0.5, bRausch(bP, 1.0 / 32.0), a32);
-    float m2 = a8 > 0.01 ? mix(0.5, bRausch(bP, 0.125), a8) : 0.5;
-    float e1 = a4 > 0.01 ? mix(0.5, bRausch(bP, 0.25), a4) : 0.5;
-    float g1 = a1 > 0.01 ? mix(0.5, bRausch(bP, 1.0), a1) : 0.5;
-    float g2 = a05 > 0.01 ? mix(0.5, bRausch(bP, 2.0), a05) : 0.5;
-    float g3 = a012 > 0.01 ? mix(0.5, bRausch(bP, 8.0), a012) : 0.5;
-    // 1) großflächig: hell/dunkel + Gras mal trocken-gelblich, mal satt-grün
-    c *= 1.0 + (m1 - 0.5) * 0.26 + (m2 - 0.5) * 0.18;
-    c = mix(c, c * vec3(1.13, 1.06, 0.72), gras * smoothstep(0.55, 0.8, m1) * 0.7);
-    c = mix(c, c * vec3(0.8, 1.02, 0.84), gras * smoothstep(0.45, 0.2, m2) * 0.55);
-    // 2) offene Erde: weiche Flecken (kein harter Rand), an Hängen öfter
-    float erde = smoothstep(0.6, 0.8, e1 * 0.55 + m2 * 0.45 + 0.12 * smoothstep(0.1, 0.35, bSteil)) * (1.0 - fels) * (0.35 + 0.65 * gras);
-    c = mix(c, vec3(0.34, 0.27, 0.19) * (0.85 + 0.3 * m1), erde * 0.7);
-    // 3) Körnung: Halme/Krümel (Gras feiner und kontrastreicher, Erde gröber)
-    float korn = (g1 - 0.5) * 0.22 + (g2 - 0.5) * 0.28 + (g3 - 0.5) * (0.24 + 0.2 * gras);
-    c *= 1.0 + korn * (1.0 - 0.5 * fels);
-    // 4) Fels: Schichtbänder waagrecht (konzentrisch zum Planeten), Risse, gröbere Flecken – auf jede Entfernung
-    float hoeheW = dot(vRelW, vObenW) + bodenVers.w;
-    float band = 0.5 + 0.5 * sin(hoeheW * 1.7 + 5.0 * m2 + 2.0 * m1) * a1 + 0.25 * sin(hoeheW * 0.37 + 3.0 * m1) * a4;
-    float riss = a4 > 0.01 ? (1.0 - smoothstep(0.0, 0.05 + bPix * 0.3, abs(e1 - 0.5))) * a4 : 0.0;
-    vec3 fc = mix(c, vec3(dot(c, vec3(0.33))) * vec3(1.04, 1.0, 0.94), 0.45) * (0.78 + 0.34 * band) * (1.0 - 0.3 * riss);
-    c = mix(c, fc, fels);
-    // 5) Gras-Teppich: Boden unter dem Gras dunkler/grüner (Wurzelschatten); fern trägt die Farbe allein das Gras-Bild
-    float gM = vGras.x * (0.6 + 0.8 * m2) * (1.0 - fels);
-    vec3 gF = mix(vec3(0.07, 0.17, 0.03), vec3(0.33, 0.28, 0.1), clamp(vGras.y + 0.3 * (m1 - 0.5), 0.0, 1.0));
-    c = mix(c, mix(c, gF, 0.55) * 0.8, clamp(gM, 0.0, 1.0) * 0.7);
-    diffuseColor.rgb = mix(diffuseColor.rgb, c, bLand);
-    // Bump: glattes Höhenfeld (cm) aus denselben Rauschen → keine Kantenlinien; per Bildschirmableitung in die Normale
-    float hoehe = m2 * 0.6 + e1 * 0.5 + g1 * 0.35 + g2 * 0.2 + g3 * 0.08 + fels * band * 0.6 - erde * 0.25;
-    vec3 r1 = cross(dpy, normal), r2 = cross(normal, dpx); float det = dot(dpx, r1);
-    float hs = (0.05 + 0.1 * fels) * bLand * (1.0 - smoothstep(30.0, 90.0, length(vViewPosition)));
-    vec2 dh = vec2(dFdx(hoehe), dFdy(hoehe)) * hs;
-    normal = normalize(abs(det) * normal - sign(det) * (dh.x * r1 + dh.y * r2));
-  }
-}`)
-    .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
-{ // Gelände-Verdeckung (Mulden, Täler, Hangfüße): weniger Himmelslicht, etwas weniger Sonne
-  float ao = mix(1.0, vHohl, uHohl * (1.0 - wT));
-  reflectedLight.indirectDiffuse *= ao; reflectedLight.indirectSpecular *= ao;
-  reflectedLight.directDiffuse *= mix(1.0, ao, 0.35);
-}`)
-    .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-totalEmissiveRadiance += diffuseColor.rgb * smoothstep(0.72, 0.9, diffuseColor.r - diffuseColor.b) * 1.6; // Lava glüht
-#ifdef VOXEL
-totalEmissiveRadiance += diffuseColor.rgb * uFuell;   // Streulicht in Gruben/Tunneln (sonst schwarz) – Schichten bleiben lesbar
-#endif
-if (wT > 0.01) {
-  float fr = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 4.0);
-  totalEmissiveRadiance += wHimmel * fr * (0.45 + 0.15 * uWasserQ) * wT;
-}`);
-};
-bodenMat.customProgramCacheKey = () => 'erde-boden-wasser-detail6';
+const planetLicht = createPlanetLicht(scene, camera);
+const { material: bodenMat, uniforms: wasserU } = createPlanetOberflaeche({ lochGlsl: LOCH_GLSL, licht: planetLicht.uniforms });
 // Schattenbild der Kacheln: dieselbe Loch-Maske (sonst wirft der unsichtbare alte Boden Schatten in die Grube)
 const bodenTiefe = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
 bodenTiefe.onBeforeCompile = (sh) => {
@@ -262,49 +143,8 @@ let stufenFarben = false;
 const welt = new THREE.Group();
 scene.add(welt);
 // ---------- Fernwald: Bäume als Punkte (Silhouette im Shader), hängen an ihrer Gelände-Kachel ----------
-const fernU = { uPixel: { value: 600 }, uNah: { value: 270 }, uLicht: { value: new THREE.Color(1, 1, 1) }, uNebelDichte: { value: 0 }, uNebelFarbe: { value: new THREE.Color() }, uSonneV: { value: new THREE.Vector3(0, 1, 0) }, uSonneFarbe: { value: new THREE.Color() } };
-const fernMat = new THREE.ShaderMaterial({
-  uniforms: fernU,
-  vertexShader: `
-attribute float groesse; attribute float art; attribute vec3 farbe;
-uniform float uPixel, uNah;
-varying vec3 vFarbe, vRicht; varying float vArt, vAlpha, vNebel;
-#include <common>
-#include <logdepthbuf_pars_vertex>
-void main() {
-  vec4 mv = modelViewMatrix * vec4(position, 1.0);
-  float d = length(mv.xyz);
-  vAlpha = smoothstep(uNah, uNah + 60.0, d);                  // nah stehen die echten Bäume
-  float px = groesse * uPixel / max(d, 1.0);
-  vAlpha *= smoothstep(1.2, 3.0, px);                         // unter ~2 px ausblenden: sonst dunkle Krümel von hoch oben
-  gl_PointSize = vAlpha < 0.01 ? 0.0 : clamp(px, 1.5, 64.0);
-  vFarbe = farbe; vArt = art; vNebel = d; vRicht = mv.xyz;
-  gl_Position = projectionMatrix * mv;
-  #include <logdepthbuf_vertex>
-}`,
-  fragmentShader: `
-uniform vec3 uLicht, uNebelFarbe, uSonneV, uSonneFarbe; uniform float uNebelDichte;
-varying vec3 vFarbe, vRicht; varying float vArt, vAlpha, vNebel;
-#include <logdepthbuf_pars_fragment>
-${DUNST_GLSL}
-void main() {
-  vec2 p = gl_PointCoord; p.y = 1.0 - p.y;                    // 0 unten … 1 oben
-  float x = abs(p.x - 0.5), hell;
-  if (vArt < 0.5) {                                           // Nadelbaum: Kegel mit Stamm
-    if (p.y < 0.1) { if (x > 0.04) discard; hell = 0.5; }
-    else { if (x > (1.0 - p.y) * 0.42) discard; hell = 0.75 + 0.35 * p.y - 0.4 * x; }
-  } else {                                                    // Laubbaum: runde Krone über Stamm
-    vec2 k = vec2(x, p.y - 0.6);
-    if (length(k * vec2(1.0, 1.15)) > 0.4) { if (p.y > 0.3 || x > 0.05) discard; hell = 0.5; }
-    else hell = 0.8 + 0.4 * (p.y - 0.4) - 0.3 * x;
-  }
-  #include <logdepthbuf_fragment>
-  vec3 c = vFarbe * hell * uLicht;
-  float nebel = (1.0 - exp(-uNebelDichte * vNebel)) * mix(0.42, 1.0, smoothstep(6e-5, 6e-4, uNebelDichte));   // wie dunst.js
-  gl_FragColor = vec4(mix(c, uNebelFarbe + dunstGlanz(vRicht, uSonneV, uSonneFarbe, nebel), nebel), 1.0);
-  if (vAlpha < 0.5 && fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) > vAlpha * 2.0) discard; // weiches Einblenden ohne Sortieren
-}`,
-});
+const fernU = { uPixel: { value: 600 }, uNah: { value: 270 }, uLicht: { value: new THREE.Color(1, 1, 1) }, uNebelDichte: { value: 0 }, uNebelFarbe: { value: new THREE.Color() }, uSonneV: { value: new THREE.Vector3(0, 1, 0) }, uSonneFarbe: { value: new THREE.Color() }, uPlanetCam: wasserU.wasserCam };
+const fernMat = createPlanetFernwald(fernU);
 function erzeuge(d) {
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(d.pos, 3));
@@ -623,7 +463,23 @@ document.getElementById('bBiom').onclick = (e) => {
   e.currentTarget.textContent = '▸ ' + BIOM_NAME[+BIOM_ORTE[biomWahl].slice(4)];
 };
 let heimat = orte.kueste.clone().normalize();   // Aufwach-Platz nach dem Tod (letzter Sprung zu Fuß)
+let kuestenpanorama;
 function setzeOrt(name) {
+  if (name === 'fjord') {
+    if (kuestenpanorama === undefined) kuestenpanorama = findeKuestenpanorama({ planet, geo, gitter: GITTER });
+    if (kuestenpanorama) {
+      const { richtung, vorn: vor, hoehe, neigung: nick } = kuestenpanorama;
+      oben.fromArray(richtung);
+      cam.copy(oben).multiplyScalar(R + Math.max(hoehe, boden(oben) + AUGE));
+      vorn.fromArray(vor);
+      neigung = nick;
+      sonneZu(oben);
+      auto = null;
+      setzeGehen(false);
+      return;
+    }
+    name = 'kueste';
+  }
   const o = ORTE[name] || ORTE.orbit;
   const d = orte[o.ziel].clone().normalize();
   if (o.weg) { // ein Stück abseits stehen, damit das Ziel im Blick ist
@@ -800,7 +656,7 @@ document.getElementById('bPerson').textContent = MENUE.person === 1 ? '1. Person
 document.getElementById('bPerson').onclick = (e) => { MENUE.person = MENUE.person === 1 ? 3 : 1; e.target.textContent = MENUE.person === 1 ? '1. Person' : '3. Person'; menueSichern(); };
 document.getElementById('bInfo').onclick = () => { const s = ['voll', 'kurz', 'aus']; MENUE.info = s[(s.indexOf(MENUE.info) + 1) % 3]; menueZeigen(); menueSichern(); };
 // Auf dem Handy schließt das Menü nach einem Ortssprung (Blick frei)
-menueEl.addEventListener('click', (e) => { if (e.target.closest('.raster') && innerWidth < 700 && /^b(All|Berg|Kueste|Boden|Fluss|See|Vulkan|Wald|Orbit)$/.test(e.target.id)) { MENUE.auf = false; menueZeigen(); menueSichern(); } });
+menueEl.addEventListener('click', (e) => { if (e.target.closest('.raster') && innerWidth < 700 && /^b(All|Berg|Kueste|Fjord|Boden|Fluss|See|Vulkan|Wald|Orbit)$/.test(e.target.id)) { MENUE.auf = false; menueZeigen(); menueSichern(); } });
 menueZeigen();
 // Hilfe-Text nur am Anfang
 setTimeout(() => { const h = document.getElementById('hilfe'); if (h) h.style.transition = 'opacity 1s', h.style.opacity = 0; }, 12000);
@@ -928,7 +784,7 @@ document.getElementById('bOrbit').onclick = () => {
   cam.copy(d).multiplyScalar(R + boden(d) + AUTO_STUFEN[0]);
   auto = { stufen: [...AUTO_STUFEN, ...AUTO_STUFEN.slice(0, -1).reverse()], pause: 0, punkt: d };
 };
-for (const [id, ort] of [['bAll', 'orbit'], ['bBerg', 'berg'], ['bKueste', 'kueste'], ['bBoden', 'boden'], ['bFluss', 'fluss'], ['bSee', 'see'], ['bVulkan', 'vulkan'], ['bWald', 'wald']])
+for (const [id, ort] of [['bAll', 'orbit'], ['bBerg', 'berg'], ['bKueste', 'kueste'], ['bFjord', 'fjord'], ['bBoden', 'boden'], ['bFluss', 'fluss'], ['bSee', 'see'], ['bVulkan', 'vulkan'], ['bWald', 'wald']])
   document.getElementById(id).onclick = () => setzeOrt(ort);
 document.getElementById('bLod').onclick = (e) => {
   stufenFarben = !stufenFarben;
@@ -973,6 +829,10 @@ const daempf = (rate, dt) => 1 - Math.exp(-rate * dt);   // bildratenunabhängig
 const grau = new THREE.Color(), abend = new THREE.Color(1, 0.55, 0.3);
 const blau = new THREE.Color(0x8fbfea), nacht = new THREE.Color(0x0a1020), schwarz = new THREE.Color(0x01030a), himmel = new THREE.Color();
 let alt = performance.now(), fpsT = 0, fpsN = 0, fps = 0, wahlT = 1, info = { angezeigt: 0, gebaut: 0, laufend: 0, offen: 0 };
+// Die Kachelwahl hängt nur von Position, Geländehöhe und Einstellungen ab, auch beim Drehen im Stand.
+const kachelFokus = new THREE.Vector3(Infinity, 0, 0);
+const suchOptionen = { R, maxStufe: MAX_STUFE, hBoden: 0, teilung: 0, fein: (k) => feld.inFleck(k.f, k.L, k.ix, k.iy) };
+let kachelWunsch = [], kachelVersion = '';
 let geladen = false, tempoAnzeige = 0, ortT = 1, ortText = '';
 /** Was ist hier? Gestein, Biom/Gewässer, Temperatur, Feuchte – direkt aus der Geologie. */
 const klimaHier = { tMittel: 10, feuchte: 0.5 };
@@ -1087,8 +947,19 @@ function bild() {
   wahlT += dt;
   if (wahlT > 0.1) {
     wahlT = 0;
-    const wunsch = waehleKacheln([cam.x, cam.y, cam.z], { R, maxStufe: MAX_STUFE, hBoden: Math.max(0, g2), teilung: G_OPT.teilung, fein: (k) => feld.inFleck(k.f, k.L, k.ix, k.iy) }).filter((k) => !k.verdeckt);
-    info = strom.update(wunsch);
+    const schritt = THREE.MathUtils.clamp(hoeheBoden * 0.03, 0.8, 20);
+    const bodenHoehe = Math.max(0, g2);
+    const version = `${feld.version}/${eingriffe.version}`;
+    const neuWaehlen = cam.distanceToSquared(kachelFokus) > schritt * schritt
+      || Math.abs(bodenHoehe - suchOptionen.hBoden) > schritt || suchOptionen.teilung !== G_OPT.teilung || kachelVersion !== version;
+    if (neuWaehlen) {
+      kachelFokus.copy(cam);
+      kachelVersion = version;
+      suchOptionen.hBoden = bodenHoehe;
+      suchOptionen.teilung = G_OPT.teilung;
+      kachelWunsch = waehleKacheln([cam.x, cam.y, cam.z], suchOptionen).filter(k => !k.verdeckt);
+    }
+    if (neuWaehlen || info.laufend || info.offen) info = strom.update(kachelWunsch);
   }
   // Natur nur nah am Boden
   const naturAn = hoeheBoden < 1200 && !stufenFarben;
@@ -1179,10 +1050,13 @@ natur.update(cam, naturAn ? [...streuDa.values()] : [], jetzt / 1000, naturAn, h
   himmel.r += blitz * 0.5; himmel.g += blitz * 0.5; himmel.b += blitz * 0.55;
   scene.background = himmel;
   aktualisiereDunst({ fog: scene.fog, himmel, hs, tag, raum, hoehe: hoeheBoden, W, R });
-  scene.fog.density *= G_OPT.dunst;   // Grafik-Regler Luft/Dunst
+  // Auch bei klarem Wetter trennen Aerosole die Bergketten. In der Höhe dünnt die Luft aus.
+  const talDunst = 1 / (5300 + Math.max(0, ueberMeer) * 4.0);
+  scene.fog.density = (scene.fog.density + talDunst * (1 - raum)) * G_OPT.dunst;
   // Sonne: Stand aus der Uhr, abends rötlich, Wolken dämpfen
   sonne.intensity = 2.4 * THREE.MathUtils.smoothstep(hs, -0.03, 0.12) * (1 - 0.7 * wolken) + blitz * 2;
   sonne.color.setRGB(1, 0.95, 0.86).lerp(abend, (1 - THREE.MathUtils.smoothstep(hs, 0.02, 0.3)) * 0.8);
+  planetLicht.update({ oben, sonne: SONNE, sonnenFarbe: sonne.color, sonnenStaerke: sonne.intensity, himmel, tag, wolken, raum });
   atmo.visible = ueberMeer > ATMO * 0.6;
   himmelLicht.position.copy(oben);
   // Himmelslicht in der Farbe des Himmels (abends warm, mittags blau), Bodenlicht = warmes Erdbraun, im Gras grünlich
@@ -1193,6 +1067,7 @@ natur.update(cam, naturAn ? [...streuDa.values()] : [], jetzt / 1000, naturAn, h
   wasserU.uFuell.value = 0.05 + 0.3 * tag * (1 - 0.3 * wolken);
   // Schatten nur nah am Boden und wenn die Sonne scheint; Wolken machen sie weich/blass
   const schattenAn = G_OPT.schatten > 0 && hoeheBoden < 300 && hs > -0.03 && !stufenFarben;
+  sonne.shadow.needsUpdate = schattenAn;
   sonne.shadow.intensity = schattenAn ? 0.85 * (1 - 0.75 * wolken) : 0;
   // Bergschatten (bis 1,6 km): solange die Sonne über dem Horizont steht und man nicht hoch im Himmel ist
   fern.update(dt, cam, SONNE, G_OPT.fern > 0 && hs > 0 && hoeheBoden < 4000 && !stufenFarben,
@@ -1208,13 +1083,14 @@ natur.update(cam, naturAn ? [...streuDa.values()] : [], jetzt / 1000, naturAn, h
   fernU.uLicht.value.copy(sonne.color).multiplyScalar(lichtStaerke);
   fernU.uNebelDichte.value = scene.fog.density;
   fernU.uNebelFarbe.value.copy(scene.fog.color).convertLinearToSRGB(); // Punkt-Shader gibt ohne Farbraum-Baustein aus
+  camera.updateMatrixWorld();
   fernU.uSonneV.value.copy(SONNE).transformDirection(camera.matrixWorldInverse);
   fernU.uSonneFarbe.value.copy(sonne.color).multiplyScalar(sonne.intensity);
   wasserU.wZeit.value = jetzt / 1000;
   wasserU.wasserCam.value.copy(cam);
   { const md = (a, p) => ((a % p) + p) % p;
-    wasserU.bodenVers.value.set(md(cam.x, 1024), md(cam.y, 1024), md(cam.z, 1024), md(Math.hypot(cam.x, cam.y, cam.z), SCHICHT_PER)); }
-  wasserU.wHimmel.value.copy(himmel).lerp(blau, 0.3);
+    wasserU.bodenVers.value.set(md(cam.x, BODEN_PER), md(cam.y, BODEN_PER), md(cam.z, BODEN_PER), md(cam.length(), SCHICHT_PER)); }
+  wasserU.wWind.value = W.wind;
   rauch.update(dt, zw.windWelt, fernU.uPixel.value, fernU.uLicht.value);
   wolkenDecke?.update(dt, { cam, wetter: W, windWelt: zw.windWelt, sonne: SONNE, tag, licht: fernU.uLicht.value, himmel, raum });
   renderer.info.reset();
