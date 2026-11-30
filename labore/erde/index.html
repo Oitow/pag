@@ -95,9 +95,14 @@ body:has(#atlas[open])>canvas,body:has(#atlas[open])>#load{visibility:hidden}
 #atlas button[type=submit]{font-weight:700;background:#e9cf91;color:#17242c}
 #atlas button:disabled{opacity:.5;cursor:default}
 #atlas label{display:grid;gap:3px;font-size:13px}
-#atlas select{margin:8px 0}
+#atlas .kartenwahl{display:flex;align-items:end;gap:8px;flex-wrap:wrap;margin:8px 0}
+#atlas .kartenwahl label{flex:1;min-width:9rem}
+#atlas .ausschnitt{display:flex;gap:4px}
+#atlas .ausschnitt button[aria-pressed="true"]{background:#d4e1cb;color:#14232b;font-weight:650}
+#atlas-kartenhinweis{color:#c0d0d9;font-size:12px}
 #atlas .karte{position:relative;overflow:hidden;background:#071a2a;border:1px solid #617580;border-radius:9px}
 #atlas-karte{width:100%;aspect-ratio:2/1;cursor:crosshair}
+#atlas-karte[data-karte="region"]{aspect-ratio:3/2}
 #atlas-marker{position:absolute;width:12px;height:12px;transform:translate(-50%,-50%);border:2px solid #14232b;box-shadow:0 0 0 1px #fff;border-radius:50%;background:#ffd47c;pointer-events:none}
 #atlas .koordinaten{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}
 #atlas input{width:100%}
@@ -142,10 +147,18 @@ body:has(#atlas[open])>canvas,body:has(#atlas[open])>#load{visibility:hidden}
 <dialog id="atlas" aria-labelledby="atlas-titel">
   <header><h1 id="atlas-titel">Superworld · Planetenatlas</h1><button id="atlas-schliessen" type="button" autofocus>Schließen</button></header>
   <p>Wähle einen Punkt auf der Karte oder gib die Koordinaten ein.</p>
-  <label>Kartenebene
-    <select id="atlas-ebene"><option>Höhe</option><option>Klima</option><option>Gestein</option></select>
-  </label>
+  <div class="kartenwahl">
+    <div class="ausschnitt" role="group" aria-label="Kartenausschnitt">
+      <button id="atlas-welt" type="button" aria-pressed="true">Weltkarte</button>
+      <button id="atlas-region" type="button" aria-pressed="false">Umgebung</button>
+    </div>
+    <label>Kartenebene
+      <select id="atlas-ebene"><option>Höhe</option><option>Klima</option><option>Gestein</option><option id="atlas-wald" hidden>Waldpotenzial</option></select>
+    </label>
+    <button id="atlas-zentrieren" type="button" hidden>Zentrieren</button>
+  </div>
   <div class="karte"><canvas id="atlas-karte" aria-label="Planetenkarte"></canvas><span id="atlas-marker" hidden></span></div>
+  <p id="atlas-kartenhinweis" hidden></p>
   <form>
     <div class="koordinaten">
       <label>Breite (°)<input type="number" name="breite" min="-90" max="90" step="any" required></label>

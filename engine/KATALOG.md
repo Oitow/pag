@@ -223,6 +223,7 @@
 | himmel-stand | `engine/world/himmel-stand.js` | Himmel als reine Daten: Sonnen- und Mondbahn aus Stunde/Jahreszeit/Breitengrad, Mondphase, Himmels-, Nebel- und Lichtfarben über den Tag (Nacht, Dämmerung, goldene Stunde, Mittag), Sterne, Einfluss von Wolken/Nebel/Regen/Blitz | entwurf |
 | himmel | `engine/world/himmel.js` | Zeichnet den Himmel aus einem himmel-stand: Himmelskuppel mit Farbverlauf, Sonnenscheibe mit Schein, Mond mit Phase, ziehende Wolken, Sterne; steuert Sonnen-/Mondlicht mit mitlaufendem Schatten, Umgebungslicht und Nebel der Szene | entwurf |
 | kollision | `engine/world/kollision.js` | Kollisions-Welt über einem Welt-Adapter: bewegliche und entfernbare Körper (Zylinder, gedrehte Kästen) mit Höhe – man kann draufsteigen, drüberspringen, sich aneinander vorbeischieben; dazu ein Strahl-Test gegen Gelände und Körper (Zielen, Sichtlinie, Ablegen) | entwurf |
+| kugel-region | `engine/world/kugel-region.js` | Verbindet einen Ausschnitt auf der Kugel mit lokalen Metern: x nach Osten, z nach Süden, Entfernung zum Mittelpunkt entlang der Kugel; funktioniert auch an Polen und Längengrenzen. | entwurf |
 | riesenwald-plan | `engine/world/riesenwald-plan.js` | Plan eines Riesenwalds als reine Daten (ohne THREE): Urwald-Riesen in Reihen entlang von Wegen (Weg bleibt frei), Tor-Paar links/rechts am Waldeingang, Kranz um eine Lichtung, Hinterland bis zu einer Tiefe aufgefüllt – deterministisch per Seed | entwurf |
 | scatter-mesh | `engine/world/scatter-mesh.js` | Zeichnet die Objekte einer erzeugten Welt (welt.objekte) als InstancedMesh je (Typ, Variante): mit Asset-Cache prozedurale Natur-Assets in Metern (Bäume, Felsen, Büsche, Bodendecker …) mit Wind, sonst einfache Low-Poly-FORMEN; unbekannte Typen → Ersatz nach Art oder weglassen; Seerosen auf dem Wasser | entwurf |
 | terrain-farben | `engine/world/terrain-farben.js` | Geländefarben je Gitterzelle aus einer erzeugten Welt: weiche Biom-Übergänge mit ausgefransten Grenzen, Wiesenflecken und trockene Grastöne, Mikrovariation, Hangfels mit Gesteinsbändern, nasser Sand, Flusskies und Seeschlamm, festgetretene Wege (FLAG.WEG), Meeresgrund nach Tiefe, Schnee mit Rauschgrenze (an Nordhängen tiefer), Mulden dunkler | entwurf |
@@ -578,6 +579,7 @@
 | kollision | follow-camera, raum-gitter, sdf-netz, grosszauber, tueren, bau-basis, bau-instanzen, modul-riesenwald, zauber-gross, kollision, worldgen-adapter |
 | kombo | nahkampf-daten, nahkampf |
 | kommando | befehle |
+| koordinaten | kugel-region |
 | kopf | character-anim-blick, character-parts-haar, character-parts-hut, character-parts-kopf, figur-koerper-kopf |
 | korb | character-ausruestung |
 | kreatur | hase, irrlicht, keiler, ratte, reh, wolf |
@@ -696,7 +698,7 @@
 | pinsel | welt-aenderung |
 | pixel | psx |
 | plan | dorf-plan-kern, dorf-plan, riesenwald-plan, welt-plan-formen, welt-plan |
-| planet | voxel-kugel |
+| planet | kugel-region, voxel-kugel |
 | plateau | welt-plan |
 | platzierung | riesenwald-plan |
 | plugin | modul-kern |
@@ -711,6 +713,7 @@
 | primitive | mesh-builder |
 | priority-flood | worldgen-hydrology |
 | profil | welt-plan-formen |
+| projizierung | kugel-region |
 | protokoll | befehle, chat |
 | prozedural | noise, astbaum, baum-skelett, baum, fels-form, fels, natur-assets, natur-basis, riesenbaum-form, totholz, gauss-saat, worldgen |
 | pruefung | bau-pruefung, gebaeude-pruefen |
@@ -732,7 +735,7 @@
 | raycast | kollision |
 | reaktion | element-reaktionen, character-reaktion, modul-zauber, zauber-anzeige |
 | regen | niederschlag, modul-himmel, wetter, worldgen-climate |
-| regionen | modul-welt, welt-regionen |
+| regionen | modul-welt, kugel-region, welt-regionen |
 | register | register, module-register, module |
 | registry | natur-assets |
 | reh | reh |
@@ -936,7 +939,7 @@
 | wegpunkt | modul-tutorial |
 | wegweiser | bau-wegbau |
 | welle | grosszauber-welle, grosszauber, grosszauber-mesh, grosszauber-welle-ansicht, zauber-gross |
-| welt | noise, rng, sdf-netz, sdf, grosszauber, kampf, welt-dinge, modul-welt, zauber-gross, boden-anpassung, chunk-strom, dorf-plan, fern-wald, fluss-mesh, gras-feld, kollision, scatter-mesh, terrain-farben, terrain-mesh, voxel-kugel, wasser-glanz, wege-lage, wege-mesh, welt-aenderung, welt-plan-formen, welt-plan, welt-regionen, welt-streu, worldgen-adapter, worldgen-biomes, worldgen-chunkfluss, worldgen-chunks, worldgen-climate, worldgen-erosion, worldgen-grid, worldgen-height, worldgen-hydrology, worldgen-path, worldgen-presets, worldgen-query, worldgen-rivers, worldgen-scatter, worldgen-shape, worldgen-sites, worldgen-vegetation, worldgen-wege, worldgen |
+| welt | noise, rng, sdf-netz, sdf, grosszauber, kampf, welt-dinge, modul-welt, zauber-gross, boden-anpassung, chunk-strom, dorf-plan, fern-wald, fluss-mesh, gras-feld, kollision, kugel-region, scatter-mesh, terrain-farben, terrain-mesh, voxel-kugel, wasser-glanz, wege-lage, wege-mesh, welt-aenderung, welt-plan-formen, welt-plan, welt-regionen, welt-streu, worldgen-adapter, worldgen-biomes, worldgen-chunkfluss, worldgen-chunks, worldgen-climate, worldgen-erosion, worldgen-grid, worldgen-height, worldgen-hydrology, worldgen-path, worldgen-presets, worldgen-query, worldgen-rivers, worldgen-scatter, worldgen-shape, worldgen-sites, worldgen-vegetation, worldgen-wege, worldgen |
 | werfen | welt-dinge |
 | werkbank | rezepte, stationen |
 | werkzeug | hand, rohstoffe, character-ausruestung |
@@ -1088,7 +1091,7 @@ kamera.x = damp(kamera.x, ziel.x, 6, dt);
 zoom = clamp(zoom, 5, 80);
 ```
 
-Genutzt von: figuren · Tags: mathe, interpolation, kamera · THREE: nein
+Genutzt von: erde, figuren · Tags: mathe, interpolation, kamera · THREE: nein
 
 ### modul-kern · `engine/core/modul-kern.js` · v1.0.0 · entwurf
 Modul-System für Spiele: Module (Welt, Figur, Zauber …) mit Abhängigkeiten anmelden, in richtiger Reihenfolge starten, je Bild/festem Schritt takten, Dienste teilen, Zustand speichern und rückwärts aufräumen – an/abschaltbar per Name
@@ -4625,6 +4628,20 @@ id (sonst fortlaufende Nummer), daten }
 filter für hindernisse (alles optional): { y (Fußhöhe), hoehe (Körpergröße), ausser (eigene id) }.
 Mit y werden Körper übersprungen, über oder unter denen man ist; begehbare schon ab „Oberkante ≤ y + stufe“ (hochsteigen).
 bodenHoehe(x, z, y): ohne y nur das Gelände des Adapters; mit y zusätzlich begehbare Oberseiten bis y + stufe.
+
+### kugel-region · `engine/world/kugel-region.js` · v1.0.0 · entwurf
+Verbindet einen Ausschnitt auf der Kugel mit lokalen Metern: x nach Osten, z nach Süden, Entfernung zum Mittelpunkt entlang der Kugel; funktioniert auch an Polen und Längengrenzen.
+
+- `kugelRichtung({breite,laenge},aus?) -> [x,y,z]`
+- `createKugelRegion({radius,breite,laenge}) -> {richtung(x,z,aus?),position(richtung)}`
+
+```js
+import { createKugelRegion } from '../../engine/world/kugel-region.js';
+const region = createKugelRegion({ radius: 100_000, breite: 54.8, laenge: 9.4 });
+const punkt = region.richtung(120, -40);
+```
+
+Genutzt von: erde · Tags: planet, welt, regionen, koordinaten, projizierung · THREE: nein
 
 ### riesenwald-plan · `engine/world/riesenwald-plan.js` · v1.0.0 · entwurf
 Plan eines Riesenwalds als reine Daten (ohne THREE): Urwald-Riesen in Reihen entlang von Wegen (Weg bleibt frei), Tor-Paar links/rechts am Waldeingang, Kranz um eine Lichtung, Hinterland bis zu einer Tiefe aufgefüllt – deterministisch per Seed
