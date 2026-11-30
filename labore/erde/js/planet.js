@@ -1216,11 +1216,13 @@ if (P.get('zeige')) setTimeout(() => {
   }
   if (!best) return;
   const auf = best.clone().normalize(), seite = new THREE.Vector3(0.3, 1, 0.2).cross(auf).normalize();
-  cam.copy(best).addScaledVector(seite, hoehe ? hoehe * 0.95 : 1.6);
-  cam.setLength(R + boden(cam.clone().normalize()) + AUGE);
+  const panorama = art === 'waldgigant';
+  const abstand = hoehe ? hoehe * (panorama ? 1.4 : 0.95) : 1.6;
+  cam.copy(best).addScaledVector(seite, abstand);
+  cam.setLength(R + boden(cam.clone().normalize()) + (panorama ? hoehe * 0.48 : AUGE));
   vorn.copy(best).sub(cam).projectOnPlane(auf).normalize();
-  neigung = hoehe ? 0.37 : -0.75;
-  if (art === 'waldgigant') setzeGehen(true);
+  neigung = panorama ? Math.atan2(best.length() + hoehe * 0.47 - cam.length(), abstand) : hoehe ? 0.37 : -0.75;
+  if (panorama) { auto = null; setzeGehen(false); }
 }, 9000);
 // Testschalter ?grabtest=1 (an den Rand einer 4-m-Grube mit Tunnel stellen) | 2 (im Tunnel stehen): Voxel-Graben ansehen
 if (P.get('grabtest') && !VOXEL_MODUS) {

@@ -404,8 +404,11 @@ export function createNatur(scene, { istWeg = () => false, renderer = null, bode
           if (st) {   // Bäume: jede Stufe, deren Sichtbereich (± Überblend-Zone) erreichbar ist; der Shader blendet nach echtem Abstand
             const letzte = st.length - 1;
             if (ab >= st[letzte].bis) continue;
+            // Baumriesen füllen bei gleichem Abstand mehr Bildschirmfläche.
+            const detailWeite = marke ? Math.min(2.5, d[o + 4]) : 1;
             for (let s = 0; s <= letzte; s++) {
-              const lo = s > 0 ? st[s - 1].bis : 0, hi = st[s].bis;
+              const lo = s > 0 ? st[s - 1].bis * detailWeite : 0;
+              const hi = s === letzte ? st[s].bis : st[s].bis * detailWeite;
               const bl = s > 0 ? ZONE(lo) : 0, bh = s < letzte ? ZONE(hi) : 0;
               if (s > 0 && ab < lo - bl - M) continue;
               if (s < letzte && ab > hi + bh + M) continue;
