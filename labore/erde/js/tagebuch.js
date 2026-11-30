@@ -180,7 +180,8 @@ export function createTagebuch(welt) {
     const hud = hr && hr.width > 0 && hr.height > 0 ? hr : null;
     const L = (hud ? hud.right : 0) + 8, R = (kr && kr.width > 0 ? kr.left : B) - 8;
     let x, y;
-    if (R - L >= w) { x = Math.min(Math.max(B / 2, L + w / 2), R - w / 2); y = 8; }
+    if (B <= 480) { x = w / 2 + 8; y = Math.max(hud ? hud.bottom : 0, kr ? kr.bottom : 0) + 6; }
+    else if (R - L >= w) { x = Math.min(Math.max(B / 2, L + w / 2), R - w / 2); y = 8; }
     else { x = B / 2; y = Math.max(hud ? hud.bottom : 0, kr ? kr.bottom : 0) + 6; }
     const l = `${Math.round(x / zm)}|${Math.round(y / zm)}`;
     if (l === lageMerk) return;

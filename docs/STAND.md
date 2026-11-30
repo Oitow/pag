@@ -18,6 +18,7 @@
 - Vorher: Erlenwacht wird ein MMO (Klassen, Stufen, Beute, Gegner + Boss, Tutorial, Chat/Menü, Welt v2), siehe `docs/plaene/ERLENWACHT-MMO-PLAN.md`
 
 ## Läuft / kaputt
+- Superworld-Küstenpanorama (30.11.): Seed-Suche und Wasser-/Fels-/Fernwald-Rendering im Chromium-Hochformat geprüft. Bildrate und Touch-Steuerung auf einem echten Handy stehen aus.
 - Superworld-Gehboden (30.11.): Kontakt mit Feinkachel und Rückfall bei fehlendem Netz in Chromium geprüft. Die Sichtprüfung an einer 3D-Grabkante und ein Handytest stehen aus.
 - Superworld-Direktstart (30.11.): Start zu Fuß, Positionspfeil und Kartenknopf in Chromium im Hochformat geprüft. Offen sind die Sichtprüfung der vollständigen 3D-Szene und der Test auf einem echten Handy.
 - Erde Graben 26.11.: Erde-Tests grün, Bilder Grube (quer/hoch) ohne Konsolenfehler. NICHT geprüft: echtes Handy (Bildrate beim Graben, Ruckler beim ersten Schlag in einen neuen 19-m-Fleck ~20–40 ms), Tunnel gibt es vorerst nicht

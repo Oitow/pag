@@ -62,6 +62,8 @@ a.b{text-decoration:none}
   #hud,body.menueAuf #hud{box-sizing:border-box;max-width:calc(100vw / var(--ui,1) - 154px);max-height:48vh;overflow:auto;pointer-events:auto;touch-action:pan-y}
   #hud.kurz{font:600 12px/1.4 system-ui;white-space:normal}
   #bGehen{min-width:76px}
+  body #tbZeile{max-width:min(340px,calc(100vw / var(--ui,1) - 134px))}
+  body.menueAuf #tbZeile{visibility:hidden}
   #rechts{max-height:82dvh}
   #menue{touch-action:pan-y;background:#14202aee}
   #unten{display:none;bottom:max(8px,env(safe-area-inset-bottom))}
@@ -105,6 +107,7 @@ body.menueAuf #minikarte{visibility:hidden}
     <div class="raster">
       <div class="b gelb" id="bOrbit">▶ Orbit-Test</div><div class="b" id="bAll">Weltall</div>
       <div class="b" id="bBerg">Berg</div><div class="b" id="bKueste">Küste</div>
+      <button class="b" id="bFjord" type="button" style="grid-column:1/-1">Küstenpanorama</button>
       <div class="b" id="bBoden">Boden</div><div class="b" id="bFluss">Fluss</div>
       <div class="b" id="bSee">See</div><div class="b" id="bVulkan">Vulkan</div>
       <div class="b" id="bWald">Wald</div><div class="b" id="bBiom">Biom ▸</div>
@@ -145,6 +148,6 @@ body.menueAuf #minikarte{visibility:hidden}
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}
 </script>
-<script type="module" src="js/planet.js"></script>
+<script type="module" src="js/planet.js?v=20261130-panorama"></script>
 </body>
 </html>
