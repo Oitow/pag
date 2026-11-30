@@ -23,6 +23,7 @@
 | Unified World Studio (`testfeld/`, Integration) | ChatGPT | `chatgpt/unified-world-studio` | 30.11. | Gemeinsame Welt-Arbeitsoberfläche |
 
 | Superworld Projektstrategie (Integration) | ChatGPT | `chatgpt/superworld-vision` | 30.11. | Vision, Hub und Agentenregeln |
+| Lebende Welt: `labore/lebendes-tal/`, `labore/fernsicht/`, `docs/plaene/LEBENDE-WELT.md` | Claude | `claude/labor-lebende-welt` | 30.11. | Testlabore 0–8: Gerätecheck, PS2-Look, Fernsicht, lebende Sand-/Wasserzone |
 
 ## Geteilte Dateien (nur beim Zusammenführen ändern)
 Diese Dateien fasst nur der **Zusammenführ-Schritt** an (ein eigener Branch/PR, nachdem die Modul-PRs drin sind),

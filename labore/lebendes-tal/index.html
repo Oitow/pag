@@ -1,0 +1,351 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Lebendes Tal</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* Vollbild-Spiel: Canvas hinten, HUD schwebt an den Kanten (einheitlich dunkles Glas) */
+:root{--glass:rgba(16,24,28,.62);--line:rgba(220,235,230,.16);--fg:#eef3ef;--dim:#a9bab4;--sand:#e8c98e;--water:#7fd3d6;--hot:#ffb46b;color-scheme:dark;
+--f:"Space Grotesk",system-ui,-apple-system,"Segoe UI",sans-serif}
+html,body{height:100%;margin:0;overflow:hidden;background:#9fbfd0;color:var(--fg);font-family:var(--f)}
+canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block}
+.hud{position:fixed;top:calc(10px + env(safe-area-inset-top,0px));left:max(12px,env(safe-area-inset-left,0px));background:var(--glass);border:1px solid var(--line);border-radius:10px;padding:9px 11px;font-size:11.5px;line-height:1.45;backdrop-filter:blur(6px);max-width:min(240px,62vw);font-variant-numeric:tabular-nums;pointer-events:auto}
+.hud h1{font-size:14px;margin:0 0 4px;letter-spacing:.02em;display:flex;justify-content:space-between;gap:8px;cursor:pointer}
+.hud h1 small{color:var(--dim);font-weight:500}
+.hud .r{display:flex;justify-content:space-between;gap:10px}.hud .r b{font-weight:500;color:var(--sand)}
+.hud .r.w b{color:var(--water)}.hud p{margin:6px 0 0;color:var(--dim);font-size:10.5px}
+.top{position:fixed;top:calc(10px + env(safe-area-inset-top,0px));right:max(12px,env(safe-area-inset-right,0px));display:flex;gap:6px}
+button{font:500 12px var(--f);color:var(--fg);background:var(--glass);border:1px solid var(--line);border-radius:999px;padding:8px 12px;backdrop-filter:blur(6px);touch-action:none;user-select:none;-webkit-user-select:none}
+button:focus-visible{outline:2px solid var(--hot)}button.on{border-color:var(--hot);color:var(--hot)}
+.acts{position:fixed;right:max(14px,env(safe-area-inset-right,0px));bottom:calc(18px + env(safe-area-inset-bottom,0px));display:grid;grid-template-columns:repeat(2,64px);gap:10px}
+.acts button{height:64px;border-radius:50%;padding:0;font-size:11.5px}
+.acts #bJump{grid-column:span 2;width:64px;justify-self:end}
+#inv{position:fixed;right:max(14px,env(safe-area-inset-right,0px));bottom:calc(170px + env(safe-area-inset-bottom,0px));font-size:11.5px;color:var(--sand);background:var(--glass);border:1px solid var(--line);border-radius:8px;padding:4px 8px;font-variant-numeric:tabular-nums}
+#joyB,#joyK{position:fixed;border-radius:50%;pointer-events:none;display:none}
+#joyB{width:110px;height:110px;margin:-55px;border:1.5px solid rgba(255,255,255,.35);background:rgba(10,20,25,.2)}
+#joyK{width:46px;height:46px;margin:-23px;background:rgba(255,255,255,.45)}
+#hint{position:fixed;left:50%;bottom:calc(22px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);font-size:12px;background:var(--glass);border:1px solid var(--line);border-radius:8px;padding:6px 10px;color:var(--dim);transition:opacity 1s;white-space:nowrap;max-width:calc(100vw - 190px);overflow:hidden;text-overflow:ellipsis}
+#err{position:fixed;inset:30% 16px auto;padding:14px;background:#3a1a1a;color:#fff;border-radius:10px;font-size:13px}
+@media (prefers-reduced-motion:reduce){#hint{transition:none}}
+</style>
+</head><body>
+<canvas id="c"></canvas>
+<div class="hud" id="hud"><h1 id="tg">Lebendes Tal <small id="fps">– fps</small></h1><div id="st"></div>
+<p id="info">Aktive Zone (18 m): volle Physik jedes Bild. Außerhalb läuft die Welt im Zeit-LOD weiter, nur jedes 3. Bild mit 3-fachem Zeitschritt.</p></div>
+<div class="top"><button id="bZone">Zonen</button><button id="bReset">Neu</button></div>
+<div id="inv">Beutel 0.00 m³</div>
+<div class="acts"><button id="bDig">Graben</button><button id="bDrop">Schütten</button><button id="bJump">Sprung</button></div>
+<div id="joyB"></div><div id="joyK"></div>
+<div id="hint">Links ziehen: laufen · rechts ziehen: umsehen</div>
+<script>
+"use strict";
+const N=128,CS=0.5,G=9.81,RZ=18,BODY=1.7;
+const NN=N*N;
+let R,S,W,M,P,F,D,dS,A,TX,RA,seed=(Math.random()*1e9)|0;
+let rng;
+function mulberry(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function hsh(x,z){const s=Math.sin(x*127.1+z*311.7+seed*.001)*43758.5453;return s-Math.floor(s)}
+function vn(x,z){const ix=Math.floor(x),iz=Math.floor(z),fx=x-ix,fz=z-iz,ux=fx*fx*(3-2*fx),uz=fz*fz*(3-2*fz);
+ const a=hsh(ix,iz),b=hsh(ix+1,iz),c=hsh(ix,iz+1),d=hsh(ix+1,iz+1);return a+(b-a)*ux+(c-a)*uz+(a-b-c+d)*ux*uz}
+function fbm(x,z,o){let s=0,a=.5,f=1;for(let i=0;i<o;i++){s+=a*vn(x*f,z*f);f*=2.03;a*=.5}return s}
+const cxAt=wz=>32+7*Math.sin(wz*.085)+3*Math.sin(wz*.21+1);
+const sm=(a,b,x)=>{const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-2*t)};
+let basin=[],basinBase=0,src=[],trees=[];
+
+/* ---------- Weltgedächtnis: Gelände + Erosion + Material ---------- */
+function gen(){
+ rng=mulberry(seed);
+ R=new Float32Array(NN);S=new Float32Array(NN);W=new Float32Array(NN);M=new Float32Array(NN);P=new Float32Array(NN);
+ F=new Float32Array(NN*4);D=new Uint8Array(NN);dS=new Float32Array(NN);A=new Float32Array(NN);TX=new Float32Array(NN*4);RA=new Float32Array(NN*2);
+ for(let z=0;z<N;z++)for(let x=0;x<N;x++){
+  const wx=x*CS,wz=z*CS,dx=Math.abs(wx-cxAt(wz));
+  const ridge=1-Math.abs(fbm(wx*.045,wz*.045,4)*2-1);
+  R[z*N+x]=1.5+(64-wz)*.07+.011*dx*dx+ridge*5*sm(5,22,dx)+fbm(wx*.18,wz*.18,3)*.7;
+ }
+ erode();
+ for(let k=0;k<2;k++){const t=R.slice();for(let z=1;z<N-1;z++)for(let x=1;x<N-1;x++){const i=z*N+x;R[i]=t[i]*.6+(t[i-1]+t[i+1]+t[i-N]+t[i+N])*.1}}
+ const carve=(cx,cz,r,d,sharp)=>{for(let z=0;z<N;z++)for(let x=0;x<N;x++){const q=Math.hypot(x*CS-cx,z*CS-cz)/r;if(q<1){const i=z*N+x;R[i]-=d*(sharp?sm(1,.75,q):sm(1,0,q));if(sharp)RA[i*2+1]=1}}};
+ const pz=34,px=cxAt(34);carve(px,pz,5.5,1.5,false);
+ const bz=47,bx=cxAt(47)+4.6;carve(bx,bz,1.7,1.1,true);
+ for(let z=0;z<N;z++)for(let x=0;x<N;x++){const wx=x*CS,wz=z*CS,i=z*N+x,dx=wx-cxAt(wz);
+  const d1x=wx-(cxAt(20)+11),d1z=wz-20,d2x=wx-(cxAt(53)-10),d2z=wz-53;
+  S[i]=3.6*Math.exp(-(d1x*d1x/22+d1z*d1z/70))+2.2*Math.exp(-(d2x*d2x/14+d2z*d2z/30))+(Math.abs(dx)<3.2?.22:0);
+  if(Math.hypot(wx-bx,wz-bz)<2.4)S[i]=0;
+  RA[i*2]=rng();}
+ for(let k=0;k<160;k++)sandStep(0,true);
+ const fill=(cx,cz,r,off)=>{let mn=1e9,cells=[];for(let z=0;z<N;z++)for(let x=0;x<N;x++){const i=z*N+x,q=Math.hypot(x*CS-cx,z*CS-cz);
+  if(q<r)cells.push(i);else if(q<r+CS*1.5)mn=Math.min(mn,R[i]+S[i]);}
+  const L=mn-off;for(const i of cells){W[i]=Math.max(0,L-R[i]-S[i]);M[i]=W[i]>0?1:0}return cells};
+ fill(px,pz,5.5,.03);basin=fill(bx,bz,1.6,.32);
+ src=[];const sx=Math.round(cxAt(1)/CS);for(let x=sx-1;x<=sx+1;x++)src.push(2*N+x);
+ for(let k=0;k<450;k++)waterStep(1/30,0,true);
+ basinBase=basinLevel();
+ trees=[];let tries=0;
+ while(trees.length<75&&tries++<4000){const x=2+rng()*(N-5)|0,z=2+rng()*(N-5)|0,i=z*N+x,wx=x*CS,wz=z*CS;
+  const sl=Math.abs(R[i+1]-R[i-1])+Math.abs(R[i+N]-R[i-N]);
+  if(sl<.55&&S[i]<.03&&W[i]<.01&&Math.abs(wx-cxAt(wz))>5&&!RA[i*2+1]&&Math.hypot(wx-bx,wz-bz)>4)trees.push([wx,R[i]-.15,wz,.75+rng()*.6,rng()<.25?1:0]);}
+ return {sx:bx-2.4,sz:bz+.5};
+}
+function bil(Hf,x,z){x=Math.max(0,Math.min(N-1.001,x));z=Math.max(0,Math.min(N-1.001,z));const ix=x|0,iz=z|0,fx=x-ix,fz=z-iz,i=iz*N+ix;
+ return Hf(i)*(1-fx)*(1-fz)+Hf(i+1)*fx*(1-fz)+Hf(i+N)*(1-fx)*fz+Hf(i+N+1)*fx*fz}
+function erode(){
+ const Hr=i=>R[i];
+ for(let k=0;k<24000;k++){
+  let x=rng()*(N-3)+1,z=rng()*(N-3)+1,dx=0,dz=0,v=1,w=1,s=0;
+  for(let l=0;l<45;l++){
+   const ix=x|0,iz=z|0,fx=x-ix,fz=z-iz,i=iz*N+ix;
+   const h00=R[i],h10=R[i+1],h01=R[i+N],h11=R[i+N+1];
+   const gx=(h10-h00)*(1-fz)+(h11-h01)*fz,gz=(h01-h00)*(1-fx)+(h11-h10)*fx;
+   const h=h00*(1-fx)*(1-fz)+h10*fx*(1-fz)+h01*(1-fx)*fz+h11*fx*fz;
+   dx=dx*.1-gx*.9;dz=dz*.1-gz*.9;const L=Math.hypot(dx,dz);if(L<1e-6)break;dx/=L;dz/=L;
+   const nx=x+dx,nz=z+dz;if(nx<1||nz<1||nx>N-2||nz>N-2)break;
+   const dh=bil(Hr,nx,nz)-h,cap=Math.max(-dh,.01)*v*w*3;
+   let a;if(dh>0||s>cap){a=dh>0?Math.min(dh,s):(s-cap)*.3;s-=a}else{a=-Math.min((cap-s)*.3,-dh);s-=a}
+   R[i]+=a*(1-fx)*(1-fz);R[i+1]+=a*fx*(1-fz);R[i+N]+=a*(1-fx)*fz;R[i+N+1]+=a*fx*fz;
+   v=Math.sqrt(Math.max(0,v*v-dh*2));w*=.985;x=nx;z=nz;
+  }
+ }
+}
+
+/* ---------- Lebendige Zone: Wasser (virtuelle Rohre) ---------- */
+let px=0,pz=0,frame=0,moving=0;
+const NB=[-1,1,-N,N];
+function waterStep(dt,fr,all){
+ const far=fr%3===0,k0=CS*G,area=CS*CS,rz2=(RZ/CS)**2,gx=px/CS,gz=pz/CS;
+ for(const i of src)W[i]+=.8*dt/area/3;
+ for(let z=0;z<N;z++)for(let x=0;x<N;x++){const i=z*N+x;
+  const act=all||(x-gx)**2+(z-gz)**2<rz2;
+  if(!act&&!far){A[i]=0;continue}
+  const t=act?dt:dt*3;A[i]=t;
+  const h=R[i]+S[i]+P[i]+W[i];let sum=0;
+  for(let d=0;d<4;d++){const k=i*4+d;
+   if((d===0&&x===0)||(d===1&&x===N-1)||(d===2&&z===0)||(d===3&&z===N-1)||W[i]<=0){F[k]=0;continue}
+   const j=i+NB[d];const f=Math.max(0,F[k]*.99+t*k0*(h-R[j]-S[j]-P[j]-W[j]));F[k]=f;sum+=f}
+  const vol=W[i]*area;if(sum*t>vol&&sum>0){const s=vol/(sum*t);for(let d=0;d<4;d++)F[i*4+d]*=s}
+ }
+ for(let i=0;i<NN;i++){const t=A[i];if(!t)continue;
+  for(let d=0;d<4;d++){const f=F[i*4+d];if(f<=0)continue;const a=f*t/area,j=i+NB[d];W[i]-=a;W[j]+=a;
+   if(a>.0015&&S[i]>0){const m=Math.min(S[i],a*.06);S[i]-=m;S[j]+=m}}
+  if(W[i]<1e-5)W[i]=0;
+  M[i]=W[i]>.03?1:M[i]*.9985;
+ }
+ for(let x=0;x<N;x++){W[(N-1)*N+x]*=.8;W[(N-2)*N+x]*=.92}
+}
+/* ---------- Lebendige Zone: Sand (Schüttwinkel) ---------- */
+let grains=0;
+function sandStep(fr,all){
+ const far=fr%3===1,rz2=(RZ/CS)**2,gx=px/CS,gz=pz/CS,dry=CS*.65,wet=CS*.9;
+ dS.fill(0);grains=0;const ex=[0,0,0,0];
+ for(let z=1;z<N-1;z++)for(let x=1;x<N-1;x++){const i=z*N+x;if(S[i]<.0005)continue;
+  const act=all||(x-gx)**2+(z-gz)**2<rz2;if(!act&&!far)continue;
+  let lim=M[i]>.3?wet:dry;if(D[i])lim*=.42;
+  const h=R[i]+S[i];let tot=0;
+  for(let d=0;d<4;d++){const j=i+NB[d];const e=h-R[j]-S[j]-lim;ex[d]=e>0?e*.22:0;tot+=ex[d]}
+  if(tot<=0)continue;const kk=Math.min(1,S[i]/tot);
+  for(let d=0;d<4;d++)if(ex[d]>0){const m=ex[d]*kk;dS[i]-=m;dS[i+NB[d]]+=m}
+  const mv=tot*kk;if(!all&&mv>.004){grains++;if(act&&rng()<Math.min(1,mv*25))spawn(x*CS,h,z*CS,0)}
+ }
+ for(let i=0;i<NN;i++)S[i]+=dS[i];
+}
+function basinLevel(){let s=0,n=0;for(const i of basin)if(!P[i]&&W[i]>.01){s+=R[i]+S[i]+W[i];n++}return n?s/n:0}
+
+/* ---------- Partikel ---------- */
+const MP=700,pp=new Float32Array(MP*3),pv=new Float32Array(MP*3),pl=new Float32Array(MP),pc=new Float32Array(MP*4);let pi=0;
+function spawn(x,y,z,type){const k=pi;pi=(pi+1)%MP;pp[k*3]=x+(rng()-.5)*.4;pp[k*3+1]=y+.05;pp[k*3+2]=z+(rng()-.5)*.4;
+ if(type===1){pv[k*3]=(rng()-.5)*1.6;pv[k*3+1]=1.2+rng()*1.8;pv[k*3+2]=(rng()-.5)*1.6;pc.set([.85,.95,1,.9],k*4)}
+ else{pv[k*3]=(rng()-.5)*.6;pv[k*3+1]=rng()*.5;pv[k*3+2]=(rng()-.5)*.6;const b=.85+rng()*.12;pc.set([b,b*.84,b*.58,1],k*4)}
+ pl[k]=.6+rng()*.6}
+function stepParticles(dt){for(let k=0;k<MP;k++){if(pl[k]<=0)continue;pl[k]-=dt;pv[k*3+1]-=G*dt*.8;
+ for(let a=0;a<3;a++)pp[k*3+a]+=pv[k*3+a]*dt;if(pl[k]<=0)pp[k*3+1]=-999}}
+
+/* ---------- WebGL2 ---------- */
+const cv=document.getElementById('c');const gl=cv.getContext('webgl2',{antialias:true});
+if(!gl){document.body.insertAdjacentHTML('beforeend','<div id="err">Dein Browser unterstützt kein WebGL2. Probiere Chrome oder Firefox in aktueller Version.</div>');throw 0}
+const COMMON=`precision highp float;uniform vec3 CAM;uniform vec3 FOG;const vec3 L=normalize(vec3(.45,.8,.35));
+vec3 shade(vec3 c,vec3 n){float d=max(dot(n,L),0.);vec3 h=mix(vec3(.30,.29,.27),vec3(.60,.70,.84),n.y*.5+.5);return c*(h*.62+d*vec3(1.,.92,.78)*.82);}
+vec3 fogit(vec3 c,vec3 w){float f=1.-exp(-pow(distance(w,CAM)*.016,1.5));return mix(c,FOG,f);}
+float hs(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}`;
+const TERR_VS=`#version 300 es
+precision highp float;precision highp sampler2D;layout(location=0)in vec2 g;layout(location=1)in vec2 a;
+uniform sampler2D T;uniform mat4 VP;uniform vec3 PL;uniform float ZON;out vec3 vC,vN,vW;
+float H(ivec2 c){return texelFetch(T,clamp(c,ivec2(0),ivec2(${N-1})),0).x;}
+void main(){ivec2 c=ivec2(g);vec4 t=texelFetch(T,c,0);
+vec3 n=normalize(vec3(H(c-ivec2(1,0))-H(c+ivec2(1,0)),${2*CS},H(c-ivec2(0,1))-H(c+ivec2(0,1))));
+vec3 p=vec3(g.x*${CS},t.x,g.y*${CS});
+vec3 gr=mix(vec3(.27,.42,.16),vec3(.42,.52,.2),a.x),rk=mix(vec3(.40,.38,.35),vec3(.56,.53,.48),a.x);
+vec3 col=mix(gr,rk,smoothstep(.22,.45,1.-n.y));col=mix(col,rk*.85,a.y);
+vec3 sd=mix(vec3(.88,.76,.53),vec3(.80,.67,.45),a.x);sd=mix(sd,sd*vec3(.62,.6,.58),clamp(t.z,0.,1.));
+col=mix(col,sd,smoothstep(.01,.12,t.y));col*=mix(1.,.72,smoothstep(.02,.6,t.w));
+if(ZON>.5){float d=distance(p.xz,PL.xz);col=mix(col,col*vec3(.5,.62,1.05),step(${RZ}.,d));col+=vec3(.45,.3,0.)*(1.-smoothstep(0.,.35,abs(d-${RZ}.)));}
+vC=col;vN=n;vW=p;gl_Position=VP*vec4(p,1);}`;
+const TERR_FS=`#version 300 es
+${COMMON}in vec3 vC,vN,vW;out vec4 o;
+void main(){vec2 q=vW.xz;float dn=hs(floor(q*20.))*.09+hs(floor(q*5.))*.05+hs(floor(vW.xz*20.+vW.y*7.))*.03;
+vec3 c=shade(vC*(.9+dn),normalize(vN));o=vec4(fogit(c,vW),1);}`;
+const WAT_VS=`#version 300 es
+precision highp float;precision highp sampler2D;layout(location=0)in vec2 g;uniform sampler2D T;uniform mat4 VP;out vec3 vN,vW;out float vD,vF;
+float s0;float H(ivec2 c){vec4 q=texelFetch(T,clamp(c,ivec2(0),ivec2(${N-1})),0);return q.w>.012?q.x+q.w:s0;}
+void main(){ivec2 c=ivec2(g);vec4 t=texelFetch(T,c,0);float w=t.w;s0=t.x+w;
+vec3 n=normalize(vec3(H(c-ivec2(1,0))-H(c+ivec2(1,0)),${2*CS},H(c-ivec2(0,1))-H(c+ivec2(0,1))));
+float y=w>.012?t.x+w:t.x-.2;vW=vec3(g.x*${CS},y,g.y*${CS});vN=n;vD=w>.012?w:-.05;vF=length(n.xz)*1.6;gl_Position=VP*vec4(vW,1);}`;
+const WAT_FS=`#version 300 es
+${COMMON}uniform float TM;in vec3 vN,vW;in float vD,vF;out vec4 o;
+void main(){if(vD<=0.)discard;vec3 n=normalize(vN+vec3(sin(vW.x*3.+TM*2.)*.03,0,cos(vW.z*3.3+TM*1.7)*.03));vec3 V=normalize(CAM-vW);
+float fr=pow(1.-max(dot(n,V),0.),3.);vec3 c=mix(vec3(.28,.58,.56),vec3(.05,.2,.27),smoothstep(0.,1.2,vD));
+vec3 r=reflect(-V,n);c=mix(c,vec3(.72,.84,.93),fr*.6);c+=pow(max(dot(r,L),0.),70.)*.9;c=mix(c,vec3(.92),clamp(vF-.15,0.,.55));
+o=vec4(fogit(c,vW),clamp(.4+vD*1.3,0.,.9));}`;
+const MESH_VS=`#version 300 es
+precision highp float;layout(location=0)in vec3 p;layout(location=1)in vec3 n;layout(location=2)in vec3 c;uniform mat4 VP,MM;out vec3 vC,vN,vW;
+void main(){vec4 w=MM*vec4(p,1);vW=w.xyz;vN=mat3(MM)*n;vC=c;gl_Position=VP*w;}`;
+const MESH_FS=`#version 300 es
+${COMMON}in vec3 vC,vN,vW;out vec4 o;void main(){o=vec4(fogit(shade(vC,normalize(vN)),vW),1);}`;
+const PT_VS=`#version 300 es
+precision highp float;layout(location=0)in vec3 p;layout(location=1)in vec4 c;uniform mat4 VP;uniform vec3 CAM;uniform float DP;out vec4 vc;
+void main(){vc=c;gl_Position=VP*vec4(p,1);gl_PointSize=clamp(28./distance(p,CAM),1.,7.)*DP;}`;
+const PT_FS=`#version 300 es
+precision highp float;in vec4 vc;out vec4 o;void main(){vec2 q=gl_PointCoord-.5;if(dot(q,q)>.25)discard;o=vc;}`;
+function prog(vs,fs){const p=gl.createProgram();for(const[t,s]of[[gl.VERTEX_SHADER,vs],[gl.FRAGMENT_SHADER,fs]]){const sh=gl.createShader(t);gl.shaderSource(sh,s);gl.compileShader(sh);
+ if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(sh));gl.attachShader(p,sh)}gl.linkProgram(p);
+ if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(p));
+ const u={};const n=gl.getProgramParameter(p,gl.ACTIVE_UNIFORMS);for(let i=0;i<n;i++){const nm=gl.getActiveUniform(p,i).name;u[nm]=gl.getUniformLocation(p,nm)}return{p,u}}
+const pT=prog(TERR_VS,TERR_FS),pW=prog(WAT_VS,WAT_FS),pM=prog(MESH_VS,MESH_FS),pP=prog(PT_VS,PT_FS);
+function vao(attrs,idx){const v=gl.createVertexArray();gl.bindVertexArray(v);const bufs=[];
+ attrs.forEach(([data,size,dyn],loc)=>{const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,data,dyn?gl.DYNAMIC_DRAW:gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,size,gl.FLOAT,false,0,0);bufs.push(b)});
+ if(idx){const b=gl.createBuffer();gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,b);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,idx,gl.STATIC_DRAW)}
+ gl.bindVertexArray(null);return{v,bufs}}
+const gridXY=new Float32Array(NN*2);for(let z=0;z<N;z++)for(let x=0;x<N;x++){gridXY[(z*N+x)*2]=x;gridXY[(z*N+x)*2+1]=z}
+const gIdx=new Uint32Array((N-1)*(N-1)*6);{let k=0;for(let z=0;z<N-1;z++)for(let x=0;x<N-1;x++){const i=z*N+x;gIdx.set([i,i+N,i+1,i+1,i+N,i+N+1],k);k+=6}}
+const tex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,tex);
+gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);
+gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA32F,N,N,0,gl.RGBA,gl.FLOAT,null);
+/* Mesh-Bausteine (flach schattiert) */
+function Mesh(){this.p=[];this.n=[];this.c=[]}
+Mesh.prototype.tri=function(a,b,c,col,hint){const u=[b[0]-a[0],b[1]-a[1],b[2]-a[2]],v=[c[0]-a[0],c[1]-a[1],c[2]-a[2]];
+ let n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]];const l=Math.hypot(...n)||1;n=n.map(q=>q/l);
+ if(n[0]*hint[0]+n[1]*hint[1]+n[2]*hint[2]<0)n=n.map(q=>-q);for(const q of[a,b,c]){this.p.push(...q);this.n.push(...n);this.c.push(...col)}};
+Mesh.prototype.cyl=function(x,y,z,r0,r1,h,seg,col){for(let s=0;s<seg;s++){const a0=s/seg*6.2832,a1=(s+1)/seg*6.2832;
+ const b0=[x+Math.cos(a0)*r0,y,z+Math.sin(a0)*r0],b1=[x+Math.cos(a1)*r0,y,z+Math.sin(a1)*r0],t0=[x+Math.cos(a0)*r1,y+h,z+Math.sin(a0)*r1],t1=[x+Math.cos(a1)*r1,y+h,z+Math.sin(a1)*r1];
+ const am=(a0+a1)/2,hint=[Math.cos(am),r0>r1?.5:0,Math.sin(am)];this.tri(b0,b1,t1,col,hint);if(r1>0)this.tri(b0,t1,t0,col,hint);this.tri([x,y,z],b0,b1,col,[0,-1,0]);if(r1>0)this.tri([x,y+h,z],t0,t1,col,[0,1,0])}};
+Mesh.prototype.ball=function(x,y,z,rx,ry,rz,col,jit){const la=5,lo=8,pt=(i,j)=>{const t=i/la*Math.PI,f=j/lo*6.2832,k=jit?1+jit*(hsh(i*7+x,j*3+z)-.5):1;
+ return[x+Math.sin(t)*Math.cos(f)*rx*k,y+Math.cos(t)*ry*k,z+Math.sin(t)*Math.sin(f)*rz*k]};
+ for(let i=0;i<la;i++)for(let j=0;j<lo;j++){const a=pt(i,j),b=pt(i+1,j),c=pt(i+1,j+1),d=pt(i,j+1),m=[(a[0]+c[0])/2-x,(a[1]+c[1])/2-y,(a[2]+c[2])/2-z];this.tri(a,b,c,col,m);this.tri(a,c,d,col,m)}};
+Mesh.prototype.gl=function(){return{...vao([[new Float32Array(this.p),3],[new Float32Array(this.n),3],[new Float32Array(this.c),3]]),count:this.p.length/3}};
+let gridV,treeV,playerV,ptV;
+function buildWorld(){
+ if(!gridV)gridV=vao([[gridXY,2],[RA,2,1]],gIdx);else{gl.bindBuffer(gl.ARRAY_BUFFER,gridV.bufs[1]);gl.bufferSubData(gl.ARRAY_BUFFER,0,RA)}
+ const m=new Mesh();
+ for(const[x,y,z,s,dead]of trees){m.cyl(x,y,z,.2*s,.12*s,1.8*s,6,[.36,.25,.16]);
+  if(dead){m.cyl(x,y+1.8*s,z,.12*s,.05*s,2.4*s,5,[.42,.33,.24]);continue}
+  const g=[.16+hsh(x,z)*.06,.33+hsh(z,x)*.1,.15];[[1.3,1.8,2.4],[2.6,1.4,2.1],[3.8,1.0,1.8],[4.9,.6,1.4]].forEach(([b,r,h],k)=>m.cyl(x,y+b*s,z,r*s,0,h*s,7,g.map(q=>q*(1+k*.08))))}
+ for(let k=0;k<30;k++){const x=2+rng()*(N-5)|0,z=2+rng()*(N-5)|0,i=z*N+x;if(S[i]>.05||W[i]>.01)continue;const r=.3+rng()*1.1,g=.42+rng()*.15;
+  m.ball(x*CS,R[i]+r*.2,z*CS,r*1.2,r*.75,r,[g,g*.97,g*.92],.35)}
+ treeV&&gl.deleteVertexArray(treeV.v);treeV=m.gl();
+ if(!playerV){const q=new Mesh();q.cyl(-.11,0,0,.09,.08,.82,6,[.18,.2,.26]);q.cyl(.11,0,0,.09,.08,.82,6,[.18,.2,.26]);
+  q.cyl(0,.78,0,.25,.21,.68,8,[.93,.47,.18]);q.cyl(-.3,.82,0,.06,.06,.6,5,[.93,.47,.18]);q.cyl(.3,.82,0,.06,.06,.6,5,[.93,.47,.18]);
+  q.ball(0,1.62,0,.15,.17,.15,[.9,.72,.58]);q.ball(0,1.06,-.24,.17,.2,.09,[.3,.36,.3]);playerV=q.gl();
+  ptV=vao([[pp,3,1],[pc,4,1]])}
+}
+/* ---------- Mathe ---------- */
+function persp(f,a,n,fa){const t=1/Math.tan(f/2);return[t/a,0,0,0,0,t,0,0,0,0,(fa+n)/(n-fa),-1,0,0,2*fa*n/(n-fa),0]}
+function look(e,c){let z=[e[0]-c[0],e[1]-c[1],e[2]-c[2]];let l=Math.hypot(...z);z=z.map(q=>q/l);let x=[z[2],0,-z[0]];l=Math.hypot(...x);x=x.map(q=>q/l);
+ const y=[z[1]*x[2]-z[2]*x[1],z[2]*x[0]-z[0]*x[2],z[0]*x[1]-z[1]*x[0]];
+ return[x[0],y[0],z[0],0,x[1],y[1],z[1],0,x[2],y[2],z[2],0,-(x[0]*e[0]+x[1]*e[1]+x[2]*e[2]),-(y[0]*e[0]+y[1]*e[1]+y[2]*e[2]),-(z[0]*e[0]+z[1]*e[1]+z[2]*e[2]),1]}
+function mul(a,b){const o=new Array(16);for(let c=0;c<4;c++)for(let r=0;r<4;r++)o[c*4+r]=a[r]*b[c*4]+a[4+r]*b[c*4+1]+a[8+r]*b[c*4+2]+a[12+r]*b[c*4+3];return o}
+const ground=(x,z)=>bil(i=>R[i]+S[i],x/CS,z/CS);
+const surf=(x,z)=>bil(i=>R[i]+S[i]+W[i],x/CS,z/CS);
+
+/* ---------- Eingabe ---------- */
+const keys={},hold={dig:0,drop:0,jump:0};let mx=0,mz=0,yaw=0,pitch=.38,zones=false;
+addEventListener('keydown',e=>{keys[e.code]=1;if(e.code==='KeyZ')toggleZ()});addEventListener('keyup',e=>keys[e.code]=0);
+const joy={id:null,ox:0,oy:0},lk={id:null,x:0,y:0},jB=document.getElementById('joyB'),jK=document.getElementById('joyK');
+cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);hideHint();
+ if(e.clientX<innerWidth*.45&&joy.id===null&&e.pointerType!=='mouse'){joy.id=e.pointerId;joy.ox=e.clientX;joy.oy=e.clientY;jB.style.display=jK.style.display='block';jB.style.left=jK.style.left=e.clientX+'px';jB.style.top=jK.style.top=e.clientY+'px'}
+ else if(lk.id===null){lk.id=e.pointerId;lk.x=e.clientX;lk.y=e.clientY}});
+cv.addEventListener('pointermove',e=>{if(e.pointerId===joy.id){let dx=e.clientX-joy.ox,dy=e.clientY-joy.oy;const l=Math.hypot(dx,dy),c=Math.min(l,50);if(l>0){dx*=c/l;dy*=c/l}
+  mx=dx/50;mz=-dy/50;jK.style.left=joy.ox+dx+'px';jK.style.top=joy.oy+dy+'px'}
+ else if(e.pointerId===lk.id){yaw-=(e.clientX-lk.x)*.006;pitch=Math.max(-.15,Math.min(1.25,pitch+(e.clientY-lk.y)*.004));lk.x=e.clientX;lk.y=e.clientY}});
+const up=e=>{if(e.pointerId===joy.id){joy.id=null;mx=mz=0;jB.style.display=jK.style.display='none'}if(e.pointerId===lk.id)lk.id=null};
+cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
+for(const[id,k]of[['bDig','dig'],['bDrop','drop'],['bJump','jump']]){const b=document.getElementById(id);
+ b.addEventListener('pointerdown',e=>{e.preventDefault();hold[k]=1;b.classList.add('on')});
+ const off=()=>{hold[k]=0;b.classList.remove('on')};b.addEventListener('pointerup',off);b.addEventListener('pointercancel',off);b.addEventListener('pointerleave',off)}
+const bZ=document.getElementById('bZone');function toggleZ(){zones=!zones;bZ.classList.toggle('on',zones)}bZ.onclick=toggleZ;
+document.getElementById('bReset').onclick=()=>{seed=(Math.random()*1e9)|0;start()};
+document.getElementById('tg').onclick=()=>{const i=document.getElementById('info');i.hidden=!i.hidden};
+const hintEl=document.getElementById('hint');function hideHint(){hintEl.style.opacity=0}
+setTimeout(hideHint,9000);if(matchMedia('(pointer:fine)').matches)hintEl.textContent='WASD laufen · Maus ziehen: umsehen · Leertaste, E graben, Q schütten, Z Zonen';
+
+/* ---------- Spieler ---------- */
+let py=0,vy=0,vx=0,vz=0,face=0,inv=0,tool=0,onG=false,pcells=[],displaced=0,movedSand=0;
+function start(){const s=gen();px=s.sx;pz=s.sz;py=ground(px,pz);vy=vx=vz=0;inv=0;yaw=0;movedSand=0;buildWorld()}
+function playerStep(dt){
+ let ix=mx+((keys.KeyD||keys.ArrowRight)?1:0)-((keys.KeyA||keys.ArrowLeft)?1:0),iz=mz+((keys.KeyW||keys.ArrowUp)?1:0)-((keys.KeyS||keys.ArrowDown)?1:0);
+ const il=Math.hypot(ix,iz);if(il>1){ix/=il;iz/=il}
+ const fx=-Math.sin(yaw),fz=-Math.cos(yaw),rx=Math.cos(yaw),rz=-Math.sin(yaw);
+ const g0=ground(px,pz),depth=surf(px,pz)-g0,ci=Math.round(pz/CS)*N+Math.round(px/CS);
+ let sp=4.2;if(depth>.25)sp*=Math.max(.35,1-depth*.5);if(S[ci]>.1)sp*=.8;
+ const tx=(fx*iz+rx*ix)*sp,tz=(fz*iz+rz*ix)*sp,k=Math.min(1,dt*10);vx+=(tx-vx)*k;vz+=(tz-vz)*k;
+ // Rutschen auf steilem Sand
+ const e=.3,gx=(ground(px+e,pz)-ground(px-e,pz))/(2*e),gz=(ground(px,pz+e)-ground(px,pz-e))/(2*e),sl=Math.hypot(gx,gz);
+ if(onG&&S[ci]>.08&&sl>.62){vx-=gx*3*dt*sl;vz-=gz*3*dt*sl}
+ let nx=Math.max(1,Math.min((N-2)*CS,px+vx*dt)),nz=Math.max(1,Math.min((N-2)*CS,pz+vz*dt));
+ const step=Math.hypot(nx-px,nz-pz);if(step>1e-4&&onG&&S[ci]<.08&&(ground(nx,nz)-g0)/step>1.35){nx=px;nz=pz;vx*=.2;vz*=.2}
+ px=nx;pz=nz;const g=ground(px,pz),wl=surf(px,pz);
+ if(hold.jump||keys.Space){if(onG){vy=5.2;onG=false}}
+ vy-=G*dt;py+=vy*dt;const floor=wl-g>1.35?Math.max(g,wl-1.35):g;if(py<=floor){py=floor;vy=Math.max(0,vy);onG=true}else if(py>floor+.05)onG=false;
+ moving=Math.hypot(vx,vz);if(moving>.3)face=Math.atan2(vx,vz);
+ // Körper verdrängt Wasser: Zellen unter dem Spieler bekommen ein Hindernis
+ for(const i of pcells){P[i]=0}pcells=[];D.fill(0);
+ const cx=px/CS,cz=pz/CS;
+ for(let z=Math.floor(cz)-2;z<=Math.ceil(cz)+2;z++)for(let x=Math.floor(cx)-2;x<=Math.ceil(cx)+2;x++){if(x<1||z<1||x>N-2||z>N-2)continue;const i=z*N+x,d=Math.hypot(x-cx,z-cz)*CS;
+  if(d<.5&&py<R[i]+S[i]+W[i]+.3){P[i]=Math.max(0,py+BODY-R[i]-S[i]);pcells.push(i)}
+  if(d<1.1&&onG&&(moving>.4||d<.5))D[i]=1}
+ // Gewicht drückt Sand unter den Füßen weg (nach hinten/unten)
+ if(onG&&moving>.4&&S[ci]>.015){const bx=Math.round((px-vx/moving*CS*1.2)/CS),bz=Math.round((pz-vz/moving*CS*1.2)/CS),bi=bz*N+bx;
+  if(bi!==ci&&bx>0&&bz>0&&bx<N-1&&bz<N-1){const m=Math.min(S[ci],.05*dt*moving);S[ci]-=m;S[bi]+=m;movedSand+=m*CS*CS;if(rng()<.5)spawn(px,g,pz,0)}}
+ if(depth>.12&&moving>.8&&rng()<.7)spawn(px+vx*.12,wl,pz+vz*.12,1);
+ // Unterwasser-Volumen schätzen
+ let sumN=0,nN=0;for(let z=Math.floor(cz)-3;z<=Math.ceil(cz)+3;z++)for(let x=Math.floor(cx)-3;x<=Math.ceil(cx)+3;x++){const i=z*N+x;if(i<0||i>=NN||P[i])continue;const d=Math.hypot(x-cx,z-cz);if(d>1.2&&d<3.2&&W[i]>.02){sumN+=R[i]+S[i]+W[i];nN++}}
+ displaced=0;if(nN>2){const lvl=sumN/nN;for(const i of pcells)displaced+=Math.max(0,Math.min(lvl,py+BODY)-Math.max(py,R[i]+S[i]))*CS*CS}
+ // Graben / Schütten
+ tool-=dt;if((hold.dig||keys.KeyE||hold.drop||keys.KeyQ)&&tool<=0){tool=.09;const dig=hold.dig||keys.KeyE;
+  const tx=px+Math.sin(face)*1.4,tz=pz+Math.cos(face)*1.4,gcx=tx/CS,gcz=tz/CS;let tot=0;
+  for(let z=Math.floor(gcz)-2;z<=Math.ceil(gcz)+2;z++)for(let x=Math.floor(gcx)-2;x<=Math.ceil(gcx)+2;x++){if(x<1||z<1||x>N-2||z>N-2)continue;
+   const i=z*N+x,f=1-Math.hypot(x-gcx,z-gcz)/2.2;if(f<=0)continue;let a=.07*f;
+   if(dig){const s=Math.min(S[i],a);S[i]-=s;const r=Math.min(R[i]-.2,a-s);R[i]-=Math.max(0,r);tot+=(s+Math.max(0,r))}
+   else{a=Math.min(a,inv/(CS*CS)-tot);if(a<=0)continue;S[i]+=a;tot+=a}}
+  inv=Math.max(0,inv+(dig?tot:-tot)*CS*CS);if(tot>0)for(let n=0;n<4;n++)spawn(tx,ground(tx,tz)+.2,tz,0)}
+}
+
+/* ---------- Schleife ---------- */
+let last=performance.now(),fpsA=60,hudT=0,TM=0;const fpsEl=document.getElementById('fps'),stEl=document.getElementById('st'),invEl=document.getElementById('inv');
+let DPR=Math.min(devicePixelRatio||1,1.5);
+function resize(){cv.width=innerWidth*DPR|0;cv.height=innerHeight*DPR|0}addEventListener('resize',resize);resize();
+function loop(now){
+ const dt=Math.min(.05,(now-last)/1000);last=now;TM+=dt;frame++;fpsA+=(1/Math.max(dt,1e-3)-fpsA)*.05;
+ playerStep(dt);
+ const sdt=Math.min(dt,1/30);waterStep(sdt,frame,false);sandStep(frame,false);stepParticles(dt);
+ for(let i=0;i<NN;i++){const k=i*4;TX[k]=R[i]+S[i];TX[k+1]=S[i];TX[k+2]=M[i];TX[k+3]=W[i]}
+ gl.bindTexture(gl.TEXTURE_2D,tex);gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,N,N,gl.RGBA,gl.FLOAT,TX);
+ // Kamera
+ const tgt=[px,py+1.3,pz],dist=6.5,ch=Math.cos(pitch);let eye=[px+Math.sin(yaw)*dist*ch,py+1.3+Math.sin(pitch)*dist,pz+Math.cos(yaw)*dist*ch];
+ eye[1]=Math.max(eye[1],Math.max(ground(eye[0],eye[2]),surf(eye[0],eye[2]))+.4);
+ const VP=mul(persp(1.05,cv.width/cv.height,.1,260),look(eye,tgt));
+ gl.viewport(0,0,cv.width,cv.height);gl.clearColor(.62,.75,.82,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);
+ const FOG=[.62,.75,.82],uni=(p)=>{gl.useProgram(p.p);gl.uniformMatrix4fv(p.u.VP,false,VP);p.u.CAM&&gl.uniform3fv(p.u.CAM,eye);p.u.FOG&&gl.uniform3fv(p.u.FOG,FOG)};
+ uni(pT);gl.uniform1i(pT.u.T,0);gl.uniform3f(pT.u.PL,px,py,pz);gl.uniform1f(pT.u.ZON,zones?1:0);gl.bindVertexArray(gridV.v);gl.drawElements(gl.TRIANGLES,gIdx.length,gl.UNSIGNED_INT,0);
+ uni(pM);gl.uniformMatrix4fv(pM.u.MM,false,[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]);gl.bindVertexArray(treeV.v);gl.drawArrays(gl.TRIANGLES,0,treeV.count);
+ const c=Math.cos(face),s=Math.sin(face),bob=onG?Math.abs(Math.sin(TM*9))*.05*Math.min(1,moving/3):0;
+ gl.uniformMatrix4fv(pM.u.MM,false,[c,0,-s,0,0,1,0,0,s,0,c,0,px,py+bob,pz,1]);gl.bindVertexArray(playerV.v);gl.drawArrays(gl.TRIANGLES,0,playerV.count);
+ gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
+ uni(pW);gl.uniform1i(pW.u.T,0);gl.uniform1f(pW.u.TM,TM);gl.bindVertexArray(gridV.v);gl.drawElements(gl.TRIANGLES,gIdx.length,gl.UNSIGNED_INT,0);
+ uni(pP);gl.uniform1f(pP.u.DP,DPR);gl.bindVertexArray(ptV.v);gl.bindBuffer(gl.ARRAY_BUFFER,ptV.bufs[0]);gl.bufferSubData(gl.ARRAY_BUFFER,0,pp);gl.bindBuffer(gl.ARRAY_BUFFER,ptV.bufs[1]);gl.bufferSubData(gl.ARRAY_BUFFER,0,pc);gl.drawArrays(gl.POINTS,0,MP);
+ gl.depthMask(true);gl.disable(gl.BLEND);
+ if((hudT-=dt)<=0){hudT=.3;let vol=0;for(let i=0;i<NN;i++)vol+=W[i];vol*=CS*CS;const bl=(basinLevel()-basinBase)*100;
+  fpsEl.textContent=Math.round(fpsA)+' fps';
+  stEl.innerHTML=`<div class="r w"><span>Felsbecken-Pegel</span><b>${bl>=0?'+':''}${bl.toFixed(1)} cm</b></div><div class="r w"><span>Verdrängt</span><b>${displaced.toFixed(2)} m³</b></div><div class="r w"><span>Wasser im Tal</span><b>${vol.toFixed(0)} m³</b></div><div class="r"><span>Rutschende Sandzellen</span><b>${grains}</b></div><div class="r"><span>Sand getreten</span><b>${movedSand.toFixed(2)} m³</b></div>`;
+  invEl.textContent='Beutel '+inv.toFixed(2)+' m³'}
+ requestAnimationFrame(loop)}
+try{start();requestAnimationFrame(loop)}catch(e){document.body.insertAdjacentHTML('beforeend','<div id="err">Start fehlgeschlagen: '+String(e.message||e).replace(/</g,'&lt;')+'</div>')}
+</script>
+</body></html>
