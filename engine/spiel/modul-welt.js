@@ -143,7 +143,7 @@ export const WELT_MODUL = {
     const infoCache = new Map();
     const info = (typ) => { if (!infoCache.has(typ)) { const a = assets.hat(typ) ? assets.holen(typ, 0) : null; infoCache.set(typ, a && { radius: a.radius, stammRadius: a.stammRadius, hoehe: a.hoehe }); } return infoCache.get(typ); };
     const frei = (x, z, r) => { for (const s of sperren) if ((x - s.x) ** 2 + (z - s.z) ** 2 < (s.r + r) ** 2) return false; return true; };
-    const matGross = createNaturMaterial({ wind: true }), matKlein = createNaturMaterial({ wind: true, weite: kleinWeite });
+    const matGross = createNaturMaterial({ wind: true, oberflaeche: true }), matKlein = createNaturMaterial({ wind: true, weite: kleinWeite });
     const pools = new Map();   // typ#v → { im, cap }
     let streuNeu = true, streuAnzahl = 0;
     const ladeStreu = (art) => (k) => {

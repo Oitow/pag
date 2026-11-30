@@ -6,6 +6,7 @@
 // Phase aus der echten Weltlage (wackelt nicht beim Laufen). Kleines blendet am Rand weich aus (schrumpft) statt zu ploppen.
 // Floating Origin: Instanzen relativ zu einem Anker; der Anker springt bei jedem Neuaufbau zur Kamera.
 import * as THREE from 'three';
+import { aktiviereNaturOberflaeche } from '../../../engine/render/natur-oberflaeche.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { baueNaturAsset } from '../../../engine/models/natur/naturfundus.js';
 import { baueGruppe } from '../../../engine/models/natur/landschaftsgruppen.js';
@@ -17,7 +18,7 @@ import { UEBER_ZONE_VERT_KOPF, UEBER_FRAG_KOPF, UEBER_FRAG, ueberZone } from '..
 import { STREU_ARTEN, STRIDE } from './natur-streu.js';
 import { kugelZuWuerfel } from './boden-netz.js';
 
-const FUNDUS = new Set(['fichte', 'birke', 'granitblock', 'schiefer', 'rohrkolben', 'seerose', 'steinpilz', 'forelle', 'barsch']);
+const FUNDUS = new Set(['birke', 'granitblock', 'schiefer', 'rohrkolben', 'seerose', 'steinpilz', 'forelle', 'barsch']);
 // Astbäume (engine astbaum): echte Äste + Blätter; Fichte/Birke kommen weiter aus dem Naturfundus
 const AST = (art) => kannAstbaum(art) && !FUNDUS.has(art);
 const VOLL = [1.25, 1.55, 1.05];   // Laubfülle je Variante: manche Bäume dicht belaubt, manche lichter
@@ -33,13 +34,13 @@ const FISCH = new Set(['forelle', 'barsch']);
 // Zielhöhe (m) je Art: jedes Asset wird beim Laden darauf gebracht – egal, wie groß es gebaut ist
 // (Naturfundus und Engine dürfen ihre Modelle frei ändern). Ohne Eintrag: Größe des Assets bleibt.
 export const ZIEL_HOEHE = {
-  fichte: 22, tanne: 24, kiefer: 18, birke: 15, buche: 20, eiche: 16, ahorn: 16, weide: 9, olive: 6, pinie: 13,
+  fichte: 29, tanne: 31, kiefer: 18, birke: 15, buche: 20, eiche: 16, ahorn: 16, weide: 9, olive: 6, pinie: 13,
   akazie: 9, palme: 14, tropenbaum: 28, toterBaum: 8, rohrkolben: 1.8, kaktus: 3, saeulenkaktus: 4,
 };
 // Sichtweiten (m): nah = volles Asset, fern = Fern-Form (nur Bäume)
 function sicht(art) {
   // Bäume: nah volles Asset, mittel (nur Engine) Detailstufe 0, fern schlanke Form
-  if (art === 'fichte') return { nah: 70, mittel: 0, fern: 320, varianten: 3 };
+  if (NADEL.has(art)) return { nah: 16, mittel: 52, fern: 320, varianten: 3 };
   if (art === 'birke') return { nah: 30, mittel: 0, fern: 320, varianten: 3 };
   // Astbaum: nah ~5k, mittel ~1.5k, weit ~450 Dreiecke, dann Foto-Quad (× Grafik-Stufe). Enger als früher (25/50/90): im Regenwald waren das 300k Dreiecke
   if (AST(art)) return { nah: 18, mittel: 36, weit: 62, fern: 320, varianten: 3 };
@@ -56,7 +57,7 @@ function mitWind(geo, art) {
   const pos = geo.attributes.position, n = pos.count, w = new Float32Array(n);
   geo.computeBoundingBox();
   const h = geo.boundingBox.max.y || 1;
-  const schwingt = art === 'fichte' || art === 'birke' || art === 'rohrkolben' || art === 'seerose' || art === 'wollgras';
+  const schwingt = art === 'birke' || art === 'rohrkolben' || art === 'seerose' || art === 'wollgras';
   if (schwingt) for (let i = 0; i < n; i++) w[i] = Math.min(1, Math.max(0, pos.getY(i) / h)) ** 1.5 * (art === 'seerose' ? 0.2 : art === 'wollgras' ? 1 : 0.8);
   geo.setAttribute('wind', new THREE.BufferAttribute(w, 1));
   return geo;
@@ -146,8 +147,8 @@ export function createNatur(scene, { istWeg = () => false, renderer = null, bode
   let weiteF = 1; // Grafik-Stufe: Sichtweiten der Natur × weiteF
   const materialien = new Map(); // weite → Material (+ .tiefe für den Schatten: gleicher Wind, gleiches Ausblenden)
   // weich = Astbaum: runde Normalen, Blätter beidseitig, Normalen nicht umdrehen (Krone von außen beleuchtet)
-  const material = (weite, weich = false) => {
-    const schl = weich ? 'w' + weite : weite;
+  const material = (weite, weich = false, nadel = false) => {
+    const schl = (weich ? 'w' : nadel ? 'n' : '') + weite;
     if (materialien.has(schl)) return materialien.get(schl);
     const tiefe = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
     tiefe.customProgramCacheKey = () => 'kugelwind-tiefe2-' + weite;
@@ -169,12 +170,17 @@ export function createNatur(scene, { istWeg = () => false, renderer = null, bode
       if (weich) sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal *= faceDirection;');
     };
     m.customProgramCacheKey = () => 'kugelwind-' + schl;
+    if (nadel) {
+      aktiviereNaturOberflaeche(m);
+      aktiviereNaturOberflaeche(tiefe, { farbe: false });
+    }
     materialien.set(schl, m);
     return m;
   };
 
   const engine = createAssetCache({ varianten: 3, detail: 1, seed: 17 });
   const engineGrob = createAssetCache({ varianten: 3, detail: 0, seed: 17 });   // gleiche Varianten wie nah → gleiche Form in jeder Stufe
+  const nadelNah = createAssetCache({ varianten: 3, detail: 2, seed: 17 });
   const aufZiel = (art, geo) => { // auf Zielhöhe bringen (einmal, an der Geometrie) → Faktor
     geo.computeBoundingBox();
     const h = geo.boundingBox.max.y, s0 = ZIEL_HOEHE[art] && h > 0.01 ? ZIEL_HOEHE[art] / h : 1;
@@ -187,9 +193,11 @@ export function createNatur(scene, { istWeg = () => false, renderer = null, bode
   for (const art of STREU_ARTEN) {
     const cfg = { ...sicht(art) };
     NAH[art] = [];
+    const nadel = NADEL.has(art);
+    if (nadel) cfg.radien = [];
     let erste = null;
     for (let v = 0; v < cfg.varianten; v++) {
-      let geo;
+      let geo, stammRadius;
       if (FUNDE.has(art)) {
         const { positions, colors } = baueFundmodell(art, 310 + v * 53);
         geo = new THREE.BufferGeometry();
@@ -207,15 +215,17 @@ export function createNatur(scene, { istWeg = () => false, renderer = null, bode
         if (v === 0) cfg.stamm = a.stammRadius;
       }
       else {
-        const a = engine.holen(art, v);
+        const a = (nadel ? nadelNah : engine).holen(art, v);
         geo = a.geometrie;
-        if (v === 0) cfg.stamm = a.stammRadius;
+        stammRadius = a.stammRadius;
+        if (v === 0) cfg.stamm = stammRadius;
       }
       const s0 = aufZiel(art, geo);
+      if (nadel) cfg.radien[v] = stammRadius * s0;
       if (v === 0) cfg.s0 = s0;
       erste ??= geo;
       const weite = BAUM.has(art) && cfg.fern ? 0 : cfg.nah;
-      NAH[art].push({ art, geo, mat: material(weite, AST(art)), mesh: null, n: 0, kap: 0, stufe: 'nah' });
+      NAH[art].push({ art, geo, mat: material(weite, AST(art), nadel), mesh: null, n: 0, kap: 0, stufe: 'nah' });
     }
     toepfe.push(...NAH[art]);
     // Jede Stufe hat dieselben Varianten (gleicher Seed, gleiche Fülle) → ein Baum behält beim Näherkommen seine Form
@@ -225,7 +235,7 @@ export function createNatur(scene, { istWeg = () => false, renderer = null, bode
       for (let v = 0; v < V; v++) {
         const g = ast ? baueAstbaum(art, 31 + v * 977, { detail: 1, dichte: VOLL[v % 3] }).geometrie : engineGrob.holen(art, v).geometrie;
         aufZiel(art, g);
-        MITTEL_T[art].push({ art, geo: g, mat: material(0, ast), mesh: null, n: 0, kap: 0, stufe: 'mittel' });
+        MITTEL_T[art].push({ art, geo: g, mat: material(0, ast, nadel), mesh: null, n: 0, kap: 0, stufe: 'mittel' });
       }
       toepfe.push(...MITTEL_T[art]);
     }
@@ -247,7 +257,7 @@ export function createNatur(scene, { istWeg = () => false, renderer = null, bode
       toepfe.push(...FERN[art]);
     } else if (cfg.fern) { FERN[art] = [{ art, geo: fernForm(art, erste), mat: material(cfg.fern), mesh: null, n: 0, kap: 0, stufe: 'fern' }]; toepfe.push(...FERN[art]); }
     // Kollisionsradius bei Skala 1 (Geh-Modus): Fundus von Hand, Engine aus dem Asset
-    cfg.kolli = ({ fichte: 0.22, birke: 0.16, granitblock: 0.85, schiefer: 0.8 }[art] ?? (FUNDUS.has(art) ? 0 : cfg.stamm || 0)) * cfg.s0;
+    cfg.kolli = ({ birke: 0.16, granitblock: 0.85, schiefer: 0.8 }[art] ?? (FUNDUS.has(art) ? 0 : cfg.stamm || 0)) * cfg.s0;
     cfg.hoehe = erste.boundingBox ? erste.boundingBox.max.y : 1;
     cfg.groesse = erste.boundingBox ? Math.max(0.3, (erste.boundingBox.max.x - erste.boundingBox.min.x) * 0.25) : 0.5; // fürs Antippen
     CFG[art] = cfg;
@@ -381,11 +391,12 @@ export function createNatur(scene, { istWeg = () => false, renderer = null, bode
           // Fester Zufall je Stück (Kachel + Nummer): Variante und Ausdünnen ändern sich nicht, wenn andere Kacheln dazukommen
           const zuf = (Math.imul(kh ^ Math.imul(i + 1, 0x9e3779b1), 0x85ebca6b) >>> 0) / 4294967296;
           const v = Math.floor(zuf * 977) % cfg.varianten;
+          const kolli = cfg.radien?.[v] ?? cfg.kolli;
           if (ab < 60) {
             const id = k.key + '#' + i;
             const sk = d[o + 4];
-            nahe.push({ id, art, x: ax, y: ay, z: az, s: sk, fest: cfg.kolli > 0, h: cfg.hoehe * sk,
-              r: BAUM.has(art) ? Math.max(0.45, cfg.kolli * sk * 1.6) : Math.max(0.25, cfg.groesse * sk) });
+            nahe.push({ id, art, x: ax, y: ay, z: az, s: sk, fest: kolli > 0, h: cfg.hoehe * sk,
+              r: BAUM.has(art) ? Math.max(0.45, kolli * sk * 1.6) : Math.max(0.25, cfg.groesse * sk) });
           }
           // im Rücken? (nur ab 12 m; Kegel mit Rand für Drehen bis zum nächsten Neuaufbau)
           const abW = ab * weiteF;
@@ -409,7 +420,7 @@ export function createNatur(scene, { istWeg = () => false, renderer = null, bode
               t.n++;
               wahl.push(t, ax, ay, az, o, d, zone);
             }
-            if (cfg.kolli && ab < 60) hindernisse.push({ x: ax, y: ay, z: az, r: cfg.kolli * d[o + 4] });
+            if (kolli && ab < 60) hindernisse.push({ x: ax, y: ay, z: az, r: kolli * d[o + 4] });
             continue;
           }
           let t = null;
@@ -418,7 +429,7 @@ export function createNatur(scene, { istWeg = () => false, renderer = null, bode
           if (!t || (aussen && abW > 25)) continue;
           t.n++;
           wahl.push(t, ax, ay, az, o, d, KEINE);
-          if (cfg.kolli && ab < 60) hindernisse.push({ x: ax, y: ay, z: az, r: cfg.kolli * d[o + 4] });
+          if (kolli && ab < 60) hindernisse.push({ x: ax, y: ay, z: az, r: kolli * d[o + 4] });
         }
       }
       if (netzSpeicher.size > kacheln.length + 16) for (const [key, c] of netzSpeicher) if (c.benutzt !== bauNr) netzSpeicher.delete(key);
@@ -491,7 +502,7 @@ export function createNatur(scene, { istWeg = () => false, renderer = null, bode
 
   function dispose() {
     for (const t of toepfe) { if (t.mesh) { gruppe.remove(t.mesh); t.mesh.dispose(); } if (!t.impostor && (FUNDUS.has(t.art) || GRUPPEN.has(t.art) || FUNDE.has(t.art) || AST(t.art) || t.stufe === 'fern')) t.geo.dispose(); }
-    engine.dispose(); engineGrob.dispose(); impostor?.dispose();
+    engine.dispose(); engineGrob.dispose(); nadelNah.dispose(); impostor?.dispose();
     for (const m of materialien.values()) { m.tiefe.dispose(); m.dispose(); }
     scene.remove(gruppe);
   }

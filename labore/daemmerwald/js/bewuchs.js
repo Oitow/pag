@@ -14,7 +14,7 @@ import { WELT, LICHTUNG, PFAD_ENDE, pfadX, pfadAbstand, stammAbstand, STAMM, sta
 /** opts: { szene, hf (Höhenfeld aus gelaende), bodenHoehe (x,z) (Standard hf.hoehe), riesen, seed, dichte = 1 } → { meshes, material, anzahl, unterwuchs, update(zeit), dispose() } */
 export function createBewuchs({ szene, hf, bodenHoehe = hf.hoehe, riesen, seed = WELT.seed, dichte = 1 }) {
   const cache = createAssetCache({ varianten: 2, detail: 1, jahreszeit: 'sommer', seed: 7 });
-  const material = createNaturMaterial({ wind: true });
+  const material = createNaturMaterial({ wind: true, oberflaeche: true });
   material.roughness = 1;
   const steinMat = createNaturMaterial({ wind: false });
   // Unterwuchs: eigenes Wind-Material, das ferne Instanzen ausblendet (weite) – kostet keinen Draw-Call extra
@@ -69,7 +69,7 @@ export function createBewuchs({ szene, hf, bodenHoehe = hf.hoehe, riesen, seed =
     return pfadAbstand(p[0], p[1]) < 9 || Math.hypot(p[0] - LICHTUNG.x, p[1] - LICHTUNG.z) < LICHTUNG.radius - 3 ? null : p;
   };
   streue('kiefer', 0, 26, baumPlatz, [10, 16], { schatten: true, rand: 3 });
-  streue('fichte', 1, 22, baumPlatz, [9, 15], { schatten: true, rand: 3 });
+  streue('fichte', 1, 22, baumPlatz, [13, 23], { schatten: true, rand: 3 });
   streue('buche', 0, 32, baumPlatz, [8, 13], { schatten: true, rand: 3 });
   streue('birke', 1, 22, baumPlatz, [8, 12], { schatten: true, rand: 3 });
     // Kleinkram in echter Größe direkt am Pfad (Farn & Co. → Unterwuchs unten)

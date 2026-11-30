@@ -1,7 +1,7 @@
 /**
  * @modul    natur-material
  * @zweck    Gemeinsames Material für Natur-Assets: MeshStandardMaterial (Vertexfarben, flatShading) mit Wind-Schwingen im Vertex-Shader über das Attribut 'wind' (0 starr … 1 voll); Phase je Instanz aus der Weltposition; passendes Schatten-Material; optional Ausblenden ab Kamera-Entfernung
- * @api      createNaturMaterial({ wind, weite, staerke, richtung, amplitude, grund, roughness }) -> MeshStandardMaterial & { update(zeit, { staerke, richtung }), tiefenMaterial, uniforms } ; patcheShader(shader, uniforms, { wind, weite }) -> shader
+ * @api      createNaturMaterial({ wind, weite, staerke, richtung, amplitude, grund, roughness, oberflaeche }) -> MeshStandardMaterial & { update(zeit, { staerke, richtung }), tiefenMaterial, uniforms } ; patcheShader(shader, uniforms, { wind, weite }) -> shader
  * @beispiel
  *   import { createNaturMaterial } from '../../engine/render/natur-material.js';
  *   const mat = createNaturMaterial({ wind: true });
@@ -9,11 +9,12 @@
  *   baum.customDepthMaterial = mat.tiefenMaterial;   // Schatten schwingt mit
  *   // je Bild: mat.update(zeit, { staerke: 1, richtung: [1, 0.3] });
  * @tags     natur, material, wind, shader, vegetation, instanzen, render
- * @version  1.0.0
+ * @version  1.1.0
  * @status   entwurf
  * @three    ja
  */
 import * as THREE from 'three';
+import { aktiviereNaturOberflaeche } from './natur-oberflaeche.js';
 
 // Wind: Auslenkung ∝ wind² × Höhe (Meter in Objektkoordinaten) in Windrichtung (Welt), Böen + Pendeln + Blattflattern.
 // Phase aus der Weltposition des Objekts/der Instanz → nicht alles schwingt im Takt.
@@ -68,7 +69,7 @@ export function patcheShader(shader, uniforms, { wind = true, weite = 0 } = {}) 
  * staerke (1), richtung ([1, 0.35]), amplitude (0.035 m je m Höhe), grund (0.25 m Grund-Auslenkung bei wind=1), roughness (0.9).
  */
 export function createNaturMaterial(opts = {}) {
-  const { wind = true, weite = 0, staerke = 1, richtung = [1, 0.35], amplitude = 0.035, grund = 0.25, roughness = 0.9 } = opts;
+  const { wind = true, weite = 0, staerke = 1, richtung = [1, 0.35], amplitude = 0.035, grund = 0.25, roughness = 0.9, oberflaeche = false } = opts;
   const uniforms = {
     nwZeit: { value: 0 }, nwStaerke: { value: staerke }, nwAmp: { value: amplitude }, nwGrund: { value: grund },
     nwWeite: { value: weite }, nwRicht: { value: new THREE.Vector2(...richtung).normalize() },
@@ -83,6 +84,10 @@ export function createNaturMaterial(opts = {}) {
     m.onBeforeCompile = (shader) => patcheShader(shader, uniforms, flags);
     m.customProgramCacheKey = () => schluessel;
     m.defaultAttributeValues = { ...(m.defaultAttributeValues || {}), wind: [0] };   // Geometrie ohne 'wind' → starr
+  }
+  if (oberflaeche) {
+    aktiviereNaturOberflaeche(mat);
+    aktiviereNaturOberflaeche(tiefe, { farbe: false });
   }
   mat.tiefenMaterial = tiefe;
   mat.uniforms = uniforms;

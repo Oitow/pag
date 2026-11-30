@@ -12,6 +12,7 @@
  * @three    ja
  */
 import * as THREE from 'three';
+import { aktiviereNaturOberflaeche } from './natur-oberflaeche.js';
 import { UEBER_VERT_KOPF, UEBER_VERT, UEBER_FRAG_KOPF, UEBER_FRAG, UEBER_ZONE_VERT_KOPF } from './ueberblenden.js';
 
 const HOCH = 40 * Math.PI / 180;   // zweite Aufnahme-Höhe (Blick von schräg oben, z. B. Gleiter)
@@ -70,6 +71,8 @@ export function createBaumImpostor({ renderer, baeume, richtungen = 8, px = 128,
     vertexShader: 'varying vec3 vN;\nvoid main() { vN = normalize(normalMatrix * normal); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
     fragmentShader: 'varying vec3 vN;\nvoid main() { gl_FragColor = vec4(normalize(vN) * 0.5 + 0.5, 1.0); }',
   });
+  aktiviereNaturOberflaeche(farbMat);
+  aktiviereNaturOberflaeche(normMat, { farbe: false });
   const szene = new THREE.Scene(), cam = new THREE.OrthographicCamera(), mesh = new THREE.Mesh(undefined, farbMat);
   szene.add(mesh);
   const quads = new Map();

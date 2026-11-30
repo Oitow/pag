@@ -12,7 +12,7 @@ test('baum: TYPEN deckt den Vertrag ab', () => {
 
 test('baum: Attribute, Dreiecksbudget je detail, Maße', () => {
   for (const t of TYPEN) {
-    const n = [];
+    const n = [], nadel = t === 'tanne' || t === 'fichte';
     for (const detail of [0, 1, 2]) {
       const e = erzeuge(t, 9, { detail });
       const g = e.geometrie;
@@ -23,13 +23,13 @@ test('baum: Attribute, Dreiecksbudget je detail, Maße', () => {
       n.push(dreiecke(g));
       for (const v of g.attributes.color.array) assert.ok(v >= 0 && v <= 1);
       for (const v of g.attributes.position.array) assert.ok(Number.isFinite(v));
-      assert.ok(e.hoehe > 2 && e.hoehe < 25, `${t} hoehe ${e.hoehe}`);
+      assert.ok(e.hoehe > 2 && e.hoehe < (nadel ? 34 : 25), `${t} hoehe ${e.hoehe}`);
       assert.ok(e.radius > 0.5 && e.radius < 14, `${t} radius ${e.radius}`);
       assert.ok(e.stammRadius > 0.05 && e.stammRadius < 1, `${t} stammRadius`);
       assert.ok(g.boundingBox.min.y >= -0.3 && g.boundingBox.min.y < 0.1, `${t} Fuß ${g.boundingBox.min.y}`);
     }
-    assert.ok(n[0] <= 500, `${t} d0: ${n[0]}`);
-    assert.ok(n[1] <= 1500, `${t} d1: ${n[1]}`);
+    assert.ok(n[0] <= (nadel ? 770 : 500), `${t} d0: ${n[0]}`);
+    assert.ok(n[1] <= (nadel ? 2300 : 1500), `${t} d1: ${n[1]}`);
     assert.ok(n[2] <= 7000, `${t} d2: ${n[2]}`);
     assert.ok(n[0] <= n[1] && n[1] <= n[2], `${t} ${n}`);
   }
@@ -78,10 +78,31 @@ test('Nadelbäume behalten beim Detailwechsel Größe und Kronenbreite', () => {
       assert.ok(Math.abs(grob.hoehe - nah.hoehe) < 0.025);
       assert.ok(Math.abs(grob.radius / nah.radius - 1) < 0.06);
       assert.equal(grob.stammRadius, nah.stammRadius);
-      assert.ok(dreiecke(grob.geometrie) <= 450);
-      assert.ok(dreiecke(nah.geometrie) <= 1150);
+      const oberflaeche = nah.geometrie.attributes.naturOberflaeche;
+      assert.equal(oberflaeche.count, nah.geometrie.attributes.position.count);
+      const typen = new Set();
+      for (let i = 0; i < oberflaeche.count; i += 3) {
+        typen.add(oberflaeche.getZ(i));
+        assert.equal(oberflaeche.getZ(i), oberflaeche.getZ(i + 1));
+        assert.equal(oberflaeche.getZ(i), oberflaeche.getZ(i + 2));
+      }
+      assert.deepEqual(typen, new Set([2, 1, -1]));
+      assert.ok(dreiecke(grob.geometrie) <= 770);
+      assert.ok(dreiecke(nah.geometrie) <= 2300);
       grob.geometrie.dispose();
       nah.geometrie.dispose();
     }
+  }
+});
+
+test('Altbäume haben eine breitere Krone und überproportional dickere Stämme', () => {
+  for (const typ of ['tanne', 'fichte']) {
+    const jung = erzeuge(typ, 7, { detail: 0, alter: 0.24 });
+    const alt = erzeuge(typ, 7, { detail: 2, alter: 1 });
+    assert.ok(alt.hoehe > 24 && alt.hoehe > jung.hoehe * 2);
+    assert.ok(alt.radius > jung.radius * 2);
+    assert.ok(alt.stammRadius / jung.stammRadius > alt.hoehe / jung.hoehe);
+    jung.geometrie.dispose();
+    alt.geometrie.dispose();
   }
 });
