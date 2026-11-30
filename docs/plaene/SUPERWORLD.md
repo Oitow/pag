@@ -15,8 +15,8 @@ WorldQuery: Höhe, Normale, Material, Wasser, Klima, Biom, Kollisionsabfrage. Ge
 ## Abnahme
 Je Schritt spielbarer vertikaler Schnitt statt neuer isolierter Demo. Seed reproduzierbar, keine schwebenden Assets, Figur kollidiert mit sichtbarem Boden, mobile Bedienung frei von dauerhaften Entwickleroverlays. Messbare FPS, Draw Calls, Speicher und Ladezeiten; keine garantierten FPS ohne Messung. Maximal fünf gezielte Tests pro Aufgabe, visuelle Prüfung nach AGENTS.md.
 ## Status
-Der [Planetenatlas](https://oitow.github.io/pag/labore/erde/?atlas=1) setzt den ersten Teil von Schritt 2 um. Er nutzt Höhe, Klima, Gestein und Landeflächen aus der bestehenden Erde-Welt. Die Figur startet auf derselben Kugel im Gehmodus; der Atlas bleibt über die Schaltfläche oben erreichbar. Jeder Landeplatz ist innerhalb derselben Welt über `?landung=Breite,Länge` reproduzierbar. Bei abweichendem Planeten gehören `seed` und `r` ebenfalls zum Link.
+[Superworld spielen](https://oitow.github.io/pag/labore/erde/) startet zu Fuß auf dem prozeduralen 3D-Planeten. Dieselbe Welt und derselbe gespeicherte Geländestand liefern denselben automatisch gewählten Startpunkt. Der Einstieg bevorzugt einen trockenen, möglichst ebenen Platz nahe einem generierten Wald. Alte Koordinatenlinks mit `landung` bleiben als Direkteinstieg nutzbar.
 
-Im Atlas zeigt **Umgebung** einen 1,2 × 0,8 km großen Ausschnitt des Standardplaneten. Höhe, Wasser, Klima und Gestein kommen aus denselben Punktproben wie die Landung. Die Ebene **Waldpotenzial** verwendet Klima und Bodenrauschen aus der Baumstreuung. Die Projektion `createKugelRegion` übersetzt zwischen Einheitsvektoren auf der Kugel und lokalen Metern und funktioniert über Längengrenzen und an den Polen.
+Die einklappbare Minikarte zeigt Gelände, Wasser, Norden und Blickrichtung um die Spielfigur. Sie fragt dafür den laufenden Planetengenerator in lokalen Metern ab und baut das Kartenbild bei größerer Bewegung oder Geländeänderungen neu auf.
 
 Als Nächstes steht die gemeinsame Abfrage für konkrete Assets und Kollisionen an. Der Editor bleibt offen.

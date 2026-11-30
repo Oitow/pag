@@ -36,8 +36,6 @@ body.menueAuf #hud{max-width:calc(100vw - 250px)}
 #load{position:fixed;inset:0;display:flex;flex-direction:column;gap:8px;align-items:center;justify-content:center;background:#01030a;z-index:20}
 #load i{font-style:normal;font-size:12px;opacity:.7}
 a.b{text-decoration:none}
-#karteBox{position:fixed;left:8px;top:190px;width:min(62vw,420px);aspect-ratio:2/1;display:none;z-index:7;border-radius:10px;overflow:hidden;border:1px solid rgba(255,255,255,.25)}
-#karte{width:100%;height:100%;display:block;cursor:crosshair}
 #aktionen{position:fixed;left:50%;bottom:58px;transform:translateX(-50%);display:none;gap:6px;z-index:6;flex-wrap:wrap;justify-content:center;width:max-content;max-width:calc(100vw - 150px)}
 #aktionen .b{min-width:92px;min-height:44px;font-size:14px;display:flex;align-items:center;justify-content:center}
 @media (max-width:600px){#aktionen .b{min-width:0;padding:6px 10px;font-size:13px}}
@@ -46,8 +44,6 @@ a.b{text-decoration:none}
 #ziel{position:fixed;left:50%;top:50%;width:10px;height:10px;margin:-5px;border:2px solid rgba(255,255,255,.55);border-radius:50%;pointer-events:none;z-index:5;display:none}
 #ziel.treffer{border-color:#ffd04a}
 #ziel.treffer::after{content:attr(data-text);position:absolute;left:16px;top:-4px;font-size:11px;color:#ffd04a;white-space:nowrap}
-#legende{position:absolute;left:0;right:0;bottom:0;font-size:10px;background:rgba(6,10,20,.7);padding:2px 5px;pointer-events:none}
-#legende b{display:inline-block;width:8px;height:8px;margin:0 3px 0 6px;border-radius:2px}
 #grafikBox{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(88vw,340px);max-height:80vh;overflow-y:auto;display:none;z-index:9;background:rgba(6,10,20,.88);border:1px solid rgba(255,255,255,.18);border-radius:14px;padding:8px 10px 10px}
 #grafikBox.auf{display:block}
 #grafikBox .titel{font-size:10px;letter-spacing:.08em;text-transform:uppercase;opacity:.55;margin:6px 2px 4px}
@@ -81,32 +77,18 @@ a.b{text-decoration:none}
   #aktionen #aNehmen:not(.zielbar){display:none}
 }
 @media(min-width:641px){#aktionen #bWerkzeuge,#bTempoFix{display:none}}
-#kpunkt{position:absolute;width:10px;height:10px;margin:-5px;border-radius:50%;background:#ffd04a;border:2px solid #000;pointer-events:none}
-#bAtlas{min-width:0;min-height:44px;font:inherit;font-size:13px}
-@media(max-width:640px){body:has(#bAtlas:not([hidden])) #hud{max-width:calc(100vw / var(--ui,1) - 208px)}}
-#atlas{box-sizing:border-box;width:min(640px,calc(100vw - 24px));max-height:calc(100dvh - 24px);margin:auto;padding:clamp(12px,3vw,22px);overflow:auto;touch-action:pan-y;background:#14232b;color:#eef3fa;border:1px solid #617580;border-radius:14px}
-#atlas::backdrop{background:rgba(3,8,16,.7)}
-body:has(#atlas[open])>canvas,body:has(#atlas[open])>#load{visibility:hidden}
-#atlas :is(header,footer){display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
-#atlas h1{font-size:clamp(19px,5vw,25px);margin:0}
-#atlas p{margin:8px 0;font-size:14px}
-#atlas :is(button,input,select){box-sizing:border-box;min-height:44px;font:inherit;font-size:14px;color:inherit;background:#253c47;border:1px solid #78909a;border-radius:8px;padding:8px 10px}
-#atlas button{cursor:pointer}
-#atlas button[type=submit]{font-weight:700;background:#e9cf91;color:#17242c}
-#atlas button:disabled{opacity:.5;cursor:default}
-#atlas label{display:grid;gap:3px;font-size:13px}
-#atlas .kartenwahl{display:flex;align-items:end;gap:8px;flex-wrap:wrap;margin:8px 0}
-#atlas .kartenwahl label{flex:1;min-width:9rem}
-#atlas .ausschnitt{display:flex;gap:4px}
-#atlas .ausschnitt button[aria-pressed="true"]{background:#d4e1cb;color:#14232b;font-weight:650}
-#atlas-kartenhinweis{color:#c0d0d9;font-size:12px}
-#atlas .karte{position:relative;overflow:hidden;background:#071a2a;border:1px solid #617580;border-radius:9px}
-#atlas-karte{width:100%;aspect-ratio:2/1;cursor:crosshair}
-#atlas-karte[data-karte="region"]{aspect-ratio:3/2}
-#atlas-marker{position:absolute;width:12px;height:12px;transform:translate(-50%,-50%);border:2px solid #14232b;box-shadow:0 0 0 1px #fff;border-radius:50%;background:#ffd47c;pointer-events:none}
-#atlas .koordinaten{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}
-#atlas input{width:100%}
-#atlas a{color:#c4dbec;font-size:14px}
+#minikarte{position:fixed;top:calc(max(8px,env(safe-area-inset-top)) + 48px);right:8px;width:128px;z-index:5;color:#f7f1de;text-align:center}
+#minikarte[hidden],#minikarte [hidden]{display:none}
+body.menueAuf #minikarte{visibility:hidden}
+#minikarte button{min-width:0;min-height:44px;width:100%;font:600 12px system-ui;background:#132b2aeb}
+.minikarte-inhalt{padding:4px 8px 6px;background:#101d1ee0;border:1px solid #ffffff38;border-radius:0 0 12px 12px}
+.minikarte-ausschnitt{position:relative;width:100%;aspect-ratio:1;overflow:hidden;border:1px solid #c4d4b088;border-radius:50%;box-sizing:border-box;background:#385649}
+.minikarte-ausschnitt canvas{width:100%;height:100%}
+.minikarte-norden{position:absolute;left:50%;top:2px;transform:translateX(-50%);font:700 11px system-ui;text-shadow:0 1px 3px #071717}
+.minikarte-pfeil{position:absolute;width:15px;height:18px;left:50%;top:50%;transform:translate(-50%,-50%) rotate(var(--winkel,0rad));filter:drop-shadow(0 0 1px #071717)}
+.minikarte-pfeil::before{content:"";position:absolute;inset:0;background:#fff1bd;clip-path:polygon(50% 0,100% 100%,50% 77%,0 100%)}
+.minikarte-massstab{display:block;margin:4px auto 0;border-bottom:1px solid #f7f1de;white-space:nowrap;font:10px system-ui;text-align:center}
+@media(max-width:640px){#minikarte{width:108px;top:calc(max(8px,env(safe-area-inset-top)) + 45px)}}
 </style>
 </head>
 <body>
@@ -117,7 +99,7 @@ body:has(#atlas[open])>canvas,body:has(#atlas[open])>#load{visibility:hidden}
   <label>Wasser<meter id="vWasser" min="0" max="100"></meter></label>
 </div></div>
 <div id="rechts" class="ui">
-  <div class="kopf"><button class="b" id="bAtlas" type="button" aria-haspopup="dialog" aria-controls="atlas" hidden>Atlas</button><div class="b" id="bMenue" title="Menü auf/zu">☰</div><div class="b gelb" id="bGehen">🚶 Gehen</div></div>
+  <div class="kopf"><div class="b" id="bMenue" title="Menü auf/zu">☰</div><div class="b gelb" id="bGehen">🚶 Gehen</div></div>
   <div id="menue">
     <div class="titel">Orte</div>
     <div class="raster">
@@ -129,7 +111,7 @@ body:has(#atlas[open])>canvas,body:has(#atlas[open])>#load{visibility:hidden}
     </div>
     <div class="titel">Ansicht</div>
     <div class="raster">
-      <div class="b" id="bKarte">Karte</div><div class="b" id="bZeit">⏩ Zeit 1×</div>
+      <div class="b" id="bZeit">⏩ Zeit 1×</div>
       <div class="b" id="bGrafik">Grafik</div><div class="b" id="bInfo">Info: voll</div>
       <div class="b" id="bKleiner">A−</div><div class="b" id="bGroesser">A+</div>
       <div class="b" id="bLod">LOD-Farben</div><div class="b" id="bPerson">3. Person</div>
@@ -143,32 +125,16 @@ body:has(#atlas[open])>canvas,body:has(#atlas[open])>#load{visibility:hidden}
   </div>
 </div>
 <div id="hochrunter" class="ui"><div class="b" id="hoch">▲</div><div class="b" id="runter">▼</div></div>
-<div id="karteBox"><canvas id="karte"></canvas><div id="kpunkt"></div><div id="legende"></div></div>
-<dialog id="atlas" aria-labelledby="atlas-titel">
-  <header><h1 id="atlas-titel">Superworld · Planetenatlas</h1><button id="atlas-schliessen" type="button" autofocus>Schließen</button></header>
-  <p>Wähle einen Punkt auf der Karte oder gib die Koordinaten ein.</p>
-  <div class="kartenwahl">
-    <div class="ausschnitt" role="group" aria-label="Kartenausschnitt">
-      <button id="atlas-welt" type="button" aria-pressed="true">Weltkarte</button>
-      <button id="atlas-region" type="button" aria-pressed="false">Umgebung</button>
+<aside id="minikarte" aria-label="Umgebung" hidden>
+  <button type="button" class="b" aria-expanded="true" aria-controls="minikarte-inhalt">Karte ▴</button>
+  <div id="minikarte-inhalt" class="minikarte-inhalt">
+    <div class="minikarte-ausschnitt">
+      <canvas aria-label="Gelände und Wasser um die Spielfigur" role="img"></canvas>
+      <span class="minikarte-norden" aria-hidden="true">N</span><span class="minikarte-pfeil" aria-hidden="true"></span>
     </div>
-    <label>Kartenebene
-      <select id="atlas-ebene"><option>Höhe</option><option>Klima</option><option>Gestein</option><option id="atlas-wald" hidden>Waldpotenzial</option></select>
-    </label>
-    <button id="atlas-zentrieren" type="button" hidden>Zentrieren</button>
+    <span class="minikarte-massstab"></span>
   </div>
-  <div class="karte"><canvas id="atlas-karte" aria-label="Planetenkarte"></canvas><span id="atlas-marker" hidden></span></div>
-  <p id="atlas-kartenhinweis" hidden></p>
-  <form>
-    <div class="koordinaten">
-      <label>Breite (°)<input type="number" name="breite" min="-90" max="90" step="any" required></label>
-      <label>Länge (°)<input type="number" name="laenge" min="-180" max="180" step="any" required></label>
-    </div>
-    <p id="atlas-auswahl"></p>
-    <p id="atlas-status" role="status"></p>
-    <footer><button id="atlas-landen" type="submit">Zu Fuß landen</button><a href="../../">PAG Superworld</a></footer>
-  </form>
-</dialog>
+</aside>
 <div id="aktionen" class="ui"><div class="b" id="aNehmen">✋ Nehmen</div><button class="b" id="bWerkzeuge" aria-expanded="false" aria-controls="werkzeuge">Werkzeuge</button><div id="werkzeuge"><button class="b" id="aBenutzen" type="button">Benutzen</button><div class="b" id="aGraben">⛏ Graben</div><div class="b" id="aBauen">⛰ Aufschütten</div></div></div>
 <div id="grafikBox" class="ui"></div>
 <div id="meldung"></div>

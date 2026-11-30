@@ -4,8 +4,8 @@
 // Kachelbau + Streuung im Worker (kachel-worker, Rückfall: Hauptthread), Kamera bleibt im Ursprung (Floating Origin).
 import * as THREE from 'three';
 import { createPlanetHoehe } from './planet-hoehe.js';
-import { berechneGeologie, GESTEIN_NAME, GESTEIN_FARBE } from './geologie.js';
-import { biom, BIOM_NAME, tempAm, waldDichte, bodenFarbe } from './klima.js';
+import { berechneGeologie, GESTEIN_NAME } from './geologie.js';
+import { biom, BIOM_NAME, tempAm, waldDichte } from './klima.js';
 import { streuKacheln, streueKachel, streuStufe, STREU_ARTEN, STRIDE } from './natur-streu.js';
 import { createNatur, ZIEL_HOEHE } from './natur.js';
 import { installiereDunst, aktualisiereDunst, DUNST_GLSL } from './dunst.js';
@@ -31,8 +31,8 @@ import { createFernSchatten } from './fernschatten.js';
 import { createBodenNetz } from './boden-netz.js';
 import { createGrasTeppich, GRAS_EBENE } from './gras-teppich.js';
 import { createGrabFeld } from './graben-feld.js';
-import { createAtlas } from './atlas.js';
-import { landepunktVon, leseLandepunkt } from './atlas-landung.js';
+import { createPlanetMinikarte } from './planet-minikarte.js';
+import { findePlanetSpawn, landepunktVon, leseLandepunkt, planetSpawn } from './planet-spawn.js';
 
 const P = new URLSearchParams(location.search);
 const SEED = +(P.get('seed') || 7);
@@ -742,7 +742,7 @@ document.getElementById('aNehmen').onclick = () => handle('nehmen');
 document.getElementById('aGraben').onclick = () => handle('graben');
 document.getElementById('aBauen').onclick = () => handle('bauen');
 addEventListener('keydown', (e) => {
-  if (e.repeat || atlas.offen()) return;
+  if (e.repeat) return;
   if (e.code === 'KeyF') handle('nehmen');
   if (e.code === 'KeyG') handle('graben');
   if (e.code === 'KeyB') handle('bauen');
@@ -864,7 +864,7 @@ wendeGrafikAn(!P.get('grafik'));
 
 // ---------- Steuerung ----------
 const tasten = new Set();
-addEventListener('keydown', (e) => { if (!atlas.offen()) tasten.add(e.code); });
+addEventListener('keydown', (e) => tasten.add(e.code));
 addEventListener('keyup', (e) => tasten.delete(e.code));
 const stick = { id: null, x0: 0, y0: 0, x: 0, y: 0 };
 const blickZ = { id: null, x: 0, y: 0 };
@@ -927,94 +927,28 @@ document.getElementById('bLod').onclick = (e) => {
   welt.children.forEach((m) => { m.material = stufenFarben ? stufenMat[m.userData.L] : bodenMat; });
 };
 document.getElementById('bSeed').onclick = () => {
-  const p = new URLSearchParams(location.search); p.set('seed', String(1 + Math.floor(Math.random() * 99999)));
+  const p = new URLSearchParams(location.search);
+  p.set('seed', String(1 + Math.floor(Math.random() * 99999)));
+  p.delete('landung');
   location.search = p.toString();
 };
 
-// ---------- Karte: Geologie von oben (Höhen, Flüsse, Seen), Tippen = hinfliegen ----------
-const karteBox = document.getElementById('karteBox'), karteEl = document.getElementById('karte'), punktEl = document.getElementById('kpunkt');
-const KW = 360, KH = 180;
-const KARTEN = ['Höhe', 'Gestein', 'Klima'];
-let karteModus = -1; // -1 = aus
-const kf = [0, 0, 0];
-function zeichneKarte(ziel, modus) {
-  ziel.width = KW; ziel.height = KH;
-  const ctx = ziel.getContext('2d'), bildDaten = ctx.createImageData(KW, KH), px = bildDaten.data;
-  const g = GITTER.neueGewichte();
-  for (let y = 0; y < KH; y++) for (let x = 0; x < KW; x++) {
-    const lat = (0.5 - (y + 0.5) / KH) * Math.PI, lon = ((x + 0.5) / KW) * 2 * Math.PI;
-    GITTER.gewichte(Math.cos(lat) * Math.cos(lon), Math.sin(lat), Math.cos(lat) * Math.sin(lon), g);
-    const h = GITTER.lese(geo.hoehe, g), f = GITTER.lese(geo.spiegel, g), c = g.naechste;
-    let r, gg, b;
-    if (h < 0) { const t = Math.min(1, -h / 4000); r = 20 * (1 - t) + 6; gg = 95 * (1 - t) + 22; b = 150 * (1 - t) + 62; }
-    else if (modus === 'Gestein') { const fc = GESTEIN_FARBE[geo.gestein[c]]; r = fc[0] * 300; gg = fc[1] * 300; b = fc[2] * 300; }
-    else if (modus === 'Klima') {
-      const T = tempAm(GITTER.lese(geo.temp0, g), h), Fe = GITTER.lese(geo.feuchte, g);
-      bodenFarbe(T, Fe, 0.5, kf); r = kf[0] * 290; gg = kf[1] * 290; b = kf[2] * 290;
-      if (T < -6) { r = gg = b = 240; }
-    }
-    else { const t = Math.min(1, h / 3200); r = 80 + 140 * t; gg = 130 + 50 * t - 50 * t * t; b = 60 + 130 * t * t; }
-    if (f > h + 1 && f > 0) { r = 50; gg = 120; b = 210; }
-    if (geo.hoehe[c] >= 0 && geo.flaeche[c] >= geo.amin) { const s2 = Math.min(1, Math.log10(geo.flaeche[c] / geo.amin) / 2.3); r += (40 - r) * s2; gg += (110 - gg) * s2; b += (235 - b) * s2; }
-    const i = (y * KW + x) * 4; px[i] = r; px[i + 1] = gg; px[i + 2] = b; px[i + 3] = 255;
-  }
-  ctx.putImageData(bildDaten, 0, 0);
-  if (ziel !== karteEl) return;
-  const chip = (rgb, t) => `<b style="background:rgb(${rgb.map((v) => Math.min(255, v * 300 | 0))})"></b>${t}`;
-  document.getElementById('legende').innerHTML =
-    modus === 'Gestein' ? GESTEIN_NAME.map((n, i) => chip(GESTEIN_FARBE[i], n)).join('') :
-    modus === 'Klima' ? 'Grün = Wald · Gelb = Gras/Steppe · Sand = Wüste · Weiß = Eis' :
-    'Braun/Grau = Gebirge · Blau = Flüsse und Seen · Tippen = hinfliegen';
-}
-// Knopf schaltet reihum: Höhe → Gestein → Klima → aus
-document.getElementById('bKarte').onclick = (e) => {
-  karteModus = karteModus + 1 >= KARTEN.length ? -1 : karteModus + 1;
-  const an = karteModus >= 0;
-  if (an) zeichneKarte(karteEl, KARTEN[karteModus]);
-  karteBox.style.display = an ? 'block' : 'none';
-  e.currentTarget.classList.toggle('on', an);
-  e.currentTarget.textContent = an ? 'Karte: ' + KARTEN[karteModus] : 'Karte';
-};
-karteEl.addEventListener('pointerdown', (e) => {
-  const r = karteEl.getBoundingClientRect();
-  const lat = (0.5 - (e.clientY - r.top) / r.height) * Math.PI, lon = ((e.clientX - r.left) / r.width) * 2 * Math.PI;
-  const d = new THREE.Vector3(Math.cos(lat) * Math.cos(lon), Math.sin(lat), Math.cos(lat) * Math.sin(lon));
-  cam.copy(d).multiplyScalar(R + boden(d) + 3000);
-  neigung = THREE.MathUtils.degToRad(-35); auto = null; setzeGehen(false);
-});
-function karteMarker() {
-  if (karteBox.style.display !== 'block') return;
-  const d = tmp.copy(cam).normalize();
-  const lat = Math.asin(d.y), lon = (Math.atan2(d.z, d.x) + 2 * Math.PI) % (2 * Math.PI);
-  punktEl.style.left = (lon / (2 * Math.PI)) * 100 + '%'; punktEl.style.top = (0.5 - lat / Math.PI) * 100 + '%';
-}
-
-// ---------- Superworld: Landung auf der bestehenden Erde-Welt ----------
-function landeImAtlas({ punkt, daten }) {
-  oben.fromArray(daten.d);
+// ---------- Start auf dem prozeduralen Planeten und Orientierung beim Gehen ----------
+function landeAufPlanet({ richtung, hoehe }) {
+  oben.fromArray(richtung);
   heimat.copy(oben);
-  cam.copy(oben).multiplyScalar(R + daten.hoehe + AUGE);
-  const lon = THREE.MathUtils.degToRad(punkt.laenge);
-  vorn.set(-Math.sin(lon), 0, Math.cos(lon));  // nach Osten, auch an den Polen tangential
+  cam.copy(oben).multiplyScalar(R + hoehe + AUGE);
+  const lon = Math.atan2(oben.z, oben.x);
+  vorn.set(-Math.sin(lon), 0, Math.cos(lon));
   neigung = -0.08;
   sonneZu(oben);
   setzeGehen(true);
-  MENUE.auf = false;
-  menueZeigen();
-  if (location.protocol === 'file:') return;
-  const url = new URL(location.href);
-  url.searchParams.set('seed', SEED);
-  url.searchParams.set('r', R / 1000);
-  url.searchParams.set('landung', [punkt.breite.toFixed(5), punkt.laenge.toFixed(5)].join(','));
-  history.replaceState(null, '', url);
 }
 
-const atlasDialog = document.getElementById('atlas');
-const atlas = createAtlas({ dialog: atlasDialog, planet, zeichneKarte, lande: landeImAtlas });
-const atlasStart = P.get('atlas') === '1' || P.has('landung');
-const bAtlas = document.getElementById('bAtlas');
-bAtlas.hidden = !atlasStart;
-bAtlas.onclick = () => { tasten.clear(); atlas.zeige(); };
+const minikarte = createPlanetMinikarte({ container: document.getElementById('minikarte'), planet });
+function aktualisiereMinikarte(jetzt) {
+  minikarte.update({ sichtbar: gehen, oben, vorn, jetzt, version: feld.version + eingriffe.version });
+}
 
 // ---------- Schleife ----------
 const hud = document.getElementById('ortInfo');
@@ -1055,13 +989,6 @@ const ladeEl = document.getElementById('load');
 function bild() {
   const jetzt = performance.now(), dt = Math.min(0.1, (jetzt - alt) / 1000);
   alt = jetzt;
-  if (atlas.offen()) {
-    atlasDialog.addEventListener('close', () => {
-      alt = performance.now();
-      requestAnimationFrame(bild);
-    }, { once: true });
-    return;
-  }
   fpsT += dt; fpsN++; if (fpsT > 0.5) { fps = fpsN / fpsT; fpsT = 0; fpsN = 0; }
 
   oben.copy(cam).normalize();
@@ -1285,7 +1212,7 @@ natur.update(cam, naturAn ? [...streuDa.values()] : [], jetzt / 1000, naturAn, h
   renderer.render(scene, camera);
   fern.nachRender();
   zw.zeichne(renderer, camera);
-  karteMarker();
+  aktualisiereMinikarte(jetzt);
   zielAnzeigen();
 
   if (!geladen && (info.angezeigt > 0 && info.offen < 8 || jetzt > 8000)) { geladen = true; ladeEl.remove(); }
@@ -1326,17 +1253,18 @@ addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight);
 });
-setzeOrt(P.get('ort') || 'orbit');
-if (atlasStart) {
-  const punkt = leseLandepunkt(P.get('landung'));
-  const ziel = atlas.waehle(punkt || landepunktVon(orte.wald));
-  if (punkt && ziel) landeImAtlas(ziel);
-  else {
-    MENUE.auf = false;
-    menueZeigen();
-    atlas.zeige();
-  }
-}
+const startOrt = P.get('ort');
+const landepunkt = leseLandepunkt(P.get('landung'));
+const gespeicherterSpawn = landepunkt && planetSpawn(planet, landepunkt);
+if (gespeicherterSpawn || !startOrt || startOrt === 'start') {
+  const anker = [orte.wald, orte.kueste, ...BIOM_ORTE.map(id => orte[id])].map(landepunktVon);
+  const spawn = gespeicherterSpawn || findePlanetSpawn(planet, anker);
+  if (spawn) landeAufPlanet(spawn);
+  else setzeOrt('strand');
+  MENUE.auf = false;
+  if (!P.has('info') && MENUE.info === 'voll') MENUE.info = 'kurz';
+  menueZeigen();
+} else setzeOrt(startOrt);
 if (P.get('nei')) neigung = THREE.MathUtils.degToRad(+P.get('nei'));
 if (P.get('ueber')) { setzeGehen(false); cam.setLength(R + boden(cam) + +P.get('ueber')); }   // Testschalter: so viele m über dem Boden schweben   // Testschalter: Blick-Neigung in Grad
 // Testschalter: ?wetter=regen|schnee|gewitter|nebel|sturm|klar … und ?uhr=19 (Ortszeit)
@@ -1389,4 +1317,5 @@ if (P.get('grabtest') && !VOXEL_MODUS) {
   stelle();
 }
 if (P.get('uhr')) zw.stelleOrtszeit([cam.x / cam.length(), cam.y / cam.length(), cam.z / cam.length()], +P.get('uhr'));
+aktualisiereMinikarte(performance.now());
 requestAnimationFrame(bild);
