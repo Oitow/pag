@@ -1,6 +1,7 @@
 /* render.js – Gelände, Wasser, Meshes, Partikel, Nachbearbeitung PS2
  * Vertrag: createRender(ktx,{N,CS,oberflaeche,zufall}) → {neueWelt({RA,baeume}), partikel(x,y,z,t), partikelSchritt(dt), bild(szene), pick(cx,cy), dispose}
  * Herkunft: 1:1 aus labore/lebende-zone (Phase 1 „Kern“, docs/plaene/LEBENDE-WELT.md). */
+import {glslMaterial} from './material.js'; // Material
 export function createRender(ktx,{N,CS,oberflaeche,zufall,G=9.81}){
 const {gl,prog,bindTex,canvas:cv,vollbildVS:VS,leerVAO:emptyVAO}=ktx,WORLD=N*CS,SC=WORLD/64;
 const COMMON=`uniform vec3 CAM,FOG;const vec3 Ls=normalize(vec3(.45,.8,.35));
@@ -8,14 +9,14 @@ vec3 shade(vec3 c,vec3 n){float d=max(dot(n,Ls),0.);vec3 h=mix(vec3(.30,.29,.27)
 vec3 fogit(vec3 c,vec3 w){return mix(c,FOG,1.-exp(-pow(distance(w,CAM)*${(.016/SC).toFixed(4)},1.5)));}
 float hs(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}`;
 const TERR_VS=`#version 300 es
-precision highp float;precision highp sampler2D;layout(location=0)in vec2 g;layout(location=1)in vec2 ra;uniform sampler2D A;uniform mat4 VP;out vec3 vC,vN,vW;
+precision highp float;precision highp sampler2D;layout(location=0)in vec2 g;layout(location=1)in vec2 ra;uniform sampler2D A,M;uniform mat4 VP;out vec3 vC,vN,vW;${glslMaterial()}
 float H(ivec2 c){vec4 a=texelFetch(A,clamp(c,ivec2(0),ivec2(${N-1})),0);return a.x+a.y;}
 void main(){ivec2 c=ivec2(g);vec4 t=texelFetch(A,c,0);float h=t.x+t.y;
 vec3 n=normalize(vec3(H(c-ivec2(1,0))-H(c+ivec2(1,0)),${2*CS},H(c-ivec2(0,1))-H(c+ivec2(0,1))));vec3 p=vec3(g.x*${CS},h,g.y*${CS});
 vec3 gr=mix(vec3(.27,.42,.16),vec3(.42,.52,.2),ra.x),rk=mix(vec3(.40,.38,.35),vec3(.56,.53,.48),ra.x);
 vec3 col=mix(gr,rk,smoothstep(.22,.45,1.-n.y));col=mix(col,rk*.85,ra.y);
-vec3 sd=mix(vec3(.88,.76,.53),vec3(.80,.67,.45),ra.x);sd=mix(sd,sd*vec3(.62,.6,.58),clamp(t.w,0.,1.));
-col=mix(col,sd,smoothstep(.01,.08,t.y));col*=mix(1.,.72,smoothstep(.02,.6,t.z));vC=col;vN=n;vW=p;gl_Position=VP*vec4(p,1);}`;
+int mk=mid(texelFetch(M,c,0).x);vec3 sd=MCOL[mk]*mix(1.,.91,ra.x);sd=mix(sd,sd*vec3(.62,.6,.58),clamp(t.w,0.,1.)); // Material: Farbe je ID
+col=mix(col,sd,mk==1?smoothstep(.04,.12,t.y):smoothstep(.01,.08,t.y));col*=mix(1.,.72,smoothstep(.02,.6,t.z));vC=col;vN=n;vW=p;gl_Position=VP*vec4(p,1);}`;
 const TERR_FS=`#version 300 es
 precision highp float;${COMMON}in vec3 vC,vN,vW;out vec4 o;
 void main(){float dn=hs(floor(vW.xz*24.))*.08+hs(floor(vW.xz*6.))*.05;o=vec4(fogit(shade(vC*(.9+dn),normalize(vN)),vW),1);}`;
@@ -92,7 +93,7 @@ function bild(szene){const{px,py,pz,yaw,pitch,face,onG,moving,TM,objs,texA,ps2:P
  const VP=mul(persp(1.05,sc.w/sc.h,.1,200*SC),look(eye,tg)),FOG=[.62,.75,.82];
  gl.bindFramebuffer(gl.FRAMEBUFFER,sc.f);gl.viewport(0,0,sc.w,sc.h);gl.clearColor(...FOG,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);
  const uni=p=>{gl.useProgram(p.p);gl.uniformMatrix4fv(p.u.VP,false,VP);p.u.CAM&&gl.uniform3fv(p.u.CAM,eye);p.u.FOG&&gl.uniform3fv(p.u.FOG,FOG)};
- uni(pT);bindTex(pT.u,'A',0,texA);gl.bindVertexArray(gridV.v);gl.drawElements(gl.TRIANGLES,gIdx.length,gl.UNSIGNED_INT,0);
+ uni(pT);bindTex(pT.u,'A',0,texA);bindTex(pT.u,'M',1,szene.texM);/* Material */gl.bindVertexArray(gridV.v);gl.drawElements(gl.TRIANGLES,gIdx.length,gl.UNSIGNED_INT,0);
  uni(pM);gl.uniformMatrix4fv(pM.u.MM,false,[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]);gl.bindVertexArray(treeV.v);gl.drawArrays(gl.TRIANGLES,0,treeV.count);
  const c=Math.cos(face),s=Math.sin(face),bob=onG?Math.abs(Math.sin(TM*9))*.05*Math.min(1,moving/3):0;gl.uniformMatrix4fv(pM.u.MM,false,[c,0,-s,0,0,1,0,0,s,0,c,0,px,py+bob,pz,1]);gl.bindVertexArray(playerV.v);gl.drawArrays(gl.TRIANGLES,0,playerV.count);
  for(const o of objs){gl.uniformMatrix4fv(pM.u.MM,false,[o.r,0,0,0,0,o.r,0,0,0,0,o.r,0,o.x,o.y,o.z,1]);const v=o.holz?woodV:stoneV;gl.bindVertexArray(v.v);gl.drawArrays(gl.TRIANGLES,0,v.count)}
