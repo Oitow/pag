@@ -1,0 +1,878 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Wetter-Labor</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#000;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;font:11px/1.3 ui-monospace,Menlo,Consolas,monospace;color:#cdd2cc}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;image-rendering:crisp-edges;image-rendering:pixelated}
+#touch{position:fixed;inset:0;touch-action:none}
+#hud{position:fixed;top:env(safe-area-inset-top,0);left:0;right:0;padding:5px;display:flex;flex-direction:column;align-items:flex-end;gap:4px;pointer-events:none;z-index:2}
+#btns{display:flex;flex-wrap:wrap;gap:3px;justify-content:flex-end;pointer-events:auto}
+button{background:rgba(18,22,24,.74);color:#cdd2cc;border:1px solid #475150;padding:6px 7px;font:inherit;border-radius:2px;touch-action:manipulation}
+button.on{background:#56664f;color:#fff;border-color:#a3b49a}
+#info{white-space:pre;background:rgba(0,0,0,.42);padding:4px 6px;text-align:left}
+#panel{position:fixed;right:5px;bottom:calc(6px + env(safe-area-inset-bottom,0));width:min(46vw,230px);background:rgba(0,0,0,.42);padding:6px;z-index:2;display:flex;flex-direction:column;gap:4px}
+#panel label{display:flex;justify-content:space-between}
+#panel input{width:100%;margin:0 0 3px}
+#joy{position:fixed;width:104px;height:104px;margin:-52px 0 0 -52px;border:2px solid rgba(220,230,220,.35);border-radius:50%;display:none;z-index:1;pointer-events:none}
+#knob{position:absolute;left:50%;top:50%;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;background:rgba(220,230,220,.35)}
+#start{position:fixed;inset:0;z-index:5;background:rgba(6,8,9,.78);display:flex;align-items:center;justify-content:center;text-align:center;font-size:13px;line-height:1.6;padding:20px}
+#start b{font-size:20px;letter-spacing:3px;color:#e3e8de}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"}}</script>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="touch"></div>
+<div id="hud"><div id="btns"></div><div id="info">…</div></div>
+<div id="panel">
+  <label><span>Uhrzeit</span><span id="tv">15:00</span></label><input id="time" type="range" min="0" max="24" step="0.05" value="15">
+  <label><span>Wind</span><span id="wv">30%</span></label><input id="wind" type="range" min="0" max="1" step="0.01" value="0.3">
+  <button id="mode">Modus: Gehen</button>
+</div>
+<div id="joy"><div id="knob"></div></div>
+<div id="start"><div><b>WETTER-LABOR</b><br>Tippen zum Starten (mit Ton)<br><br>Links: Joystick bewegen · Rechts: Ziehen zum Umsehen<br>Desktop: WASD + Maus ziehen · Q/E hoch/runter (Fliegen) · Shift schneller</div></div>
+
+<script type="module">
+import * as THREE from 'three';
+THREE.ColorManagement.enabled = false; // Rechnen direkt im Anzeige-Farbraum (PS2-Look, billig)
+
+/* =========================================================================
+   WEATHER MODULE  – eigenständig & wiederverwendbar (Three.js r160)
+   -------------------------------------------------------------------------
+   Einbau in eine andere Szene:
+     const wx = new Weather({ scene, camera, heightAt:(x,z)=>y, cloudHeight:170 });
+     wx.patch(material, kind)   // MeshPhong / MeshLambert / MeshStandard
+        kind 'terrain' : Nässe, Glanz, Schnee, Wolkenschatten + Pfützen
+                         (Pfützen brauchen Vertex-Attribut  aCav  0..1 = Mulden-Potenzial)
+        kind 'foliage' : wie 'solid' + Windbiegung (∝ lokale Objekt-Höhe y², Instancing ok)
+        kind 'solid'   : Nässe, Schnee auf Oberseiten, Wolkenschatten
+     Loop:  wx.update(dt)        // Himmel, Sonne/Mond, Licht, FogExp2, Partikel, Blitze, Audio
+     Steuern: wx.set('Regen') · wx.auto = true · wx.hour = 0..24 · wx.windBase = 0..1
+     Ton: wx.audio.start() innerhalb einer User-Geste aufrufen.
+     Ausgaben: wx.temp °C, wx.wet, wx.puddle, wx.snow, wx.flood (0..1 → eigener Wasserspiegel),
+               wx.wind, wx.rain, wx.snowFall, wx.state
+     Eigene ShaderMaterials: {...wx.uniforms} einmischen + WX_GLSL voranstellen
+       (wxAt(p) = lokales Wetter, wxCloud(p,cov), wxShadow(worldPos)).
+   Weather erzeugt selbst: Sky-Kuppel (Wolken im Shader), DirectionalLight, HemisphereLight,
+   scene.fog (FogExp2), Regen (LineSegments), Schnee (Points), Blitz-Mesh.
+   Fronten: neues Wetter zieht mit dem Wind über die Welt (räumlicher Übergang A→B).
+   ========================================================================= */
+const wxSS = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+
+const WX_PRESETS = {
+  'Klar':     { cover: .12, dark: 0,   precip: 0,   fog: .0018, wind: .12, bolt: 0,   temp: 19 },
+  'Bewölkt':  { cover: .62, dark: .3,  precip: 0,   fog: .003,  wind: .3,  bolt: 0,   temp: 13 },
+  'Regen':    { cover: .93, dark: .6,  precip: .55, fog: .006,  wind: .35, bolt: 0,   temp: 10 },
+  'Gewitter': { cover: 1,   dark: .9,  precip: .85, fog: .007,  wind: .6,  bolt: 1,   temp: 15 },
+  'Schnee':   { cover: .88, dark: .35, precip: .6,  fog: .009,  wind: .2,  bolt: 0,   temp: -5 },
+  'Nebel':    { cover: .45, dark: .15, precip: 0,   fog: .04,   wind: .04, bolt: 0,   temp: 6 },
+  'Sturm':    { cover: 1,   dark: .82, precip: 1,   fog: .01,   wind: 1.1, bolt: .3,  temp: 8 },
+};
+const WX_KEYS = ['cover', 'dark', 'precip', 'fog', 'wind', 'bolt', 'temp'];
+
+const WX_GLSL = /* glsl */`
+uniform sampler2D tWxNoise;
+uniform vec4 uWxA, uWxB, uWxFront;
+uniform vec3 uWxCam, uWxWind, uWxLightDir, uWxSunDir, uWxMoonDir, uWxZen, uWxHor, uWxCloudLit, uWxSunCol, uWxAmb;
+uniform vec2 uWxCloudOff;
+uniform float uWxCloudH, uWxTime, uWxWet, uWxPuddle, uWxSnow, uWxRain, uWxFlash, uWxNight, uWxFogSky, uWxPx;
+vec4 wxAt(vec2 p){ // lokales Wetter (cover, dark, precip, -) inkl. Front
+  float s = dot(p, uWxFront.xy);
+  return mix(uWxA, uWxB, 1.0 - smoothstep(uWxFront.z - uWxFront.w, uWxFront.z + uWxFront.w, s));
+}
+float wxCloud(vec2 p, float cov){
+  vec2 u = p * 0.0016 + uWxCloudOff;
+  float n = texture(tWxNoise, u).r * 0.62 + texture(tWxNoise, u * 3.1 - uWxCloudOff * 0.7).g * 0.38;
+  return smoothstep(1.0 - cov - 0.05, 1.0 - cov + 0.3, n);
+}
+float wxShadow(vec3 p){
+  vec3 L = uWxLightDir;
+  vec2 q = p.xz + L.xz / max(L.y, 0.2) * (uWxCloudH - p.y);
+  return 1.0 - 0.82 * wxCloud(q, wxAt(q).x);
+}
+`;
+const WX_VPARS = `
+varying vec3 vWxPos; varying vec3 vWxN;
+#ifdef WX_TERRAIN
+attribute float aCav; varying float vWxCav;
+#endif
+`;
+const WX_FPARS = `
+varying vec3 vWxPos; varying vec3 vWxN;
+#ifdef WX_TERRAIN
+varying float vWxCav;
+#endif
+`;
+const WX_VPROJ = `
+vec4 wxW = vec4(transformed, 1.0);
+#ifdef USE_BATCHING
+wxW = batchingMatrix * wxW;
+#endif
+#ifdef USE_INSTANCING
+wxW = instanceMatrix * wxW;
+#endif
+wxW = modelMatrix * wxW;
+#ifdef WX_SWAY
+{
+  float wxH = max(transformed.y, 0.0);
+  float wxPh = dot(wxW.xz, vec2(0.05, 0.07));
+  wxW.xz += uWxWind.xy * uWxWind.z * (0.55 + 0.45 * sin(uWxTime * (1.2 + 2.0 * uWxWind.z) + wxPh)) * wxH * wxH * WX_SWAY;
+  wxW.xz += vec2(0.03) * sin(uWxTime * 1.7 + wxPh * 3.0) * wxH;
+}
+#endif
+vWxPos = wxW.xyz;
+vec3 wxON = objectNormal;
+#ifdef USE_INSTANCING
+wxON = mat3(instanceMatrix) * wxON;
+#endif
+vWxN = normalize(mat3(modelMatrix) * wxON);
+#ifdef WX_TERRAIN
+vWxCav = aCav;
+#endif
+vec4 mvPosition = viewMatrix * wxW;
+gl_Position = projectionMatrix * mvPosition;
+`;
+const WX_FPRE = `
+vec3 wxN = normalize(vWxN);
+vec4 wxNz = texture(tWxNoise, vWxPos.xz * 0.043);
+float wxSh = wxShadow(vWxPos);
+float wxSnowM = uWxSnow > 0.001 ? smoothstep(0.0, 0.12, wxN.y - 1.0 + uWxSnow * 1.15 + (wxNz.b - 0.5) * 0.4) : 0.0;
+float wxPud = 0.0;
+#ifdef WX_TERRAIN
+wxPud = smoothstep(0.0, 0.05, vWxCav + (wxNz.a - 0.5) * 0.35 - 1.0 + uWxPuddle) * step(0.02, uWxPuddle) * (1.0 - wxSnowM);
+#endif
+float wxWet = uWxWet * (1.0 - wxSnowM);
+diffuseColor.rgb *= 1.0 - 0.42 * wxWet;
+diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.05, 0.06, 0.065), wxPud * 0.9);
+diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.88, 0.9, 0.94), wxSnowM);
+float wxGloss = max(wxWet * 0.45, wxPud);
+#ifdef WX_TERRAIN
+{
+  vec3 wxV = normalize(vWxPos - cameraPosition);
+  vec2 wxRip = (texture(tWxNoise, vWxPos.xz * 0.6 + vec2(floor(uWxTime * 9.0) * 0.173, 0.0)).ba - 0.5) * uWxRain * 0.5;
+  vec3 wxUp = normalize(vec3(wxRip.x, 1.0, wxRip.y));
+  vec3 wxR = reflect(wxV, wxUp);
+  float wxFr = 0.15 + 0.85 * pow(1.0 - clamp(-wxV.y, 0.0, 1.0), 4.0);
+  totalEmissiveRadiance += wxPud * wxFr * mix(uWxHor, uWxZen, clamp(wxR.y * 1.4, 0.0, 1.0)) * (0.45 + 0.55 * wxSh);
+  normal = normalize(mix(normal, normalize((viewMatrix * vec4(wxUp, 0.0)).xyz), wxPud));
+}
+#endif
+`;
+const WX_FPOST = {
+  phong: `\nmaterial.specularColor = mix(material.specularColor, vec3(0.55), wxGloss);\nmaterial.specularShininess = mix(material.specularShininess, 80.0, wxGloss);\n`,
+  physical: `\nmaterial.roughness = mix(material.roughness, 0.12, wxGloss);\n`,
+};
+
+function wxNoiseTexture(N = 128) { // kachelbare Value-fBm, 4 Kanäle mit unterschiedlicher Grundfrequenz
+  const d = new Uint8Array(N * N * 4), f = new Float32Array(N * N);
+  [4, 8, 16, 6].forEach((base, ch) => {
+    f.fill(0);
+    for (let o = 0, g = base, amp = 1; o < 4; o++, g *= 2, amp *= .5) {
+      const L = new Float32Array(g * g); for (let i = 0; i < L.length; i++) L[i] = Math.random();
+      for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+        const fx = x / N * g, fy = y / N * g, ix = fx | 0, iy = fy | 0, tx = fx - ix, ty = fy - iy;
+        const sx = tx * tx * (3 - 2 * tx), sy = ty * ty * (3 - 2 * ty), x1 = (ix + 1) % g, y1 = (iy + 1) % g;
+        const a = L[iy * g + ix], b = L[iy * g + x1], c = L[y1 * g + ix], e = L[y1 * g + x1];
+        f[y * N + x] += amp * ((a + (b - a) * sx) * (1 - sy) + (c + (e - c) * sx) * sy);
+      }
+    }
+    let mn = 1e9, mx = -1e9; for (const v of f) { if (v < mn) mn = v; if (v > mx) mx = v; }
+    for (let i = 0; i < N * N; i++) d[i * 4 + ch] = Math.round((f[i] - mn) / (mx - mn) * 255);
+  });
+  const t = new THREE.DataTexture(d, N, N, THREE.RGBAFormat);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter;
+  t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true;
+  return t;
+}
+
+class WeatherAudio {
+  start() {
+    if (this.ctx) { this.ctx.resume(); return; }
+    const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+    const a = this.ctx = new AC();
+    const mk = (sec, brown) => {
+      const b = a.createBuffer(1, Math.floor(a.sampleRate * sec), a.sampleRate), d = b.getChannelData(0);
+      let l = 0;
+      for (let i = 0; i < d.length; i++) { const w = Math.random() * 2 - 1; if (brown) { l = (l + .02 * w) / 1.02; d[i] = l * 3.5; } else d[i] = w; }
+      return b;
+    };
+    this.white = mk(2, false); this.brown = mk(4, true);
+    const comp = a.createDynamicsCompressor(); comp.connect(a.destination);
+    this.master = a.createGain(); this.master.gain.value = .8; this.master.connect(comp);
+    const loop = (buf, ...nodes) => {
+      const s = a.createBufferSource(); s.buffer = buf; s.loop = true;
+      let n = s; for (const x of nodes) { n.connect(x); n = x; } n.connect(this.master); s.start();
+    };
+    const filt = (type, f, q = .7) => { const b = a.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; return b; };
+    this.rainG = a.createGain(); this.rainG.gain.value = 0;
+    loop(this.white, filt('highpass', 500), filt('lowpass', 5200), this.rainG);
+    this.windF = filt('bandpass', 300, 1.4); this.windG = a.createGain(); this.windG.gain.value = 0;
+    loop(this.brown, this.windF, this.windG);
+  }
+  set(rain, wind, t) {
+    if (!this.ctx) return;
+    const n = this.ctx.currentTime;
+    this.rainG.gain.setTargetAtTime(Math.pow(rain, .8) * .3, n, .4);
+    this.windG.gain.setTargetAtTime(Math.min(1.2, wind * wind) * .9 + .03, n, .5);
+    this.windF.frequency.setTargetAtTime(220 + wind * 520 * (.7 + .3 * Math.sin(t * .9) * Math.sin(t * 2.3)), n, .3);
+  }
+  thunder(dist, sheet) {
+    const a = this.ctx; if (!a || a.state !== 'running') return;
+    const t0 = a.currentTime + dist / 343, near = Math.max(0, 1 - dist / 700), vol = (.25 + .75 * near) * (sheet ? .5 : 1);
+    const s = a.createBufferSource(); s.buffer = this.brown; s.loop = true;
+    const f = a.createBiquadFilter(); f.type = 'lowpass';
+    f.frequency.setValueAtTime(140 + near * 1400, t0); f.frequency.exponentialRampToValueAtTime(70 + near * 60, t0 + 2.5);
+    const g = a.createGain(); g.gain.setValueAtTime(.0001, t0);
+    g.gain.linearRampToValueAtTime(vol * (near > .6 ? 1.5 : 1), t0 + .015 + (1 - near) * .25);
+    let t = t0 + .15;
+    for (let i = 0; i < 5; i++) { t += .15 + Math.random() * .45; g.gain.linearRampToValueAtTime(vol * (.25 + Math.random() * .75) * (1 - i / 7), t); }
+    g.gain.exponentialRampToValueAtTime(.0001, t + 1.8);
+    s.connect(f); f.connect(g); g.connect(this.master); s.start(t0, Math.random() * 2); s.stop(t + 2);
+    if (near > .45 && !sheet) { // naher Einschlag: Knall
+      const c = a.createBufferSource(); c.buffer = this.white;
+      const cg = a.createGain(); cg.gain.setValueAtTime(vol * near * .9, t0); cg.gain.exponentialRampToValueAtTime(.001, t0 + .35);
+      c.connect(cg); cg.connect(this.master); c.start(t0, Math.random()); c.stop(t0 + .4);
+    }
+  }
+}
+
+class Weather {
+  constructor({ scene, camera, heightAt = () => 0, cloudHeight = 170 }) {
+    this.scene = scene; this.camera = camera; this.heightAt = heightAt;
+    this.hour = 15; this.windBase = .3; this.auto = false; this.timeScale = 1;
+    this.t = 0; this.temp = 15; this.wet = 0; this.puddle = 0; this.snow = 0; this.flood = 0;
+    this.rain = 0; this.snowFall = 0; this.wind = 0; this.flash = 0; this.flashOut = 0;
+    this.state = 'Klar'; this.A = { ...WX_PRESETS.Klar }; this.B = { ...this.A }; this.L = { ...this.A };
+    this.windAng = .7; this.windDir = new THREE.Vector2(Math.cos(.7), Math.sin(.7));
+    this.front = { dir: new THREE.Vector2(1, 0), pos: 0, w: 70, rel: 0, active: false };
+    this.cloudOff = new THREE.Vector2(); this.boltT = 3; this.boltLife = 0; this.boltVis = 1; this.autoT = 15; this._aT = 0;
+    this._c = new THREE.Color(); this.audio = new WeatherAudio();
+    const V3 = () => new THREE.Vector3(), C = () => new THREE.Color();
+    const U = this.uniforms = {
+      tWxNoise: { value: wxNoiseTexture() }, uWxA: { value: new THREE.Vector4() }, uWxB: { value: new THREE.Vector4() },
+      uWxFront: { value: new THREE.Vector4(1, 0, 1e6, 70) }, uWxCam: { value: V3() }, uWxCloudOff: { value: this.cloudOff },
+      uWxCloudH: { value: cloudHeight }, uWxTime: { value: 0 }, uWxWind: { value: V3() },
+      uWxLightDir: { value: new THREE.Vector3(0, 1, 0) }, uWxSunDir: { value: V3() }, uWxMoonDir: { value: V3() },
+      uWxWet: { value: 0 }, uWxPuddle: { value: 0 }, uWxSnow: { value: 0 }, uWxRain: { value: 0 }, uWxFlash: { value: 0 },
+      uWxNight: { value: 0 }, uWxFogSky: { value: 0 }, uWxPx: { value: 400 },
+      uWxZen: { value: C() }, uWxHor: { value: C() }, uWxCloudLit: { value: C() }, uWxSunCol: { value: C() }, uWxAmb: { value: C() },
+    };
+    // Licht + Nebel
+    this.sun = new THREE.DirectionalLight(0xffffff, 2); this.hemi = new THREE.HemisphereLight(0xffffff, 0x332f28, 1);
+    scene.add(this.sun, this.sun.target, this.hemi);
+    scene.fog = this.fog = new THREE.FogExp2(0x888888, .003);
+    // Himmel + Wolken (eine Kuppel, Wolkenebene analytisch im Shader)
+    this.sky = new THREE.Mesh(new THREE.SphereGeometry(900, 32, 16), new THREE.ShaderMaterial({
+      uniforms: { ...U }, side: THREE.BackSide, depthWrite: false, fog: false,
+      vertexShader: `varying vec3 vDir; void main(){ vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+      fragmentShader: WX_GLSL + /* glsl */`
+varying vec3 vDir;
+void main(){
+  vec3 d = normalize(vDir);
+  float up = max(d.y, 0.0);
+  vec3 col = mix(uWxHor, uWxZen, pow(up, 0.5));
+  float sunV = smoothstep(-0.06, 0.04, uWxSunDir.y), clr = 1.0 - uWxFogSky;
+  float sd = max(dot(d, uWxSunDir), 0.0), md = max(dot(d, uWxMoonDir), 0.0);
+  col += (vec3(1.0, 0.9, 0.7) * smoothstep(0.9988, 0.9993, sd) * 1.4 + vec3(0.9, 0.5, 0.25) * pow(sd, 10.0) * 0.22) * sunV * clr;
+  col += vec3(0.78, 0.82, 0.9) * smoothstep(0.9991, 0.9995, md) * (1.0 - sunV) * clr;
+  float hs = fract(sin(dot(floor(d * 230.0), vec3(12.9898, 78.233, 45.164))) * 43758.5453);
+  float star = step(0.9965, hs) * uWxNight * smoothstep(0.02, 0.25, d.y) * clr;
+  if (d.y > 0.0) {
+    float t = (uWxCloudH - uWxCam.y) / max(d.y, 0.035);
+    vec2 p = uWxCam.xz + d.xz * t;
+    vec4 w = wxAt(p);
+    float c = wxCloud(p, w.x);
+    float c2 = wxCloud(p + uWxLightDir.xz * 60.0, w.x);
+    vec3 cc = uWxCloudLit * mix(1.0, 0.2, w.y) * (0.6 + 0.4 * (1.0 - c2)) * (1.15 - 0.3 * c);
+    cc += vec3(0.7, 0.72, 0.95) * uWxFlash * (0.4 + c);
+    cc = mix(cc, uWxHor, smoothstep(400.0, 3000.0, t) * 0.75);
+    col = mix(col, cc, c * smoothstep(0.0, 0.12, d.y) * 0.97);
+    star *= 1.0 - c;
+  }
+  col += star * vec3(0.8, 0.85, 1.0);
+  vec2 hd = d.xz / max(length(d.xz), 1e-3);
+  float veil = wxAt(uWxCam.xz + hd * 700.0).z * (1.0 - smoothstep(-0.02, 0.2, d.y));
+  col = mix(col, uWxHor * 0.78, veil * 0.55);
+  col = mix(col, uWxHor, uWxFogSky * (1.0 - 0.3 * up));
+  col += uWxFlash * vec3(0.25, 0.27, 0.35) * (0.3 + up);
+  gl_FragColor = vec4(col, 1.0);
+}`,
+    }));
+    this.sky.renderOrder = -1000; this.sky.frustumCulled = false; scene.add(this.sky);
+    // Regen: GPU-Streifen, Positionen per mod() um die Kamera recycelt
+    const RMAX = this.RMAX = 4000, rp = new Float32Array(RMAX * 6), ra = new Float32Array(RMAX * 4);
+    for (let i = 0; i < RMAX; i++) {
+      const x = Math.random(), y = Math.random(), z = Math.random(), s = Math.random();
+      rp.set([x, y, z, x, y, z], i * 6); ra.set([0, s, 1, s], i * 4);
+    }
+    const rg = new THREE.BufferGeometry();
+    rg.setAttribute('position', new THREE.BufferAttribute(rp, 3)); rg.setAttribute('aR', new THREE.BufferAttribute(ra, 2));
+    this.rainMesh = new THREE.LineSegments(rg, new THREE.ShaderMaterial({
+      uniforms: { ...U, uBox: { value: 36 }, uH: { value: 24 } }, transparent: true, depthWrite: false,
+      vertexShader: WX_GLSL + /* glsl */`
+uniform float uBox, uH;
+attribute vec2 aR;
+varying float vA;
+void main(){
+  float spd = 20.0 + aR.y * 8.0;
+  vec2 wv = uWxWind.xy * uWxWind.z * 15.0;
+  float y = mod(position.y * uH - spd * uWxTime, uH);
+  vec3 p = vec3(position.x * uBox, y, position.z * uBox);
+  p.xz += wv * (uH - y) / spd;
+  vec2 c = uWxCam.xz;
+  p.xz = c + mod(p.xz - c + uBox * 0.5, uBox) - uBox * 0.5;
+  p.y += uWxCam.y - uH * 0.45;
+  p -= normalize(vec3(wv.x, -spd, wv.y)) * aR.x * (0.45 + spd * 0.025);
+  vec4 mv = viewMatrix * vec4(p, 1.0);
+  gl_Position = projectionMatrix * mv;
+  vA = smoothstep(0.4, 2.0, -mv.z) * (1.0 - smoothstep(uBox * 0.3, uBox * 0.5, length(p.xz - c)));
+}`,
+      fragmentShader: WX_GLSL + /* glsl */`
+varying float vA;
+void main(){
+  vec3 col = min(vec3(1.0), (uWxAmb * 2.2 + uWxSunCol * 0.6 + uWxFlash) * vec3(0.78, 0.84, 0.95) + 0.06);
+  gl_FragColor = vec4(col, vA * 0.38);
+}`,
+    }));
+    // Schnee: Points
+    const SMAX = this.SMAX = 4000, sp = new Float32Array(SMAX * 3);
+    for (let i = 0; i < sp.length; i++) sp[i] = Math.random();
+    const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(sp, 3));
+    this.snowMesh = new THREE.Points(sg, new THREE.ShaderMaterial({
+      uniforms: { ...U, uBox: { value: 40 }, uH: { value: 26 } }, transparent: true, depthWrite: false,
+      vertexShader: WX_GLSL + /* glsl */`
+uniform float uBox, uH;
+varying float vA;
+void main(){
+  float r = fract(position.x * 7.13 + position.z * 3.7);
+  float spd = 1.0 + r * 0.8;
+  vec2 wv = uWxWind.xy * uWxWind.z * 9.0;
+  float y = mod(position.y * uH - spd * uWxTime, uH);
+  vec3 p = vec3(position.x * uBox, y, position.z * uBox);
+  float ph = r * 40.0;
+  p.x += sin(uWxTime * 1.1 + ph) * 0.7; p.z += cos(uWxTime * 0.9 + ph * 1.3) * 0.7;
+  p.xz += wv * (uH - y) / spd * 0.25;
+  vec2 c = uWxCam.xz;
+  p.xz = c + mod(p.xz - c + uBox * 0.5, uBox) - uBox * 0.5;
+  p.y += uWxCam.y - uH * 0.4;
+  vec4 mv = viewMatrix * vec4(p, 1.0);
+  gl_Position = projectionMatrix * mv;
+  gl_PointSize = clamp(0.09 * uWxPx / max(-mv.z, 0.01), 1.0, 7.0);
+  vA = smoothstep(0.3, 1.5, -mv.z) * (1.0 - smoothstep(uBox * 0.3, uBox * 0.5, length(p.xz - c)));
+}`,
+      fragmentShader: WX_GLSL + /* glsl */`
+varying float vA;
+void main(){
+  float a = smoothstep(0.5, 0.15, length(gl_PointCoord - 0.5)) * vA * 0.9;
+  vec3 col = min(vec3(1.0), uWxAmb * 2.6 + uWxSunCol * 0.8 + uWxFlash + 0.08);
+  gl_FragColor = vec4(col, a);
+}`,
+    }));
+    // Blitz
+    this.boltMesh = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({
+      color: 0xdfe8ff, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, side: THREE.DoubleSide }));
+    for (const m of [this.rainMesh, this.snowMesh, this.boltMesh]) { m.frustumCulled = false; m.visible = false; m.renderOrder = 10; scene.add(m); }
+    this.set('Klar', true);
+  }
+
+  /** Material-Patch (onBeforeCompile) – siehe Header */
+  patch(mat, kind = 'solid') {
+    const U = this.uniforms;
+    mat.defines = Object.assign(mat.defines || {}, kind === 'terrain' ? { WX_TERRAIN: '' } : kind === 'foliage' ? { WX_SWAY: '1.4' } : {});
+    mat.onBeforeCompile = sh => {
+      Object.assign(sh.uniforms, U);
+      const fs = sh.fragmentShader, lt = ['phong', 'lambert', 'physical'].find(n => fs.includes(`#include <lights_${n}_fragment>`));
+      if (!lt) { console.warn('Weather.patch: Materialtyp nicht unterstützt'); return; }
+      sh.vertexShader = sh.vertexShader
+        .replace('#include <common>', '#include <common>\n' + WX_GLSL + WX_VPARS)
+        .replace('#include <project_vertex>', WX_VPROJ);
+      const inc = `#include <lights_${lt}_fragment>`;
+      sh.fragmentShader = fs
+        .replace('#include <common>', '#include <common>\n' + WX_GLSL + WX_FPARS)
+        .replace(inc, WX_FPRE + inc + (WX_FPOST[lt] || ''))
+        .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directDiffuse *= wxSh; reflectedLight.directSpecular *= wxSh;');
+    };
+    mat.customProgramCacheKey = () => 'wx_' + kind;
+    mat.needsUpdate = true;
+    return mat;
+  }
+
+  /** Wetter wechseln: neue Front zieht mit dem Wind heran (instant=true: sofort) */
+  set(name, instant = false) {
+    const P = WX_PRESETS[name]; if (!P) return;
+    const F = this.front, c = this.camera.position;
+    this.state = name; Object.assign(this.A, this.L); Object.assign(this.B, P);
+    if (instant) { Object.assign(this.A, P); Object.assign(this.L, P); F.active = false; this.temp = P.temp; return; }
+    F.dir.copy(this.windDir); F.pos = c.x * F.dir.x + c.z * F.dir.y - F.w - 180; F.active = true;
+  }
+
+  update(dt) {
+    dt *= this.timeScale; this.t += dt;
+    const U = this.uniforms, L = this.L, F = this.front, cam = this.camera.position;
+    if (this.auto && (this.autoT -= dt) < 0) {
+      const k = Object.keys(WX_PRESETS).filter(n => n !== this.state);
+      this.set(k[Math.random() * k.length | 0]); this.autoT = 35 + Math.random() * 35;
+    }
+    // Wind
+    this.windAng += dt * .02 * Math.sin(this.t * .05);
+    this.windDir.set(Math.cos(this.windAng), Math.sin(this.windAng));
+    // Front → lokales Wetter L
+    let k = 1;
+    if (F.active) {
+      F.rel = F.pos - (cam.x * F.dir.x + cam.z * F.dir.y);
+      F.pos += (F.rel > F.w ? 60 : 18 + this.wind * 25) * dt;
+      k = wxSS(-F.w, F.w, F.rel);
+      if (F.rel > 1600) { F.active = false; Object.assign(this.A, this.B); k = 1; }
+    }
+    for (const key of WX_KEYS) L[key] = this.A[key] + (this.B[key] - this.A[key]) * k;
+    const gust = 1 + .3 * Math.sin(this.t * .71) * Math.sin(this.t * 1.93 + 1);
+    this.wind = Math.min(1.6, (this.windBase * .7 + L.wind) * gust);
+    this.cloudOff.addScaledVector(this.windDir, -(.0015 + this.wind * .01) * dt);
+    // Sonne / Temperatur
+    const a = (this.hour - 6) / 12 * Math.PI, sd = U.uWxSunDir.value.set(Math.cos(a), Math.sin(a) * .92, .38).normalize();
+    const sunUp = wxSS(-.1, .4, sd.y), sunK = sunUp * (1 - L.cover);
+    const tT = L.temp - 4 * (1 - sunUp) + 2 * sunK;
+    this.temp += (tT - this.temp) * Math.min(1, dt * .15);
+    // Niederschlag & Akkumulation
+    const sf = wxSS(1.5, -.5, this.temp);
+    this.rain = L.precip * (1 - sf); this.snowFall = L.precip * sf;
+    const dry = .006 + .02 * sunK + .01 * this.wind;
+    this.wet = this.rain > .02 ? Math.min(1, this.wet + this.rain * dt * .18) : Math.max(0, this.wet - dt * dry);
+    this.puddle = Math.min(1, Math.max(0, this.puddle + (this.rain > .05 ? this.rain * dt * .022 : -dt * (.004 + .012 * sunK + .004 * this.wind))));
+    this.flood = Math.min(1, Math.max(0, this.flood + (this.rain > .3 ? this.rain * dt * .006 : -dt * .0025)));
+    if (this.snowFall > .02 && this.temp < 1.5) this.snow = Math.min(1, this.snow + this.snowFall * dt * .03);
+    if (this.temp > .5 && this.snow > 0) {
+      const m = Math.min(this.snow, dt * (this.temp * .0025 + this.rain * .02) * (1 + sunK));
+      this.snow -= m; this.wet = Math.min(1, this.wet + m * 2); this.puddle = Math.min(1, this.puddle + m * .5);
+    }
+    // Blitze
+    if (L.bolt > .05 && (this.boltT -= dt * L.bolt) < 0) { this.boltT = 1.5 + Math.random() * 7; this.strike(); }
+    this.flash = Math.max(0, this.flash - dt * 4.5);
+    this.flashOut = this.flash * Math.max(0, .55 + .45 * Math.sin(this.t * 47));
+    this.boltLife -= dt;
+    this.boltMesh.visible = this.boltLife > 0;
+    if (this.boltMesh.visible) this.boltMesh.material.opacity = Math.min(1, this.boltLife * 8) * (.6 + .4 * Math.random()) * this.boltVis;
+    this._sky(sd);
+    // Uniforms
+    U.uWxA.value.set(this.A.cover, this.A.dark, this.A.precip, 0);
+    U.uWxB.value.set(this.B.cover, this.B.dark, this.B.precip, 0);
+    U.uWxFront.value.set(F.dir.x, F.dir.y, F.active ? F.pos : 1e6, F.w);
+    U.uWxCam.value.copy(cam); U.uWxTime.value = this.t;
+    U.uWxWind.value.set(this.windDir.x, this.windDir.y, this.wind);
+    U.uWxWet.value = this.wet; U.uWxPuddle.value = this.puddle; U.uWxSnow.value = this.snow;
+    U.uWxRain.value = this.rain; U.uWxFlash.value = this.flashOut;
+    this.sky.position.copy(cam);
+    const nr = Math.round(Math.min(1, this.rain) * this.RMAX), ns = Math.round(Math.min(1, this.snowFall) * this.SMAX);
+    this.rainMesh.visible = nr > 10; this.rainMesh.geometry.setDrawRange(0, nr * 2);
+    this.snowMesh.visible = ns > 10; this.snowMesh.geometry.setDrawRange(0, ns);
+    if ((this._aT -= dt) < 0) { this._aT = .1; this.audio.set(this.rain + this.snowFall * .05, this.wind, this.t); }
+  }
+
+  _sky(sd) {
+    const U = this.uniforms, L = this.L, t = this._c, fl = this.flashOut;
+    const md = U.uWxMoonDir.value.set(-sd.x, -sd.y, .25).normalize();
+    const e = sd.y, day = wxSS(-.15, .25, e), dusk = Math.exp(-(((e - .03) / .13) ** 2)), night = 1 - wxSS(-.25, .02, e);
+    const dk = L.dark, ov = Math.min(1, L.cover * L.cover * (.6 + .5 * dk) * 1.2), fogK = wxSS(.006, .035, L.fog);
+    const zen = U.uWxZen.value, hor = U.uWxHor.value, gl = (.05 + .95 * day) * (1 - dk * .5), fd = .07 + .93 * day;
+    zen.setRGB(.015, .02, .045).lerp(t.setRGB(.22, .34, .5), day);
+    hor.setRGB(.035, .04, .07).lerp(t.setRGB(.55, .59, .62), day);
+    hor.r += dusk * .42 * (1 - ov); hor.g += dusk * .18 * (1 - ov); hor.b += dusk * .04 * (1 - ov);
+    zen.lerp(t.setRGB(.4 * gl, .42 * gl, .45 * gl), ov);
+    hor.lerp(t.setRGB(.47 * gl + .02, .49 * gl + .02, .51 * gl + .03), ov);
+    hor.lerp(t.setRGB(.56 * fd, .58 * fd, .6 * fd), fogK);
+    zen.lerp(hor, fogK * .85);
+    if (fl > 0) { zen.r += fl * .3; zen.g += fl * .32; zen.b += fl * .4; hor.r += fl * .25; hor.g += fl * .27; hor.b += fl * .35; }
+    U.uWxFogSky.value = fogK * .9; U.uWxNight.value = night;
+    // Licht: Sonne oder Mond
+    const isSun = e > -.04, ld = U.uWxLightDir.value.copy(isSun ? sd : md);
+    if (isSun) this.sun.color.setRGB(1, .55, .3).lerp(t.setRGB(1, .94, .84), wxSS(0, .4, e)); else this.sun.color.setRGB(.55, .65, .95);
+    this.sun.intensity = (isSun ? wxSS(-.04, .12, e) * 2.9 : wxSS(-.05, .25, md.y) * .5) * (1 - dk * .3);
+    this.sun.position.copy(ld).multiplyScalar(100);
+    this.hemi.color.setRGB(.28, .32, .48).lerp(t.setRGB(.62, .67, .74), day).lerp(t.setRGB(.55 * fd, .57 * fd, .6 * fd), ov * .6);
+    this.hemi.groundColor.setRGB(.1, .09, .08).lerp(t.setRGB(.3, .27, .2), day);
+    this.hemi.intensity = (1.5 + .6 * day) * (1 - dk * .35) + fl * 4;
+    U.uWxSunCol.value.copy(this.sun.color).multiplyScalar(this.sun.intensity / Math.PI);
+    U.uWxAmb.value.copy(this.hemi.color).multiplyScalar(this.hemi.intensity / Math.PI);
+    U.uWxCloudLit.value.setRGB(.07, .08, .12).lerp(t.setRGB(.9, .9, .92), day);
+    U.uWxCloudLit.value.r += dusk * .5 * (1 - ov); U.uWxCloudLit.value.g += dusk * .25 * (1 - ov); U.uWxCloudLit.value.b += dusk * .1 * (1 - ov);
+    this.fog.color.copy(hor);
+    this.fog.density = L.fog * (1 + this.rain * .8 + this.snowFall * 1.2);
+  }
+
+  strike() {
+    const c = this.camera.position, a = Math.random() * Math.PI * 2, d = 80 + Math.random() * 650;
+    const x = c.x + Math.cos(a) * d, z = c.z + Math.sin(a) * d, sheet = Math.random() < .3;
+    this.flash = sheet ? .6 : 1;
+    if (!sheet) {
+      this._buildBolt(x, z, d); this.boltLife = .22 + Math.random() * .15;
+      this.boltVis = Math.max(.25, Math.exp(-((this.fog.density * d) ** 2)));
+    }
+    this.audio.thunder(d, sheet);
+  }
+
+  _buildBolt(x, z, dist) {
+    const V = THREE.Vector3, R = () => Math.random() - .5, segs = [];
+    const zig = (p, q, disp, depth, w) => {
+      if (depth === 0) { segs.push(p, q, w); return; }
+      const m = p.clone().lerp(q, .5 + R() * .2); m.x += R() * disp; m.z += R() * disp; m.y += R() * disp * .3;
+      zig(p, m, disp * .55, depth - 1, w); zig(m, q, disp * .55, depth - 1, w);
+      if (depth > 2 && w > .4 && Math.random() < .3)
+        zig(m, m.clone().add(new V(R() * disp * 1.5, -(p.y - q.y) * (.15 + Math.random() * .25), R() * disp * 1.5)), disp * .4, depth - 2, w * .5);
+    };
+    const top = new V(x + R() * 80, this.uniforms.uWxCloudH.value, z + R() * 80), bot = new V(x, this.heightAt(x, z), z);
+    zig(top, bot, 60, 7, Math.max(1.2, dist * .005));
+    const cam = this.camera.position, arr = new Float32Array(segs.length / 3 * 18), s = new V(), v = new V();
+    for (let i = 0, o = 0; i < segs.length; i += 3) {
+      const p = segs[i], q = segs[i + 1], w = segs[i + 2] * .5;
+      s.subVectors(q, p).cross(v.subVectors(cam, p)).normalize().multiplyScalar(w);
+      arr.set([p.x - s.x, p.y - s.y, p.z - s.z, p.x + s.x, p.y + s.y, p.z + s.z, q.x + s.x, q.y + s.y, q.z + s.z,
+               p.x - s.x, p.y - s.y, p.z - s.z, q.x + s.x, q.y + s.y, q.z + s.z, q.x - s.x, q.y - s.y, q.z - s.z], o); o += 18;
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(arr, 3));
+    this.boltMesh.geometry.dispose(); this.boltMesh.geometry = g;
+  }
+}
+/* ======================= ENDE WEATHER MODULE ======================= */
+
+
+/* ============================ DEMO-SZENE ============================ */
+const ss = wxSS;
+const canvas = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false });
+renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
+renderer.setPixelRatio(1);
+const startEl = document.getElementById('start');
+if (!renderer.capabilities.isWebGL2) startEl.firstElementChild.innerHTML += '<br><br><b style="color:#e88">WebGL2 nicht verfügbar</b>';
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(70, 1, .3, 1500);
+camera.rotation.order = 'YXZ';
+
+// ---- Terrain-Heightmap (Insel mit Hügeln, Flusstal, See)
+const S = 512, N = 256, CELL = S / (N - 1);
+const hash = (x, y) => { let h = Math.imul(x, 374761393) + Math.imul(y, 668265263) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+function vnoise(x, y) {
+  const ix = Math.floor(x), iy = Math.floor(y), fx = x - ix, fy = y - iy, sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy);
+  const a = hash(ix, iy), b = hash(ix + 1, iy), c = hash(ix, iy + 1), d = hash(ix + 1, iy + 1);
+  return a + (b - a) * sx + (c - a) * sy + (a - b - c + d) * sx * sy;
+}
+function fbm(x, y, o) { let s = 0, a = .5, n = 0; for (let i = 0; i < o; i++) { s += vnoise(x, y) * a; n += a; x = x * 2.03 + 17; y = y * 2.03 - 9; a *= .5; } return s / n; }
+const riverX = z => 55 * Math.sin(z * .0075 + .4) + 22 * Math.sin(z * .021 + 2) + 20;
+const LAKE = { x: riverX(95) - 12, z: 95, r: 48 };
+const H = new Float32Array(N * N);
+for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+  const x = -S / 2 + i * CELL, z = -S / 2 + j * CELL;
+  let h = 4 + Math.pow(fbm(x * .0055 + 3, z * .0055 - 7, 5), 1.6) * 48 + (vnoise(x * .13, z * .13) - .5) * .9;
+  h = -2.2 + (h + 2.2) * ss(5, 42, Math.abs(x - riverX(z)));
+  h = -4 + (h + 4) * ss(LAKE.r * .45, LAKE.r * 1.25, Math.hypot(x - LAKE.x, (z - LAKE.z) * 1.3));
+  h = -7 + (h + 7) * ss(S / 2 - 6, S / 2 - 60, Math.max(Math.abs(x), Math.abs(z)));
+  H[j * N + i] = h;
+}
+const hIdx = (i, j) => H[Math.min(N - 1, Math.max(0, j)) * N + Math.min(N - 1, Math.max(0, i))];
+function heightAt(x, z) {
+  const gx = (x + S / 2) / CELL, gz = (z + S / 2) / CELL;
+  if (gx < 0 || gz < 0 || gx > N - 1 || gz > N - 1) return -7;
+  const i = Math.min(N - 2, gx | 0), j = Math.min(N - 2, gz | 0), fx = gx - i, fz = gz - j;
+  const a = H[j * N + i], b = H[j * N + i + 1], c = H[(j + 1) * N + i], d = H[(j + 1) * N + i + 1];
+  return (a + (b - a) * fx) * (1 - fz) + (c + (d - c) * fx) * fz;
+}
+
+const wx = new Weather({ scene, camera, heightAt, cloudHeight: 170 });
+
+// ---- Terrain-Geometrie: Normalen, Farben, Mulden-Potenzial (aCav)
+{
+  const pos = new Float32Array(N * N * 3), nor = new Float32Array(N * N * 3), col = new Float32Array(N * N * 3), cav = new Float32Array(N * N);
+  const tmp = new Float32Array(N * N), blur = new Float32Array(N * N), R = 3;
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { let s = 0; for (let k = -R; k <= R; k++) s += hIdx(i + k, j); tmp[j * N + i] = s / (2 * R + 1); }
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { let s = 0; for (let k = -R; k <= R; k++) s += tmp[Math.min(N - 1, Math.max(0, j + k)) * N + i]; blur[j * N + i] = s / (2 * R + 1); }
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    const v = j * N + i, h = H[v], x = -S / 2 + i * CELL, z = -S / 2 + j * CELL;
+    let nx = (hIdx(i - 1, j) - hIdx(i + 1, j)) / (2 * CELL), nz = (hIdx(i, j - 1) - hIdx(i, j + 1)) / (2 * CELL), l = Math.hypot(nx, 1, nz);
+    nx /= l; nz /= l; const ny = 1 / l;
+    pos.set([x, h, z], v * 3); nor.set([nx, ny, nz], v * 3);
+    const n1 = fbm(x * .03, z * .03, 3), n2 = vnoise(x * .4, z * .4);
+    let r = .27 + n1 * .12, g = .33 + n1 * .08, b = .15 + n2 * .03;                  // Gras
+    const dry = ss(.55, .75, fbm(x * .008 + 9, z * .008, 2)); r += dry * .1; g += dry * .05; b += dry * .03;
+    const rock = ss(.8, .7, ny); r += (.4 - r) * rock; g += (.38 - g) * rock; b += (.35 - b) * rock;
+    const sand = ss(1.6, .6, h); r += (.5 - r) * sand; g += (.46 - g) * sand; b += (.34 - b) * sand;
+    const bed = ss(-.2, -1.5, h); r += (.22 - r) * bed; g += (.22 - g) * bed; b += (.19 - b) * bed;
+    const sh = .9 + n2 * .2; col.set([r * sh, g * sh, b * sh], v * 3);
+    cav[v] = Math.min(1, Math.max(0, (blur[v] - h) / .28)) * ss(.93, .985, ny) * ss(.25, .8, h);
+  }
+  const idx = new Uint32Array((N - 1) * (N - 1) * 6);
+  for (let j = 0, o = 0; j < N - 1; j++) for (let i = 0; i < N - 1; i++) {
+    const a = j * N + i, b = a + 1, c = a + N, d = c + 1; idx.set([a, c, b, b, c, d], o); o += 6;
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setAttribute('aCav', new THREE.BufferAttribute(cav, 1));
+  g.setIndex(new THREE.BufferAttribute(idx, 1)); g.computeBoundingSphere();
+  scene.add(new THREE.Mesh(g, wx.patch(new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 8, specular: 0x000000 }), 'terrain')));
+}
+
+// ---- Bäume (InstancedMesh, flach schattiert, Windbiegung über Weather.patch 'foliage')
+function mergeParts(parts) {
+  const P = [], Q = [], C = [];
+  for (const [g0, c] of parts) {
+    const g = g0.index ? g0.toNonIndexed() : g0; g.computeVertexNormals();
+    const p = g.attributes.position.array, n = g.attributes.normal.array;
+    for (let i = 0; i < p.length; i += 9) {
+      const v = .85 + Math.random() * .3;
+      for (let k = 0; k < 9; k++) { P.push(p[i + k]); Q.push(n[i + k]); }
+      for (let k = 0; k < 3; k++) C.push(c[0] * v, c[1] * v, c[2] * v);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(Q, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); return g;
+}
+{
+  const TR = [.26, .19, .13];
+  const conifer = mergeParts([
+    [new THREE.CylinderGeometry(.035, .05, .3, 5).translate(0, .15, 0), TR],
+    [new THREE.ConeGeometry(.28, .45, 7).translate(0, .42, 0), [.12, .19, .13]],
+    [new THREE.ConeGeometry(.21, .4, 7).translate(0, .64, 0), [.13, .21, .14]],
+    [new THREE.ConeGeometry(.14, .34, 7).translate(0, .84, 0), [.14, .22, .15]],
+  ]);
+  const broad = mergeParts([
+    [new THREE.CylinderGeometry(.04, .06, .45, 5).translate(0, .225, 0), TR],
+    [new THREE.IcosahedronGeometry(.3, 0).scale(1, .85, 1).translate(0, .62, 0), [.23, .3, .13]],
+    [new THREE.IcosahedronGeometry(.21, 0).translate(.13, .78, .05), [.27, .33, .15]],
+  ]);
+  const mat = wx.patch(new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 6, specular: 0x000000 }), 'foliage');
+  const lists = [[], []];
+  for (let n = 0; n < 8000 && lists[0].length + lists[1].length < 560; n++) {
+    const x = (Math.random() - .5) * (S - 50), z = (Math.random() - .5) * (S - 50), h = heightAt(x, z);
+    if (h < 1.3) continue;
+    const sl = Math.hypot(heightAt(x + 2, z) - heightAt(x - 2, z), heightAt(x, z + 2) - heightAt(x, z - 2)) / 4;
+    if (sl > .5) continue;
+    if (fbm(x * .012 + 40, z * .012 - 11, 3) < .52 && Math.random() > .05) continue;
+    lists[h > 16 || Math.random() < .3 ? 0 : 1].push([x, h, z]);
+  }
+  const d = new THREE.Object3D();
+  [conifer, broad].forEach((geo, t) => {
+    const L = lists[t], m = new THREE.InstancedMesh(geo, mat, Math.max(1, L.length));
+    m.count = L.length;
+    L.forEach(([x, h, z], i) => {
+      const s = t ? 7 + Math.random() * 4 : 9 + Math.random() * 6;
+      d.position.set(x, h - .3, z); d.rotation.set(0, Math.random() * 6.28, 0); d.scale.set(s, s * (.9 + Math.random() * .25), s);
+      d.updateMatrix(); m.setMatrixAt(i, d.matrix);
+    });
+    m.frustumCulled = false; scene.add(m);
+  });
+}
+
+// ---- Gras: instanzierte Büschel, wrappen um die Kamera, Höhe per texelFetch (R32F)
+const hTex = new THREE.DataTexture(H, N, N, THREE.RedFormat, THREE.FloatType); hTex.needsUpdate = true;
+const fogU = () => THREE.UniformsUtils.clone(THREE.UniformsLib.fog);
+const grassMat = new THREE.ShaderMaterial({
+  uniforms: { ...wx.uniforms, ...fogU(), tHeight: { value: hTex }, uSize: { value: S }, uArea: { value: 52 }, uWater: { value: 0 } },
+  side: THREE.DoubleSide, fog: true,
+  vertexShader: WX_GLSL + /* glsl */`
+#include <fog_pars_vertex>
+uniform highp sampler2D tHeight;
+uniform float uSize, uArea, uWater;
+attribute vec3 aOff;
+varying vec3 vCol;
+float hAt(vec2 p){
+  vec2 g = clamp((p + uSize * 0.5) / uSize * 255.0, 0.0, 254.999);
+  ivec2 i = ivec2(floor(g)); vec2 f = g - vec2(i);
+  float a = texelFetch(tHeight, i, 0).r, b = texelFetch(tHeight, i + ivec2(1, 0), 0).r;
+  float c = texelFetch(tHeight, i + ivec2(0, 1), 0).r, d = texelFetch(tHeight, i + ivec2(1, 1), 0).r;
+  return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+void main(){
+  vec2 c = uWxCam.xz;
+  vec2 wp = c + mod(aOff.xy * uArea - c + uArea * 0.5, uArea) - uArea * 0.5;
+  float h = hAt(wp), r = aOff.z;
+  float sc = (1.0 - smoothstep(uArea * 0.3, uArea * 0.48, length(wp - c))) * smoothstep(uWater + 0.15, uWater + 0.6, h)
+           * (0.7 + r * 0.7) * (1.0 - uWxSnow * 0.75);
+  vec3 lp = position * sc;
+  float an = r * 43.0, ca = cos(an), sa = sin(an);
+  lp.xz = vec2(ca * lp.x - sa * lp.z, sa * lp.x + ca * lp.z);
+  float tip = clamp(position.y / 0.55, 0.0, 1.0), ph = dot(wp, vec2(0.31, 0.23));
+  float sw = uWxWind.z * (0.55 + 0.45 * sin(uWxTime * (1.8 + uWxWind.z * 3.5) + ph)) + 0.06 * sin(uWxTime * 2.1 + ph * 2.7);
+  lp.xz += uWxWind.xy * sw * tip * tip * 0.45 * sc;
+  lp.y *= 1.0 - 0.35 * min(uWxWind.z, 1.0) * tip;
+  vec3 world = vec3(wp.x, h, wp.y) + lp;
+  vec3 g = mix(vec3(0.13, 0.17, 0.07), vec3(0.36, 0.4, 0.17) * (0.8 + 0.4 * r), tip);
+  g *= 1.0 - 0.35 * uWxWet;
+  g = mix(g, vec3(0.86, 0.88, 0.92), clamp(uWxSnow * 1.6, 0.0, 1.0) * tip);
+  vCol = g * (uWxAmb + uWxSunCol * max(uWxLightDir.y, 0.0) * 0.85 * wxShadow(world));
+  vec4 mvPosition = viewMatrix * vec4(world, 1.0);
+  gl_Position = projectionMatrix * mvPosition;
+  #include <fog_vertex>
+}`,
+  fragmentShader: /* glsl */`
+#include <fog_pars_fragment>
+varying vec3 vCol;
+void main(){
+  gl_FragColor = vec4(vCol, 1.0);
+  #include <fog_fragment>
+}`,
+});
+{
+  const bp = [];
+  for (let k = 0; k < 3; k++) {
+    const an = k * 2.094 + Math.random() * .6, bx = Math.cos(an) * .07, bz = Math.sin(an) * .07, px = -Math.sin(an) * .06, pz = Math.cos(an) * .06;
+    const ht = .42 + Math.random() * .13, lean = .12;
+    bp.push(bx - px, 0, bz - pz, bx + px, 0, bz + pz, bx + Math.cos(an) * lean, ht, bz + Math.sin(an) * lean);
+  }
+  const GN = 5000, off = new Float32Array(GN * 3);
+  for (let i = 0; i < off.length; i++) off[i] = Math.random();
+  const g = new THREE.InstancedBufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(bp, 3));
+  g.setAttribute('aOff', new THREE.InstancedBufferAttribute(off, 3));
+  g.instanceCount = GN;
+  const m = new THREE.Mesh(g, grassMat); m.frustumCulled = false; scene.add(m);
+}
+
+// ---- Wasser (Meer + See + Fluss als eine Ebene; Pegel steigt bei Dauerregen)
+const water = new THREE.Mesh(new THREE.PlaneGeometry(3000, 3000).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({
+  uniforms: { ...wx.uniforms, ...fogU() }, fog: true,
+  vertexShader: /* glsl */`
+#include <fog_pars_vertex>
+varying vec3 vWP;
+void main(){
+  vec4 w = modelMatrix * vec4(position, 1.0); vWP = w.xyz;
+  vec4 mvPosition = viewMatrix * w; gl_Position = projectionMatrix * mvPosition;
+  #include <fog_vertex>
+}`,
+  fragmentShader: WX_GLSL + /* glsl */`
+#include <fog_pars_fragment>
+varying vec3 vWP;
+void main(){
+  vec3 V = normalize(vWP - cameraPosition);
+  vec2 uv = vWP.xz * 0.035;
+  float ws = 0.12 + uWxWind.z * 0.5;
+  vec2 n1 = texture(tWxNoise, uv + uWxWind.xy * uWxTime * 0.004 * (0.5 + uWxWind.z)).ba - 0.5;
+  vec2 n2 = texture(tWxNoise, uv * 2.9 - uWxTime * vec2(0.006, 0.004)).ba - 0.5;
+  vec2 n3 = texture(tWxNoise, vWP.xz * 0.45 + vec2(floor(uWxTime * 10.0) * 0.137, floor(uWxTime * 7.0) * 0.071)).ba - 0.5;
+  vec3 N = normalize(vec3((n1 + n2 * 0.6) * ws + n3 * uWxRain * 0.9, 1.0).xzy);
+  vec3 R = reflect(V, N);
+  float fr = 0.05 + 0.95 * pow(1.0 - max(dot(-V, N), 0.0), 5.0);
+  float sh = wxShadow(vWP);
+  vec3 sky = mix(uWxHor, uWxZen, clamp(R.y * 1.6, 0.0, 1.0)) * (0.7 + 0.3 * sh);
+  vec3 deep = vec3(0.05, 0.085, 0.09) * (uWxAmb + uWxSunCol * max(uWxLightDir.y, 0.0) * sh) * 2.2;
+  vec3 col = mix(deep, sky, clamp(fr * 1.1, 0.0, 1.0));
+  col += uWxSunCol * pow(max(dot(R, uWxLightDir), 0.0), 90.0) * sh * 5.0;
+  gl_FragColor = vec4(col, 1.0);
+  #include <fog_fragment>
+}`,
+}));
+scene.add(water);
+
+// ---- Kamera-Start: Hügel mit Blick auf den See
+const cam = { yaw: 0, pitch: -.12, fly: false };
+{
+  let best = null, bs = -1e9;
+  for (let n = 0; n < 400; n++) {
+    const a = Math.random() * 6.28, r = 70 + Math.random() * 90, x = LAKE.x + Math.cos(a) * r, z = LAKE.z + Math.sin(a) * r;
+    if (Math.abs(x) > S / 2 - 70 || Math.abs(z) > S / 2 - 70) continue;
+    const h = heightAt(x, z), sc = h - Math.abs(r - 110) * .1 - Math.max(0, h - 30);
+    if (h > 3 && sc > bs) { bs = sc; best = [x, z]; }
+  }
+  best = best || [0, 0];
+  camera.position.set(best[0], heightAt(best[0], best[1]) + 1.7, best[1]);
+  cam.yaw = Math.atan2(-(LAKE.x - best[0]), -(LAKE.z - best[1]));
+}
+
+// ---- Auflösung (~640x448 Pixel intern, CSS-hochskaliert)
+function resize() {
+  const a = innerWidth / innerHeight, h = Math.round(Math.sqrt(640 * 448 / a)), w = Math.round(h * a);
+  renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+  wx.uniforms.uWxPx.value = h / (2 * Math.tan(camera.fov * Math.PI / 360));
+}
+addEventListener('resize', resize); resize();
+
+// ---- UI
+const $ = id => document.getElementById(id), btns = {}, info = $('info');
+const mkBtn = (label, fn) => { const b = document.createElement('button'); b.textContent = label; b.onclick = fn; $('btns').appendChild(b); return b; };
+const refreshBtns = () => { for (const n in WX_PRESETS) btns[n].classList.toggle('on', wx.state === n); btns.Auto.classList.toggle('on', wx.auto); };
+for (const n in WX_PRESETS) btns[n] = mkBtn(n, () => { wx.auto = false; wx.set(n); refreshBtns(); });
+btns.Auto = mkBtn('Auto', () => { wx.auto = !wx.auto; wx.autoT = 4; refreshBtns(); });
+wx.set('Bewölkt', true); wx.auto = true; refreshBtns();
+const fmtT = h => String(Math.floor(h) % 24).padStart(2, '0') + ':' + String(Math.floor(h % 1 * 60)).padStart(2, '0');
+$('time').oninput = e => { wx.hour = +e.target.value; $('tv').textContent = fmtT(wx.hour); };
+$('wind').oninput = e => { wx.windBase = +e.target.value; $('wv').textContent = Math.round(wx.windBase * 100) + '%'; };
+$('mode').onclick = () => { cam.fly = !cam.fly; $('mode').textContent = 'Modus: ' + (cam.fly ? 'Fliegen' : 'Gehen'); };
+const startAudio = () => wx.audio.start();
+startEl.addEventListener('pointerdown', () => { startEl.style.display = 'none'; startAudio(); });
+addEventListener('contextmenu', e => e.preventDefault());
+
+// ---- Steuerung: Touch (Joystick links / Umsehen rechts), Maus, Tastatur
+const keys = {}, joy = { id: null, x0: 0, y0: 0, x: 0, y: 0 }, look = { id: null, x: 0, y: 0 };
+const joyEl = $('joy'), knob = $('knob'), tz = $('touch'), JR = 48;
+addEventListener('keydown', e => { keys[e.code] = true; });
+addEventListener('keyup', e => { keys[e.code] = false; });
+addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
+tz.addEventListener('pointerdown', e => {
+  startAudio();
+  if (e.pointerType !== 'mouse' && e.clientX < innerWidth * .5 && joy.id === null) {
+    joy.id = e.pointerId; joy.x0 = joy.x = e.clientX; joy.y0 = joy.y = e.clientY;
+    joyEl.style.left = e.clientX + 'px'; joyEl.style.top = e.clientY + 'px'; joyEl.style.display = 'block'; knob.style.transform = '';
+  } else if (look.id === null) { look.id = e.pointerId; look.x = e.clientX; look.y = e.clientY; }
+  else return;
+  tz.setPointerCapture(e.pointerId);
+});
+tz.addEventListener('pointermove', e => {
+  if (e.pointerId === joy.id) {
+    joy.x = e.clientX; joy.y = e.clientY;
+    const dx = joy.x - joy.x0, dy = joy.y - joy.y0, k = Math.min(1, JR / Math.max(1, Math.hypot(dx, dy)));
+    knob.style.transform = `translate(${dx * k}px,${dy * k}px)`;
+  } else if (e.pointerId === look.id) {
+    cam.yaw -= (e.clientX - look.x) * .006; cam.pitch = Math.max(-1.45, Math.min(1.45, cam.pitch - (e.clientY - look.y) * .006));
+    look.x = e.clientX; look.y = e.clientY;
+  }
+});
+const endPtr = e => {
+  if (e.pointerId === joy.id) { joy.id = null; joyEl.style.display = 'none'; }
+  if (e.pointerId === look.id) look.id = null;
+};
+for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) tz.addEventListener(ev, endPtr);
+
+const fw = new THREE.Vector3(), rt = new THREE.Vector3();
+function move(dt) {
+  let f = 0, s = 0, u = 0;
+  if (joy.id !== null) { const dx = joy.x - joy.x0, dy = joy.y - joy.y0, m = Math.max(JR, Math.hypot(dx, dy)); s += dx / m; f -= dy / m; }
+  if (keys.KeyW || keys.ArrowUp) f += 1; if (keys.KeyS || keys.ArrowDown) f -= 1;
+  if (keys.KeyD || keys.ArrowRight) s += 1; if (keys.KeyA || keys.ArrowLeft) s -= 1;
+  if (keys.KeyE || keys.Space) u += 1; if (keys.KeyQ || keys.KeyC) u -= 1;
+  const cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw), cp = cam.fly ? Math.cos(cam.pitch) : 1;
+  fw.set(-sy * cp, cam.fly ? Math.sin(cam.pitch) : 0, -cy * cp); rt.set(cy, 0, -sy);
+  const sp = (cam.fly ? 24 : 6) * (keys.ShiftLeft || keys.ShiftRight ? 2.5 : 1) * dt, p = camera.position;
+  p.addScaledVector(fw, f * sp).addScaledVector(rt, s * sp);
+  p.x = Math.max(-700, Math.min(700, p.x)); p.z = Math.max(-700, Math.min(700, p.z));
+  const ground = Math.max(heightAt(p.x, p.z), water.position.y);
+  if (cam.fly) { p.y = Math.min(320, Math.max(ground + 1.2, p.y + u * sp)); }
+  else p.y += (ground + 1.7 - p.y) * Math.min(1, dt * 12);
+  camera.rotation.set(cam.pitch, cam.yaw, 0);
+}
+
+// ---- Loop
+let last = performance.now(), fN = 0, fT = 0, fps = 0, iT = 0;
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(.05, (now - last) / 1000); last = now;
+  move(dt);
+  wx.update(dt);
+  water.position.y = wx.flood * .9; grassMat.uniforms.uWater.value = water.position.y;
+  renderer.render(scene, camera);
+  fN++; fT += dt; if (fT >= .5) { fps = Math.round(fN / fT); fN = 0; fT = 0; }
+  if ((iT -= dt) < 0) {
+    iT = .25; const F = wx.front;
+    const fr = F.active ? (F.rel < -F.w ? `Front in ${Math.round(-F.rel - F.w)} m` : F.rel < F.w ? 'Front zieht durch' : 'Front abgezogen') : '';
+    info.textContent = `FPS ${fps}  ${renderer.domElement.width}x${renderer.domElement.height}\n` +
+      `Wetter  ${wx.state}${wx.auto ? ' (Auto)' : ''}\n${fr ? fr + '\n' : ''}` +
+      `Temp    ${wx.temp.toFixed(1)} °C\nWind    ${Math.round(wx.wind * 70)} km/h\n` +
+      `Nässe   ${Math.round(wx.wet * 100)} %\nPfützen ${Math.round(wx.puddle * 100)} %\n` +
+      `Schnee  ${Math.round(wx.snow * 100)} %\nPegel   +${(wx.flood * .9).toFixed(2)} m`;
+    if (wx.auto) refreshBtns();
+  }
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

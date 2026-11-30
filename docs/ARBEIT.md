@@ -19,6 +19,7 @@
 | Tree Lab (`labore/treeclaude/`) – prozedurale Bäume Eiche/Birke/Kiefer, Wald-LOD, Messfahrt | Claude | `claude/treeclaude` | 26.11. | Exemplar + begehbarer Wald, 3 Stile, Benchmark, kleine API |
 
 | PAG Studio (Zusammenführung: Startseite, Studio-Manifest, Architekturplan) | ChatGPT | `chatgpt/studio-integration` | 30.11. | Zentrale Navigation ohne Modulverschiebungen |
+| Vier Prototypen (`spiele/kolossjagd`, `spiele/zaubersandbox` + Varianten, `spiele/nachtwanderung`, `spiele/wetterlabor`) | Claude (+4 Agents) | `claude/spiele-vier-prototypen` | 30.11. | Eigenständige Single-File-Spiele; Zauber-Sandbox in 4 Varianten weiterbauen |
 
 | Unified World Studio (`testfeld/`, Integration) | ChatGPT | `chatgpt/unified-world-studio` | 30.11. | Gemeinsame Welt-Arbeitsoberfläche |
 
