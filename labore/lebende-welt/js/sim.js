@@ -1,5 +1,5 @@
 /* sim.js – Ablauf der Physik-Pässe, Hindernisse, Pinsel, Rücklesen, Bilanz
- * Vertrag: createSim(ktx,{N,CS}) → {start(A,p), schritt(p), hindernisse(liste), pinsel(b), lese(), boden, oberflaeche, zelle, wasserstand, bilanz, texA, dispose}
+ * Vertrag: createSim(ktx,{N,CS}) → {start(A,p), schritt(p), hindernisse(liste), pinsel(b), lese(), boden, oberflaeche, zelle, wasserstand, bilanz, texA, ablage(tex), daten, dispose}
  * Herkunft: 1:1 aus labore/lebende-zone (Phase 1 „Kern“, docs/plaene/LEBENDE-WELT.md). */
 import {FLUSS,WASSER,MAT_WASSER} from './sim-wasser.js';
 import {SAND,MAT_SAND} from './sim-sand.js';
@@ -13,6 +13,7 @@ uniform sampler2D A,F,M;uniform float DT;uniform vec4 PL;out vec4 o;
 vec4 ld(sampler2D t,ivec2 c){return texelFetch(t,clamp(c,ivec2(0),ivec2(N-1)),0);}
 const ivec2 L=ivec2(-1,0),Rr=ivec2(1,0),B=ivec2(0,-1),T=ivec2(0,1);
 ${glslMaterial()}`; // Material: Tabelle + Textur M (R = ID, G = Zusammenhalt)
+const pAbl=prog(VS,HEAD+`uniform sampler2D D;void main(){ivec2 c=ivec2(gl_FragCoord.xy);vec4 a=ld(A,c);o=vec4(a.x,max(a.y+texelFetch(D,c,0).x,0.),a.z,a.w);}`); // Partikel: Ablage/Entnahme addieren
 const pFlux=prog(VS,HEAD+FLUSS),pWater=prog(VS,HEAD+WASSER),pSand=prog(VS,HEAD+SAND),pMatW=prog(VS,HEAD+MAT_WASSER),pMatS=prog(VS,HEAD+MAT_SAND);
 let Mb=[],mi=0; // Material
 let Ab=[],Fb=[],ai=0,fi=0,brush=[0,0,0,0],bmode=0,nob=0;const OBa=new Float32Array(64),OYa=new Float32Array(64);
@@ -24,6 +25,7 @@ function schritt(p){
  pass(pMatS,Mb[1-mi],su); // Material
  pass(pSand,Ab[1-ai],su);ai=1-ai;mi=1-mi;
  p.fm=0}
+function ablage(d){pass(pAbl,Ab[1-ai],u=>{bindTex(u,'A',0,Ab[ai].t);bindTex(u,'D',1,d)});ai=1-ai} // Partikel
 function hindernisse(liste){nob=liste.length;liste.forEach((o,i)=>{OBa.set([o.x,o.z,o.r,o.kugel?1:0],i*4);OYa.set([o.y0,o.y1||0,0,0],i*4)})}
 function pinsel(b){if(b){brush=[b.x,b.z,b.r,b.staerke];bmode=b.modus}else brush=[0,0,0,0]}
 const bilanz={wasser:0,sand:0};
@@ -43,5 +45,5 @@ const lese=readPoll;
 function start(A,p,M){for(const b of[...Ab,...Fb,...Mb])ktx.loesche(b);Ab=[rt(N,A),rt(N,A)];Fb=[rt(N,null),rt(N,null)];Mb=[rt(N,M),rt(N,M)];mi=0;ai=0;fi=0; // Material
  for(let k=0;k<500;k++)schritt(p);
  if(fence){gl.deleteSync(fence);fence=null}readStart(true)}
-function dispose(){for(const b of[...Ab,...Fb,...Mb])ktx.loesche(b);gl.deleteBuffer(pbo);for(const q of[pFlux,pWater,pSand,pMatW,pMatS])gl.deleteProgram(q.p)}
-return{start,schritt,hindernisse,pinsel,lese,boden:ground,oberflaeche:surf,zelle:cellAt,wasserstand:wlev,bilanz,get texA(){return Ab[ai].t},get texM(){return Mb[mi].t},dispose}}
+function dispose(){for(const b of[...Ab,...Fb,...Mb])ktx.loesche(b);gl.deleteBuffer(pbo);for(const q of[pFlux,pWater,pSand,pMatW,pMatS,pAbl])gl.deleteProgram(q.p)}
+return{start,schritt,hindernisse,pinsel,lese,boden:ground,oberflaeche:surf,zelle:cellAt,wasserstand:wlev,bilanz,ablage,get daten(){return full},get texA(){return Ab[ai].t},get texM(){return Mb[mi].t},dispose}}

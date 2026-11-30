@@ -76,14 +76,15 @@ Mesh.prototype.gl=function(){return{...vao([[new Float32Array(this.p),3],[new Fl
 const MP=600,pp=new Float32Array(MP*3).fill(-999),pv=new Float32Array(MP*3),plife=new Float32Array(MP),pc=new Float32Array(MP*4);let pi=0;
 function spawn(x,y,z,t){const k=pi;pi=(pi+1)%MP;pp[k*3]=x+(zufall()-.5)*.3;pp[k*3+1]=y+.05;pp[k*3+2]=z+(zufall()-.5)*.3;
  if(t){pv.set([(zufall()-.5)*1.6,1.2+zufall()*1.8,(zufall()-.5)*1.6],k*3);pc.set([.85,.95,1,.9],k*4)}else{pv.set([(zufall()-.5)*.8,zufall()*.8,(zufall()-.5)*.8],k*3);const b=.85+zufall()*.12;pc.set([b,b*.84,b*.58,1],k*4)}plife[k]=.5+zufall()*.5}
-let gridV,treeV,playerV,ptV,stoneV,woodV;
+let gridV,treeV,playerV,ptV,stoneV,woodV,stammV;
 function neueWelt({RA,baeume}){gras.neueWelt(RA);
  if(!gridV)gridV=vao([[gXY,2],[RA,2,1]],gIdx);else{gl.bindBuffer(gl.ARRAY_BUFFER,gridV.bufs[1]);gl.bufferSubData(gl.ARRAY_BUFFER,0,RA)}
  const m=new Mesh();for(const[x,y,z,s,dead,h1,h2]of baeume){m.cyl(x,y,z,.2*s,.12*s,1.8*s,6,[.36,.25,.16]);if(dead){m.cyl(x,y+1.8*s,z,.12*s,.05*s,2.4*s,5,[.42,.33,.24]);continue}
   const g=[.16+h1*.06,.33+h2*.1,.15];[[1.3,1.8,2.4],[2.6,1.4,2.1],[3.8,1,1.8],[4.9,.6,1.4]].forEach(([b,r,h],k)=>m.cyl(x,y+b*s,z,r*s,0,h*s,7,g.map(q=>q*(1+k*.08))))}
  treeV=m.gl();}
 const q=new Mesh(),j=[.93,.47,.18];q.cyl(-.11,0,0,.09,.08,.82,6,[.18,.2,.26]);q.cyl(.11,0,0,.09,.08,.82,6,[.18,.2,.26]);q.cyl(0,.78,0,.25,.21,.68,8,j);
-  q.cyl(-.3,.82,0,.06,.06,.6,5,j);q.cyl(.3,.82,0,.06,.06,.6,5,j);q.ball(0,1.62,0,.15,.17,.15,[.9,.72,.58]);q.ball(0,1.06,-.24,.17,.2,.09,[.3,.36,.3]);playerV=q.gl();const s1=new Mesh();s1.ball(0,0,0,1,1,1,[.5,.49,.46]);stoneV=s1.gl();const w1=new Mesh();w1.ball(0,0,0,1,1,1,[.55,.37,.2]);woodV=w1.gl();ptV=vao([[pp,3,1],[pc,4,1]])
+  q.cyl(-.3,.82,0,.06,.06,.6,5,j);q.cyl(.3,.82,0,.06,.06,.6,5,j);q.ball(0,1.62,0,.15,.17,.15,[.9,.72,.58]);q.ball(0,1.06,-.24,.17,.2,.09,[.3,.36,.3]);playerV=q.gl();const s1=new Mesh();s1.ball(0,0,0,1,1,1,[.5,.49,.46]);stoneV=s1.gl();const w1=new Mesh();w1.ball(0,0,0,1,1,1,[.55,.37,.2]);woodV=w1.gl();const st=new Mesh();st.cyl(0,-.5,0,1,1,1,8,[.42,.29,.17]);stammV=st.gl(); // Partikel
+ptV=vao([[pp,3,1],[pc,4,1]])
 function pick(cx,cy){if(!cam)return null;const t=Math.tan(.525),nx=(cx/innerWidth)*2-1,ny=1-(cy/innerHeight)*2,a=sc.w/sc.h;
  let d=[-cam.z[0]+cam.x[0]*nx*t*a+cam.y[0]*ny*t,-cam.z[1]+cam.x[1]*nx*t*a+cam.y[1]*ny*t,-cam.z[2]+cam.x[2]*nx*t*a+cam.y[2]*ny*t];const l=Math.hypot(...d);d=d.map(q=>q/l);
  for(let s=.3;s<120*SC;s+=.08){const x=cam.e[0]+d[0]*s,y=cam.e[1]+d[1]*s,z=cam.e[2]+d[2]*s;if(x<0||z<0||x>WORLD||z>WORLD)continue;if(y<=oberflaeche(x,z))return[x,y,z]}return null}
@@ -109,11 +110,14 @@ function bild(szene){const{px,py,pz,yaw,pitch,face,onG,moving,TM,objs,texA,ps2:P
  uni(pT);bindTex(pT.u,'A',0,texA);bindTex(pT.u,'M',1,szene.texM);/* Material */gl.bindVertexArray(gridV.v);gl.drawElements(gl.TRIANGLES,gIdx.length,gl.UNSIGNED_INT,0);
  uni(pM);gl.uniformMatrix4fv(pM.u.MM,false,[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]);gl.bindVertexArray(treeV.v);gl.drawArrays(gl.TRIANGLES,0,treeV.count);
  const c=Math.cos(face),s=Math.sin(face),bob=onG?Math.abs(Math.sin(TM*9))*.05*Math.min(1,moving/3):0;gl.uniformMatrix4fv(pM.u.MM,false,[c,0,-s,0,0,1,0,0,s,0,c,0,px,py+bob,pz,1]);gl.bindVertexArray(playerV.v);gl.drawArrays(gl.TRIANGLES,0,playerV.count);
- for(const o of objs){gl.uniformMatrix4fv(pM.u.MM,false,[o.r,0,0,0,0,o.r,0,0,0,0,o.r,0,o.x,o.y,o.z,1]);const v=o.holz?woodV:stoneV;gl.bindVertexArray(v.v);gl.drawArrays(gl.TRIANGLES,0,v.count)}
+ for(const o of objs){if(o.kapsel){const a=o.a;let e=[a[2],0,-a[0]];const l=Math.hypot(...e)||1;e=e.map(q=>q/l);const f=[a[1]*e[2]-a[2]*e[1],a[2]*e[0]-a[0]*e[2],a[0]*e[1]-a[1]*e[0]]; // Partikel: Stamm als Zylinder entlang a
+  gl.uniformMatrix4fv(pM.u.MM,false,[e[0]*o.r,e[1]*o.r,e[2]*o.r,0,a[0]*o.L,a[1]*o.L,a[2]*o.L,0,f[0]*o.r,f[1]*o.r,f[2]*o.r,0,o.x,o.y,o.z,1]);gl.bindVertexArray(stammV.v);gl.drawArrays(gl.TRIANGLES,0,stammV.count);continue}
+ gl.uniformMatrix4fv(pM.u.MM,false,[o.r,0,0,0,0,o.r,0,0,0,0,o.r,0,o.x,o.y,o.z,1]);const v=o.holz?woodV:stoneV;gl.bindVertexArray(v.v);gl.drawArrays(gl.TRIANGLES,0,v.count)}
  gras.zeichne(setU,texA,[px,py,pz],TM,5);
  gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
  uni(pW);bindTex(pW.u,'A',0,texA);gl.uniform1f(pW.u.TM,TM);gl.bindVertexArray(gridV.v);gl.drawElements(gl.TRIANGLES,gIdx.length,gl.UNSIGNED_INT,0);
  uni(pP);gl.uniform1f(pP.u.DP,sc.w/cv.width*devicePixelRatio);gl.bindVertexArray(ptV.v);gl.bindBuffer(gl.ARRAY_BUFFER,ptV.bufs[0]);gl.bufferSubData(gl.ARRAY_BUFFER,0,pp);gl.bindBuffer(gl.ARRAY_BUFFER,ptV.bufs[1]);gl.bufferSubData(gl.ARRAY_BUFFER,0,pc);gl.drawArrays(gl.POINTS,0,MP);
+ szene.partikelZeichnen&&szene.partikelZeichnen(VP,eye,sc.w/cv.width*devicePixelRatio); // Partikel
  gl.depthMask(true);gl.disable(gl.BLEND);gl.disable(gl.DEPTH_TEST);
  gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,cv.width,cv.height);gl.useProgram(pPost.p);bindTex(pPost.u,'S',0,sc.t);gl.uniform2f(pPost.u.LR,sc.w,sc.h);gl.uniform1i(pPost.u.PS2,PS2);gl.bindVertexArray(emptyVAO);gl.drawArrays(gl.TRIANGLES,0,3);
  return{w:sc.w,h:sc.h}}
