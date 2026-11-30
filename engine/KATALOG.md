@@ -3307,7 +3307,7 @@ const welt = sammleKarten([{ karten: k, matrix: instanz.matrix.elements, anteil:
 
 Genutzt von: daemmerwald · Tags: natur, baum, riesenbaum, krone, laub, blatt, karten, lod, instanzen, daemmerwald · THREE: nein
 
-### nadelbaum · `engine/models/natur/nadelbaum.js` · v1.0.0 · entwurf
+### nadelbaum · `engine/models/natur/nadelbaum.js` · v1.0.1 · entwurf
 Stamm, Astkränze und einzelne Nadeltriebe für Tanne und Fichte, mit Rinden- und Triebkoordinaten für das Naturmaterial
 
 - `baueNadelbaum(teile, art, skelett, seed, detail, rinde, alter) -> (geometrie) => void`
