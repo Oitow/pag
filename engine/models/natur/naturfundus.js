@@ -12,6 +12,7 @@
 // Lokales +Y zeigt vom Boden weg. Fische schauen nach +X. Maße in Metern.
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { erzeuge as erzeugeBaum } from './baum.js';
 
 export const arten = Object.freeze(['forelle', 'barsch', 'fichte', 'birke',
   'rohrkolben', 'seerose', 'granitblock', 'schiefer', 'steinpilz']);
@@ -20,6 +21,13 @@ export const arten = Object.freeze(['forelle', 'barsch', 'fichte', 'birke',
 // sich beide direkt mit THREE.InstancedMesh teilen. Aufrufer gibt beide frei.
 export function baueNaturAsset(art, seed = 1) {
   if (!arten.includes(art)) throw new RangeError('Unbekannte Art: ' + art);
+  if (art === 'fichte') {
+    const fichte = erzeugeBaum(art, seed, { detail: 0 });
+    // Die bisherige Fundus-Höhe bleibt für Skalierung und Kollision in der Welt erhalten.
+    const faktor = 5.525 / fichte.hoehe;
+    fichte.geometrie.scale(faktor, faktor, faktor);
+    return naturMesh(art, fichte.geometrie);
+  }
   let state = seed >>> 0;
   function zufall() {
     state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
@@ -56,12 +64,6 @@ export function baueNaturAsset(art, seed = 1) {
       }
     }
     teil(kegel(),0x616849,-.015,h*.92,0,.067,.075,.012,0,0,.35);
-  } else if (art === 'fichte') {
-    teil(stamm(),0x624939,0,2,0,.19,4,.19);
-    for (let i=0;i<4;i++) {
-      const r = 1.45-i*.29;
-      teil(kegel(),[0x254c40,0x305b46,0x39684c,0x447957][i],0,2+i*.88,0,r,2.4-i*.21,r,0,dreh());
-    }
   } else if (art === 'birke') {
     teil(stamm(),0xd5d0bb,0,2.05,0,.14,4.1,.14);
     for (let i=0;i<7;i++) {
@@ -108,7 +110,11 @@ export function baueNaturAsset(art, seed = 1) {
   }
   const geometrie=mergeGeometries(teile);
   teile.forEach(g=>g.dispose());
-  const mesh=new T.Mesh(geometrie,new T.MeshStandardMaterial({vertexColors:true,roughness:.94}));
+  return naturMesh(art, geometrie);
+}
+
+function naturMesh(art, geometrie) {
+  const mesh = new T.Mesh(geometrie, new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.94 }));
   mesh.name=art;
   return mesh;
 }
