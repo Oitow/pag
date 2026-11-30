@@ -2,30 +2,45 @@
 // Ein Punkt je Baum oder Baumgruppe, mit Silhouetten statt zusätzlicher Geometrie.
 import * as THREE from 'three';
 import { DUNST_GLSL } from './dunst.js';
+import { UEBER_FRAG_KOPF } from '../../../engine/render/ueberblenden.js';
 
 const vertexShader = `
 attribute float groesse;
 attribute float art;
 attribute vec3 farbe;
-uniform float uPixel, uNah;
+uniform float uPixel, uNah, uMarkeNah, uMarkeBlende;
 uniform vec3 uPlanetCam;
 varying vec3 vFarbe, vRicht, vProfil, vOben;
+#ifdef WALDMARKEN
+attribute vec3 markeMitte;
+varying vec2 vBild;
+#endif
 #include <common>
 #include <logdepthbuf_pars_vertex>
 
 void main() {
-  vec4 mv = modelViewMatrix * vec4(position, 1.0);
+  #ifdef WALDMARKEN
+  vec3 mitte = markeMitte;
+  #else
+  vec3 mitte = position;
+  #endif
+  vec4 mv = modelViewMatrix * vec4(mitte, 1.0);
   float abstand = length(mv.xyz);
   float pixel = groesse * uPixel / max(abstand, 1.0);
+  vec3 welt = (modelMatrix * vec4(mitte, 1.0)).xyz + uPlanetCam;
+  vec3 oben = mat3(viewMatrix) * normalize(welt);
+  #ifdef WALDMARKEN
+  float fussAbstand = length(mv.xyz - oben * groesse * 0.45);
+  float deckung = smoothstep(uMarkeNah - uMarkeBlende, uMarkeNah, fussAbstand) * smoothstep(1.2, 3.0, pixel);
+  #else
   float deckung = smoothstep(uNah * 0.97, uNah * 1.16, abstand) * smoothstep(1.2, 3.0, pixel);
+  #endif
   if (deckung < 0.015) {
     gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
     gl_PointSize = 1.0;
     return;
   }
 
-  vec3 welt = (modelMatrix * vec4(position, 1.0)).xyz + uPlanetCam;
-  vec3 oben = mat3(viewMatrix) * normalize(welt);
   // Projektion des radialen Wuchses: Am Hang bleibt der Stamm senkrecht,
   // beim Überfliegen verkürzt er sich und die Krone bleibt sichtbar.
   vec2 achse = oben.xy + mv.xy * (oben.z / max(1.0, -mv.z));
@@ -33,11 +48,21 @@ void main() {
   vec2 bildOben = mix(vec2(0.0, 1.0), achse / max(0.001, laenge), smoothstep(0.07, 0.2, laenge));
   bildOben = length(bildOben) > 0.01 ? normalize(bildOben) : vec2(0.0, 1.0);
   vOben = vec3(bildOben, clamp(laenge, 0.0, 1.0));
-  float variante = fract(dot(position, vec3(0.1031, 0.11369, 0.13787)));
+  #ifdef WALDMARKEN
+  float variante = fract(dot(normalize(welt), vec3(1901.71, 3837.69, 5871.37)));
+  #else
+  float variante = fract(dot(mitte, vec3(0.1031, 0.11369, 0.13787)));
+  #endif
   vProfil = vec3(variante, art, deckung);
   vFarbe = farbe;
   vRicht = mv.xyz;
+  #ifdef WALDMARKEN
+  // Quads behalten auch nahe der Überblendzone ihre volle Größe. Punkt-Sprites sind auf 64 Pixel begrenzt.
+  vBild = position.xy;
+  mv.xy += position.xy * groesse;
+  #else
   gl_PointSize = clamp(pixel, 1.5, 64.0);
+  #endif
   gl_Position = projectionMatrix * mv;
   #include <logdepthbuf_vertex>
 }`;
@@ -48,6 +73,10 @@ uniform float uNebelDichte;
 varying vec3 vFarbe, vRicht, vProfil, vOben;
 #include <logdepthbuf_pars_fragment>
 ${DUNST_GLSL}
+#ifdef WALDMARKEN
+varying vec2 vBild;
+${UEBER_FRAG_KOPF}
+#endif
 
 float kronenLappen(vec2 p, vec2 mitte, vec2 radius) {
   vec2 q = (p - mitte) / radius;
@@ -55,8 +84,13 @@ float kronenLappen(vec2 p, vec2 mitte, vec2 radius) {
 }
 
 void main() {
+  #ifdef WALDMARKEN
+  if (ueberRaster() >= vProfil.z) discard;
+  vec2 bild = vBild;
+  #else
   if (vProfil.z < 0.995 && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) > vProfil.z) discard;
   vec2 bild = vec2(gl_PointCoord.x - 0.5, 0.5 - gl_PointCoord.y);
+  #endif
   vec2 rechts = vec2(vOben.y, -vOben.x);
   float x = dot(bild, rechts);
   float y = dot(bild, vOben.xy) / max(0.54, vOben.z) + 0.45;
@@ -98,6 +132,24 @@ void main() {
   gl_FragColor = vec4(mix(farbe * uLicht, luft, nebel), 1.0);
 }`;
 
-export function createPlanetFernwald(uniforms) {
-  return new THREE.ShaderMaterial({ uniforms, vertexShader, fragmentShader });
+export function createPlanetFernwald(uniforms, { marken = false } = {}) {
+  return new THREE.ShaderMaterial({ uniforms, vertexShader, fragmentShader, defines: marken ? { WALDMARKEN: 1 } : {} });
+}
+
+export function baueFernmarken(daten, material) {
+  const g = new THREE.InstancedBufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute([-0.5, -0.5, 0, 0.5, -0.5, 0, 0.5, 0.5, 0, -0.5, 0.5, 0], 3));
+  g.setIndex([0, 1, 2, 0, 2, 3]);
+  const mitte = new THREE.InstancedBufferAttribute(daten.pos, 3);
+  const groesse = new THREE.InstancedInterleavedBuffer(daten.groesse, 2);
+  g.setAttribute('markeMitte', mitte);
+  g.setAttribute('groesse', new THREE.InterleavedBufferAttribute(groesse, 1, 0));
+  g.setAttribute('art', new THREE.InterleavedBufferAttribute(groesse, 1, 1));
+  g.setAttribute('farbe', new THREE.InstancedBufferAttribute(daten.farbe, 3, true));
+  g.instanceCount = mitte.count;
+  g.boundingSphere = new THREE.Box3().setFromBufferAttribute(mitte).getBoundingSphere(new THREE.Sphere());
+  for (let i = 0, max = g.boundingSphere.radius; i < mitte.count; i++) {
+    g.boundingSphere.radius = Math.max(g.boundingSphere.radius, max + daten.groesse[i * 2]);
+  }
+  return new THREE.Mesh(g, material);
 }

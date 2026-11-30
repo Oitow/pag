@@ -5,6 +5,8 @@
 // Wind wie engine/render/natur-material, aber für die Kugel: Windrichtung je Instanz in die Tangentialebene gelegt,
 // Phase aus der echten Weltlage (wackelt nicht beim Laufen). Kleines blendet am Rand weich aus (schrumpft) statt zu ploppen.
 // Floating Origin: Instanzen relativ zu einem Anker; der Anker springt bei jedem Neuaufbau zur Kamera.
+import { MARKEN_BLENDE, MARKEN_INDEX, STREU_FERN, ZIEL_HOEHE } from './waldmassstab.js';
+export { ZIEL_HOEHE } from './waldmassstab.js';
 import * as THREE from 'three';
 import { aktiviereNaturOberflaeche } from '../../../engine/render/natur-oberflaeche.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -33,18 +35,14 @@ const MITTEL = new Set(['erzbrocken', 'quarzdruse', 'flechtenbank', 'busch', 'be
 const FISCH = new Set(['forelle', 'barsch']);
 // Zielhöhe (m) je Art: jedes Asset wird beim Laden darauf gebracht – egal, wie groß es gebaut ist
 // (Naturfundus und Engine dürfen ihre Modelle frei ändern). Ohne Eintrag: Größe des Assets bleibt.
-export const ZIEL_HOEHE = {
-  fichte: 29, tanne: 31, kiefer: 18, birke: 15, buche: 20, eiche: 16, ahorn: 16, weide: 9, olive: 6, pinie: 13,
-  akazie: 9, palme: 14, tropenbaum: 28, toterBaum: 8, rohrkolben: 1.8, kaktus: 3, saeulenkaktus: 4,
-};
 // Sichtweiten (m): nah = volles Asset, fern = Fern-Form (nur Bäume)
 function sicht(art) {
   // Bäume: nah volles Asset, mittel (nur Engine) Detailstufe 0, fern schlanke Form
-  if (NADEL.has(art)) return { nah: 16, mittel: 52, fern: 320, varianten: 3 };
-  if (art === 'birke') return { nah: 30, mittel: 0, fern: 320, varianten: 3 };
+  if (NADEL.has(art)) return { nah: 16, mittel: 52, fern: STREU_FERN, varianten: 3 };
+  if (art === 'birke') return { nah: 30, mittel: 0, fern: STREU_FERN, varianten: 3 };
   // Astbaum: nah ~5k, mittel ~1.5k, weit ~450 Dreiecke, dann Foto-Quad (× Grafik-Stufe). Enger als früher (25/50/90): im Regenwald waren das 300k Dreiecke
-  if (AST(art)) return { nah: 18, mittel: 36, weit: 62, fern: 320, varianten: 3 };
-  if (BAUM.has(art)) return { nah: 22, mittel: 65, fern: 320, varianten: 3 };
+  if (AST(art)) return { nah: 18, mittel: 36, weit: 62, fern: STREU_FERN, varianten: 3 };
+  if (BAUM.has(art)) return { nah: 22, mittel: 65, fern: STREU_FERN, varianten: 3 };
   if (art === 'grasbueschel') return { nah: 30, fern: 0, varianten: 3 };
   if (KLEIN.has(art)) return { nah: 45, fern: 0, varianten: 2 };
   if (MITTEL.has(art)) return { nah: 95, fern: 0, varianten: 2 };
@@ -376,7 +374,8 @@ export function createNatur(scene, { istWeg = () => false, renderer = null, bode
         let kh = kachelHash.get(k.key);
         if (kh === undefined) { kh = strHash(String(k.key)); kachelHash.set(k.key, kh); }
         for (let i = 0; i < k.anzahl; i++) {
-          if (istWeg(k.key, i)) continue;
+          const marke = i === k.markePos, idIndex = marke ? MARKEN_INDEX : i;
+          if (istWeg(k.key, idIndex)) continue;
           const o = i * STRIDE, art = STREU_ARTEN[d[o]], cfg = CFG[art];
           let ax = mx + d[o + 1], ay = my + d[o + 2], az = mz + d[o + 3];
           if (Math.hypot(ax - cam.x, ay - cam.y, az - cam.z) / weiteF > maxSicht(cfg) + M + 8) continue;   // zu weit: gar nicht erst anfassen
@@ -393,7 +392,7 @@ export function createNatur(scene, { istWeg = () => false, renderer = null, bode
           const v = Math.floor(zuf * 977) % cfg.varianten;
           const kolli = cfg.radien?.[v] ?? cfg.kolli;
           if (ab < 60) {
-            const id = k.key + '#' + i;
+            const id = k.key + '#' + idIndex;
             const sk = d[o + 4];
             nahe.push({ id, art, x: ax, y: ay, z: az, s: sk, fest: kolli > 0, h: cfg.hoehe * sk,
               r: BAUM.has(art) ? Math.max(0.45, kolli * sk * 1.6) : Math.max(0.25, cfg.groesse * sk) });
@@ -405,17 +404,23 @@ export function createNatur(scene, { istWeg = () => false, renderer = null, bode
           if (st) {   // Bäume: jede Stufe, deren Sichtbereich (± Überblend-Zone) erreichbar ist; der Shader blendet nach echtem Abstand
             const letzte = st.length - 1;
             if (ab >= st[letzte].bis) continue;
+            // Baumriesen füllen bei gleichem Abstand mehr Bildschirmfläche.
+            const detailWeite = marke ? Math.min(2.5, d[o + 4]) : 1;
             for (let s = 0; s <= letzte; s++) {
-              const lo = s > 0 ? st[s - 1].bis : 0, hi = st[s].bis;
+              const lo = s > 0 ? st[s - 1].bis * detailWeite : 0;
+              const hi = s === letzte ? st[s].bis : st[s].bis * detailWeite;
               const bl = s > 0 ? ZONE(lo) : 0, bh = s < letzte ? ZONE(hi) : 0;
               if (s > 0 && ab < lo - bl - M) continue;
               if (s < letzte && ab > hi + bh + M) continue;
-              if (s === letzte && ab >= 230 && zuf < 0.5) continue;   // ganz weit: jeder zweite reicht
+              if (!marke && s === letzte && ab >= 230 && zuf < 0.5) continue;   // ganz weit: jeder zweite reicht
               if (s > 0 && aussen) continue;
               let zone = KEINE;
               const unten = s > 0 && ab < lo + bl + M, oben = s < letzte && ab > hi - bh - M;
               if (unten && (!oben || ab - lo < hi - ab)) zone = ueberZone(lo * weiteF, bl * weiteF, 'ein');
               else if (oben) zone = ueberZone(hi * weiteF, bh * weiteF, 'aus');
+              if (marke && s === letzte && ab + M > hi - MARKEN_BLENDE) {
+                zone = ueberZone((hi - MARKEN_BLENDE / 2) * weiteF, MARKEN_BLENDE / 2 * weiteF, 'aus');
+              }
               const t = st[s].pot[v % st[s].pot.length];
               t.n++;
               wahl.push(t, ax, ay, az, o, d, zone);

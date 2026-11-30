@@ -32,7 +32,8 @@ import { createBodenNetz } from './boden-netz.js';
 import { createGehboden } from './planet-gehboden.js';
 import { createGrasTeppich, GRAS_EBENE } from './gras-teppich.js';
 import { createGrabFeld } from './graben-feld.js';
-import { createPlanetFernwald } from './planet-fernwald.js';
+import { baueFernmarken, createPlanetFernwald } from './planet-fernwald.js';
+import { MARKEN_BLENDE, MARKEN_INDEX, STREU_FERN, waldmarken } from './waldmassstab.js';
 import { findeKuestenpanorama } from './planet-panoramen.js';
 import { createPlanetLicht } from './planet-licht.js';
 import { BODEN_PER, createPlanetOberflaeche, SCHICHT_PER } from './planet-oberflaeche.js';
@@ -143,8 +144,16 @@ let stufenFarben = false;
 const welt = new THREE.Group();
 scene.add(welt);
 // ---------- Fernwald: Bäume als Punkte (Silhouette im Shader), hängen an ihrer Gelände-Kachel ----------
-const fernU = { uPixel: { value: 600 }, uNah: { value: 270 }, uLicht: { value: new THREE.Color(1, 1, 1) }, uNebelDichte: { value: 0 }, uNebelFarbe: { value: new THREE.Color() }, uSonneV: { value: new THREE.Vector3(0, 1, 0) }, uSonneFarbe: { value: new THREE.Color() }, uPlanetCam: wasserU.wasserCam };
+const fernU = { uPixel: { value: 600 }, uNah: { value: 270 }, uMarkeNah: { value: STREU_FERN }, uMarkeBlende: { value: MARKEN_BLENDE }, uLicht: { value: new THREE.Color(1, 1, 1) }, uNebelDichte: { value: 0 }, uNebelFarbe: { value: new THREE.Color() }, uSonneV: { value: new THREE.Vector3(0, 1, 0) }, uSonneFarbe: { value: new THREE.Color() }, uPlanetCam: wasserU.wasserCam };
 const fernMat = createPlanetFernwald(fernU);
+const markenMat = createPlanetFernwald(fernU, { marken: true });
+const markenMeshes = new Set();
+function markenAktualisieren(mesh) {
+  const { keys, hoehen } = mesh.userData;
+  const g = mesh.geometry.attributes.groesse;
+  for (let i = 0; i < keys.length; i++) g.setX(i, eingriffe.istWeg(keys[i], MARKEN_INDEX) ? 0 : hoehen[i]);
+  g.data.needsUpdate = true;
+}
 function erzeuge(d) {
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(d.pos, 3));
@@ -174,6 +183,14 @@ function erzeuge(d) {
     const punkte = new THREE.Points(g, fernMat);
     m.add(punkte);
   }
+  if (d.marken) {
+    const mMarken = baueFernmarken(d.marken, markenMat);
+    mMarken.userData.keys = d.marken.keys;
+    mMarken.userData.hoehen = d.marken.keys.map((_, i) => d.marken.groesse[i * 2]);
+    markenAktualisieren(mMarken);
+    markenMeshes.add(mMarken);
+    m.add(mMarken);
+  }
   welt.add(m);
   return m;
 }
@@ -194,7 +211,15 @@ const zeige = (m, an) => {
   netzNeu = true;
   if (an) grasTeppich?.neu();
 };
-const entsorge = (m) => { bodenNetz.weg(m.userData.netz.key); welt.remove(m); m.geometry.dispose(); for (const c of m.children) c.geometry.dispose(); };
+const entsorge = (m) => {
+  bodenNetz.weg(m.userData.netz.key);
+  welt.remove(m);
+  m.geometry.dispose();
+  for (const c of m.children) {
+    markenMeshes.delete(c);
+    c.geometry.dispose();
+  }
+};
 
 // Worker-Pool; bei file:// oder Fehler: Bau im Hauptthread mit Zeitbudget
 const hauptQueue = [];
@@ -241,7 +266,7 @@ function hauptBau(budgetMs) {
   }
 }
 // ---------- Natur: Streu-Kacheln (~80 m) rund um die Kamera, gebaut im Worker ----------
-const STREU_L = streuStufe(R), STREU_RADIUS = 330;
+const STREU_L = streuStufe(R);
 const streuQueue = [], streuDa = new Map(), streuLaeuft = new Set();
 let streuSchnitt = 0; // reihum über die Worker
 function streuFertig(d) { streuLaeuft.delete(d.key); streuDa.set(d.key, d); natur.neu(); }
@@ -302,7 +327,11 @@ const aktionen = createAktionen({
     speichern();
   },
   beiEingriff: (e) => { for (const w of worker) w.postMessage({ art: 'eingriff', e }); strom.erneuere((k) => betroffen(k, e)); speichern(); },
-  beiEntfernen: () => { natur.neu(); speichern(); },
+  beiEntfernen: () => {
+    natur.neu();
+    for (const mesh of markenMeshes) markenAktualisieren(mesh);
+    speichern();
+  },
 });
 
 starteWorker();
@@ -963,7 +992,10 @@ function bild() {
   }
   // Natur nur nah am Boden
   const naturAn = hoeheBoden < 1200 && !stufenFarben;
-  if (wahlT === 0 && naturAn) streuen(streuKacheln([cam.x, cam.y, cam.z], R, STREU_L, STREU_RADIUS));
+  if (wahlT === 0 && naturAn) {
+    const streuRadius = Math.max(330, STREU_FERN * G_OPT.natur + 10);
+    streuen(streuKacheln([cam.x, cam.y, cam.z], R, STREU_L, streuRadius));
+  }
   if (!worker.length) hauptBau(geladen ? 8 : 30);
   netzT += dt;
   if (netzNeu && netzT > 0.6) { netzNeu = false; netzT = 0; natur.neu(); }   // Kacheln verfeinert/neu → Natur neu aufs Netz setzen
@@ -1079,6 +1111,8 @@ natur.update(cam, naturAn ? [...streuDa.values()] : [], jetzt / 1000, naturAn, h
   // Fernwald: Pixelmaßstab, Licht wie die Natur (Sonne + Himmel), Nebel wie die Szene
   fernU.uPixel.value = renderer.domElement.height / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
   fernU.uNah.value = 270 * G_OPT.natur;
+  fernU.uMarkeNah.value = STREU_FERN * G_OPT.natur;
+  fernU.uMarkeBlende.value = MARKEN_BLENDE * G_OPT.natur;
   const lichtStaerke = 0.3 + 0.85 * THREE.MathUtils.smoothstep(hs, -0.05, 0.25) * (1 - 0.5 * wolken) + 0.1 * (1 - tag);
   fernU.uLicht.value.copy(sonne.color).multiplyScalar(lichtStaerke);
   fernU.uNebelDichte.value = scene.fog.density;
@@ -1154,22 +1188,41 @@ if (P.get('nei')) neigung = THREE.MathUtils.degToRad(+P.get('nei'));
 if (P.get('ueber')) { setzeGehen(false); cam.setLength(R + boden(cam) + +P.get('ueber')); }   // Testschalter: so viele m über dem Boden schweben   // Testschalter: Blick-Neigung in Grad
 // Testschalter: ?wetter=regen|schnee|gewitter|nebel|sturm|klar … und ?uhr=19 (Ortszeit)
 if (P.get('wetter')) zw.wetter.setze(P.get('wetter'), true);
-// Testschalter ?zeige=<art>: nach dem Laden vor das nächste Stück dieser Art stellen (z. B. ammonit, quarzdruse)
+// Testschalter ?zeige=<art> oder ?zeige=waldgigant: nach dem Laden zum nächsten Exemplar schauen.
 if (P.get('zeige')) setTimeout(() => {
-  const ai = STREU_ARTEN.indexOf(P.get('zeige'));
-  let best = null, bd = Infinity;
-  for (const k of streuDa.values()) for (let i = 0; i < k.anzahl; i++) {
-    if (k.daten[i * STRIDE] !== ai) continue;
-    const x = k.mitte[0] + k.daten[i * STRIDE + 1], y = k.mitte[1] + k.daten[i * STRIDE + 2], z = k.mitte[2] + k.daten[i * STRIDE + 3];
-    const d = Math.hypot(x - cam.x, y - cam.y, z - cam.z);
-    if (d < bd) { bd = d; best = new THREE.Vector3(x, y, z); }
+  const art = P.get('zeige');
+  let best = null, bd = Infinity, hoehe = 0;
+  if (art === 'waldgigant') {
+    const L = Math.max(0, STREU_L - 2);
+    for (const k of streuKacheln([cam.x, cam.y, cam.z], R, L, 4500)) {
+      if (k.dist - 300 > bd) break;
+      for (const marke of waldmarken(k, planet)) {
+        if (eingriffe.istWeg(marke.key, MARKEN_INDEX)) continue;
+        const p = new THREE.Vector3(...marke.d).multiplyScalar(R + marke.boden);
+        const d = p.distanceTo(cam);
+        if (d < bd) { bd = d; best = p; hoehe = marke.hoehe; }
+      }
+    }
+  } else {
+    const ai = STREU_ARTEN.indexOf(art);
+    for (const k of streuDa.values()) for (let i = 0; i < k.anzahl; i++) {
+      const o = i * STRIDE;
+      if (k.daten[o] !== ai) continue;
+      if (eingriffe.istWeg(k.key, i === k.markePos ? MARKEN_INDEX : i)) continue;
+      const p = new THREE.Vector3(k.mitte[0] + k.daten[o + 1], k.mitte[1] + k.daten[o + 2], k.mitte[2] + k.daten[o + 3]);
+      const d = p.distanceTo(cam);
+      if (d < bd) { bd = d; best = p; hoehe = (ZIEL_HOEHE[art] || 0) * k.daten[o + 4]; }
+    }
   }
   if (!best) return;
   const auf = best.clone().normalize(), seite = new THREE.Vector3(0.3, 1, 0.2).cross(auf).normalize();
-  const baum = ZIEL_HOEHE[P.get('zeige')];          // Bäume: aus Abstand ansehen (ganzer Baum im Bild)
-  cam.copy(best).addScaledVector(seite, baum ? baum * 0.75 : 1.6).addScaledVector(auf, baum ? 1.7 : 1.8);
+  const panorama = art === 'waldgigant';
+  const abstand = hoehe ? hoehe * (panorama ? 1.4 : 0.95) : 1.6;
+  cam.copy(best).addScaledVector(seite, abstand);
+  cam.setLength(R + boden(cam.clone().normalize()) + (panorama ? hoehe * 0.48 : AUGE));
   vorn.copy(best).sub(cam).projectOnPlane(auf).normalize();
-  neigung = baum ? 0.32 : -0.75;
+  neigung = panorama ? Math.atan2(best.length() + hoehe * 0.47 - cam.length(), abstand) : hoehe ? 0.37 : -0.75;
+  if (panorama) { auto = null; setzeGehen(false); }
 }, 9000);
 // Testschalter ?grabtest=1 (an den Rand einer 4-m-Grube mit Tunnel stellen) | 2 (im Tunnel stehen): Voxel-Graben ansehen
 if (P.get('grabtest') && !VOXEL_MODUS) {
