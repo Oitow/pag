@@ -3,12 +3,23 @@ import * as THREE from 'three';
 
 export const PLANET_HIMMEL_GLSL = `
 uniform vec3 pZenit, pHorizont, pSonne, pSonnenlicht;
+uniform float pDaemmerung;
 vec3 planetHimmelsfarbe(vec3 richtung, vec3 oben) {
-  float hoehe = clamp(dot(richtung, oben), 0.0, 1.0);
+  float neigung = dot(richtung, oben);
+  float hoehe = clamp(neigung, 0.0, 1.0);
   float klar = hoehe * (1.75 - 0.75 * hoehe);
-  float g = max(dot(richtung, pSonne), 0.0);
+  float sonnenWinkel = dot(richtung, pSonne);
+  vec3 farbe = mix(pHorizont, pZenit, klar);
+  if (pDaemmerung > 0.001) {
+    // Knapp über der Nebelkante: kupferfarbene Sonnenseite, kühler Gegenschein.
+    float band = smoothstep(-0.03, 0.055, neigung) * (1.0 - smoothstep(0.055, 0.34, neigung));
+    float sonnenseite = smoothstep(0.10, 0.94, sonnenWinkel);
+    vec3 daemmerton = mix(vec3(0.075, 0.15, 0.33), vec3(0.86, 0.36, 0.12), sonnenseite);
+    farbe = mix(farbe, daemmerton, band * pDaemmerung);
+  }
+  float g = max(sonnenWinkel, 0.0);
   float halo = g * g;
-  return mix(pHorizont, pZenit, klar) + pSonnenlicht * halo * halo * (0.14 + 0.51 * pow(g, 20.0));
+  return farbe + pSonnenlicht * halo * halo * (0.14 + 0.51 * pow(g, 20.0));
 }
 `;
 
@@ -18,6 +29,7 @@ export function createPlanetLicht(scene, camera) {
     pHorizont: { value: new THREE.Color() },
     pSonne: { value: new THREE.Vector3() },
     pSonnenlicht: { value: new THREE.Color() },
+    pDaemmerung: { value: 0 },
   };
   const uOben = { value: new THREE.Vector3() };
   const blickWelt = { value: new THREE.Matrix4() };
@@ -62,6 +74,10 @@ void main() {
     licht.pHorizont.value.copy(scene.fog.color);
     licht.pZenit.value.copy(himmel).lerp(zenitKlar, 0.74 * tag * (1 - wolken) * (1 - raum));
     licht.pSonnenlicht.value.copy(sonnenFarbe).multiplyScalar(sonnenStaerke * (1 - 0.78 * wolken) * (1 - raum) * 0.30);
+    const sonnenHoehe = oben.dot(sonne);
+    const { smoothstep } = THREE.MathUtils;
+    const daemmerung = smoothstep(sonnenHoehe, -0.20, -0.04) * (1 - smoothstep(sonnenHoehe, 0.035, 0.30));
+    licht.pDaemmerung.value = 0.68 * daemmerung * (1 - 0.90 * wolken) * (1 - raum);
   }
 
   function dispose() {

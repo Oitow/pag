@@ -1,30 +1,66 @@
 // Kachel-Verwaltung für den Planeten (reine Logik, ohne THREE).
 // - baut fehlende Kacheln (nächste zuerst), höchstens `parallel` gleichzeitig
+// - puffert auf Wunsch Worker-Daten im selben Bau-Budget und erzeugt Meshes in update()
 // - alte Kacheln bleiben sichtbar, bis ihr Bereich von fertigen neuen Kacheln bedeckt ist (keine Löcher, kein Doppel)
 // - fertige, gerade nicht gebrauchte Kacheln bleiben im Zwischenspeicher (schneller zurück)
 // - erneuere(): Kacheln nach einem Eingriff (Graben) neu bauen – die alte bleibt sichtbar, bis die neue da ist
 import { enthaelt } from './planet-baum.js';
 
-export function createKachelStrom({ bauen, erzeuge, zeige, entsorge, parallel = 2, speicher = 500 }) {
+export function createKachelStrom({ bauen, erzeuge, zeige, entsorge, parallel = 2, speicher = 500, puffer = false }) {
   const fertig = new Map();     // key → { k, obj, zuletzt }
-  const laufend = new Map();    // key → k
+  const laufend = new Map();    // key → k (auch bei Daten im Ergebnispuffer)
+  const ergebnisse = new Map(); // key → rohe Kacheldaten
   let angezeigt = new Map();    // key → k
-  const nochmal = new Set();
-  let wartend = [];              // gewünscht, noch nicht gestartet (nächste zuerst) – fertigGebaut() startet sofort die nächste    // während des Baus veraltet → danach gleich noch einmal
+  const nochmal = new Set();    // während des Baus oder im Puffer veraltet
+  let wKeys = new Map();         // key → aktuell gewünschte Kachel
+  let wartend = [];              // gewünscht, noch nicht gestartet (nächste zuerst)
   let zeit = 0;
 
-  function fertigGebaut(key, daten) {
+  function uebernehme(key, daten) {
     const k = laufend.get(key);
     laufend.delete(key);
-    if (!k) return;
+    if (nochmal.delete(key) || !wKeys.has(key)) return;
     const alt = fertig.get(key), obj = erzeuge(daten);
-    if (alt) { // Ersatz für eine veraltete Kachel: nahtlos tauschen
-      if (angezeigt.has(key)) { zeige(alt.obj, false); zeige(obj, true); }
+    const sichtbar = angezeigt.has(key);
+    if (alt) {
+      // Das Bodennetz registriert nach Kachelschlüssel. Alten Eintrag vor dem Einblenden entfernen.
+      if (sichtbar) zeige(alt.obj, false);
       entsorge(alt.obj);
     }
-    fertig.set(key, { k, obj, zuletzt: zeit, veraltet: nochmal.delete(key) });
+    fertig.set(key, { k, obj, zuletzt: zeit, veraltet: false });
+    if (sichtbar) zeige(obj, true);
+  }
+
+  function fertigGebaut(key, daten) {
+    if (!laufend.has(key)) return;
+    if (puffer) {
+      ergebnisse.set(key, daten);
+      return;
+    }
+    uebernehme(key, daten);
     nachschieben();
   }
+
+  function verarbeite(max, budgetMs) {
+    if (!ergebnisse.size) return;
+    for (const [key] of ergebnisse) {
+      if (!nochmal.has(key) && wKeys.has(key)) continue;
+      ergebnisse.delete(key);
+      laufend.delete(key);
+      nochmal.delete(key);
+    }
+    if (!ergebnisse.size || max <= 0 || budgetMs <= 0) return;
+    const start = performance.now();
+    const reihe = [...ergebnisse.keys()].sort((a, b) => wKeys.get(a).dist - wKeys.get(b).dist);
+    for (let i = 0; i < reihe.length && i < max; i++) {
+      // Ein Mesh ist unteilbar. Nach dem ersten gilt das Zeitbudget für jeden weiteren Start.
+      if (i > 0 && performance.now() - start >= budgetMs) break;
+      const key = reihe[i], daten = ergebnisse.get(key);
+      ergebnisse.delete(key);
+      uebernehme(key, daten);
+    }
+  }
+
   function nachschieben() {
     while (laufend.size < parallel && wartend.length) {
       const n = wartend.shift();
@@ -41,9 +77,10 @@ export function createKachelStrom({ bauen, erzeuge, zeige, entsorge, parallel = 
     for (const [key, k] of laufend) if (betroffen(k)) nochmal.add(key);
   }
 
-  function update(wunsch) {
+  function update(wunsch, meshMax = Infinity, meshMs = Infinity) {
     zeit++;
-    const wKeys = new Map(wunsch.map((k) => [k.key, k]));
+    wKeys = new Map(wunsch.map((k) => [k.key, k]));
+    verarbeite(meshMax, meshMs);
 
     // 1) Bauaufträge: nächste zuerst
     const fehlt = wunsch.filter((k) => (!fertig.has(k.key) || fertig.get(k.key).veraltet) && !laufend.has(k.key)).sort((a, b) => a.dist - b.dist);
@@ -87,7 +124,20 @@ export function createKachelStrom({ bauen, erzeuge, zeige, entsorge, parallel = 
 
   function* sichtbar() { for (const [key] of angezeigt) yield fertig.get(key).obj; }
 
-  function dispose() { for (const [, e] of fertig) entsorge(e.obj); fertig.clear(); laufend.clear(); angezeigt.clear(); }
+  function dispose() {
+    for (const e of fertig.values()) entsorge(e.obj);
+    fertig.clear();
+    laufend.clear();
+    ergebnisse.clear();
+    angezeigt.clear();
+    nochmal.clear();
+    wKeys.clear();
+    wartend = [];
+  }
 
-  return { update, fertigGebaut, erneuere, sichtbar, dispose, get anzahl() { return angezeigt.size; } };
+  return {
+    update, fertigGebaut, erneuere, sichtbar, dispose,
+    get anzahl() { return angezeigt.size; },
+    get hatErgebnisse() { return ergebnisse.size > 0; },
+  };
 }

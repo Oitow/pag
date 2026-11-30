@@ -5,6 +5,7 @@ import { wuerfelZuKugel, waehleKacheln, schluessel } from '../labore/erde/js/pla
 import { baueKachel } from '../labore/erde/js/kachel-bau.js';
 import { createPlanetHoehe } from '../labore/erde/js/planet-hoehe.js';
 import { createKachelStrom } from '../labore/erde/js/kachel-strom.js';
+import { createBodenNetz, kugelZuWuerfel } from '../labore/erde/js/boden-netz.js';
 import { berechneGeologie } from '../labore/erde/js/geologie.js';
 import { createGeoGitter } from '../labore/erde/js/geo-gitter.js';
 
@@ -85,7 +86,7 @@ test('Kachel-Strom: beim Teilen bleibt die alte Kachel, bis alle Kinder fertig s
   const sichtbar = new Set();
   const strom = createKachelStrom({
     bauen: (k) => offen.push(k), erzeuge: (d) => d.key,
-    zeige: (o, an) => (an ? sichtbar.add(o) : sichtbar.delete(o)), entsorge: () => {}, parallel: 10,
+    zeige: (o, an) => (an ? sichtbar.add(o) : sichtbar.delete(o)), entsorge: () => {}, parallel: 10, puffer: true,
   });
   const mk = (f, L, ix, iy) => ({ f, L, ix, iy, key: schluessel({ f, L, ix, iy }), dist: 0 });
   const eltern = mk(0, 1, 0, 0);
@@ -100,6 +101,73 @@ test('Kachel-Strom: beim Teilen bleibt die alte Kachel, bis alle Kinder fertig s
   const k = offen.shift(); strom.fertigGebaut(k.key, { key: k.key }); strom.update(kinder);
   assert.equal(sichtbar.size, 4);
   assert.ok([...sichtbar].every((s) => kinder.some((c) => c.key === s)));
+});
+
+test('Kachel-Strom: Ergebnisse belegen einen Bauplatz und werden nach Entfernung im Mesh-Budget übernommen', () => {
+  const auftraege = [], meshes = [];
+  const strom = createKachelStrom({
+    bauen: (k) => auftraege.push(k.key), erzeuge: (d) => { meshes.push(d.key); return d; },
+    zeige: () => {}, entsorge: () => {}, parallel: 2, puffer: true,
+  });
+  const wunsch = [3, 2, 1].map((f) => ({ f, L: 0, ix: 0, iy: 0, key: `${f}/0/0/0`, dist: f }));
+  const [fern, mittel, nah] = wunsch;
+  strom.update(wunsch, 1);
+  assert.deepEqual(auftraege, [nah.key, mittel.key]);
+  // Das fernere Ergebnis trifft zuerst ein. Der Worker löst weder Mesh-Bau noch Nachschub aus.
+  strom.fertigGebaut(mittel.key, mittel);
+  strom.fertigGebaut(nah.key, nah);
+  assert.ok(strom.hatErgebnisse);
+  assert.deepEqual(meshes, []);
+  assert.deepEqual(auftraege, [nah.key, mittel.key]);
+
+  strom.update(wunsch, 1);
+  assert.deepEqual(meshes, [nah.key]);
+  assert.deepEqual(auftraege, [nah.key, mittel.key, fern.key]);
+  assert.ok(strom.hatErgebnisse);
+  strom.update(wunsch, 1);
+  assert.deepEqual(meshes, [nah.key, mittel.key]);
+  assert.equal(strom.hatErgebnisse, false);
+});
+
+test('Kachel-Strom: Weggeflogene und überholte Ergebnisse werden vor dem Mesh-Bau verworfen', () => {
+  const auftraege = [], meshes = [];
+  const strom = createKachelStrom({
+    bauen: (k) => auftraege.push(k.key), erzeuge: (d) => { meshes.push(d); return d; },
+    zeige: () => {}, entsorge: () => {}, parallel: 2, puffer: true,
+  });
+  const alt = { f: 0, L: 0, ix: 0, iy: 0, key: '0/0/0/0', dist: 0 };
+  const nah = { ...alt, f: 1, key: '1/0/0/0' };
+  strom.update([alt, nah]);
+  strom.fertigGebaut(alt.key, 'alte Position');
+  strom.fertigGebaut(nah.key, 'vor dem Graben');
+  strom.erneuere((k) => k.key === nah.key);
+  strom.update([nah], 1);
+  assert.deepEqual(meshes, []);
+  assert.deepEqual(auftraege, [alt.key, nah.key, nah.key]);
+
+  strom.fertigGebaut(nah.key, 'nach dem Graben');
+  strom.update([nah], 1);
+  assert.deepEqual([...strom.sichtbar()], ['nach dem Graben']);
+});
+
+test('Kachel-Strom: Ersatz mit demselben Schlüssel hinterlässt das aktuelle Bodennetz', () => {
+  const boden = createBodenNetz({ N: 1 });
+  const k = { f: 0, L: 0, ix: 0, iy: 0, key: '0/0/0/0', dist: 0 };
+  const strom = createKachelStrom({
+    bauen: () => {}, erzeuge: (d) => d, puffer: true,
+    zeige: (d, an) => an ? boden.setze(k.key, k, d) : boden.weg(k.key),
+    entsorge: () => boden.weg(k.key),
+  });
+  strom.update([k]);
+  strom.fertigGebaut(k.key, new Float32Array(4).fill(100));
+  strom.update([k]);
+  assert.equal(boden.radiusUV(0, 0, 0), 100);
+  strom.erneuere(() => true);
+  strom.update([k]);
+  assert.equal(boden.radiusUV(0, 0, 0), 100);
+  strom.fertigGebaut(k.key, new Float32Array(4).fill(98));
+  strom.update([k], 1);
+  assert.equal(boden.radiusUV(0, 0, 0), 98);
 });
 
 test('Klima und Gestein: kalt an den Polen, warm am Äquator; alle Gesteinsarten kommen vor', async () => {
@@ -182,8 +250,7 @@ test('Seen sind flach (Spiegel steigt nicht am Ufer hoch); Fernwald-Punkte stehe
   assert.ok(punkte >= 0);
 });
 
-test('Boden-Netz: findet die sichtbare Kachel und liefert genau die gezeichnete Höhe (Eckpunkte exakt, dazwischen im Dreieck)', async () => {
-  const { createBodenNetz, kugelZuWuerfel } = await import('../labore/erde/js/boden-netz.js');
+test('Boden-Netz: findet die sichtbare Kachel und liefert genau die gezeichnete Höhe (Eckpunkte exakt, dazwischen im Dreieck)', () => {
   const planet = createPlanetHoehe({ seed: 5, radius: R, geo, G });
   const k = { f: 2, L: 9, ix: 200, iy: 311 }, N = 8;
   const d = baueKachel({ ...k, key: schluessel(k) }, planet, N);

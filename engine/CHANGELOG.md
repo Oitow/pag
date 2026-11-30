@@ -1,5 +1,8 @@
 # Engine-Changelog
 
+## 2026-11-30 – Tannen und Fichten
+- models/natur/nadelbaum 1.0.1: Wurzelanläufe, seitliche Nadeltriebe und ungleichmäßigere Astkronen in mehreren Detailstufen.
+
 ## 2026-11-26 – Baum-Fotos (Impostor) ohne dunkle Ränder
 - render/baum-impostor 1.3.0 (additiv): Optionen `saum` (Randfarbe, alt 0.25), `mipAlpha` (Kronen bleiben in der Ferne geschlossen), `normalStaerke` (weichere Kronen-Ränder); Standard wie bisher
 

@@ -338,7 +338,7 @@ const aktionen = createAktionen({
 });
 
 starteWorker();
-const strom = createKachelStrom({ bauen, erzeuge, zeige, entsorge, parallel: Math.max(3, worker.length * 3) });
+const strom = createKachelStrom({ bauen, erzeuge, zeige, entsorge, parallel: Math.max(3, worker.length * 3), puffer: true });
 
 // ---------- Lufthülle von außen, Sterne ----------
 const atmo = new THREE.Mesh(new THREE.SphereGeometry(R + ATMO, 160, 80), new THREE.ShaderMaterial({
@@ -659,7 +659,7 @@ setInterval(speichern, 15000); // Uhr/Wetter ab und zu sichern
 // ---------- Menü: auf/zu, Größe, Info-Box (alles gespeichert) ----------
 const MENUE = (() => { try { return JSON.parse(localStorage.getItem('erde-menue') || 'null'); } catch { return null; } })()
   || { auf: !(navigator.maxTouchPoints > 0 || innerWidth < 700), groesse: 1, info: innerWidth < 640 ? 'kurz' : 'voll' };
-const menueEl = document.getElementById('menue'), hudEl = document.getElementById('hud');
+const menueEl = document.getElementById('menue'), hudEl = document.getElementById('hud'), menueKnopf = document.getElementById('bMenue');
 if (P.get('info')) MENUE.info = P.get('info');
 if (P.get('debug')) window.__erde = { natur, renderer, scene, grasTeppich, get cam() { return cam; } };   // Testschalter: Messen im Browser   // Testschalter: ?info=kurz|aus
 if (P.get('person')) MENUE.person = +P.get('person') === 1 ? 1 : 3;
@@ -668,7 +668,8 @@ function menueSichern() { try { localStorage.setItem('erde-menue', JSON.stringif
 function menueZeigen() {
   menueEl.classList.toggle('auf', MENUE.auf);
   document.body.classList.toggle('menueAuf', MENUE.auf);
-  document.getElementById('bMenue').classList.toggle('on', MENUE.auf);
+  menueKnopf.classList.toggle('on', MENUE.auf);
+  menueKnopf.setAttribute('aria-expanded', String(MENUE.auf));
   document.documentElement.style.setProperty('--ui', MENUE.groesse);
   document.body.classList.toggle('tempoFix', !!MENUE.tempoFix);
   document.getElementById('bTempoFix').setAttribute('aria-pressed', String(!!MENUE.tempoFix));
@@ -677,7 +678,12 @@ function menueZeigen() {
   hudEl.classList.toggle('aus', MENUE.info === 'aus');
   document.getElementById('bInfo').textContent = 'Info: ' + MENUE.info;
 }
-document.getElementById('bMenue').onclick = () => { MENUE.auf = !MENUE.auf; menueZeigen(); menueSichern(); };
+function setzeMenueAuf(auf) {
+  MENUE.auf = auf;
+  menueZeigen();
+  menueSichern();
+}
+menueKnopf.onclick = () => setzeMenueAuf(!MENUE.auf);
 document.getElementById('bTempoFix').onclick = () => {
   MENUE.tempoFix = !MENUE.tempoFix;
   menueZeigen(); menueSichern();
@@ -688,7 +694,7 @@ document.getElementById('bPerson').textContent = MENUE.person === 1 ? '1. Person
 document.getElementById('bPerson').onclick = (e) => { MENUE.person = MENUE.person === 1 ? 3 : 1; e.target.textContent = MENUE.person === 1 ? '1. Person' : '3. Person'; menueSichern(); };
 document.getElementById('bInfo').onclick = () => { const s = ['voll', 'kurz', 'aus']; MENUE.info = s[(s.indexOf(MENUE.info) + 1) % 3]; menueZeigen(); menueSichern(); };
 // Auf dem Handy schließt das Menü nach einem Ortssprung (Blick frei)
-menueEl.addEventListener('click', (e) => { if (e.target.closest('.raster') && innerWidth < 700 && /^b(All|Berg|Kueste|Fjord|Boden|Fluss|See|Vulkan|Wald|Orbit)$/.test(e.target.id)) { MENUE.auf = false; menueZeigen(); menueSichern(); } });
+menueEl.addEventListener('click', (e) => { if (innerWidth < 700 && /^b(All|Berg|Kueste|Fjord|Boden|Fluss|See|Vulkan|Wald|Biom|Orbit)$/.test(e.target.id)) setzeMenueAuf(false); });
 menueZeigen();
 // Hilfe-Text nur am Anfang
 setTimeout(() => { const h = document.getElementById('hilfe'); if (h) h.style.transition = 'opacity 1s', h.style.opacity = 0; }, 12000);
@@ -761,7 +767,10 @@ wendeGrafikAn(!P.get('grafik'));
 
 // ---------- Steuerung ----------
 const tasten = new Set();
-addEventListener('keydown', (e) => tasten.add(e.code));
+addEventListener('keydown', (e) => {
+  if (e.code === 'Space' && e.target === menueKnopf) return;
+  tasten.add(e.code);
+});
 addEventListener('keyup', (e) => tasten.delete(e.code));
 const stick = { id: null, x0: 0, y0: 0, x: 0, y: 0 };
 const blickZ = { id: null, x: 0, y: 0 };
@@ -777,6 +786,7 @@ function stickBewegen(x, y) {
   knopfEl.style.transform = `translate(${stick.x * radius}px,${stick.y * radius}px)`;
 }
 function zeigerStart(e) {
+  if (e.button !== 0) return;
   const amStick = e.currentTarget === joyEl;
   if (amStick && stick.id !== null) return;
   const grenzen = cv.getBoundingClientRect();
@@ -786,15 +796,18 @@ function zeigerStart(e) {
     stick.id = e.pointerId;
     stick.x0 = rect ? rect.left + rect.width / 2 : e.clientX;
     stick.y0 = rect ? rect.top + rect.height / 2 : e.clientY;
-    if (!amStick) {
-      joyEl.style.left = (e.clientX - 55) + 'px';
-      joyEl.style.top = (e.clientY - 55) + 'px';
-    }
+    joyEl.style.left = (stick.x0 - 55) + 'px';
+    joyEl.style.top = (stick.y0 - 55) + 'px';
     joyEl.classList.add('aktiv');
     stickBewegen(e.clientX, e.clientY);
   } else if (blickZ.id === null) {
     Object.assign(blickZ, { id: e.pointerId, x: e.clientX, y: e.clientY });
   } else return;
+  menueKnopf.blur();
+  if (e.pointerType !== 'mouse' && innerWidth < 700) {
+    if (MENUE.auf) setzeMenueAuf(false);
+    gEl.classList.remove('auf');
+  }
   e.preventDefault();
   // Fenster-Hörer übernehmen, wenn Pointer Capture fehlschlägt.
   try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* Eingabe läuft weiter. */ }
@@ -1015,12 +1028,13 @@ function bild() {
 
   // Kacheln wählen (10× pro Sekunde reicht)
   wahlT += dt;
+  let neuWaehlen = false;
   if (wahlT > 0.1) {
     wahlT = 0;
     const schritt = THREE.MathUtils.clamp(hoeheBoden * 0.03, 0.8, 20);
     const bodenHoehe = Math.max(0, g2);
     const version = `${feld.version}/${eingriffe.version}`;
-    const neuWaehlen = cam.distanceToSquared(kachelFokus) > schritt * schritt
+    neuWaehlen = cam.distanceToSquared(kachelFokus) > schritt * schritt
       || Math.abs(bodenHoehe - suchOptionen.hBoden) > schritt || suchOptionen.teilung !== G_OPT.teilung || kachelVersion !== version;
     if (neuWaehlen) {
       kachelFokus.copy(cam);
@@ -1029,7 +1043,9 @@ function bild() {
       suchOptionen.teilung = G_OPT.teilung;
       kachelWunsch = waehleKacheln([cam.x, cam.y, cam.z], suchOptionen).filter(k => !k.verdeckt);
     }
-    if (neuWaehlen || info.laufend || info.offen) info = strom.update(kachelWunsch);
+  }
+  if (neuWaehlen || strom.hatErgebnisse || (wahlT === 0 && (info.laufend || info.offen))) {
+    info = strom.update(kachelWunsch, geladen ? 2 : 5, geladen ? 3 : 8);
   }
   // Natur nur nah am Boden
   const naturAn = hoeheBoden < 1200 && !stufenFarben;
@@ -1037,7 +1053,7 @@ function bild() {
     const streuRadius = Math.max(330, STREU_FERN * G_OPT.natur + 10);
     streuen(streuKacheln([cam.x, cam.y, cam.z], R, STREU_L, streuRadius));
   }
-  if (!worker.length) hauptBau(geladen ? 8 : 30);
+  if (hauptQueue.length || streuQueue.length) hauptBau(geladen ? 8 : 30);
   netzT += dt;
   if (netzNeu && netzT > 0.6) { netzNeu = false; netzT = 0; natur.neu(); }   // Kacheln verfeinert/neu → Natur neu aufs Netz setzen
   { // Blickkegel für die Natur: halbe Bild-Diagonale + 30° Rand

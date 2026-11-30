@@ -8,13 +8,14 @@
 /* VOICE: ruhiges Flug-Labor  IDEA: ein Planet, den man von oben bis unten anfassen kann
    PICTURE: der Planet selbst, Vollbild  COLOUR: Nachtblau-Glas, warmes Gelb für Aktionen
    TYPE: System-UI + Monospace für Messwerte  LAYOUT: Messwerte oben links, Orte rechts, Tempo unten, Daumen-Steuerung */
-html,body{margin:0;height:100%;overflow:hidden;background:#01030a;touch-action:none;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#e8eef6}
+html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;background:#01030a;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#e8eef6}
 canvas{display:block}
 canvas.spiel-flaeche{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 #hud{position:fixed;left:8px;top:8px;font:11px/1.45 ui-monospace,Menlo,Consolas,monospace;background:rgba(6,10,20,.6);padding:7px 9px;border-radius:10px;pointer-events:none;white-space:pre;z-index:5;max-width:calc(100vw - 120px);overflow:hidden}
 @media (max-width:640px){#hud{white-space:pre-wrap;font-size:10.5px}}
-#rechts{position:fixed;right:8px;top:8px;display:flex;flex-direction:column;align-items:flex-end;gap:6px;z-index:6;max-height:calc(100vh - 200px)}
+#rechts{position:fixed;right:8px;top:8px;display:flex;flex-direction:column;align-items:flex-end;gap:6px;z-index:6;max-height:calc(100vh - 200px);pointer-events:none}
 #rechts .kopf{display:flex;gap:6px}
+#rechts .kopf .b,#menue{pointer-events:auto}
 #bMenue{min-width:44px;font-size:18px;padding:4px 10px}
 #menue{display:none;background:rgba(6,10,20,.72);border:1px solid rgba(255,255,255,.14);border-radius:14px;padding:6px 8px 8px;overflow-y:auto;-webkit-overflow-scrolling:touch}
 #menue.auf{display:block}
@@ -48,7 +49,7 @@ a.b{text-decoration:none}
 #ziel{position:fixed;left:50%;top:50%;width:10px;height:10px;margin:-5px;border:2px solid rgba(255,255,255,.55);border-radius:50%;pointer-events:none;z-index:5;display:none}
 #ziel.treffer{border-color:#ffd04a}
 #ziel.treffer::after{content:attr(data-text);position:absolute;left:16px;top:-4px;font-size:11px;color:#ffd04a;white-space:nowrap}
-#grafikBox{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(88vw,340px);max-height:80vh;overflow-y:auto;display:none;z-index:9;background:rgba(6,10,20,.88);border:1px solid rgba(255,255,255,.18);border-radius:14px;padding:8px 10px 10px}
+#grafikBox{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(88vw,340px);max-height:80vh;overflow-y:auto;touch-action:pan-y;display:none;z-index:9;background:rgba(6,10,20,.88);border:1px solid rgba(255,255,255,.18);border-radius:14px;padding:8px 10px 10px}
 #grafikBox.auf{display:block}
 #grafikBox .titel{font-size:10px;letter-spacing:.08em;text-transform:uppercase;opacity:.55;margin:6px 2px 4px}
 #grafikBox .raster4{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
@@ -106,7 +107,7 @@ body.menueAuf #minikarte{visibility:hidden}
   <label>Wasser<meter id="vWasser" min="0" max="100"></meter></label>
 </div></div>
 <div id="rechts" class="ui">
-  <div class="kopf"><div class="b" id="bMenue" title="Menü auf/zu">☰</div><div class="b gelb" id="bGehen">🚶 Gehen</div></div>
+  <div class="kopf"><button type="button" class="b" id="bMenue" aria-label="Menü" aria-controls="menue" aria-expanded="false">☰</button><div class="b gelb" id="bGehen">🚶 Gehen</div></div>
   <div id="menue">
     <div class="titel">Orte</div>
     <div class="raster">
