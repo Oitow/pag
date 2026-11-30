@@ -30,6 +30,7 @@ import { WERKZEUGE } from './herstellen-daten.js';
 import { createFernSchatten } from './fernschatten.js';
 import { createBodenNetz } from './boden-netz.js';
 import { createGehboden } from './planet-gehboden.js';
+import { createPlanetMessung } from './planet-messung.js';
 import { createGrasTeppich, GRAS_EBENE } from './gras-teppich.js';
 import { createGrabFeld } from './graben-feld.js';
 import { createPlanetFernwald } from './planet-fernwald.js';
@@ -194,7 +195,14 @@ const zeige = (m, an) => {
   netzNeu = true;
   if (an) grasTeppich?.neu();
 };
-const entsorge = (m) => { bodenNetz.weg(m.userData.netz.key); welt.remove(m); m.geometry.dispose(); for (const c of m.children) c.geometry.dispose(); };
+const entsorge = (m) => {
+  // Eine ausgeblendete Kachel hat ihre Registrierung bereits abgegeben. Beim
+  // Ersatz unter demselben Schlüssel gehört sie jetzt der sichtbaren Kachel.
+  if (m.visible) zeige(m, false);
+  welt.remove(m);
+  m.geometry.dispose();
+  for (const c of m.children) c.geometry.dispose();
+};
 
 // Worker-Pool; bei file:// oder Fehler: Bau im Hauptthread mit Zeitbudget
 const hauptQueue = [];
@@ -629,7 +637,9 @@ const MENUE = (() => { try { return JSON.parse(localStorage.getItem('erde-menue'
   || { auf: !(navigator.maxTouchPoints > 0 || innerWidth < 700), groesse: 1, info: innerWidth < 640 ? 'kurz' : 'voll' };
 const menueEl = document.getElementById('menue'), hudEl = document.getElementById('hud');
 if (P.get('info')) MENUE.info = P.get('info');
-if (P.get('debug')) window.__erde = { natur, renderer, scene, grasTeppich, get cam() { return cam; } };   // Testschalter: Messen im Browser   // Testschalter: ?info=kurz|aus
+const messung = P.get('messung') === '1' ? createPlanetMessung() : null;
+if (messung) document.addEventListener('visibilitychange', messung.pausieren);
+if (P.get('debug') || messung) window.__erde = { natur, renderer, scene, grasTeppich, get cam() { return cam; }, get messwerte() { return messung?.bericht(); } };
 if (P.get('person')) MENUE.person = +P.get('person') === 1 ? 1 : 3;
 else if (MENUE.person == null) MENUE.person = 3;
 function menueSichern() { try { localStorage.setItem('erde-menue', JSON.stringify(MENUE)); } catch { /* egal */ } }
@@ -854,10 +864,12 @@ function ortsInfo(d) {
   return `${was} · ${GESTEIN_NAME[p.gestein]} · ${p.temp.toFixed(0)} °C · Feuchte ${Math.round(p.feuchte * 100)} %${tiefe}${gehen ? (schwimmt ? ' · schwimmt' : ' · zu Fuß') : ''}`;
 }
 const ladeEl = document.getElementById('load');
+let messungText = '', messungNaechste = 0;
 
 function bild() {
   const jetzt = performance.now(), dt = Math.min(0.1, (jetzt - alt) / 1000);
   alt = jetzt;
+  if (geladen && messung && !document.hidden) messung.bild(jetzt);
   fpsT += dt; fpsN++; if (fpsT > 0.5) { fps = fpsN / fpsT; fpsT = 0; fpsN = 0; }
 
   oben.copy(cam).normalize();
@@ -1100,10 +1112,20 @@ natur.update(cam, naturAn ? [...streuDa.values()] : [], jetzt / 1000, naturAn, h
   aktualisiereMinikarte(jetzt);
   zielAnzeigen();
 
-  if (!geladen && (info.angezeigt > 0 && info.offen < 8 || jetzt > 8000)) { geladen = true; ladeEl.remove(); }
+  if (!geladen && (info.angezeigt > 0 && info.offen < 8 || jetzt > 8000)) {
+    geladen = true;
+    ladeEl.remove();
+    messung?.bereit(performance.now());
+  }
   else if (!geladen) ladeEl.querySelector('i').textContent = `${info.angezeigt} Kacheln`;
 
   const r = renderer.info.render;
+  if (geladen && messung && jetzt >= messungNaechste) {
+    messungNaechste = jetzt + 1000;
+    const m = messung.bericht();
+    const p95 = m.p95Ms === null ? '–' : m.p95Ms >= m.messgrenzeMs ? `≥${m.messgrenzeMs}` : m.p95Ms.toFixed(1);
+    messungText = `Start ${(m.startMs / 1000).toFixed(1)} s · p95 ${p95} ms · >50 ms ${m.spitzen}`;
+  }
   ortT += dt;
   if (ortT > 0.3) { ortT = 0; ortText = ortsInfo(oben); invText = inventarText(); }
   const zeitText = zw.text(oben);
@@ -1117,7 +1139,7 @@ natur.update(cam, naturAn ? [...streuDa.values()] : [], jetzt / 1000, naturAn, h
       if (vitalMeter[i].value !== wert) vitalMeter[i].value = wert;
     }
   }
-  hud.textContent = kompakt ?
+  hud.textContent = (kompakt ?
     `${ortText.split(' · ', 1)[0]} · ${zw.tJetzt.toFixed(0)} °C · ${laenge(Math.max(0, hoeheBoden))}` :
     `Hier        ${ortText}\n` +
     `Zeit        ${zeitText} · Tempo ${zw.tempo}×\n` +
@@ -1130,7 +1152,8 @@ natur.update(cam, naturAn ? [...streuDa.values()] : [], jetzt / 1000, naturAn, h
     `Planet      R ${laenge(R)} · Seed ${SEED} · Stufen 0–${MAX_STUFE}\n` +
     `Natur       ${natur.info.anzahl.toLocaleString('de-DE')} Stück · ${natur.info.dreiecke.toLocaleString('de-DE')} Dreiecke (${natur.info.top}) · ${streuDa.size} Streu-Kacheln\n` +
     `Geologie    ${geo.platten.length} Platten · Land ${(geo.stat.land * 100).toFixed(0)} % · ${geo.stat.flussZellen} Fluss- · ${geo.stat.seeZellen} See-Zellen · ${(geoMs / 1000).toFixed(1)} s\n` +
-    `Dreiecke    ${r.triangles.toLocaleString('de-DE')} · ${r.calls} Draw-Calls · ${fps.toFixed(0)} fps`;
+    `Dreiecke    ${r.triangles.toLocaleString('de-DE')} · ${r.calls} Draw-Calls · ${fps.toFixed(0)} fps`)
+    + (messungText ? (kompakt ? ' · ' : '\nMessung     ') + messungText : '');
   requestAnimationFrame(bild);
 }
 
