@@ -180,12 +180,19 @@ export function createTagebuch(welt) {
     const hud = hr && hr.width > 0 && hr.height > 0 ? hr : null;
     const L = (hud ? hud.right : 0) + 8, R = (kr && kr.width > 0 ? kr.left : B) - 8;
     let x, y;
-    if (B <= 480) { x = w / 2 + 8; y = Math.max(hud ? hud.bottom : 0, kr ? kr.bottom : 0) + 6; }
+    if (B <= 480) { x = 8; y = Math.max(hud ? hud.bottom : 0, kr ? kr.bottom : 0) + 6; }
     else if (R - L >= w) { x = Math.min(Math.max(B / 2, L + w / 2), R - w / 2); y = 8; }
     else { x = B / 2; y = Math.max(hud ? hud.bottom : 0, kr ? kr.bottom : 0) + 6; }
     const l = `${Math.round(x / zm)}|${Math.round(y / zm)}`;
     if (l === lageMerk) return;
     lageMerk = l; zeile.style.left = Math.round(x / zm) + 'px'; zeile.style.top = Math.round(y / zm) + 'px';
+  }
+
+  const platzObserver = new ResizeObserver(platziere);
+  if (!aus) {
+    for (const el of [document.documentElement, zeile, hudEl, kopfEl]) {
+      if (el) platzObserver.observe(el);
+    }
   }
 
   let takt = POLL, ortT = 1;
@@ -195,7 +202,7 @@ export function createTagebuch(welt) {
     name: 'tagebuch',
     update(dt) {
       takt += dt; ortT += dt;
-      if (takt >= POLL) { takt = 0; pruefen(); if (!aus) { platziere(); if (offen) zeichneBuch(); } }
+      if (takt >= POLL) { takt = 0; pruefen(); if (!aus && offen) zeichneBuch(); }
       if (ortT >= ORT_TAKT) { ortT = 0; ortPruefen(); }
       if (meldung) { meldT -= dt; if (meldT <= 0) meldung = null; }
       if (!meldung && schlange.length) { meldung = schlange.shift(); meldT = MELDUNG; }
@@ -212,6 +219,7 @@ export function createTagebuch(welt) {
     },
     dispose() {
       abmelden?.();
+      platzObserver.disconnect();
       zeile.remove(); fenster.remove(); stil.remove();
       aufgaben.dispose();
     },

@@ -78,6 +78,7 @@ a.b{text-decoration:none}
   #aktionen #aBenutzen{display:flex}
   #aktionen #aNehmen:not(.zielbar){display:none}
 }
+@media(max-width:480px){body #tbZeile{transform:none}}
 @media(min-width:641px){#aktionen #bWerkzeuge,#bTempoFix{display:none}}
 #minikarte{position:fixed;top:calc(max(8px,env(safe-area-inset-top)) + 48px);right:8px;width:128px;z-index:5;color:#f7f1de;text-align:center}
 #minikarte[hidden],#minikarte [hidden]{display:none}
@@ -148,6 +149,6 @@ body.menueAuf #minikarte{visibility:hidden}
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}
 </script>
-<script type="module" src="js/planet.js?v=20261130-panorama"></script>
+<script type="module" src="js/planet.js?v=20261130-panorama-2"></script>
 </body>
 </html>
