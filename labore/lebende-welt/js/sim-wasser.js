@@ -16,12 +16,20 @@ void main(){ivec2 c=ivec2(gl_FragCoord.xy);vec4 a=ld(A,c),f=ld(F,c),n=vec4(0);
   float s=dot(n,vec4(1)),vol=a.z*AR;if(s*DT>vol)n*=vol/(s*DT);}
  o=n;}`;
 // 2) Wasser bewegen + Sand mitspülen (beide Seiten rechnen gleich -> massenerhaltend)
-export const WASSER=`uniform vec4 SRC;
-float sOut(vec4 a,vec4 f){vec4 ad=f*DT/AR,m=step(.0008,ad)*ad;float s=dot(m,vec4(1));return s>0.?min(a.y,s*.06):0.;}
-float sTo(ivec2 j,int d){vec4 a=ld(A,j),f=ld(F,j),ad=f*DT/AR,m=step(.0008,ad)*ad;float s=dot(m,vec4(1));return s>0.?min(a.y,s*.06)*m[d]/s:0.;}
+const WASSER_FN=`uniform vec4 SRC;
+float sOut(ivec2 c,vec4 a,vec4 f){vec4 ad=f*DT/AR,m=step(.0008,ad)*ad;float s=dot(m,vec4(1));return s>0.?min(a.y,s*.06*MSP[mid(ld(M,c).x)]):0.;} // Material: Spülrate je Stoff
+float sTo(ivec2 j,int d){vec4 a=ld(A,j),f=ld(F,j),ad=f*DT/AR,m=step(.0008,ad)*ad;float s=dot(m,vec4(1));return s>0.?min(a.y,s*.06*MSP[mid(ld(M,j).x)])*m[d]/s:0.;}`;
+export const WASSER=WASSER_FN+`
 void main(){ivec2 c=ivec2(gl_FragCoord.xy);vec4 a=ld(A,c),f=ld(F,c);float iw=0.,is=0.;
  if(c.x>0){iw+=ld(F,c+L).y;is+=sTo(c+L,1);}if(c.x<N-1){iw+=ld(F,c+Rr).x;is+=sTo(c+Rr,0);}
  if(c.y>0){iw+=ld(F,c+B).w;is+=sTo(c+B,3);}if(c.y<N-1){iw+=ld(F,c+T).z;is+=sTo(c+T,2);}
- float W=max(0.,a.z+(iw-dot(f,vec4(1)))*DT/AR),S=a.y-sOut(a,f)+is;
+ float W=max(0.,a.z+(iw-dot(f,vec4(1)))*DT/AR),S=a.y-sOut(c,a,f)+is;
  if(distance(vec2(c),SRC.xy)<SRC.z)W+=SRC.w*DT;if(c.y>=N-2)W*=c.y==N-1?.8:.93;
  o=vec4(a.x,S,W,W>.03?1.:a.w*.9993);}`;
+// Material-Pass zum Wasserschritt: gespültes Material wandert mit (Mehrheit nach Masse); liest A/F/M vor dem Wasserpass
+export const MAT_WASSER=WASSER_FN+`
+void main(){ivec2 c=ivec2(gl_FragCoord.xy);vec4 a=ld(A,c),f=ld(F,c),m=ld(M,c);float ms[7],id[7],g[7];for(int i=0;i<7;i++){ms[i]=0.;id[i]=0.;g[i]=0.;}
+ ms[0]=max(a.y-sOut(c,a,f),0.);id[0]=m.x;g[0]=m.y;vec4 q;
+ if(c.x>0){ms[1]=sTo(c+L,1);q=ld(M,c+L);id[1]=q.x;g[1]=q.y;}if(c.x<N-1){ms[2]=sTo(c+Rr,0);q=ld(M,c+Rr);id[2]=q.x;g[2]=q.y;}
+ if(c.y>0){ms[3]=sTo(c+B,3);q=ld(M,c+B);id[3]=q.x;g[3]=q.y;}if(c.y<N-1){ms[4]=sTo(c+T,2);q=ld(M,c+T);id[4]=q.x;g[4]=q.y;}
+ o=vec4(mische(ms,id,g,m.xy),0,0);}`;

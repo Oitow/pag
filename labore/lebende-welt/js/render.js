@@ -1,36 +1,49 @@
 /* render.js – Gelände, Wasser, Meshes, Partikel, Nachbearbeitung PS2
  * Vertrag: createRender(ktx,{N,CS,oberflaeche,zufall}) → {neueWelt({RA,baeume}), partikel(x,y,z,t), partikelSchritt(dt), bild(szene), pick(cx,cy), dispose}
  * Herkunft: 1:1 aus labore/lebende-zone (Phase 1 „Kern“, docs/plaene/LEBENDE-WELT.md). */
+import {glslMaterial} from './material.js'; // Material
+import {createHimmel,lichtGlsl} from './himmel.js';
+import {createGras} from './gras.js';
 export function createRender(ktx,{N,CS,oberflaeche,zufall,G=9.81}){
 const {gl,prog,bindTex,canvas:cv,vollbildVS:VS,leerVAO:emptyVAO}=ktx,WORLD=N*CS,SC=WORLD/64;
-const COMMON=`uniform vec3 CAM,FOG;const vec3 Ls=normalize(vec3(.45,.8,.35));
-vec3 shade(vec3 c,vec3 n){float d=max(dot(n,Ls),0.);vec3 h=mix(vec3(.30,.29,.27),vec3(.60,.70,.84),n.y*.5+.5);return c*(h*.62+d*vec3(1.,.92,.78)*.82);}
-vec3 fogit(vec3 c,vec3 w){return mix(c,FOG,1.-exp(-pow(distance(w,CAM)*${(.016/SC).toFixed(4)},1.5)));}
-float hs(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}`;
+const himmel=createHimmel(ktx),gras=createGras(ktx,{N,CS,licht:lichtGlsl(N,CS,SC)});let SHN=12; // Schönheit
+const COMMON=lichtGlsl(N,CS,SC);
 const TERR_VS=`#version 300 es
-precision highp float;precision highp sampler2D;layout(location=0)in vec2 g;layout(location=1)in vec2 ra;uniform sampler2D A;uniform mat4 VP;out vec3 vC,vN,vW;
+precision highp float;precision highp sampler2D;layout(location=0)in vec2 g;layout(location=1)in vec2 ra;uniform sampler2D A,M;uniform mat4 VP;out vec3 vC,vN,vW;out float vAO;${glslMaterial()}
 float H(ivec2 c){vec4 a=texelFetch(A,clamp(c,ivec2(0),ivec2(${N-1})),0);return a.x+a.y;}
 void main(){ivec2 c=ivec2(g);vec4 t=texelFetch(A,c,0);float h=t.x+t.y;
 vec3 n=normalize(vec3(H(c-ivec2(1,0))-H(c+ivec2(1,0)),${2*CS},H(c-ivec2(0,1))-H(c+ivec2(0,1))));vec3 p=vec3(g.x*${CS},h,g.y*${CS});
+float av=(H(c-ivec2(1,0))+H(c+ivec2(1,0))+H(c-ivec2(0,1))+H(c+ivec2(0,1))+H(c-ivec2(3,0))+H(c+ivec2(3,0))+H(c-ivec2(0,3))+H(c+ivec2(0,3)))*.125;vAO=clamp(1.-(av-h)*2.5,.45,1.);
 vec3 gr=mix(vec3(.27,.42,.16),vec3(.42,.52,.2),ra.x),rk=mix(vec3(.40,.38,.35),vec3(.56,.53,.48),ra.x);
 vec3 col=mix(gr,rk,smoothstep(.22,.45,1.-n.y));col=mix(col,rk*.85,ra.y);
-vec3 sd=mix(vec3(.88,.76,.53),vec3(.80,.67,.45),ra.x);sd=mix(sd,sd*vec3(.62,.6,.58),clamp(t.w,0.,1.));
-col=mix(col,sd,smoothstep(.01,.08,t.y));col*=mix(1.,.72,smoothstep(.02,.6,t.z));vC=col;vN=n;vW=p;gl_Position=VP*vec4(p,1);}`;
+int mk=mid(texelFetch(M,c,0).x);vec3 sd=MCOL[mk]*mix(1.,.91,ra.x);sd=mix(sd,sd*vec3(.62,.6,.58),clamp(t.w,0.,1.)); // Material: Farbe je ID
+col=mix(col,sd,mk==1?smoothstep(.04,.12,t.y):smoothstep(.01,.08,t.y));col*=mix(1.,.72,smoothstep(.02,.6,t.z));vC=col;vN=n;vW=p;gl_Position=VP*vec4(p,1);}`;
 const TERR_FS=`#version 300 es
-precision highp float;${COMMON}in vec3 vC,vN,vW;out vec4 o;
-void main(){float dn=hs(floor(vW.xz*24.))*.08+hs(floor(vW.xz*6.))*.05;o=vec4(fogit(shade(vC*(.9+dn),normalize(vN)),vW),1);}`;
+precision highp float;${COMMON}uniform sampler2D A;uniform float SHN;in vec3 vC,vN,vW;in float vAO;out vec4 o;
+void main(){float dn=hs(floor(vW.xz*24.))*.08+hs(floor(vW.xz*6.))*.05;vec3 n=normalize(vN);
+float sh=dot(n,LS)>0.?schatten(A,vW,SHN):0.;o=vec4(fogit(shade(vC*(.9+dn),n,sh,vAO),vW),1);}`;
 const WAT_VS=`#version 300 es
-precision highp float;precision highp sampler2D;layout(location=0)in vec2 g;uniform sampler2D A;uniform mat4 VP;out vec3 vN,vW;out float vD,vF;float s0;
+precision highp float;precision highp sampler2D;layout(location=0)in vec2 g;uniform sampler2D A;uniform mat4 VP;uniform float TM;out vec3 vN,vW;out float vD,vF;float s0;
 float H(ivec2 c){vec4 q=texelFetch(A,clamp(c,ivec2(0),ivec2(${N-1})),0);return q.z>.012?q.x+q.y+q.z:s0;}
 void main(){ivec2 c=ivec2(g);vec4 t=texelFetch(A,c,0);float w=t.z;s0=t.x+t.y+w;
 vec3 n=normalize(vec3(H(c-ivec2(1,0))-H(c+ivec2(1,0)),${2*CS},H(c-ivec2(0,1))-H(c+ivec2(0,1))));
-vW=vec3(g.x*${CS},s0-.06*(1.-smoothstep(.004,.03,w)),g.y*${CS});vN=n;vD=w;vF=length(n.xz)*1.6;gl_Position=VP*vec4(vW,1);}`;
+float wv=(sin(g.x*.9+TM*1.8)+sin(g.y*1.1-TM*1.4))*.006*smoothstep(.05,.4,w);
+vW=vec3(g.x*${CS},s0-.06*(1.-smoothstep(.004,.03,w))+wv,g.y*${CS});vN=n;vD=w;vF=length(n.xz)*1.6;gl_Position=VP*vec4(vW,1);}`;
 const WAT_FS=`#version 300 es
 precision highp float;${COMMON}uniform float TM;in vec3 vN,vW;in float vD,vF;out vec4 o;
-void main(){if(vD<=.002)discard;vec3 n=normalize(vN+vec3(sin(vW.x*3.+TM*2.)*.03,0,cos(vW.z*3.3+TM*1.7)*.03)),V=normalize(CAM-vW);
-float fr=pow(1.-max(dot(n,V),0.),3.);vec3 c=mix(vec3(.28,.58,.56),vec3(.05,.2,.27),smoothstep(0.,1.2,vD));
-c=mix(c,vec3(.72,.84,.93),fr*.6)+pow(max(dot(reflect(-V,n),Ls),0.),70.)*.9;c=mix(c,vec3(.92),clamp(vF-.15,0.,.55));
-o=vec4(fogit(c,vW),clamp(.4+vD*1.3,0.,.9)*smoothstep(.003,.03,vD));}`;
+void main(){if(vD<=.002)discard;vec2 q=vW.xz;
+float wa=.4+smoothstep(0.,.3,vD);
+vec3 n=normalize(vN+vec3(sin(q.x*3.+TM*2.)*.03+sin(q.y*7.+q.x*2.-TM*3.1)*.018,0,cos(q.y*3.3+TM*1.7)*.03+cos(q.x*6.1-TM*2.6)*.018)*wa),V=normalize(CAM-vW);
+float fr=pow(1.-max(dot(n,V),0.),3.),lt=clamp(dot(HO+SUNC*.6,vec3(.5)),.12,1.);
+vec3 c=mix(vec3(.30,.62,.56),vec3(.04,.16,.24),1.-exp(-vD*1.7))*lt;
+vec3 R=reflect(-V,n);c=mix(c,mix(FOG,ZEN,clamp(R.y*1.5,0.,1.)),fr*.65);
+c+=pow(max(dot(R,LS),0.),90.)*SUNC*2.4;
+float nz=hs(floor(q*14.+vec2(TM*.6,0.)));
+float shore=(1.-smoothstep(0.,.09,vD+(nz-.5)*.05))*(.6+.4*sin(vD*80.-TM*3.));
+float foam=clamp(max(shore,smoothstep(.2,.55,vF)*.9)*(.55+.45*nz),0.,1.);
+c=mix(c,vec3(.95)*lt+SUNC*.1,foam);
+float al=mix(.2,.92,1.-exp(-vD*2.2));al=max(al,fr*.5);al=max(al,foam*.9);
+o=vec4(fogit(c,vW),al*smoothstep(.003,.03,vD));}`;
 const MESH_VS=`#version 300 es
 precision highp float;layout(location=0)in vec3 p;layout(location=1)in vec3 n;layout(location=2)in vec3 c;uniform mat4 VP,MM;out vec3 vC,vN,vW;
 void main(){vec4 w=MM*vec4(p,1);vW=w.xyz;vN=mat3(MM)*n;vC=c;gl_Position=VP*w;}`;
@@ -63,14 +76,15 @@ Mesh.prototype.gl=function(){return{...vao([[new Float32Array(this.p),3],[new Fl
 const MP=600,pp=new Float32Array(MP*3).fill(-999),pv=new Float32Array(MP*3),plife=new Float32Array(MP),pc=new Float32Array(MP*4);let pi=0;
 function spawn(x,y,z,t){const k=pi;pi=(pi+1)%MP;pp[k*3]=x+(zufall()-.5)*.3;pp[k*3+1]=y+.05;pp[k*3+2]=z+(zufall()-.5)*.3;
  if(t){pv.set([(zufall()-.5)*1.6,1.2+zufall()*1.8,(zufall()-.5)*1.6],k*3);pc.set([.85,.95,1,.9],k*4)}else{pv.set([(zufall()-.5)*.8,zufall()*.8,(zufall()-.5)*.8],k*3);const b=.85+zufall()*.12;pc.set([b,b*.84,b*.58,1],k*4)}plife[k]=.5+zufall()*.5}
-let gridV,treeV,playerV,ptV,stoneV,woodV;
-function neueWelt({RA,baeume}){
+let gridV,treeV,playerV,ptV,stoneV,woodV,stammV;
+function neueWelt({RA,baeume}){gras.neueWelt(RA);
  if(!gridV)gridV=vao([[gXY,2],[RA,2,1]],gIdx);else{gl.bindBuffer(gl.ARRAY_BUFFER,gridV.bufs[1]);gl.bufferSubData(gl.ARRAY_BUFFER,0,RA)}
  const m=new Mesh();for(const[x,y,z,s,dead,h1,h2]of baeume){m.cyl(x,y,z,.2*s,.12*s,1.8*s,6,[.36,.25,.16]);if(dead){m.cyl(x,y+1.8*s,z,.12*s,.05*s,2.4*s,5,[.42,.33,.24]);continue}
   const g=[.16+h1*.06,.33+h2*.1,.15];[[1.3,1.8,2.4],[2.6,1.4,2.1],[3.8,1,1.8],[4.9,.6,1.4]].forEach(([b,r,h],k)=>m.cyl(x,y+b*s,z,r*s,0,h*s,7,g.map(q=>q*(1+k*.08))))}
  treeV=m.gl();}
 const q=new Mesh(),j=[.93,.47,.18];q.cyl(-.11,0,0,.09,.08,.82,6,[.18,.2,.26]);q.cyl(.11,0,0,.09,.08,.82,6,[.18,.2,.26]);q.cyl(0,.78,0,.25,.21,.68,8,j);
-  q.cyl(-.3,.82,0,.06,.06,.6,5,j);q.cyl(.3,.82,0,.06,.06,.6,5,j);q.ball(0,1.62,0,.15,.17,.15,[.9,.72,.58]);q.ball(0,1.06,-.24,.17,.2,.09,[.3,.36,.3]);playerV=q.gl();const s1=new Mesh();s1.ball(0,0,0,1,1,1,[.5,.49,.46]);stoneV=s1.gl();const w1=new Mesh();w1.ball(0,0,0,1,1,1,[.55,.37,.2]);woodV=w1.gl();ptV=vao([[pp,3,1],[pc,4,1]])
+  q.cyl(-.3,.82,0,.06,.06,.6,5,j);q.cyl(.3,.82,0,.06,.06,.6,5,j);q.ball(0,1.62,0,.15,.17,.15,[.9,.72,.58]);q.ball(0,1.06,-.24,.17,.2,.09,[.3,.36,.3]);playerV=q.gl();const s1=new Mesh();s1.ball(0,0,0,1,1,1,[.5,.49,.46]);stoneV=s1.gl();const w1=new Mesh();w1.ball(0,0,0,1,1,1,[.55,.37,.2]);woodV=w1.gl();const st=new Mesh();st.cyl(0,-.5,0,1,1,1,8,[.42,.29,.17]);stammV=st.gl(); // Partikel
+ptV=vao([[pp,3,1],[pc,4,1]])
 function pick(cx,cy){if(!cam)return null;const t=Math.tan(.525),nx=(cx/innerWidth)*2-1,ny=1-(cy/innerHeight)*2,a=sc.w/sc.h;
  let d=[-cam.z[0]+cam.x[0]*nx*t*a+cam.y[0]*ny*t,-cam.z[1]+cam.x[1]*nx*t*a+cam.y[1]*ny*t,-cam.z[2]+cam.x[2]*nx*t*a+cam.y[2]*ny*t];const l=Math.hypot(...d);d=d.map(q=>q/l);
  for(let s=.3;s<120*SC;s+=.08){const x=cam.e[0]+d[0]*s,y=cam.e[1]+d[1]*s,z=cam.e[2]+d[2]*s;if(x<0||z<0||x>WORLD||z>WORLD)continue;if(y<=oberflaeche(x,z))return[x,y,z]}return null}
@@ -89,18 +103,23 @@ function target(PS2){const W=Math.round(innerWidth*devicePixelRatio),H=Math.roun
 function partikelSchritt(dt){for(let k=0;k<MP;k++){if(plife[k]<=0)continue;plife[k]-=dt;pv[k*3+1]-=G*dt*.8;for(let a=0;a<3;a++)pp[k*3+a]+=pv[k*3+a]*dt;if(plife[k]<=0)pp[k*3+1]=-999}}
 function bild(szene){const{px,py,pz,yaw,pitch,face,onG,moving,TM,objs,texA,ps2:PS2}=szene;
  target(PS2);const tg=[px,py+1.3,pz],ch=Math.cos(pitch),eye=[px+Math.sin(yaw)*6.5*ch,py+1.3+Math.sin(pitch)*6.5,pz+Math.cos(yaw)*6.5*ch];eye[1]=Math.max(eye[1],py+.4);
- const VP=mul(persp(1.05,sc.w/sc.h,.1,200*SC),look(eye,tg)),FOG=[.62,.75,.82];
- gl.bindFramebuffer(gl.FRAMEBUFFER,sc.f);gl.viewport(0,0,sc.w,sc.h);gl.clearColor(...FOG,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);
- const uni=p=>{gl.useProgram(p.p);gl.uniformMatrix4fv(p.u.VP,false,VP);p.u.CAM&&gl.uniform3fv(p.u.CAM,eye);p.u.FOG&&gl.uniform3fv(p.u.FOG,FOG)};
- uni(pT);bindTex(pT.u,'A',0,texA);gl.bindVertexArray(gridV.v);gl.drawElements(gl.TRIANGLES,gIdx.length,gl.UNSIGNED_INT,0);
+ const VP=mul(persp(1.05,sc.w/sc.h,.1,200*SC),look(eye,tg)),FOG=himmel.berechne().FOG;
+ gl.bindFramebuffer(gl.FRAMEBUFFER,sc.f);gl.viewport(0,0,sc.w,sc.h);himmel.zeichne(cam,Math.tan(.525),sc.w/sc.h);gl.clear(gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);
+ const setU=u=>{gl.uniformMatrix4fv(u.VP,false,VP);u.CAM&&gl.uniform3fv(u.CAM,eye);himmel.setze(u);u.SHN&&gl.uniform1f(u.SHN,SHN)};
+ const uni=p=>{gl.useProgram(p.p);setU(p.u)};
+ uni(pT);bindTex(pT.u,'A',0,texA);bindTex(pT.u,'M',1,szene.texM);/* Material */gl.bindVertexArray(gridV.v);gl.drawElements(gl.TRIANGLES,gIdx.length,gl.UNSIGNED_INT,0);
  uni(pM);gl.uniformMatrix4fv(pM.u.MM,false,[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]);gl.bindVertexArray(treeV.v);gl.drawArrays(gl.TRIANGLES,0,treeV.count);
  const c=Math.cos(face),s=Math.sin(face),bob=onG?Math.abs(Math.sin(TM*9))*.05*Math.min(1,moving/3):0;gl.uniformMatrix4fv(pM.u.MM,false,[c,0,-s,0,0,1,0,0,s,0,c,0,px,py+bob,pz,1]);gl.bindVertexArray(playerV.v);gl.drawArrays(gl.TRIANGLES,0,playerV.count);
- for(const o of objs){gl.uniformMatrix4fv(pM.u.MM,false,[o.r,0,0,0,0,o.r,0,0,0,0,o.r,0,o.x,o.y,o.z,1]);const v=o.holz?woodV:stoneV;gl.bindVertexArray(v.v);gl.drawArrays(gl.TRIANGLES,0,v.count)}
+ for(const o of objs){if(o.kapsel){const a=o.a;let e=[a[2],0,-a[0]];const l=Math.hypot(...e)||1;e=e.map(q=>q/l);const f=[a[1]*e[2]-a[2]*e[1],a[2]*e[0]-a[0]*e[2],a[0]*e[1]-a[1]*e[0]]; // Partikel: Stamm als Zylinder entlang a
+  gl.uniformMatrix4fv(pM.u.MM,false,[e[0]*o.r,e[1]*o.r,e[2]*o.r,0,a[0]*o.L,a[1]*o.L,a[2]*o.L,0,f[0]*o.r,f[1]*o.r,f[2]*o.r,0,o.x,o.y,o.z,1]);gl.bindVertexArray(stammV.v);gl.drawArrays(gl.TRIANGLES,0,stammV.count);continue}
+ gl.uniformMatrix4fv(pM.u.MM,false,[o.r,0,0,0,0,o.r,0,0,0,0,o.r,0,o.x,o.y,o.z,1]);const v=o.holz?woodV:stoneV;gl.bindVertexArray(v.v);gl.drawArrays(gl.TRIANGLES,0,v.count)}
+ gras.zeichne(setU,texA,[px,py,pz],TM,5);
  gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
  uni(pW);bindTex(pW.u,'A',0,texA);gl.uniform1f(pW.u.TM,TM);gl.bindVertexArray(gridV.v);gl.drawElements(gl.TRIANGLES,gIdx.length,gl.UNSIGNED_INT,0);
  uni(pP);gl.uniform1f(pP.u.DP,sc.w/cv.width*devicePixelRatio);gl.bindVertexArray(ptV.v);gl.bindBuffer(gl.ARRAY_BUFFER,ptV.bufs[0]);gl.bufferSubData(gl.ARRAY_BUFFER,0,pp);gl.bindBuffer(gl.ARRAY_BUFFER,ptV.bufs[1]);gl.bufferSubData(gl.ARRAY_BUFFER,0,pc);gl.drawArrays(gl.POINTS,0,MP);
+ szene.partikelZeichnen&&szene.partikelZeichnen(VP,eye,sc.w/cv.width*devicePixelRatio); // Partikel
  gl.depthMask(true);gl.disable(gl.BLEND);gl.disable(gl.DEPTH_TEST);
  gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,cv.width,cv.height);gl.useProgram(pPost.p);bindTex(pPost.u,'S',0,sc.t);gl.uniform2f(pPost.u.LR,sc.w,sc.h);gl.uniform1i(pPost.u.PS2,PS2);gl.bindVertexArray(emptyVAO);gl.drawArrays(gl.TRIANGLES,0,3);
  return{w:sc.w,h:sc.h}}
-function dispose(){for(const q of[pT,pW,pM,pP,pPost])gl.deleteProgram(q.p)}
-return{neueWelt,partikel:spawn,partikelSchritt,bild,pick,dispose}}
+function dispose(){for(const q of[pT,pW,pM,pP,pPost])gl.deleteProgram(q.p);gras.dispose();himmel.dispose()}
+return{himmel,neueWelt,partikel:spawn,partikelSchritt,bild,pick,dispose}}
