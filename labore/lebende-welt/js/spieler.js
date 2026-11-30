@@ -1,7 +1,7 @@
 /* spieler.js – Laufen, Springen, Rutschen, Fußtritt; rein, ohne GL und DOM
  * Vertrag: createSpieler({boden,zelle,wasserstand,zufall,partikel,WORLD}) → {schritt(dt,ein), pos, beginne(x,z), lande(), koerper}; ein = {mx,mz,keys,yaw,jump}
  * Herkunft: 1:1 aus labore/lebende-zone (Phase 1 „Kern“, docs/plaene/LEBENDE-WELT.md). */
-export function createSpieler({boden,zelle,wasserstand,zufall,partikel,WORLD,G=9.81}){
+export function createSpieler({boden,zelle,wasserstand,zufall,partikel,WORLD,G=9.81,CS=.25}){   // Größe: CS fehlte (Fußtritt), Fuß in Weltzellen
 let px=0,pz=0,py=0,vx=0,vz=0,vy=0,face=0,onG=false,moving=0,trod=0,lastG=0,lastW=0,pl=[0,0,0,0],dist=0,fm=0,foot=[0,0,0,0];
 const koerper={r:.45,hoehe:1.7};
 function schritt(dt,ein){
