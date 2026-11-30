@@ -10,6 +10,8 @@ import { rng, hashSeed } from '../../../engine/core/rng.js';
 import { waldDichte, biom, BIOM } from './klima.js';
 import { GESTEIN, GESTEIN_FARBE } from './geologie.js';
 import { waehleBaum } from './wachstum.js';
+import { waldmarken, waldSkala, ZIEL_HOEHE } from './waldmassstab.js';
+export { streuStufe } from './waldmassstab.js';
 
 // Reihenfolge = Index im Ergebnis.
 export const STREU_ARTEN = [
@@ -31,7 +33,7 @@ const RASTER = 20;        // 20×20 Kandidaten je Kachel
 const GRANIT_BASIS = [0.57, 0.545, 0.51];
 
 // Bäume: welche Art hier wächst, entscheiden die Klimaansprüche in wachstum.js (nicht feste Biom-Listen).
-// Größen in Metern macht natur.js (Zielhöhe je Art); hier nur Streuung ±25 %.
+// Der Maßstab hängt vom örtlichen Waldbestand ab.
 // Boden je Biom: [art, wahrscheinlichkeit je Kandidat, skala]
 const BODEN = {
   [BIOM.EIS]: [['geroell', 0.03, 1]],
@@ -50,9 +52,6 @@ const GRAS = { [BIOM.TUNDRA]: 1, [BIOM.NADELWALD]: 0.5, [BIOM.MISCHWALD]: 1.5, [
 const GRAS_MAX = 4;
 
 const glatt = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-
-/** Quadtree-Stufe der Streu-Kacheln (Kante ~80 m). */
-export const streuStufe = (R) => Math.max(0, Math.round(Math.log2((R * Math.PI / 2) / 80)));
 
 /** Alle Streu-Kacheln der Stufe L, deren Mitte näher als `radius` (m) am Bodenpunkt unter p liegt. */
 export function streuKacheln(p, R, L, radius) {
@@ -169,7 +168,9 @@ export function streueKachel(k, planet) {
       if (art) {
         const g = 0.85 + 0.3 * z();
         const tot = z() < 0.015;                         // ab und zu ein toter Baum
-        setze(c, kiesbank ? A.busch : tot ? A.toterBaum : A[art], 0.75 + 0.5 * z(), g, g, g, kiesbank ? 0.05 : 0.3);
+        const wurf = z();
+        const skala = kiesbank || tot ? 0.75 + 0.5 * wurf : waldSkala(art, wald, p.v, wurf);
+        setze(c, kiesbank ? A.busch : tot ? A.toterBaum : A[art], skala, g, g, g, kiesbank ? 0.05 : 0.3);
         continue;
       }
     }
@@ -197,5 +198,15 @@ export function streueKachel(k, planet) {
       ablegen(dir[0] / l, dir[1] / l, dir[2] / l, hh - 0.08, A.grasbueschel, 0.8 + 0.7 * z(), gr * t, t, gb * t, 0.08);
     }
   }
-  return { key: k.key, mitte: [cx, cy, cz], daten: new Float32Array(raus), anzahl: raus.length / STRIDE };
+  // Die Landmarke kommt nach den bisherigen Stücken. Deren gespeicherte Indizes bleiben stabil.
+  const [marke] = waldmarken(k, planet);
+  let markePos = -1;
+  if (marke) {
+    markePos = raus.length / STRIDE;
+    const [x, y, z] = marke.d;
+    const h = R + marke.boden - 0.3;
+    raus.push(A[marke.art], x * h - cx, y * h - cy, z * h - cz,
+      marke.hoehe / ZIEL_HOEHE[marke.art], marke.dreh, 1, 1, 1, 0.3);
+  }
+  return { key: k.key, mitte: [cx, cy, cz], daten: new Float32Array(raus), anzahl: raus.length / STRIDE, markePos };
 }

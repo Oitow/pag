@@ -25,6 +25,7 @@ self.onmessage = (e) => {
     k.ms = performance.now() - t0;
     const t = [k.pos.buffer, k.nor.buffer, k.col.buffer, k.land.buffer, k.nass.buffer, k.hohl.buffer, k.gras.buffer, k.idx.buffer];
     if (k.baeume) t.push(k.baeume.pos.buffer, k.baeume.groesse.buffer, k.baeume.farbe.buffer);
+    if (k.marken) t.push(k.marken.pos.buffer, k.marken.groesse.buffer, k.marken.farbe.buffer);
     self.postMessage(k, t);
   }
   if (m.art === 'voxel') { // Voxel-Chunk an einer Grabstelle (Dichte, Stoff, Netz mit Farben)

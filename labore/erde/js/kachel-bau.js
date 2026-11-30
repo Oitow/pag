@@ -4,6 +4,7 @@ import { kachelUV, kachelMitte, wuerfelZuKugel } from './planet-baum.js';
 import { FELDER } from './planet-hoehe.js';
 import { waldDichte, nadelAnteil, biom, BIOM } from './klima.js';
 import { rng, hashSeed } from '../../../engine/core/rng.js';
+import { waldmarken, waldSkala, ZIEL_HOEHE } from './waldmassstab.js';
 const NF = FELDER.length, WI = FELDER.indexOf('wasser');
 
 export const ZELLEN = 32; // 33×33 Punkte je Kachel
@@ -139,7 +140,8 @@ export function baueKachel(k, planet, N = ZELLEN) {
   }
 
   const baeume = fernBaeume(k, planet, N, M, P, D, IF, nor, kante, abstand, cx, cy, cz);
-  return { key: k.key, L: k.L, pos, nor, col, land, nass, hohl, gras, idx, mitte: [cx, cy, cz], minH, maxH, kante, baeume };
+  const marken = kante <= 2500 ? fernMarken(k, planet, [cx, cy, cz]) : null;
+  return { key: k.key, L: k.L, pos, nor, col, land, nass, hohl, gras, idx, mitte: [cx, cy, cz], minH, maxH, kante, baeume, marken };
 }
 
 // ---------- Fernwald: Bäume als Punkte (ein Eckpunkt je Baum, im Shader als Silhouette) ----------
@@ -161,7 +163,8 @@ function fernBaeume(k, planet, N, M, P, D, IF, nor, kante, abstand, cx, cy, cz) 
     if (flach < 0.8) continue;
     const T = IF[g * NF + FW.temp], F = IF[g * NF + FW.feuchte];
     const fl = planet.flecken(D[g * 3], D[g * 3 + 1], D[g * 3 + 2]);
-    const dichte = (waldDichte(T, F, fl) * 0.24 + 0.002) / 16;   // Bäume je m² (wie natur-streu)
+    const wald = waldDichte(T, F, fl);
+    const dichte = (wald * 0.24 + 0.002) / 16;   // Bäume je m² (wie natur-streu)
     const erwartet = dichte * flaeche;
     let anzahl = erwartet < 1 ? (z() < erwartet ? 1 : 0) : Math.min(maxJeZelle, Math.round(erwartet));
     if (!anzahl) continue;
@@ -172,7 +175,8 @@ function fernBaeume(k, planet, N, M, P, D, IF, nor, kante, abstand, cx, cy, cz) 
       const a = z(), b = z();
       const g00 = g, g10 = g + 1, g01 = g + M, g11 = g + M + 1;
       const nadel = z() < na;
-      const hoehe = (nadel ? 16 + 8 * z() : 13 + 7 * z()) * (1 + 0.5 * warm) * buendel;
+      const art = nadel ? 'fichte' : warm > 0.5 ? 'tropenbaum' : 'buche';
+      const hoehe = ZIEL_HOEHE[art] * waldSkala(art, wald, fl, z()) * (1 + 0.13 * (buendel - 1));
       const p = [0, 0, 0];
       for (let c = 0; c < 3; c++) {
         p[c] = (P[g00 * 3 + c] * (1 - a) + P[g10 * 3 + c] * a) * (1 - b) + (P[g01 * 3 + c] * (1 - a) + P[g11 * 3 + c] * a) * b;
@@ -188,4 +192,19 @@ function fernBaeume(k, planet, N, M, P, D, IF, nor, kante, abstand, cx, cy, cz) 
   }
   if (!pos.length) return null;
   return { pos: new Float32Array(pos), groesse: new Float32Array(gr), farbe: new Uint8Array(col.map((x) => Math.min(255, x * 255))) };
+}
+
+function fernMarken(k, planet, mitte) {
+  const marken = waldmarken(k, planet);
+  if (!marken.length) return null;
+  const pos = [], groesse = [], farbe = [], keys = [];
+  for (const { d, art, hoehe, boden, key } of marken) {
+    const h = planet.radius + boden - 0.3 + hoehe * 0.45;
+    pos.push(...d.map((v, i) => v * h - mitte[i]));
+    const nadel = art === 'fichte' || art === 'tanne';
+    groesse.push(hoehe, nadel ? 0 : 1);
+    farbe.push(...(nadel ? [38, 77, 48] : [44, 97, 33]));
+    keys.push(key);
+  }
+  return { pos: new Float32Array(pos), groesse: new Float32Array(groesse), farbe: new Uint8Array(farbe), keys };
 }
