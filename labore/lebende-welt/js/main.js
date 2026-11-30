@@ -18,7 +18,7 @@ const render=createRender(ktx,{N,CS,oberflaeche:sim.oberflaeche,zufall});
 const welt2={boden:sim.boden,zelle:sim.zelle,wasserstand:sim.wasserstand,partikel:render.partikel,WORLD};
 const objekte=createObjekte(welt2);
 const spieler=createSpieler({...welt2,zufall});
-const BMODE={graben:0,sand:1,fels:2,wasser:3,trocken:4};
+const BMODE={graben:0,sand:1,fels:2,wasser:3,trocken:4,erde:5,kies:6}; // Material
 const ui=createUi({N,Q,onNeu:()=>{seed=Math.random()*1e9|0;start()}});
 const eingabe=createEingabe(ktx.canvas,{werkzeug:()=>ui.tool,objekt:(cx,cy)=>{const h=render.pick(cx,cy);if(!h)return;const r=ui.set.rObj;
  objekte.neu({x:h[0],y:Math.max(h[1],sim.boden(h[0],h[2]))+3+r,z:h[2],r,holz:ui.tool==='holz'})}});
@@ -27,7 +27,7 @@ const syncP=()=>{const s=ui.set,p=spieler.pos;simP.pl=p.pl;simP.dist=p.dist;simP
 
 function start(){welt=erzeugeWelt({seed,N,CS});render.neueWelt(welt);
  spieler.beginne(welt.spawn[0],welt.spawn[1]);simP.quelle=welt.quelle;syncP();
- sim.start(welt.A,simP);spieler.lande();eingabe.yaw=0;objekte.leeren()}
+ sim.start(welt.A,simP,welt.M);/* Material */spieler.lande();eingabe.yaw=0;objekte.leeren()}
 
 let last=performance.now(),fpsA=30,hT=0,TM=0,bs={w:0,h:0};
 function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;TM+=dt;fpsA+=(1/Math.max(dt,1e-3)-fpsA)*.05;
@@ -38,7 +38,7 @@ function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;TM+=dt;fpsA+=
  if(eingabe.paint.id!==null&&ui.tool in BMODE){const h=render.pick(eingabe.paint.x,eingabe.paint.y);if(h)sim.pinsel({x:h[0],z:h[2],r:ui.set.rPin,staerke:ui.set.rStr/1000,modus:BMODE[ui.tool]})}
  syncP();if(!ui.paused)for(let s=0;s<ui.set.rSpd;s++)sim.schritt(simP);sim.lese();
  render.partikelSchritt(dt);
- bs=render.bild({px:p.x,py:p.y,pz:p.z,yaw:eingabe.yaw,pitch:eingabe.pitch,face:p.face,onG:p.onG,moving:p.moving,TM,objs:objekte.liste,texA:sim.texA,ps2:ui.ps2});
+ bs=render.bild({px:p.x,py:p.y,pz:p.z,yaw:eingabe.yaw,pitch:eingabe.pitch,face:p.face,onG:p.onG,moving:p.moving,TM,objs:objekte.liste,texA:sim.texA,texM:sim.texM,ps2:ui.ps2});
  if((hT-=dt)<=0){hT=.3;ui.anzeige({fps:fpsA,w:bs.w,h:bs.h,N,CS,WORLD,ms:1000/fpsA,wasserHier:Math.max(0,p.lastW),totW:sim.bilanz.wasser,totS:sim.bilanz.sand,nObj:objekte.liste.length})}
  requestAnimationFrame(loop)}
 start();requestAnimationFrame(loop);

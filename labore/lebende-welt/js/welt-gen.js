@@ -1,6 +1,7 @@
 /* welt-gen.js – Seed → Tal (Erosion, Teich, Becken, Dünen, Bäume); rein, ohne GL und DOM
- * Vertrag: erzeugeWelt({seed,N,CS}) → {A, RA, baeume, spawn, quelle, rng}; A = (Fels,Sand,Wasser,Nässe) je Zelle, baeume = [x,y,z,Größe,tot,h1,h2]
+ * Vertrag: erzeugeWelt({seed,N,CS}) → {A, RA, M, baeume, spawn, quelle, rng}; A = (Fels,lose Schicht,Wasser,Nässe) je Zelle, M = (Material-ID,Zusammenhalt), baeume = [x,y,z,Größe,tot,h1,h2]
  * Herkunft: 1:1 aus labore/lebende-zone (Phase 1 „Kern“, docs/plaene/LEBENDE-WELT.md). */
+import {MATERIAL,SAND,ERDE,KIES} from './material.js'; // Material
 export function mulberry(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 const sm=(a,b,x)=>{const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-2*t)};
 const cxU=u=>32+7*Math.sin(u*.085)+3*Math.sin(u*.21+1);   // Flussmitte in Einheiten (0..64)
@@ -22,7 +23,7 @@ function erode(R){for(let k=0;k<24000;k++){let x=rng()*(NC-3)+1,z=rng()*(NC-3)+1
  for(let z=0;z<NC;z++)for(let x=0;x<NC;x++){const u=x*.5,w=z*.5,dx=Math.abs(u-cxU(w)),ridge=1-Math.abs(fbm(u*.045,w*.045,4)*2-1);
   Rc[z*NC+x]=1.5+(64-w)*.07+.011*dx*dx+ridge*5*sm(5,22,dx)+fbm(u*.18,w*.18,3)*.7}
  erode(Rc);
- const A=new Float32Array(N*N*4);const RA=new Float32Array(N*N*2);
+ const A=new Float32Array(N*N*4),M=new Float32Array(N*N*4);const RA=new Float32Array(N*N*2);
  const bil=(u,w)=>{const x=Math.min(NC-1.001,u*2),z=Math.min(NC-1.001,w*2),ix=x|0,iz=z|0,fx=x-ix,fz=z-iz,i=iz*NC+ix;return Rc[i]*(1-fx)*(1-fz)+Rc[i+1]*fx*(1-fz)+Rc[i+NC]*(1-fx)*fz+Rc[i+NC+1]*fx*fz};
  const pond=[cxU(34)*SC,34*SC,5.5*SC],bas=[(cxU(47)+4.6)*SC,47*SC,1.7];
  for(let z=0;z<N;z++)for(let x=0;x<N;x++){const wx=x*CS,wz=z*CS,u=wx/SC,w=wz/SC,i=z*N+x;
@@ -30,9 +31,11 @@ function erode(R){for(let k=0;k<24000;k++){let x=rng()*(NC-3)+1,z=rng()*(NC-3)+1
   const qp=Math.hypot(wx-pond[0],wz-pond[1])/pond[2];if(qp<1)R-=1.5*sm(1,0,qp);
   const qb=Math.hypot(wx-bas[0],wz-bas[1])/bas[2];if(qb<1){R-=1.1*sm(1,.75,qb);RA[i*2+1]=1}
   const d1x=u-(cxU(20)+11),d1z=w-20,d2x=u-(cxU(53)-10),d2z=w-53,dx=u-cxU(w);
-  let S=3.6*Math.exp(-(d1x*d1x/22+d1z*d1z/70))+2.2*Math.exp(-(d2x*d2x/14+d2z*d2z/30))+(Math.abs(dx)<3.2?.22:0);
+  const dune=3.6*Math.exp(-(d1x*d1x/22+d1z*d1z/70))+2.2*Math.exp(-(d2x*d2x/14+d2z*d2z/30));
+  let S=dune+(Math.abs(dx)<3.2?.22:0);
   if(Math.hypot(wx-bas[0],wz-bas[1])<2.4)S=0;
-  A[i*4]=R;A[i*4+1]=S;RA[i*2]=rng()}
+  A[i*4]=R;A[i*4+1]=S;RA[i*2]=rng();
+  M[i*4]=dune>.08?SAND:S>0?KIES:SAND;M[i*4+1]=MATERIAL[M[i*4]].zusammenhalt;/* Material: Dünen Sand, Flussbett Kies */}
  const fill=(cx,cz,r,off)=>{let mn=1e9;const cells=[];for(let z=0;z<N;z++)for(let x=0;x<N;x++){const i=z*N+x,q=Math.hypot(x*CS-cx,z*CS-cz);
   if(q<r)cells.push(i);else if(q<r+CS*2)mn=Math.min(mn,A[i*4]+A[i*4+1])}for(const i of cells){const w=Math.max(0,mn-off-A[i*4]-A[i*4+1]);A[i*4+2]=w;A[i*4+3]=w>0?1:0}};
  fill(pond[0],pond[1],pond[2],.03);fill(bas[0],bas[1],1.6,.32);
@@ -41,5 +44,10 @@ function erode(R){for(let k=0;k<24000;k++){let x=rng()*(NC-3)+1,z=rng()*(NC-3)+1
  while(baeume.length<tc&&tries++<tc*60){const x=4+rng()*(N-9)|0,z=4+rng()*(N-9)|0,i=z*N+x,wx=x*CS,wz=z*CS,R=A[i*4];
   const sl=Math.abs(A[(i+2)*4]-A[(i-2)*4])+Math.abs(A[(i+2*N)*4]-A[(i-2*N)*4]);
   if(sl<.55&&A[i*4+1]<.03&&A[i*4+2]<.01&&Math.abs(wx/SC-cxU(wz/SC))>5&&!RA[i*2+1]&&Math.hypot(wx-bas[0],wz-bas[1])>4)baeume.push([wx,R-.15,wz,.75+rng()*.6,rng()<.25?1:0,hsh(wx,wz),hsh(wz,wx)])}
- const spawn=[bas[0]-2.4,bas[1]+.5];return{A,RA,baeume,spawn,quelle,rng};
+ // Material: Hänge bekommen eine dünne Erdschicht, Teichufer Kies (nach den Bäumen, damit deren Platzwahl gleich bleibt)
+ for(let z=2;z<N-2;z++)for(let x=2;x<N-2;x++){const i=z*N+x,wx=x*CS,wz=z*CS;if(A[i*4+1]>.03||A[i*4+2]>.01||RA[i*2+1])continue;
+  const sl=Math.abs(A[(i+2)*4]-A[(i-2)*4])+Math.abs(A[(i+2*N)*4]-A[(i-2*N)*4]),qp=Math.hypot(wx-pond[0],wz-pond[1])/pond[2];
+  if(qp>=1&&qp<1.3){A[i*4+1]=.08;M[i*4]=KIES;M[i*4+1]=0}
+  else if(sl>.18&&Math.abs(wx/SC-cxU(wz/SC))>4){A[i*4+1]=.05+.08*hsh(wx*3,wz*3);M[i*4]=ERDE;M[i*4+1]=1}}
+ const spawn=[bas[0]-2.4,bas[1]+.5];return{A,RA,M,baeume,spawn,quelle,rng};
 }
