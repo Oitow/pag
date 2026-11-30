@@ -33,32 +33,51 @@ function halm(s, basis, w, L, breite, steil, biegung, f, segs, windMax = 1) {
 
 function grasbueschel(s, r, o) {
   const pal = jz(GRAS, o.jahreszeit), n = [4, 7, 12][o.detail], segs = [2, 3, 4][o.detail];
-  const H = range(r, 0.3, 0.55) * o.groesse, start = r() * Math.PI * 2;
+  const H = range(r, 0.31, 0.53) * o.groesse, start = r() * Math.PI * 2;
   for (let i = 0; i < n; i++) {
-    const w = start + (i / n) * Math.PI * 2 + range(r, -0.4, 0.4), d = range(r, 0.01, 0.06);
-    halm(s, [Math.cos(w) * d, -0.02, Math.sin(w) * d], w, H * range(r, 0.65, 1.1), H * range(r, 0.05, 0.07),
-      range(r, 1.2, 1.5), range(r, 0.3, 1.1), pick(r, pal), segs);
+    const jung = i % 3 === 0;
+    const w = start + i * 2.39996 + range(r, -0.26, 0.26), d = range(r, 0.012, jung ? 0.027 : 0.065) * o.groesse;
+    const basis = [Math.cos(w) * d, -0.02, Math.sin(w) * d];
+    const steil = jung ? range(r, 1.25, 1.53) : range(r, 0.91, 1.28);
+    const biegung = jung ? range(r, 0.13, 0.44) : range(r, 0.57, 0.98);
+    const f = pick(r, pal);
+    const pkt = bogen3(bogen(H * range(r, 0.74, 1.07), steil, biegung, segs), w, basis);
+    const breite = H * range(r, 0.039, 0.071);
+    // An der Scheide schmal, in der Mitte breit. Die Spitze dreht sich aus dem Fächer.
+    const br = pkt.map((_, j) => j === segs ? 0 : breite * (0.48 + 0.62 * Math.sin(Math.PI * j / segs)));
+    const quer = pkt.map((_, j) => seiteZu(w + j / segs * (jung ? -0.48 : 0.57)));
+    s.band(pkt, quer, br, (_, t) => mische(hell(f, 0.66), hell(f, jung ? 1.28 : 1.07), t), (t) => t ** 1.3);
   }
 }
 
 function farn(s, r, o) {
-  const pal = jz(FARN, o.jahreszeit), n = [3, 6, 9][o.detail], k = [3, 4, 6][o.detail];
-  const L0 = range(r, 0.5, 0.85) * o.groesse, start = r() * Math.PI * 2, welk = o.jahreszeit === 'winter' ? 0.5 : 0;
+  const pal = jz(FARN, o.jahreszeit), n = [3, 4, 7][o.detail], k = [3, 5, 7][o.detail];
+  const L0 = range(r, 0.52, 0.86) * o.groesse, start = r() * Math.PI * 2, welk = o.jahreszeit === 'winter' ? 0.45 : 0;
   for (let i = 0; i < n; i++) {
-    const w = start + (i / n) * Math.PI * 2 + range(r, -0.25, 0.25), L = L0 * range(r, 0.8, 1.1);
-    const pkt = bogen3(bogen(L, range(r, 1.3, 1.5) - welk, range(r, 1.4, 1.9), k), w);
+    const w = start + i * 2.39996 + range(r, -0.19, 0.19), jung = i === 0;
+    const L = L0 * (jung ? 0.94 : range(r, 0.79, 1.17));
+    const pkt = bogen3(bogen(L, range(r, 1.26, 1.56) - welk, range(r, 1.16, 1.68), k), w);
     const q = seiteZu(w), f = pick(r, pal);
-    // Fischgräten-Fiedern: schmal, nach vorn gerichtet, zur Spitze kleiner
     for (let j = 0; j < k; j++) {
-      const t = (j + 0.5) / k, a = pkt[j], b = pkt[j + 1], m = a.map((v, x) => v * 0.45 + b[x] * 0.55);
+      const t = (j + 0.5) / k, a = pkt[j], b = pkt[j + 1];
       const vor = b.map((v, x) => v - a[x]);
-      const fl = L * 0.36 * Math.sin(Math.PI * (0.2 + 0.7 * t)) * (1 - 0.3 * t);
-      const fj = mische(hell(f, 0.8), hell(f, 1.2), t), wi = [t * 0.9, Math.min(1, (j + 1) / k), Math.min(1, t + 0.15)];
+      const sin = Math.sin(Math.PI * (0.17 + 0.79 * t));
+      const breite = L * sin * (jung ? 0.24 : 0.32);
+      const fj = mische(hell(f, 0.73), hell(f, 1.24), t);
+      const w0 = (j / k) ** 1.25, w1 = ((j + 1) / k) ** 1.25;
+      const seite = a.map((v, x) => v + q[x] * L * 0.022);
+      s.dreieckZwei(a, seite, b, hell(f, 1.05), [w0, w0, w1]);
       for (const sg of [-1, 1]) {
-        const sp = m.map((v, x) => v + q[x] * fl * sg + vor[x] * 0.6 - (x === 1 ? fl * 0.15 : 0));
-        s.dreieckZwei(a, m, sp, fj, wi);
+        const m = a.map((v, x) => v + vor[x] * (sg > 0 ? 0.05 : 0.19));
+        const fl = breite * range(r, 0.78, 1.12);
+        const sp = m.map((v, x) => v + q[x] * fl * sg + vor[x] * 0.47 - (x === 1 ? fl * 0.26 : 0));
+        if (o.detail === 2) {
+          const kante = m.map((v, x) => v + q[x] * fl * sg * 0.54 + vor[x] * 0.69 - (x === 1 ? fl * 0.14 : 0));
+          s.dreieckZwei(m, kante, sp, hell(fj, 0.89), [w0, w1, w1]);
+        }
+        const ende = j === k - 1 ? b : m.map((v, x) => v + vor[x] * 0.68);
+        s.dreieckZwei(m, sp, ende, fj, [w0, w1, w1]);
       }
-      s.dreieckZwei(m, b, m.map((v, x) => v + vor[x] * 0.1 + q[x] * fl * 0.12), hell(f, 0.9), wi);
     }
   }
 }

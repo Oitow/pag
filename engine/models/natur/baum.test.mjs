@@ -69,3 +69,19 @@ test('baum: Jahreszeiten und Alter', () => {
   assert.equal(dreiecke(tanneW.geometrie), dreiecke(tanneS.geometrie));   // immergrün, nur Schnee
   assert.ok(erzeuge('eiche', 3, { alter: 0.2 }).hoehe < erzeuge('eiche', 3, { alter: 1 }).hoehe * 0.7);
 });
+
+test('Nadelbäume behalten beim Detailwechsel Größe und Kronenbreite', () => {
+  for (const typ of ['tanne', 'fichte']) {
+    for (const seed of [4, 7, 19]) {
+      const grob = erzeuge(typ, seed, { detail: 0 });
+      const nah = erzeuge(typ, seed, { detail: 1 });
+      assert.ok(Math.abs(grob.hoehe - nah.hoehe) < 0.025);
+      assert.ok(Math.abs(grob.radius / nah.radius - 1) < 0.06);
+      assert.equal(grob.stammRadius, nah.stammRadius);
+      assert.ok(dreiecke(grob.geometrie) <= 450);
+      assert.ok(dreiecke(nah.geometrie) <= 1150);
+      grob.geometrie.dispose();
+      nah.geometrie.dispose();
+    }
+  }
+});

@@ -18,44 +18,19 @@ import { bogen, farbe, mische, hell, laubFarben } from './pflanze-formen.js';
 export const TYPEN = ['busch', 'beerenbusch', 'ginster', 'zwergstrauch'];
 
 const HOLZ = farbe('#5a4130'), SCHNEE = farbe('#f2f5f8');
-const SEG = [[5, 3], [7, 4], [9, 5]];   // Ballen-Auflösung je detail
-
-/** Farbfunktion für Laub: unten dunkel (Fake-AO), oben hell, im Winter Schnee auf der Oberseite. */
-function laubFarbe(r, pal, jahreszeit) {
-  return (ny) => {
-    const g = pick(r, pal.grund);
-    if (jahreszeit === 'winter' && ny > 0.55) return SCHNEE;
-    if (ny < 0) return mische(g, pal.dunkel, Math.min(1, -ny * 0.9 + 0.15));
-    return ny > 0.6 ? mische(g, pal.hell, (ny - 0.6) * 1.2) : g;
-  };
-}
-
-/** Laubballen rund um die Mitte verteilen; gibt die Ballen [{c, rad}] zurück. */
-function laubBallen(s, r, { hoehe, breite, anzahl, seg, farbeFn, flach = 1, windFn, streu = [0.35, 0.62], groesse = 1 }) {
-  const ballen = [];
-  for (let i = 0; i < anzahl; i++) {
-    const zentral = i === 0;
-    const w = r() * Math.PI * 2, d = zentral ? 0 : breite * range(r, streu[0], streu[1]);
-    const rb = (zentral ? 0.5 : range(r, 0.3, 0.42)) * hoehe * groesse;
-    const rad = [rb * range(r, 1.0, 1.25), rb * flach * range(r, 0.8, 0.95), rb * range(r, 1.0, 1.25)];
-    const cy = zentral ? hoehe - rad[1] : Math.max(rad[1] * 0.7, hoehe * range(r, 0.3, 0.55));
-    const c = [Math.cos(w) * d, cy, Math.sin(w) * d];
-    s.ballen(c, rad, seg[0], seg[1], farbeFn, windFn, 0.2);
-    ballen.push({ c, rad });
-  }
-  return ballen;
-}
-
-/** Kurze Zweige vom Boden zu den Ballen. */
-function zweige(s, ballen, dicke, anzahl) {
-  for (let i = 0; i < Math.min(anzahl, ballen.length); i++) {
-    const { c } = ballen[i];
-    s.rohr([[c[0] * 0.15, -0.05, c[2] * 0.15], [c[0] * 0.8, c[1] * 0.75, c[2] * 0.8]], [dicke, dicke * 0.5], HOLZ, (t) => t * 0.15, { seiten: 3 });
-  }
+// Auf einem Austrieb sitzen gefaltete Blätter mit einer dunklen Unterseite.
+function blatt(s, basis, winkel, laenge, breite, neigung, farbton, wind) {
+  const c = Math.cos(winkel), si = Math.sin(winkel);
+  const punkt = (x, y, seit) => [basis[0] + c * x - si * seit, basis[1] + y, basis[2] + si * x + c * seit];
+  const spitze = punkt(laenge, neigung, 0);
+  const links = punkt(laenge * 0.42, neigung * 0.3 - breite * 0.22, breite);
+  const rechts = punkt(laenge * 0.57, neigung * 0.4 - breite * 0.38, -breite);
+  s.dreieckZwei(basis, links, spitze, farbton, [wind, wind + 0.05, wind + 0.15]);
+  s.dreieckZwei(basis, spitze, rechts, hell(farbton, 0.81), [wind, wind + 0.15, wind + 0.05]);
 }
 
 /** Kahle Ruten (Winter): vom Boden fächerförmig nach oben, mit kleiner Gabel. */
-function kahleZweige(s, r, hoehe, breite, anzahl) {
+function kahleZweige(s, r, hoehe, anzahl) {
   const spitzen = [];
   for (let i = 0; i < anzahl; i++) {
     const w = r() * Math.PI * 2, L = hoehe * range(r, 0.75, 1.05);
@@ -63,15 +38,9 @@ function kahleZweige(s, r, hoehe, breite, anzahl) {
     s.rohr(pkt, [hoehe * 0.025, hoehe * 0.015, 0], HOLZ, (t) => t * 0.5, { seiten: 3 });
     const m = pkt[1], w2 = w + range(r, -0.9, 0.9);
     s.rohr([m, [m[0] + Math.cos(w2) * L * 0.3, m[1] + L * 0.3, m[2] + Math.sin(w2) * L * 0.3]], [hoehe * 0.012, 0], HOLZ, () => 0.6, { seiten: 3 });
-    spitzen.push(pkt[1].map((v, k) => v * 0.4 + pkt[2][k] * 0.6));
+    spitzen.push({ punkt: mische(pkt[1], pkt[2], 0.6), wind: 0.4 });
   }
   return spitzen;
-}
-
-/** Punkt auf der Oberfläche eines Ballens (eher seitlich/oben). */
-function aufBallen(r, b, minY = -0.2) {
-  const w = r() * Math.PI * 2, y = range(r, minY, 0.85), q = Math.sqrt(1 - y * y);
-  return [b.c[0] + Math.cos(w) * q * b.rad[0] * 1.04, b.c[1] + y * b.rad[1] * 1.04, b.c[2] + Math.sin(w) * q * b.rad[2] * 1.04];
 }
 
 function busch(s, r, o, beeren) {
@@ -80,22 +49,47 @@ function busch(s, r, o, beeren) {
   const pal = laubFarben(o.jahreszeit);
   const ton = mische([1, 1, 1], pick(r, [[1.08, 1.04, 0.8], [0.9, 1.02, 1.08], [1, 1, 1]]), r());
   pal.grund = pal.grund.map((g) => hell([g[0] * ton[0], g[1] * ton[1], g[2] * ton[2]], 1));
-  const anzahl = winter ? 0 : [3, int(r, 5, 6), int(r, 8, 9)][o.detail];
-  const windFn = (y) => Math.min(1, 0.1 + 0.5 * (y / hoehe));
-  const ballen = laubBallen(s, r, {
-    hoehe, breite, anzahl, seg: SEG[o.detail], groesse: winter ? 0.3 : 1,
-    farbeFn: laubFarbe(r, pal, o.jahreszeit), windFn,
-  });
-  zweige(s, ballen, hoehe * 0.035, o.detail === 0 ? 2 : 4);
-  const spitzen = winter ? kahleZweige(s, r, hoehe, breite, [4, 13, 20][o.detail]) : [];
+  const windFn = (y) => Math.min(0.82, 0.08 + 0.55 * Math.max(0, y / hoehe));
+  const spitzen = winter ? kahleZweige(s, r, hoehe, [4, 13, 20][o.detail]) : [];
+  const beerenAnsatz = [];
+  if (!winter) {
+    const anzahl = [4, 6, 9][o.detail], laub = beeren ? [4, 8, 12][o.detail] : [5, 11, 15][o.detail];
+    const start = r() * Math.PI * 2;
+    for (let i = 0; i < anzahl; i++) {
+      const zentral = i === 0, winkel = start + i * 2.39996 + range(r, -0.2, 0.2);
+      const h = hoehe * (zentral ? 0.94 : range(r, 0.56, 0.87));
+      const auslage = breite * (zentral ? range(r, 0.08, 0.23) : range(r, 0.4, 0.76));
+      const c = Math.cos(winkel), si = Math.sin(winkel);
+      const fuss = [c * auslage * 0.05, -0.04, si * auslage * 0.05];
+      const mitte = [c * auslage * 0.44, h * 0.64, si * auslage * 0.44];
+      const spitze = [c * auslage, h, si * auslage];
+      s.rohr([fuss, mitte, spitze], [hoehe * 0.022, hoehe * 0.013, 0], HOLZ, (t) => windFn(t * h) * 0.72, { seiten: 3 });
+      const gruen = pick(r, pal.grund);
+      for (let j = 0; j < laub; j++) {
+        const t = (j + 0.65) / laub;
+        const az = winkel + (j % 2 ? -1 : 1) * range(r, 0.5, 1.83);
+        const u = 0.34 + 0.66 * t;
+        const basis = u < 0.5 ? mische(fuss, mitte, u * 2) : mische(mitte, spitze, u * 2 - 1);
+        const blattWind = windFn(u * h) * 0.72;
+        const l = hoehe * (0.39 - 0.19 * t) * range(r, 0.76, 1.22);
+        const f = mische(mische(pal.dunkel, gruen, 0.52 + t * 0.38), pal.hell, range(r, 0.04, 0.23));
+        blatt(s, basis, az, l, l * range(r, 0.34, 0.49), l * range(r, 0.06, 0.37), f, blattWind);
+        if (beeren && j >= Math.floor(laub / 2)) {
+          const punkt = [basis[0] + Math.cos(az) * l * 0.38, basis[1] - l * 0.13, basis[2] + Math.sin(az) * l * 0.38];
+          beerenAnsatz.push({ punkt, wind: blattWind + 0.05 });
+        }
+      }
+    }
+  }
   if (beeren) {
     const rot = o.beere ? o.beere === 'rot' : chance(r, 0.55);
-    const bf = farbe(rot ? '#c8142c' : '#36397f'), bh = farbe(rot ? '#ff5a5a' : '#7c84d6');
-    const n = [5, 12, 22][o.detail] + (o.jahreszeit === 'herbst' ? 4 : 0) - (winter ? 8 : 0);
-    const br = hoehe * 0.06;
-    for (let i = 0; i < n; i++) {
-      const p = winter ? spitzen[i % spitzen.length] : aufBallen(r, ballen[i % ballen.length]);
-      s.ballen(p, [br, br, br], o.detail === 2 ? 5 : 4, 2, (ny) => (ny > 0.3 ? bh : bf), () => windFn(p[1]), 0.1);
+    const bf = farbe(rot ? '#b9223e' : '#454680'), bh = farbe(rot ? '#f25a61' : '#7b85bc');
+    const anzahl = winter ? [0, 4, 10][o.detail] : [5, 12, 22][o.detail] + (o.jahreszeit === 'herbst' ? 3 : 0);
+    const ansaetze = winter ? spitzen : beerenAnsatz;
+    for (let i = 0; i < anzahl; i++) {
+      const { punkt, wind } = ansaetze[Math.floor(i * ansaetze.length / anzahl)];
+      const br = hoehe * range(r, 0.024, 0.042);
+      s.ballen(punkt, [br, br, br], 4, 2, (ny) => (ny > 0.3 ? bh : bf), () => wind, 0.1);
     }
   }
   return { stammRadius: breite * 0.3 };
@@ -131,23 +125,25 @@ function zwergstrauch(s, r, o) {
   const lila = o.jahreszeit === 'sommer' ? [farbe('#b06aaa'), farbe('#c17dbb'), farbe('#9a5596')]
     : o.jahreszeit === 'herbst' ? [farbe('#8a4a32'), farbe('#9c6a3a')] : [farbe('#6b5747'), farbe('#5c4e42')];
   const grund = [farbe('#5d6b38'), farbe('#6b6a3e'), farbe('#56603a')];
-  // Flaches Polster, dicht besetzt mit kleinen Trieb-Kegeln (heidekrautige Textur)
-  const seg = [[6, 2], [7, 3], [9, 4]][o.detail];
-  const polster = { c: [0, hoehe * 0.15, 0], rad: [breite * 0.62, hoehe * 0.45, breite * 0.58] };
-  s.ballen(polster.c, polster.rad, seg[0], seg[1], (ny) => (ny < 0 ? hell(grund[2], 0.6) : pick(r, grund)), () => 0.05, 0.2);
-  const winterWeiss = (oben) => o.jahreszeit === 'winter' && oben > 0.4 && chance(r, 0.7);
-  const tuffs = [6, 22, 36][o.detail], tseg = o.detail === 2 ? [5, 3] : [4, 2];
-  for (let i = 0; i < tuffs; i++) {
-    const p = aufBallen(r, polster, -0.1), oben = (p[1] - polster.c[1]) / polster.rad[1], rb = hoehe * range(r, 0.22, 0.32);
-    const lilaAnteil = 0.25 + oben * 0.6;
-    s.ballen([p[0], p[1] + rb * 0.3, p[2]], [rb, rb * range(r, 0.8, 1.1), rb], tseg[0], tseg[1],
-      (ny) => (ny > 0.3 && winterWeiss(oben) ? SCHNEE : ny < -0.3 ? hell(grund[0], 0.7) : chance(r, lilaAnteil) ? pick(r, lila) : pick(r, grund)),
-      (y) => 0.05 + 0.3 * y / hoehe, 0.3);
-  }
-  for (let i = 0; i < [0, 14, 24][o.detail]; i++) {
-    const p = aufBallen(r, polster, 0.3), L = hoehe * range(r, 0.35, 0.55);
-    const top = [p[0] + range(r, -0.2, 0.2) * L, p[1] + L, p[2] + range(r, -0.2, 0.2) * L];
-    s.rohr([p, top], [hoehe * 0.05, 0], pick(r, lila), (t) => 0.2 + 0.3 * t, { seiten: 3, drehung: r() * 3 });
+  const n = [6, 12, 18][o.detail], blattpaare = [1, 2, 3][o.detail];
+  const phase = r() * Math.PI * 2;
+  for (let i = 0; i < n; i++) {
+    const winkel = phase + i * 2.39996 + range(r, -0.23, 0.23);
+    const d = breite * (i === 0 ? 0.05 : range(r, 0.38, 1.08));
+    const h = hoehe * (i === 0 ? 0.98 : range(r, 0.55, 1.03));
+    const pkt = bogen3([[d * 0.24, -0.015], [d * 0.69, h * 0.47], [d, h]], winkel);
+    const g = pick(r, grund), b = pick(r, lila);
+    s.rohr(pkt, [hoehe * 0.038, hoehe * 0.027, 0], g, (t) => t * 0.45, { seiten: 3 });
+    for (let j = 0; j < blattpaare; j++) {
+      const u = (j + 0.5) / blattpaare;
+      const mitte = mische(pkt[1], pkt[2], u);
+      const l = hoehe * (0.33 - u * 0.15);
+      const f = o.jahreszeit === 'winter' && i % 4 === 0 ? mische(b, SCHNEE, 0.58) : b;
+      for (const seite of [-1, 1]) {
+        const az = winkel + seite * (0.67 + u * 0.73);
+        blatt(s, mitte, az, l * range(r, 0.81, 1.16), l * 0.36, l * 0.35, u > 0.38 ? f : g, 0.22 + u * 0.22);
+      }
+    }
   }
   return { stammRadius: 0 };
 }

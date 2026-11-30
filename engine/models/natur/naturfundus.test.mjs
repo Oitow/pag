@@ -24,3 +24,13 @@ test('unbekannte Arten werfen', () => {
   assert.throws(() => baueNaturAsset('drache'), RangeError);
   assert.throws(() => baueGruppe('drache', 1), RangeError);
 });
+
+test('Fundus-Fichten haben die gewohnte Höhe und unterschiedliche Kronen', () => {
+  const a = baueNaturAsset('fichte', 4), b = baueNaturAsset('fichte', 9);
+  for (const mesh of [a, b]) {
+    assert.ok(Math.abs(mesh.geometry.boundingBox.max.y - 5.525) < 0.001);
+    assert.ok(mesh.geometry.attributes.wind);
+  }
+  assert.notDeepEqual(a.geometry.attributes.position.array, b.geometry.attributes.position.array);
+  for (const mesh of [a, b]) pruefe(mesh, 'fichte');
+});
