@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createRegionAbfrage } from '../labore/erde/js/atlas-region.js';
-import { pruefeLandepunkt } from '../labore/erde/js/atlas-landung.js';
+import { createRegionAbfrage } from '../labore/erde/js/planet-region.js';
+import { planetSpawn } from '../labore/erde/js/planet-spawn.js';
 import { BIOM } from '../labore/erde/js/klima.js';
 
-test('Regionalraster trennt Fluss, Lava und Wald auch bei wiederverwendetem Probenpuffer', () => {
-  const puffer = { h: 26, temp: 11, feuchte: 0.8, gestein: 2 };
+test('Minikarte und Figur lesen Wasser, Lava und Höhe aus derselben präzisen Planetenprobe', () => {
+  const puffer = { h: 26, temp: 11, feuchte: 0.8 };
   const planet = {
     radius: 100_000,
     probe(_x, _y, z, feinste) {
@@ -15,19 +15,13 @@ test('Regionalraster trennt Fluss, Lava und Wald auch bei wiederverwendetem Prob
       puffer.lava = ost > 5 ? 1 : 0;
       return puffer;
     },
-    flecken: () => 0.5,
   };
   const mitte = { breite: 0, laenge: 0 };
   const region = createRegionAbfrage(planet, mitte);
-  const raster = region.raster(30, 10, 3, 1);
-  assert.deepEqual(raster.daten.map(p => p.wasserTiefe), [2, 0, 0]);
-  assert.deepEqual(raster.daten.map(p => p.lava), [0, 0, 1]);
-  assert.equal(raster.daten[0].wald, 0);
-  assert.equal(raster.daten[2].wald, 0);
-  assert.ok(raster.daten[1].wald > 0.8);
-  assert.equal(raster.daten[1].biom, BIOM.MISCHWALD);
-  const landung = pruefeLandepunkt(planet, mitte);
-  assert.equal(landung.grund, undefined);
-  assert.equal(landung.hoehe, raster.daten[1].hoehe);
-  assert.equal(landung.gestein, raster.daten[1].gestein);
+  const raster = region.raster(30, 3);
+  const zeile = raster.daten.slice(3, 6);
+  assert.deepEqual(zeile.map(p => p.wasserTiefe), [2, 0, 0]);
+  assert.deepEqual(zeile.map(p => p.lava), [0, 0, 1]);
+  assert.equal(zeile[1].biom, BIOM.MISCHWALD);
+  assert.equal(planetSpawn(planet, mitte).hoehe, zeile[1].hoehe);
 });
