@@ -1,5 +1,5 @@
 /* main.js – Verdrahtung + Schleife (nur Aufrufe). Herkunft: labore/lebende-zone, Phase 1 „Kern“.
- * URL: ?n=512 · ?seed=… · ?voll=1 (ohne PS2-Look) · ?test=1 (wie ohne – diese Szene hat kein Intro) */
+ * URL: ?zeit=0..24 (Tageszeit, Taste T = +1 h) · ?n=512 · ?seed=… · ?voll=1 (ohne PS2-Look) · ?test=1 (wie ohne – diese Szene hat kein Intro) */
 import {createKontext} from './kontext.js';
 import {erzeugeWelt} from './welt-gen.js';
 import {createSim} from './sim.js';
@@ -15,6 +15,7 @@ const zufall=()=>welt.rng();
 const ktx=createKontext(document.getElementById('c'));
 const sim=createSim(ktx,{N,CS});
 const render=createRender(ktx,{N,CS,oberflaeche:sim.oberflaeche,zufall});
+render.himmel.zeit=+(Q.get('zeit')??10);addEventListener('keydown',e=>{if(e.key==='t'||e.key==='T')render.himmel.zeit=(render.himmel.zeit+1)%24}); // Schönheit: Tageszeit ?zeit=0..24, Taste T = +1 h
 const welt2={boden:sim.boden,zelle:sim.zelle,wasserstand:sim.wasserstand,partikel:render.partikel,WORLD};
 const objekte=createObjekte(welt2);
 const spieler=createSpieler({...welt2,zufall});
