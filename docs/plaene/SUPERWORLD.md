@@ -17,4 +17,6 @@ Je Schritt spielbarer vertikaler Schnitt statt neuer isolierter Demo. Seed repro
 ## Status
 Der [Planetenatlas](https://oitow.github.io/pag/labore/erde/?atlas=1) setzt den ersten Teil von Schritt 2 um. Er nutzt Höhe, Klima, Gestein und Landeflächen aus der bestehenden Erde-Welt. Die Figur startet auf derselben Kugel im Gehmodus; der Atlas bleibt über die Schaltfläche oben erreichbar. Jeder Landeplatz ist innerhalb derselben Welt über `?landung=Breite,Länge` reproduzierbar. Bei abweichendem Planeten gehören `seed` und `r` ebenfalls zum Link.
 
-Ein gemeinsamer Weltvertrag für planetare und lokale Generatoren sowie der Editor sind weiter offen.
+Im Atlas zeigt **Umgebung** einen 1,2 × 0,8 km großen Ausschnitt des Standardplaneten. Höhe, Wasser, Klima und Gestein kommen aus denselben Punktproben wie die Landung. Die Ebene **Waldpotenzial** verwendet Klima und Bodenrauschen aus der Baumstreuung. Die Projektion `createKugelRegion` übersetzt zwischen Einheitsvektoren auf der Kugel und lokalen Metern und funktioniert über Längengrenzen und an den Polen.
+
+Als Nächstes steht die gemeinsame Abfrage für konkrete Assets und Kollisionen an. Der Editor bleibt offen.
