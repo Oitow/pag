@@ -138,7 +138,7 @@ const strHash = (t) => { let h = 2166136261; for (let i = 0; i < t.length; i++) 
 // (sonst stecken Pflanzen an Klippen/Böschungen im Boden oder schweben, weil das Netz gröber ist als die echte Höhe).
 // bodenNetz (boden-netz.js) statt bodenRadius: Würfellage je Stück wird einmal gemerkt, Höhe nur neu, wenn sich das Netz ändert
 // (vorher: bei jedem Neuaufbau für ALLE Stücke Newton + Text-Schlüssel → 10 fps beim Hinunterfliegen).
-export function createNatur(scene, { istWeg = () => false, renderer = null, bodenRadius = null, bodenNetz = null } = {}) {
+export function createNatur(scene, { istWeg = () => false, renderer = null, bodenRadius = null, bodenNetz = null, kleinerAtlas = false } = {}) {
   const gruppe = new THREE.Group();
   scene.add(gruppe);
   const wind = { kwZeit: { value: 0 }, kwStaerke: { value: 1 }, kwRicht: { value: new THREE.Vector3(1, 0.3, 0.6).normalize() }, kwCam: { value: new THREE.Vector3() } };
@@ -260,25 +260,50 @@ export function createNatur(scene, { istWeg = () => false, renderer = null, bode
     cfg.groesse = erste.boundingBox ? Math.max(0.3, (erste.boundingBox.max.x - erste.boundingBox.min.x) * 0.25) : 0.5; // fürs Antippen
     CFG[art] = cfg;
   }
-  // Ferne Bäume (alle Arten): „Foto“ des nahen Modells aus 8 Richtungen → ein Quad je Baum (engine/render/baum-impostor)
-  // Je Variante ein eigenes Foto (Spalten im Atlas) → der ferne Baum ist derselbe wie der nahe
-  let impostor = null;
-  if (renderer) {
-    const liste = [];
-    for (const art of STREU_ARTEN) {
-      if (!BAUM.has(art) || !FERN[art]) continue;
-      NAH[art].forEach((t, v) => { if (!t.geo.attributes.normal) t.geo.computeVertexNormals(); liste.push({ art: art + '#' + v, geometrie: t.geo }); });
+  // Die Welt startet mit einfachen Fernmodellen. Fotos werden nach dem ersten Bild in kleinen Schritten gerendert.
+  const fernErsatz = { ...FERN };
+  const atlasBaeume = Object.keys(FERN).flatMap(art => NAH[art].map((t, v) => ({
+    art: art + '#' + v, geometrie: t.geo,
+  })));
+  let impostor = null, atlasFehler = false;
+  function setzeFernformen(art, neue) {
+    if (FERN[art] === neue) return;
+    for (const alt of FERN[art]) {
+      if (alt.mesh) { gruppe.remove(alt.mesh); alt.mesh.dispose(); alt.mesh = null; alt.kap = 0; }
+      toepfe.splice(toepfe.indexOf(alt), 1);
     }
-    if (liste.length) {
-      impostor = createBaumImpostor({ renderer, baeume: liste, spalten: 3, px: 128, zone: true, saum: 1, mipAlpha: 0.35, normalStaerke: 0.5, streulicht: 0.36 });   // hellere Säume + geschlossene Kronen in der Ferne
-      for (const art of Object.keys(FERN)) {
-        if (!impostor.hat(art + '#0')) continue;
-        for (const alt of FERN[art]) { alt.geo.dispose(); toepfe.splice(toepfe.indexOf(alt), 1); }
-        FERN[art] = NAH[art].map((_, v) => ({ art, geo: impostor.geometrie(art + '#' + v), mat: impostor.material, mesh: null, n: 0, kap: 0, impostor: true, stufe: 'fern' }));
-        toepfe.push(...FERN[art]);
+    FERN[art] = neue;
+    if (STUFEN[art]) STUFEN[art].at(-1).pot = neue;
+    toepfe.push(...neue);
+    schmutzig = true;
+  }
+  function fernAtlasSchritt() {
+    if (!renderer || atlasFehler || impostor?.fertig || !atlasBaeume.length || renderer.getContext().isContextLost()) return;
+    try {
+      impostor ??= createBaumImpostor({
+        renderer, baeume: atlasBaeume, spalten: 3, px: kleinerAtlas ? 64 : 128, richtungen: kleinerAtlas ? 6 : 8,
+        zone: true, saum: 1, mipAlpha: 0.35, normalStaerke: 0.5, streulicht: 0.36, schrittweise: true,
+      });
+      if (!impostor.weiter(kleinerAtlas ? 4 : 8) || renderer.getContext().isContextLost()) return;
+      for (const art of Object.keys(fernErsatz)) {
+        const neue = NAH[art].map((_, v) => ({
+          art, geo: impostor.geometrie(art + '#' + v), mat: impostor.material, mesh: null, kap: 0, impostor: true, stufe: 'fern',
+        }));
+        setzeFernformen(art, neue);
       }
+    } catch (fehler) {
+      atlasVerworfen();
+      atlasFehler = !renderer.getContext().isContextLost();
+      if (atlasFehler) console.warn('Wildgrund verwendet einfache Fernbäume:', fehler);
     }
   }
+  function atlasVerworfen() {
+    for (const art of Object.keys(fernErsatz)) setzeFernformen(art, fernErsatz[art]);
+    impostor?.dispose();
+    impostor = null;
+    atlasFehler = false;
+  }
+
   // Stufen je Baumart (nah → mittel → weit → fern) mit Grenzen in m; nah steht für alle Varianten
   const STUFEN = {};
   for (const art of STREU_ARTEN) {
@@ -421,7 +446,10 @@ export function createNatur(scene, { istWeg = () => false, renderer = null, bode
               if (marke && s === letzte && ab + M > hi - MARKEN_BLENDE) {
                 zone = ueberZone((hi - MARKEN_BLENDE / 2) * weiteF, MARKEN_BLENDE / 2 * weiteF, 'aus');
               }
-              const t = st[s].pot[v % st[s].pot.length];
+              // Landmarken zeigen schon während des Atlasbaus ihre Baumform.
+              const pool = marke && s === letzte && !impostor?.fertig
+                ? (WEIT_T[art] ?? MITTEL_T[art] ?? st[s].pot) : st[s].pot;
+              const t = pool[v % pool.length];
               t.n++;
               wahl.push(t, ax, ay, az, o, d, zone);
             }
@@ -506,16 +534,22 @@ export function createNatur(scene, { istWeg = () => false, renderer = null, bode
   function setzeWind(staerke, richtung) { wind.kwStaerke.value = staerke; wind.kwRicht.value.copy(richtung); }
 
   function dispose() {
-    for (const t of toepfe) { if (t.mesh) { gruppe.remove(t.mesh); t.mesh.dispose(); } if (!t.impostor && (FUNDUS.has(t.art) || GRUPPEN.has(t.art) || FUNDE.has(t.art) || AST(t.art) || t.stufe === 'fern')) t.geo.dispose(); }
-    engine.dispose(); engineGrob.dispose(); nadelNah.dispose(); impostor?.dispose();
+    renderer?.domElement.removeEventListener('webglcontextlost', atlasVerworfen);
+    atlasVerworfen();
+    for (const t of toepfe) {
+      if (t.mesh) { gruppe.remove(t.mesh); t.mesh.dispose(); }
+      if (FUNDUS.has(t.art) || GRUPPEN.has(t.art) || FUNDE.has(t.art) || AST(t.art) || t.stufe === 'fern') t.geo.dispose();
+    }
+    engine.dispose(); engineGrob.dispose(); nadelNah.dispose();
     for (const m of materialien.values()) { m.tiefe.dispose(); m.dispose(); }
     scene.remove(gruppe);
   }
+  renderer?.domElement.addEventListener('webglcontextlost', atlasVerworfen);
 
   /** Sichtweiten-Faktor (Grafik-Stufe), 0.5 … 1 */
   function setzeWeite(f) { weiteF = f; schmutzig = true; for (const m of materialien.values()) { if (m.userData.u) m.userData.u.kwWeite.value = m.userData.weite * f; } }
-  return { update, naheHindernisse, finde, kleineIm, setzeWind, setzeWeite, neu: () => { schmutzig = true; }, dispose, get info() {
+  return { update, fernAtlasSchritt, naheHindernisse, finde, kleineIm, setzeWind, setzeWeite, neu: () => { schmutzig = true; }, dispose, get info() {
     const top = [...teuer].sort((a, b) => b[1] - a[1]).slice(0, 4).map(([a, n]) => `${a} ${Math.round(n / 1000)}k`).join(', ');
-    return { anzahl, dreiecke: Math.round(dreiecke), top };
+    return { anzahl, dreiecke: Math.round(dreiecke), top, atlasFertig: impostor?.fertig ?? false };
   } };
 }

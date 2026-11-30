@@ -285,7 +285,10 @@ function streuen(wunsch) {
     for (const key of streuDa.keys()) if (!nah.has(key) && streuDa.size > 300) streuDa.delete(key);
   }
 }
-const natur = createNatur(scene, { istWeg: eingriffe.istWeg, renderer, bodenNetz });
+const natur = createNatur(scene, {
+  istWeg: eingriffe.istWeg, renderer, bodenNetz,
+  kleinerAtlas: navigator.maxTouchPoints > 0 || innerWidth < 700 || P.get('grafik') === 'Niedrig',
+});
 
 // ---------- Zeit, Wetter, Inventar, Aktionen ----------
 const zw = createZeitWetter({ seed: SEED, zustand: stand?.zeit });
@@ -1004,6 +1007,7 @@ function bild() {
   camera.getWorldDirection(naturBlick.dir);
   naturBlick.cos = Math.cos(Math.min(Math.PI * 0.95, diag + 0.52));
 }
+if (geladen && info.angezeigt > 0 && naturAn) natur.fernAtlasSchritt();
 natur.update(cam, naturAn ? [...streuDa.values()] : [], jetzt / 1000, naturAn, hoeheBoden, naturBlick);
   voxel.update(cam);
 
@@ -1188,9 +1192,8 @@ if (P.get('nei')) neigung = THREE.MathUtils.degToRad(+P.get('nei'));
 if (P.get('ueber')) { setzeGehen(false); cam.setLength(R + boden(cam) + +P.get('ueber')); }   // Testschalter: so viele m über dem Boden schweben   // Testschalter: Blick-Neigung in Grad
 // Testschalter: ?wetter=regen|schnee|gewitter|nebel|sturm|klar … und ?uhr=19 (Ortszeit)
 if (P.get('wetter')) zw.wetter.setze(P.get('wetter'), true);
-// Testschalter ?zeige=<art> oder ?zeige=waldgigant: nach dem Laden zum nächsten Exemplar schauen.
-if (P.get('zeige')) setTimeout(() => {
-  const art = P.get('zeige');
+// Landmarken sind durch den Seed bekannt. Für andere Arten müssen erst Streu-Kacheln bereit sein.
+function zeigeNatur(art) {
   let best = null, bd = Infinity, hoehe = 0;
   if (art === 'waldgigant') {
     const L = Math.max(0, STREU_L - 2);
@@ -1219,11 +1222,14 @@ if (P.get('zeige')) setTimeout(() => {
   const panorama = art === 'waldgigant';
   const abstand = hoehe ? hoehe * (panorama ? 1.4 : 0.95) : 1.6;
   cam.copy(best).addScaledVector(seite, abstand);
-  cam.setLength(R + boden(cam.clone().normalize()) + (panorama ? hoehe * 0.48 : AUGE));
+  cam.setLength(R + boden(cam.clone().normalize()) + (panorama ? hoehe * 0.68 : AUGE));
   vorn.copy(best).sub(cam).projectOnPlane(auf).normalize();
   neigung = panorama ? Math.atan2(best.length() + hoehe * 0.47 - cam.length(), abstand) : hoehe ? 0.37 : -0.75;
   if (panorama) { auto = null; setzeGehen(false); }
-}, 9000);
+}
+const zeigeArt = P.get('zeige');
+if (zeigeArt === 'waldgigant') zeigeNatur(zeigeArt);
+else if (zeigeArt) setTimeout(() => zeigeNatur(zeigeArt), 9000);
 // Testschalter ?grabtest=1 (an den Rand einer 4-m-Grube mit Tunnel stellen) | 2 (im Tunnel stehen): Voxel-Graben ansehen
 if (P.get('grabtest') && !VOXEL_MODUS) {
   // Feines Höhenfeld: Grube 3 m tief (2 × 4 m) mit Rampe, daneben ein Erdhügel – so wie ein Spieler es gräbt (Schlag für Schlag)
