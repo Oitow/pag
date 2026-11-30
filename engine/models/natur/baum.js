@@ -8,12 +8,13 @@
  *   const { geometrie, hoehe } = erzeuge('birke', 7, { detail: 1, jahreszeit: 'herbst' });
  *   szene.add(new THREE.Mesh(geometrie, standardMaterial()));
  * @tags     natur, baum, wald, vegetation, lowpoly, prozedural, wind, jahreszeit
- * @version  1.0.0
+ * @version  1.1.0
  * @status   entwurf
  * @three    ja
  */
-import { rng, hashSeed, range, pick } from '../../core/rng.js';
+import { rng, hashSeed, pick } from '../../core/rng.js';
 import { ARTEN, art as artVon } from './baum-arten.js';
+import { baueNadelbaum } from './nadelbaum.js';
 import { baueSkelett } from './baum-skelett.js';
 import { createTeile, farbe, mische, abdunkeln, variiere, roehre, blob, wedel } from './natur-basis.js';
 
@@ -22,125 +23,20 @@ export const TYPEN = Object.keys(ARTEN);
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const HELL = farbe('#e8f0a0');
 
-// Geschlossene, gefaltete Zweigspitze: breite Schulter, schmaler Austrieb.
-function nadelfaecher(t, basis, az, laenge, breite, anstieg, farbton, wind, gezackt = false) {
-  const c = Math.cos(az), s = Math.sin(az);
-  const punkt = (vor, seit, y) => [
-    basis[0] + c * laenge * vor - s * breite * seit,
-    basis[1] + anstieg * vor + breite * y,
-    basis[2] + s * laenge * vor + c * breite * seit,
-  ];
-  const rippe = punkt(0.42, 0, 0.7), spitze = punkt(1, 0, 0.07);
-  const links = punkt(0.33, 0.9, -0.22), rechts = punkt(0.40, -1, -0.3);
-  const rand = gezackt
-    ? [basis, links, punkt(0.48, 0.44, -0.1), punkt(0.67, 0.62, -0.33), spitze,
-      punkt(0.72, -0.63, -0.37), punkt(0.53, -0.4, -0.13), rechts]
-    : [basis, links, spitze, rechts];
-  const mitteWind = wind + 0.14, spitzenWind = wind + 0.29;
-  const austrieb = mische(farbton, HELL, 0.075);
-  const dunkel = abdunkeln(farbton, 0.64);
-  const kiel = punkt(0.36, 0, -0.34);
-  for (let i = 0; i < rand.length; i++) {
-    const a = rand[i], b = rand[(i + 1) % rand.length];
-    const wa = a === basis ? wind : a === spitze ? spitzenWind : mitteWind;
-    const wb = b === basis ? wind : b === spitze ? spitzenWind : mitteWind;
-    const f = a === spitze || b === spitze ? austrieb : farbton;
-    t.dreieck(a, b, rippe, i % 2 ? f : abdunkeln(f, 0.88), wa, wb, mitteWind);
-    if (gezackt) t.dreieck(b, a, kiel, dunkel, wb, wa, mitteWind);
-  }
-  if (!gezackt) {
-    t.dreieck(basis, rechts, links, dunkel, wind, mitteWind, mitteWind);
-    t.dreieck(links, rechts, spitze, dunkel, mitteWind, mitteWind, spitzenWind);
-  }
-}
-
-// Dichter Innenteil aus versetzten Ringen. Die äußeren Zweige verdecken die Ringe und brechen die Kontur.
-function nadelkern(t, etagen, spitze, farben, seed) {
-  const r = rng(hashSeed('nadelkern', seed)), seiten = 7;
-  let vorher = null;
-  for (const { mitte, breite, wind, phase } of etagen) {
-    const ring = [];
-    for (let j = 0; j < seiten; j++) {
-      const az = phase + j / seiten * Math.PI * 2;
-      const d = breite * range(r, 0.33, 0.61);
-      ring.push([mitte[0] + Math.cos(az) * d, mitte[1] + breite * range(r, -0.1, 0.29), mitte[2] + Math.sin(az) * d]);
-    }
-    for (let j = 0; j < seiten; j++) {
-      const k = (j + 1) % seiten;
-      const f = abdunkeln(pick(r, farben), range(r, 0.65, 0.95));
-      if (vorher) t.quad(vorher.ring[k], vorher.ring[j], ring[j], ring[k], f, vorher.wind, vorher.wind, wind, wind);
-      else t.dreieck(ring[j], ring[k], mitte, f, wind);
-    }
-    vorher = { ring, wind };
-  }
-  for (let j = 0; j < seiten; j++) {
-    t.dreieck(vorher.ring[(j + 1) % seiten], vorher.ring[j], spitze, farben[j % farben.length], vorher.wind, vorher.wind, 0.68);
-  }
-}
-
-function nadelkrone(t, a, sk, seed, detail, rinde) {
-  const profil = a.etagen, stamm = sk.aeste[0].punkte;
-  const H = sk.spitze[1], R = H * profil.radius;
-  const anzahl = profil.anzahl[2] - 2, farben = a.laub.farben.map(farbe);
-  const wuchs = rng(hashSeed('nadelkrone', seed));
-  const dreh = wuchs() * Math.PI * 2, kroneBreite = range(wuchs, 0.83, 1.13);
-  const etagen = [];
-  for (let i = 0; i < anzahl; i++) {
-    const rr = rng(hashSeed('nadel-etage', seed, i));
-    const u = i / anzahl, q = profil.ansatz + 0.05 + (0.92 - profil.ansatz) * u + range(rr, -0.016, 0.016);
-    const stelle = q * (stamm.length - 1), index = Math.floor(stelle);
-    const mitte = mische(stamm[index], stamm[index + 1], stelle - index);
-    const phase = dreh + i * 2.39 + range(rr, -0.26, 0.26);
-    const breite = R * kroneBreite * (1 - u) ** (profil.form * 0.88);
-    const wind = 0.16 + 0.31 * u;
-    etagen.push({ mitte, breite, wind, phase: dreh + (i % 2) * 0.18 });
-    const aeste = i >= anzahl - 2 ? 4 : 5;
-    for (let j = 0; j < aeste; j++) {
-      const az = phase + (j / aeste) * Math.PI * 2 + range(rr, -0.25, 0.25);
-      const laenge = breite * range(rr, 0.73, 1.16) * (i < 2 && j === i ? 0.57 : 1);
-      const neigung = laenge * (0.12 - profil.haengen * 0.84 + u * 0.34 + range(rr, -0.1, 0.16));
-      const basis = [mitte[0], mitte[1] + laenge * range(rr, -0.31, 0.31), mitte[2]];
-      const punkt = (x, y) => [basis[0] + Math.cos(az) * laenge * x, basis[1] + neigung * x + laenge * y, basis[2] + Math.sin(az) * laenge * x];
-      const schoessling = punkt(0.16, 0.07);
-      const f = variiere(pick(rr, farben), rr, 0.14);
-      const holzRadius = sk.stammRadius * (1 - u * 0.82) * 0.38;
-      if (detail === 2 || i < (detail === 0 ? 1 : 3)) {
-        roehre(t, [basis, punkt(0.44, 0.035)], [holzRadius, holzRadius * 0.58], {
-          seiten: 3, farbe: rinde, wind: [wind * 0.4, wind], drehung: az, spitze: false,
-        });
-      }
-      nadelfaecher(t, schoessling, az, laenge * 0.84, laenge * (detail === 0 ? 0.35 : 0.31), neigung * 0.84, f, wind, detail > 0);
-      // Überlappende Seitentriebe bilden Tiefe, während der Ast außen in einzelne Spitzen ausläuft.
-      if (detail > 0) {
-        const richtung = (j + i) % 2 ? 1 : -1;
-        nadelfaecher(t, punkt(0.31, 0.1), az + richtung * 0.52,
-          laenge * 0.61, laenge * 0.19, neigung * 0.5 - laenge * profil.haengen * 0.31, abdunkeln(f, 0.9), wind);
-      }
-      if (detail === 2) {
-        const seite = (i + j) % 2 ? -1 : 1;
-        nadelfaecher(t, punkt(0.57, 0.036), az + seite * 0.76, laenge * 0.4,
-          laenge * 0.087, -laenge * profil.haengen * 0.24, mische(f, HELL, 0.06), wind + 0.1);
-      }
-    }
-  }
-
-  nadelkern(t, etagen, sk.spitze, farben, seed);
-  // Der Leittrieb schließt die Krone mit kurzen, schräg aufgerichteten Seitenzweigen ab.
-  for (let i = 0; i < 6; i++) {
-    const u = i / 6, versatz = 0.15 * (1 - u);
-    const basis = mische(stamm[stamm.length - 2], sk.spitze, 1 - versatz * (stamm.length - 1));
-    nadelfaecher(t, basis, dreh + i * 2.39, R * (0.32 - 0.26 * u), R * (0.115 - 0.087 * u),
-      H * (0.048 - 0.037 * u), farben[i % farben.length], 0.52);
-  }
-}
-
 /** Baum bauen. Ursprung am Fußpunkt, y oben, Meter. Deterministisch für typ + seed + opts. */
 export function erzeuge(typ, seed = 1, opts = {}) {
   const a = artVon(typ);
   const detail = clamp(opts.detail ?? 1, 0, 2) | 0, alter = clamp(opts.alter ?? 1, 0, 1);
   const zeit = opts.jahreszeit || 'sommer';
   const kahl = a.form === 'kahl' || (zeit === 'winter' && a.laubwerfend);
-  const sk = baueSkelett(a, seed, { detail: a.form === 'kegel' ? 1 : detail, alter, kahl: zeit === 'winter' && a.laubwerfend });
+  const nadel = a.form === 'kegel';
+  const sk = baueSkelett(a, seed, { detail: nadel ? 1 : detail, alter, kahl: zeit === 'winter' && a.laubwerfend });
+  if (nadel) {
+    // Altwuchs verlängert den Stamm und lässt seine Dicke überproportional wachsen.
+    const hoch = 1.13 + 0.67 * alter ** 2;
+    for (const p of sk.aeste[0].punkte) if (p[1] > 0) p[1] *= hoch;
+    sk.stammRadius *= 0.9 + 1.35 * alter ** 2;
+  }
   const r = rng(hashSeed('baum', typ, seed, detail, zeit));
   const rr = (x, y) => x + (y - x) * r();
 
@@ -154,7 +50,7 @@ export function erzeuge(typ, seed = 1, opts = {}) {
   }
   const ao = (x, y, z, ny) => {
     const innen = clamp(Math.hypot(x - km[0], (y - km[1]) * 1.3, z - km[2]) / kr, 0, 1);
-    return (0.8 + 0.2 * ny) * (0.62 + 0.38 * innen) * (0.7 + 0.3 * clamp((y + 0.2) / 1.5, 0, 1)) * 1.12;
+    return (nadel ? 0.92 + 0.08 * ny : 0.8 + 0.2 * ny) * (0.62 + 0.38 * innen) * (0.7 + 0.3 * clamp((y + 0.2) / 1.5, 0, 1)) * 1.12;
   };
   const t = createTeile({ seed: hashSeed('baum-teile', typ, seed), jitter: 0.07, ao, schnee: zeit === 'winter' ? 0.9 : 0 });
 
@@ -162,7 +58,8 @@ export function erzeuge(typ, seed = 1, opts = {}) {
   const rinde = farbe(a.rinde.farbe), oben = a.rinde.oben ? farbe(a.rinde.oben) : null;
   const fleck = a.rinde.flecken ? farbe(a.rinde.flecken.farbe) : null, ringe = a.rinde.ringe ? farbe(a.rinde.ringe) : null;
   const seiten = [[5, 6, 8], [3, 4, 5], [3, 3, 4], [3, 3, 3], [3, 3, 3]];
-  for (const ast of sk.aeste) {
+  const nadelOberflaeche = nadel ? baueNadelbaum(t, a, sk, hashSeed(typ, seed), detail, rinde, alter) : null;
+  for (const ast of nadel ? [] : sk.aeste) {
     const yMax = sk.spitze[1] || 1;
     const fFn = (i, j) => {
       let f = rinde;
@@ -178,7 +75,7 @@ export function erzeuge(typ, seed = 1, opts = {}) {
     });
   }
   // Wurzelanläufe (Brettwurzeln beim Tropenbaum, sonst kleine Stammfüße)
-  const nFuss = a.stamm.brett ?? (detail > 0 && a.form !== 'palme' ? 3 : 0);
+  const nFuss = nadel ? 0 : a.stamm.brett ?? (detail > 0 && a.form !== 'palme' ? 3 : 0);
   for (let k = 0; k < nFuss; k++) {
     const az = (k / nFuss) * Math.PI * 2 + r(), c = Math.cos(az), s = Math.sin(az);
     const R = sk.stammRadius, aus = a.stamm.brett ? R * 4 : R * 2.2, h = a.stamm.brett ? R * 5 : R * 1.6, d = R * (a.stamm.brett ? 0.25 : 0.5);
@@ -190,10 +87,8 @@ export function erzeuge(typ, seed = 1, opts = {}) {
 
   // ---- Laub ----
   const lb = a.laub, liste = zeit === 'herbst' && lb.herbst?.length ? lb.herbst : lb.farben;
-  const laubFarbe = () => variiere(farbe(liste[Math.floor(r() * liste.length)]), r, 0.06);
-  if (!kahl && lb.form === 'kegel') {
-    nadelkrone(t, a, sk, hashSeed(typ, seed), detail, rinde);
-  } else if (!kahl && lb.form === 'wedel') {
+  const laubFarbe = () => variiere(farbe(pick(r, liste)), r, 0.06);
+  if (!kahl && lb.form === 'wedel') {
     const top = sk.laub[0], n = lb.wedel[detail], f = farbe(lb.farben[0]), fs = farbe(lb.spitze || lb.farben[0]);
     for (let i = 0; i < n; i++) {
       const az = (i / n) * Math.PI * 2 + rr(-0.25, 0.25), hoch = i % 2 ? rr(0.25, 0.6) : rr(-0.15, 0.2);
@@ -208,7 +103,7 @@ export function erzeuge(typ, seed = 1, opts = {}) {
       const az = r() * Math.PI * 2, d = sk.stammRadius * 1.3;
       blob(t, [top.pos[0] + Math.cos(az) * d, top.pos[1] - 0.35, top.pos[2] + Math.sin(az) * d], 0.17, { farbe: farbe('#5a4a22'), wind: 0.35, r });
     }
-  } else if (!kahl && lb.form !== 'keins') {
+  } else if (!nadel && !kahl && lb.form !== 'keins') {
     const [sx, sy, sz] = lb.streckung || [1, 1, 1];
     const flach = lb.form === 'flach';
     for (const l of sk.laub) {
@@ -238,6 +133,7 @@ export function erzeuge(typ, seed = 1, opts = {}) {
   }
 
   const geometrie = t.geometrie();
+  if (nadelOberflaeche) nadelOberflaeche(geometrie);
   t.dispose();
   const p = geometrie.attributes.position.array;
   let rad = 0;

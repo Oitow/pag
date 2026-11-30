@@ -6,6 +6,8 @@ import { createNaturMaterial } from '../../../engine/render/natur-material.js';
 
 const $ = (id) => document.getElementById(id);
 const HIMMEL = 0x9cc4e4;
+const NADEL = new Set(['fichte', 'tanne']);
+const WUCHS = { jung: 0.24, reif: 0.72, alt: 1 };
 const FAMILIEN_NAMEN = { baum: '🌳 Bäume', fels: '🪨 Felsen', totholz: '🪵 Totholz', busch: '🌿 Büsche', bodendecker: '🍄 Bodendecker', wueste: '🌵 Wüste', unterwuchs: '🌱 Urwald-Unterwuchs' };
 
 function zeigeFehler(e) { const f = $('fehler'); f.hidden = false; f.textContent = 'Fehler: ' + (e?.stack || e); }
@@ -42,7 +44,7 @@ koerper.castShadow = kopf.castShadow = true;
 figur.add(koerper, kopf);
 szene.add(figur);
 
-const mat = createNaturMaterial({ wind: true });
+const mat = createNaturMaterial({ wind: true, oberflaeche: true });
 
 function groesseAnpassen() {
   renderer.setSize(innerWidth, innerHeight, false);
@@ -55,6 +57,7 @@ groesseAnpassen();
 // ---- Einstellungen (URL ↔ Oberfläche) ----
 const url = new URLSearchParams(location.search);
 const typEl = $('typ'), seedEl = $('seed'), detailEl = $('detail'), zeitEl = $('zeit');
+const wuchsEl = $('wuchs'), blickEl = $('blick');
 for (const [f, typen] of Object.entries(FAMILIEN)) {
   const g = document.createElement('optgroup'); g.label = FAMILIEN_NAMEN[f] || f;
   for (const t of typen) g.appendChild(new Option(t, t));
@@ -64,6 +67,8 @@ typEl.value = alleTypen().includes(url.get('typ')) ? url.get('typ') : 'eiche';
 seedEl.value = url.get('seed') ?? 1;
 if (['0', '1', '2'].includes(url.get('detail'))) detailEl.value = url.get('detail');
 if (['sommer', 'herbst', 'winter'].includes(url.get('zeit'))) zeitEl.value = url.get('zeit');
+if (Object.hasOwn(WUCHS, url.get('wuchs'))) wuchsEl.value = url.get('wuchs');
+if (['stamm', 'krone'].includes(url.get('blick'))) blickEl.value = url.get('blick');
 let raster = url.get('raster') === '1';
 let windAn = url.get('wind') !== '0';
 let gleich = url.get('massstab') !== 'echt';   // Raster: alle gleich groß oder echter Maßstab
@@ -147,7 +152,8 @@ const optsJetzt = () => ({ detail: +detailEl.value, jahreszeit: zeitEl.value });
 
 function baueEinzeln(kameraNeu) {
   const typ = typEl.value, t0 = performance.now();
-  const a = erzeugeAsset(typ, +seedEl.value | 0, optsJetzt());
+  const nadel = NADEL.has(typ);
+  const a = erzeugeAsset(typ, +seedEl.value | 0, { ...optsJetzt(), alter: nadel ? WUCHS[wuchsEl.value] : 1 });
   const ms = performance.now() - t0;
   objekte.add(netz(a, typ));
   const tri = a.geometrie.attributes.position.count / 3;
@@ -157,8 +163,23 @@ function baueEinzeln(kameraNeu) {
   schatten(Math.max(a.radius, a.hoehe) + 3);
   if (kameraNeu) {
     const g = Math.max(a.hoehe, 1.8, (figur.position.x + 0.4) * 1.6);   // Asset + Figur im Bild
-    orbit.ziel.set(figur.position.x * 0.3, Math.max(0.8, a.hoehe * 0.42), 0);
-    orbit.dist = Math.max(2.5, g * 1.6 / Math.min(1, kamera.aspect * 1.3)); orbit.pitch = 0.32;
+    orbit.ziel.set(figur.position.x * 0.3, Math.max(0.8, a.hoehe * (nadel ? 0.46 : 0.42)), 0);
+    orbit.dist = Math.max(2.5, g * (nadel ? 1.36 : 1.6) / Math.min(1, kamera.aspect * (nadel ? 1.65 : 1.3)));
+    orbit.pitch = nadel ? 0.19 : 0.32;
+    if (nadel && blickEl.value === 'stamm') {
+      orbit.ziel.set(0, Math.max(1.15, a.stammRadius * 1.8), 0);
+      orbit.dist = Math.max(3.2, a.stammRadius * 7.4);
+      orbit.pitch = 0.06;
+    } else if (nadel && blickEl.value === 'krone') {
+      orbit.ziel.set(0, a.hoehe * 0.62, 0);
+      orbit.dist = Math.max(4, a.radius * 1.8);
+      orbit.pitch = 0.11;
+    }
+  }
+  if (nadel && blickEl.value === 'stamm') {
+    sonne.position.set(3, 4.5, 5);
+    sonne.shadow.camera.far = 18;
+    sonne.shadow.camera.updateProjectionMatrix();
   }
   stand = { dreiecke: tri, text: `<b>${typ}</b> · ${FAMILIEN_NAMEN[familieVon(typ)] || ''} · ${tri} Dreiecke · Höhe ${a.hoehe.toFixed(2)} m · Radius ${a.radius.toFixed(2)} m · Stamm ${a.stammRadius.toFixed(2)} m · ${ms.toFixed(0)} ms` };
 }
@@ -205,11 +226,13 @@ function baue(kameraNeu = false) {
   if (raster) baueRaster(kameraNeu); else baueEinzeln(kameraNeu);
   $('ansicht').textContent = raster ? '◻ Einzeln' : '▦ Alle';
   typEl.disabled = raster;
+  const nadel = !raster && NADEL.has(typEl.value);
+  wuchsEl.hidden = blickEl.hidden = !nadel;
   $('massstab').hidden = !raster;
   $('massstab').textContent = gleich ? '📏 Echt' : '⤢ Gleich';
   figur.visible = !raster || !gleich;
   $('wind').classList.toggle('an', windAn);
-  history.replaceState(null, '', `?typ=${typEl.value}&seed=${seedEl.value}&detail=${detailEl.value}&zeit=${zeitEl.value}${raster ? '&raster=1' : ''}${windAn ? '' : '&wind=0'}${gleich ? '' : '&massstab=echt'}${url.has('test') ? '&test=1' : ''}`);
+  history.replaceState(null, '', `?typ=${typEl.value}&seed=${seedEl.value}&detail=${detailEl.value}&zeit=${zeitEl.value}${raster ? '&raster=1' : ''}${windAn ? '' : '&wind=0'}${gleich ? '' : '&massstab=echt'}${nadel && wuchsEl.value !== 'alt' ? '&wuchs=' + wuchsEl.value : ''}${nadel && blickEl.value !== 'ganz' ? '&blick=' + blickEl.value : ''}${url.has('test') ? '&test=1' : ''}`);
 }
 
 // ---- Knöpfe ----
@@ -221,6 +244,7 @@ seedEl.onkeydown = (e) => { if (e.key === 'Enter') baue(false); };
 $('wuerfel').onclick = () => { seedEl.value = Math.floor(Math.random() * 1e6); baue(false); };
 detailEl.onchange = () => baue(false);
 zeitEl.onchange = () => baue(false);
+wuchsEl.onchange = blickEl.onchange = () => baue(true);
 $('wind').onclick = () => { windAn = !windAn; $('wind').classList.toggle('an', windAn); baue(false); };
 for (const el of document.querySelectorAll('#oben button, #oben select')) el.addEventListener('click', () => el.blur());
 

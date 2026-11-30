@@ -139,6 +139,7 @@
 | fundmodelle | `engine/models/natur/fundmodelle.js` | Fundstücke als reine Dreieckslisten: Erzbrocken, Ammonit, Quarzdruse (lineare RGB-Vertexfarben, Meter) | entwurf |
 | landschaftsgruppen | `engine/models/natur/landschaftsgruppen.js` | Verbundene Kleinformen als ein Mesh: Wollgras, Pilzholz, Flechtenbank (für Instancing) | entwurf |
 | laub-klumpen | `engine/models/natur/laub-klumpen.js` | Dichtes Laub als Blatt-Karten-Klumpen (rein, ohne THREE): je Kronen-Büschel viele Karten in einem abgeflachten Ellipsoid, Kern dunkel, Rand hell; ausdünnen (LOD) und in Weltkoordinaten sammeln | entwurf |
+| nadelbaum | `engine/models/natur/nadelbaum.js` | Stamm, Astkränze und einzelne Nadeltriebe für Tanne und Fichte, mit Rinden- und Triebkoordinaten für das Naturmaterial | entwurf |
 | natur-assets | `engine/models/natur/natur-assets.js` | Registry der Natur-Generatoren (Bäume, Felsen, Totholz, Büsche, Bodendecker, Wüste, Urwald-Unterwuchs): Typname → Generator, Asset bauen, Varianten-Cache mit gemeinsamen Geometrien | entwurf |
 | natur-basis | `engine/models/natur/natur-basis.js` | Gemeinsame Helfer für Natur-Assets: Dreiecke sammeln → nicht-indizierte Geometrie (position/normal/color/wind), Farben, Fake-AO, Schnee, Ast-Röhre, Laub-Blob, Kegel-Lage, Wedel | entwurf |
 | naturfundus | `engine/models/natur/naturfundus.js` | Kleiner Naturfundus: Fichte, Birke, Felsblöcke, Uferpflanzen, Steinpilz, Fische – je ein Mesh mit Vertexfarben, Fußpunkt im Ursprung, Meter | entwurf |
@@ -173,6 +174,7 @@
 | mesh-builder | `engine/render/mesh-builder.js` | Low-Poly-Modelle aus Primitiven (Box, Kugel, Zylinder …) mit Vertexfarben zu EINER Geometrie verschmelzen; Farbvariation pro Dreieck per Seed | entwurf |
 | mond | `engine/render/mond.js` | Mond mit Kratertextur, Phase aus dem Sonnenwinkel und Mondlicht mit Schatten (für Szenen mit Floating Origin) | entwurf |
 | natur-material | `engine/render/natur-material.js` | Gemeinsames Material für Natur-Assets: MeshStandardMaterial (Vertexfarben, flatShading) mit Wind-Schwingen im Vertex-Shader über das Attribut 'wind' (0 starr … 1 voll); Phase je Instanz aus der Weltposition; passendes Schatten-Material; optional Ausblenden ab Kamera-Entfernung | entwurf |
+| natur-oberflaeche | `engine/render/natur-oberflaeche.js` | Prozedurale Rindenmaserung und ausgeschnittene Nadelkonturen für Instanzen, Schatten und Baum-Impostors | entwurf |
 | niederschlag | `engine/render/niederschlag.js` | Regen/Schnee als ein Points-Objekt um die Kamera; Bewegung komplett im Vertex-Shader (kein CPU-Aufwand je Partikel) | entwurf |
 | psx | `engine/render/psx.js` | PS1-Look für eine ganze Szene (aus Viniland übernommen): Eckpunkte rasten auf ein grobes Bildraster (Wackeln), wenige Farbstufen mit Bayer-Dithering, grobe Pixel (kleine interne Auflösung, hart hochskaliert), Stimmung (Kontrast, Sättigung, Tönung, Vignette je Ansicht/Splitscreen) – live an/aus ohne Neu-Kompilieren | entwurf |
 | qualitaet | `engine/render/qualitaet.js` | Automatische Qualitätsstufe nach Bildzeit (Handy-Schutz): wird es langsam, sinken Pixelverhältnis, Schattenkarte, Partikel und Schadens-Zahlen; wird es lange schnell, steigen sie wieder – mit Hysterese, reine Logik (das Spiel wendet die Werte an) | entwurf |
@@ -330,7 +332,7 @@
 | bau | bau-basis, bau-pruefung, bau-teile, bau-dorf-teile, gebaeude-pruefen, haus, bau-licht, bau-markt, mauer, schmiede, taverne, tempel, bau-uebung, bau-vorrat, wachturm, bau-wegbau, bau-instanzen |
 | bauen | welt-aenderung |
 | baukasten | modul-kern, spiel |
-| baum | klettern, astbaum, baum-arten, baum-skelett, baum, laub-klumpen, natur-assets, natur-basis, naturfundus, riesenbaum-form, riesenbaum-krone, riesenbaum-netz, riesenbaum, baum-impostor |
+| baum | klettern, astbaum, baum-arten, baum-skelett, baum, laub-klumpen, nadelbaum, natur-assets, natur-basis, naturfundus, riesenbaum-form, riesenbaum-krone, riesenbaum-netz, riesenbaum, baum-impostor, natur-oberflaeche |
 | baumstumpf | totholz |
 | beben | grosszauber-riss, grosszauber-wand, grosszauber-welle, grosszauber, grosszauber-mesh |
 | bedrohung | bedrohung |
@@ -473,7 +475,7 @@
 | gelaende | character-anim-hang, modul-welt, boden-anpassung, chunk-strom, terrain-farben, terrain-mesh, welt-aenderung |
 | gelenke | character-rig |
 | generator | worldgen |
-| geometrie | fels-basis, fels-form, natur-basis, pflanze-basis, totholz-form, mesh-builder, welt-plan-formen |
+| geometrie | fels-basis, fels-form, nadelbaum, natur-basis, pflanze-basis, totholz-form, mesh-builder, welt-plan-formen |
 | geroell | fels |
 | geschoss | zauber |
 | gesicht | character-model, character-parts-gesicht, character-parts-kopf, figur-koerper-kopf |
@@ -611,7 +613,7 @@
 | localStorage | speicher |
 | lock-on | follow-camera, ziel-wahl, modul-spieler |
 | locken | character-parts-haar, figur-haar |
-| lod | character-lod, astbaum, laub-klumpen, baum-impostor, ueberblenden, modul-bewohner, modul-riesenwald, modul-welt, riesenwald-teile, chunk-strom, fern-wald |
+| lod | character-lod, astbaum, laub-klumpen, nadelbaum, baum-impostor, ueberblenden, modul-bewohner, modul-riesenwald, modul-welt, riesenwald-teile, chunk-strom, fern-wald |
 | logik | pflanze-formen |
 | look | character-look, figur-material, psx, splat-look, figur-editor |
 | loop | schleife |
@@ -658,11 +660,11 @@
 | nachschwingen | character-sekundaer |
 | nacht | kronen-lichtkarte, licht-pool, mond, modul-dorf, modul-himmel, himmel-stand, himmel |
 | nachwachsen | rohstoffe |
-| nadeln | astbaum |
+| nadeln | astbaum, nadelbaum, natur-oberflaeche |
 | nahkampf | nahkampf-daten, nahkampf, modul-kampf |
 | namensschild | modul-bewohner, figur-schild |
 | nass | element-reaktionen |
-| natur | astbaum, baum-arten, baum-skelett, baum, fels-basis, fels-form, fels, landschaftsgruppen, laub-klumpen, natur-assets, natur-basis, naturfundus, pflanze-basis, pflanze-blume, pflanze-boden, pflanze-busch, pflanze-formen, pflanze-unterwuchs, pflanze-wueste, riesenbaum-form, riesenbaum-krone, riesenbaum-netz, riesenbaum, totholz-form, totholz, laub-karten, natur-material, scatter-mesh |
+| natur | astbaum, baum-arten, baum-skelett, baum, fels-basis, fels-form, fels, landschaftsgruppen, laub-klumpen, nadelbaum, natur-assets, natur-basis, naturfundus, pflanze-basis, pflanze-blume, pflanze-boden, pflanze-busch, pflanze-formen, pflanze-unterwuchs, pflanze-wueste, riesenbaum-form, riesenbaum-krone, riesenbaum-netz, riesenbaum, totholz-form, totholz, laub-karten, natur-material, natur-oberflaeche, scatter-mesh |
 | nebel | modul-himmel, himmel, wetter |
 | netz | entitaeten, sdf-netz, riesenbaum-netz, gauss-saat, worldgen-wege |
 | netzwerk | schnappschuss-puffer |
@@ -740,7 +742,7 @@
 | registry | natur-assets |
 | reh | reh |
 | reichweite | faehigkeiten, interaktion |
-| render | baum-impostor, grosszauber-mesh, grosszauber-riss-ansicht, grosszauber-sturm-ansicht, grosszauber-wand-ansicht, grosszauber-welle-ansicht, kronen-lichtkarte, laub-karten, natur-material, ueberblenden, gras-feld |
+| render | baum-impostor, grosszauber-mesh, grosszauber-riss-ansicht, grosszauber-sturm-ansicht, grosszauber-wand-ansicht, grosszauber-welle-ansicht, kronen-lichtkarte, laub-karten, natur-material, natur-oberflaeche, ueberblenden, gras-feld |
 | render-target | kronen-lichtkarte |
 | renderer | spiel |
 | rendern | horde-mesh |
@@ -753,7 +755,7 @@
 | riesenwald | riesenwald-teile |
 | rig | character-pose, character-rig |
 | rim | figur-material |
-| rinde | riesenbaum-netz |
+| rinde | nadelbaum, riesenbaum-netz, natur-oberflaeche |
 | ring | grosszauber-wand |
 | riss | grosszauber-riss, grosszauber-riss-ansicht, zauber-gross |
 | robe | figur-kleidung-oben, figur-kleidung-unten, figur-kleidung |
@@ -805,7 +807,7 @@
 | sekundaer | character-sekundaer |
 | seltenheit | beute, gegenstaende-daten |
 | server | befehle |
-| shader | figur-material, gauss-wolke, grosszauber-riss-ansicht, grosszauber-sturm-ansicht, grosszauber-welle-ansicht, laub-karten, natur-material, niederschlag, psx, splat-look, ueberblenden, zauber-effekte, fluss-mesh, himmel, wasser-glanz |
+| shader | figur-material, gauss-wolke, grosszauber-riss-ansicht, grosszauber-sturm-ansicht, grosszauber-welle-ansicht, laub-karten, natur-material, natur-oberflaeche, niederschlag, psx, splat-look, ueberblenden, zauber-effekte, fluss-mesh, himmel, wasser-glanz |
 | sicht | character-sinne |
 | siedlung | modul-bewohner, modul-dorf, dorf-plan |
 | skelett | character-rig, baum-skelett |
@@ -3201,7 +3203,7 @@ sk.aeste.length; sk.laub.length;
 
 Genutzt von: – · Tags: natur, baum, skelett, verzweigung, prozedural, l-system · THREE: nein
 
-### baum · `engine/models/natur/baum.js` · v1.0.0 · entwurf
+### baum · `engine/models/natur/baum.js` · v1.1.0 · entwurf
 Prozedurale Low-Poly-Bäume (14 Arten) als EINE Geometrie mit Vertexfarben + Wind-Attribut; Jahreszeit, Alter, Detailstufe
 
 - `TYPEN [typ…]`
@@ -3304,6 +3306,18 @@ const welt = sammleKarten([{ karten: k, matrix: instanz.matrix.elements, anteil:
 ```
 
 Genutzt von: daemmerwald · Tags: natur, baum, riesenbaum, krone, laub, blatt, karten, lod, instanzen, daemmerwald · THREE: nein
+
+### nadelbaum · `engine/models/natur/nadelbaum.js` · v1.0.0 · entwurf
+Stamm, Astkränze und einzelne Nadeltriebe für Tanne und Fichte, mit Rinden- und Triebkoordinaten für das Naturmaterial
+
+- `baueNadelbaum(teile, art, skelett, seed, detail, rinde, alter) -> (geometrie) => void`
+
+```js
+const anwenden = baueNadelbaum(teile, art, skelett, seed, detail, rinde, alter);
+anwenden(teile.geometrie());
+```
+
+Genutzt von: – · Tags: natur, baum, nadeln, rinde, lod, geometrie · THREE: ja
 
 ### natur-assets · `engine/models/natur/natur-assets.js` · v1.1.0 · entwurf
 Registry der Natur-Generatoren (Bäume, Felsen, Totholz, Büsche, Bodendecker, Wüste, Urwald-Unterwuchs): Typname → Generator, Asset bauen, Varianten-Cache mit gemeinsamen Geometrien
@@ -3823,10 +3837,10 @@ mond.update({ kamera: camera.position, richtung: mondDir, sonne: sonnenDir, nach
 
 Genutzt von: erde, naturstimmungen · Tags: himmel, mond, licht, nacht, schatten · THREE: ja
 
-### natur-material · `engine/render/natur-material.js` · v1.0.0 · entwurf
+### natur-material · `engine/render/natur-material.js` · v1.1.0 · entwurf
 Gemeinsames Material für Natur-Assets: MeshStandardMaterial (Vertexfarben, flatShading) mit Wind-Schwingen im Vertex-Shader über das Attribut 'wind' (0 starr … 1 voll); Phase je Instanz aus der Weltposition; passendes Schatten-Material; optional Ausblenden ab Kamera-Entfernung
 
-- `createNaturMaterial({ wind, weite, staerke, richtung, amplitude, grund, roughness }) -> MeshStandardMaterial & { update(zeit, { staerke, richtung }), tiefenMaterial, uniforms }`
+- `createNaturMaterial({ wind, weite, staerke, richtung, amplitude, grund, roughness, oberflaeche }) -> MeshStandardMaterial & { update(zeit, { staerke, richtung }), tiefenMaterial, uniforms }`
 - `patcheShader(shader, uniforms, { wind, weite }) -> shader`
 
 ```js
@@ -3838,6 +3852,18 @@ baum.customDepthMaterial = mat.tiefenMaterial;   // Schatten schwingt mit
 ```
 
 Genutzt von: daemmerwald, figuren, natur · Tags: natur, material, wind, shader, vegetation, instanzen, render · THREE: ja
+
+### natur-oberflaeche · `engine/render/natur-oberflaeche.js` · v1.0.0 · entwurf
+Prozedurale Rindenmaserung und ausgeschnittene Nadelkonturen für Instanzen, Schatten und Baum-Impostors
+
+- `aktiviereNaturOberflaeche(material, { farbe = true }) -> material`
+
+```js
+aktiviereNaturOberflaeche(material);
+aktiviereNaturOberflaeche(tiefenMaterial, { farbe: false });
+```
+
+Genutzt von: erde · Tags: natur, baum, nadeln, rinde, shader, render · THREE: nein
 
 ### niederschlag · `engine/render/niederschlag.js` · v1.0.0 · entwurf
 Regen/Schnee als ein Points-Objekt um die Kamera; Bewegung komplett im Vertex-Shader (kein CPU-Aufwand je Partikel)

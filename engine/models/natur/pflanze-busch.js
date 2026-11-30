@@ -11,7 +11,7 @@
  * @status   entwurf
  * @three    ja
  */
-import { rng, hashSeed, range, int, pick, chance } from '../../core/rng.js';
+import { rng, hashSeed, range, pick, chance } from '../../core/rng.js';
 import { createSammler, bogen3 } from './pflanze-basis.js';
 import { bogen, farbe, mische, hell, laubFarben } from './pflanze-formen.js';
 
@@ -19,14 +19,27 @@ export const TYPEN = ['busch', 'beerenbusch', 'ginster', 'zwergstrauch'];
 
 const HOLZ = farbe('#5a4130'), SCHNEE = farbe('#f2f5f8');
 // Auf einem Austrieb sitzen gefaltete Blätter mit einer dunklen Unterseite.
-function blatt(s, basis, winkel, laenge, breite, neigung, farbton, wind) {
+function blatt(s, basis, winkel, laenge, breite, neigung, farbton, wind, detail) {
   const c = Math.cos(winkel), si = Math.sin(winkel);
   const punkt = (x, y, seit) => [basis[0] + c * x - si * seit, basis[1] + y, basis[2] + si * x + c * seit];
   const spitze = punkt(laenge, neigung, 0);
   const links = punkt(laenge * 0.42, neigung * 0.3 - breite * 0.22, breite);
   const rechts = punkt(laenge * 0.57, neigung * 0.4 - breite * 0.38, -breite);
-  s.dreieckZwei(basis, links, spitze, farbton, [wind, wind + 0.05, wind + 0.15]);
-  s.dreieckZwei(basis, spitze, rechts, hell(farbton, 0.81), [wind, wind + 0.15, wind + 0.05]);
+  const w1 = wind + 0.05, w2 = wind + 0.15;
+  if (detail < 2) {
+    s.dreieckZwei(basis, links, spitze, farbton, [wind, w1, w2]);
+    s.dreieckZwei(basis, spitze, rechts, hell(farbton, 0.81), [wind, w2, w1]);
+    return;
+  }
+  const rippe = punkt(laenge * 0.46, neigung * 0.58 + breite * 0.21, 0);
+  const kanteL = punkt(laenge * 0.69, neigung * 0.67, breite * 0.73);
+  const kanteR = punkt(laenge * 0.75, neigung * 0.61, -breite * 0.63);
+  const rand = [basis, links, kanteL, spitze, kanteR, rechts];
+  const v = [wind, w1, w1 + 0.05, w2, w1 + 0.05, w1];
+  for (let i = 0; i < rand.length; i++) {
+    const j = (i + 1) % rand.length;
+    s.dreieckZwei(rand[i], rand[j], rippe, hell(farbton, i < 3 ? 1.1 : 0.84), [v[i], v[j], w1]);
+  }
 }
 
 /** Kahle Ruten (Winter): vom Boden fächerförmig nach oben, mit kleiner Gabel. */
@@ -73,7 +86,7 @@ function busch(s, r, o, beeren) {
         const blattWind = windFn(u * h) * 0.72;
         const l = hoehe * (0.39 - 0.19 * t) * range(r, 0.76, 1.22);
         const f = mische(mische(pal.dunkel, gruen, 0.52 + t * 0.38), pal.hell, range(r, 0.04, 0.23));
-        blatt(s, basis, az, l, l * range(r, 0.34, 0.49), l * range(r, 0.06, 0.37), f, blattWind);
+        blatt(s, basis, az, l, l * range(r, 0.34, 0.49), l * range(r, 0.06, 0.37), f, blattWind, o.detail);
         if (beeren && j >= Math.floor(laub / 2)) {
           const punkt = [basis[0] + Math.cos(az) * l * 0.38, basis[1] - l * 0.13, basis[2] + Math.sin(az) * l * 0.38];
           beerenAnsatz.push({ punkt, wind: blattWind + 0.05 });
@@ -141,7 +154,7 @@ function zwergstrauch(s, r, o) {
       const f = o.jahreszeit === 'winter' && i % 4 === 0 ? mische(b, SCHNEE, 0.58) : b;
       for (const seite of [-1, 1]) {
         const az = winkel + seite * (0.67 + u * 0.73);
-        blatt(s, mitte, az, l * range(r, 0.81, 1.16), l * 0.36, l * 0.35, u > 0.38 ? f : g, 0.22 + u * 0.22);
+        blatt(s, mitte, az, l * range(r, 0.81, 1.16), l * 0.36, l * 0.35, u > 0.38 ? f : g, 0.22 + u * 0.22, o.detail);
       }
     }
   }
