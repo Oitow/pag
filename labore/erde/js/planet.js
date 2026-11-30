@@ -767,33 +767,71 @@ const stick = { id: null, x0: 0, y0: 0, x: 0, y: 0 };
 const blickZ = { id: null, x: 0, y: 0 };
 const joyEl = document.getElementById('joy'), knopfEl = document.getElementById('knob');
 const cv = renderer.domElement;
-cv.addEventListener('pointerdown', (e) => {
-  cv.setPointerCapture(e.pointerId);
-  if (e.pointerType !== 'mouse' && e.clientX < innerWidth * 0.45 && stick.id === null) {
-    Object.assign(stick, { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: 0, y: 0 });
-    joyEl.style.display = 'block'; joyEl.style.left = e.clientX + 'px'; joyEl.style.top = e.clientY + 'px';
-  } else if (blickZ.id === null) Object.assign(blickZ, { id: e.pointerId, x: e.clientX, y: e.clientY });
-});
-cv.addEventListener('pointermove', (e) => {
-  if (e.pointerId === stick.id) {
-    let dx = e.clientX - stick.x0, dy = e.clientY - stick.y0;
-    const l = Math.hypot(dx, dy), m = 55;
-    if (l > m) { dx *= m / l; dy *= m / l; }
-    stick.x = dx / m; stick.y = dy / m;
-    knopfEl.style.transform = `translate(${dx}px,${dy}px)`;
-  } else if (e.pointerId === blickZ.id) {
-    const dx = e.clientX - blickZ.x, dy = e.clientY - blickZ.y;
-    blickZ.x = e.clientX; blickZ.y = e.clientY;
-    drehe(-dx * 0.004, -dy * 0.004);
+cv.classList.add('spiel-flaeche');
+
+function stickBewegen(x, y) {
+  const dx = x - stick.x0, dy = y - stick.y0;
+  const radius = 55, m = Math.max(radius, Math.hypot(dx, dy));
+  stick.x = dx / m;
+  stick.y = dy / m;
+  knopfEl.style.transform = `translate(${stick.x * radius}px,${stick.y * radius}px)`;
+}
+function zeigerStart(e) {
+  const amStick = e.currentTarget === joyEl;
+  if (amStick && stick.id !== null) return;
+  const grenzen = cv.getBoundingClientRect();
+  const links = e.clientX < grenzen.left + grenzen.width / 2;
+  if (amStick || (e.pointerType !== 'mouse' && links && stick.id === null)) {
+    const rect = amStick ? joyEl.getBoundingClientRect() : null;
+    stick.id = e.pointerId;
+    stick.x0 = rect ? rect.left + rect.width / 2 : e.clientX;
+    stick.y0 = rect ? rect.top + rect.height / 2 : e.clientY;
+    if (!amStick) {
+      joyEl.style.left = (e.clientX - 55) + 'px';
+      joyEl.style.top = (e.clientY - 55) + 'px';
+    }
+    joyEl.classList.add('aktiv');
+    stickBewegen(e.clientX, e.clientY);
+  } else if (blickZ.id === null) {
+    Object.assign(blickZ, { id: e.pointerId, x: e.clientX, y: e.clientY });
+  } else return;
+  e.preventDefault();
+  // Fenster-Hörer übernehmen, wenn Pointer Capture fehlschlägt.
+  try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* Eingabe läuft weiter. */ }
+}
+function zeigerLos(e) {
+  if (!e || e.pointerId === stick.id) {
+    stick.id = null;
+    stick.x = stick.y = 0;
+    knopfEl.style.transform = '';
+    joyEl.style.left = joyEl.style.top = '';
+    joyEl.classList.remove('aktiv');
+  }
+  if (!e || e.pointerId === blickZ.id) blickZ.id = null;
+}
+for (const flaeche of [cv, joyEl]) {
+  flaeche.addEventListener('pointerdown', zeigerStart);
+  flaeche.addEventListener('lostpointercapture', zeigerLos);
+  flaeche.addEventListener('contextmenu', e => e.preventDefault());
+}
+addEventListener('pointermove', e => {
+  if (e.pointerId === stick.id) stickBewegen(e.clientX, e.clientY);
+  else if (e.pointerId === blickZ.id) {
+    drehe(-(e.clientX - blickZ.x) * 0.004, -(e.clientY - blickZ.y) * 0.004);
+    blickZ.x = e.clientX;
+    blickZ.y = e.clientY;
     auto = null;
   }
 });
-const los = (e) => {
-  if (e.pointerId === stick.id) { stick.id = null; stick.x = stick.y = 0; joyEl.style.display = 'none'; knopfEl.style.transform = ''; }
-  if (e.pointerId === blickZ.id) blickZ.id = null;
-};
-cv.addEventListener('pointerup', los);
-cv.addEventListener('pointercancel', los);
+addEventListener('pointerup', zeigerLos);
+addEventListener('pointercancel', zeigerLos);
+function eingabenZuruecksetzen() {
+  zeigerLos();
+  tasten.clear();
+  hochRunter = 0;
+}
+addEventListener('blur', eingabenZuruecksetzen);
+document.addEventListener('visibilitychange', () => { if (document.hidden) eingabenZuruecksetzen(); });
 function drehe(gier, nick) {
   oben.copy(cam).normalize();
   vorn.applyAxisAngle(oben, gier);
@@ -1007,7 +1045,8 @@ function bild() {
   camera.getWorldDirection(naturBlick.dir);
   naturBlick.cos = Math.cos(Math.min(Math.PI * 0.95, diag + 0.52));
 }
-if (geladen && info.angezeigt > 0 && naturAn) natur.fernAtlasSchritt();
+// Bei gemischtem Browser-Cache darf ein fehlender Atlas-Schritt die Bewegungsschleife nicht beenden.
+if (geladen && info.angezeigt > 0 && naturAn) natur.fernAtlasSchritt?.();
 natur.update(cam, naturAn ? [...streuDa.values()] : [], jetzt / 1000, naturAn, hoeheBoden, naturBlick);
   voxel.update(cam);
 
