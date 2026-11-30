@@ -15,7 +15,7 @@ const zufall=()=>welt.rng();
 const ktx=createKontext(document.getElementById('c'));
 const sim=createSim(ktx,{N,CS});
 const render=createRender(ktx,{N,CS,oberflaeche:sim.oberflaeche,zufall});
-const welt2={boden:sim.boden,zelle:sim.zelle,wasserstand:sim.wasserstand,partikel:render.partikel,WORLD};
+const welt2={boden:sim.boden,oberflaeche:sim.oberflaeche,zelle:sim.zelle,wasserstand:sim.wasserstand,partikel:render.partikel,WORLD};
 const objekte=createObjekte(welt2);
 const spieler=createSpieler({...welt2,zufall});
 const BMODE={graben:0,sand:1,fels:2,wasser:3,trocken:4};
