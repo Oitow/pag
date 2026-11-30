@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Lebende Welt</title>
+<style>
+/* Labor 6: Sand + Wasser komplett auf der GPU (WebGL2, Ping-Pong), Darstellung in PS2-Auflösung */
+:root{--glass:rgba(14,22,26,.66);--line:rgba(225,235,230,.16);--fg:#eef2ee;--dim:#a8b6b0;--sand:#e8c98e;--water:#7fd3d6;--acc:#f2c46d;color-scheme:dark;--f:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+*{box-sizing:border-box}[hidden]{display:none!important}
+html,body{height:100%;margin:0;overflow:hidden;background:#9fbfd0;color:var(--fg);font:12px/1.4 var(--f)}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.hud{position:fixed;top:calc(8px + env(safe-area-inset-top,0px));left:max(10px,env(safe-area-inset-left,0px));background:var(--glass);border:1px solid var(--line);border-radius:9px;padding:7px 10px;font-variant-numeric:tabular-nums;max-width:min(230px,60vw)}
+.hud h1{font-size:13px;margin:0 0 3px;display:flex;justify-content:space-between;gap:8px}.hud h1 small{color:var(--acc);font-weight:600}
+.r{display:flex;justify-content:space-between;gap:10px}.r span{color:var(--dim)}.r b{font-weight:500;color:var(--sand)}.r.w b{color:var(--water)}
+.top{position:fixed;top:calc(8px + env(safe-area-inset-top,0px));right:max(10px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:6px;align-items:flex-end}
+button{font:500 12px var(--f);color:var(--fg);background:var(--glass);border:1px solid var(--line);border-radius:999px;padding:7px 11px;touch-action:none;user-select:none;-webkit-user-select:none}
+button.on{border-color:var(--acc);color:var(--acc)}button:focus-visible{outline:2px solid var(--acc)}
+.tools{position:fixed;left:0;right:0;bottom:0;display:flex;gap:6px;overflow-x:auto;padding:8px max(10px,env(safe-area-inset-right,0px)) calc(8px + env(safe-area-inset-bottom,0px)) max(10px,env(safe-area-inset-left,0px));background:linear-gradient(transparent,rgba(10,16,20,.55))}
+.tools button{flex:none}
+#bJump{position:fixed;right:max(14px,env(safe-area-inset-right,0px));bottom:calc(62px + env(safe-area-inset-bottom,0px));width:58px;height:58px;border-radius:50%;padding:0}
+.sheet{position:fixed;left:max(10px,env(safe-area-inset-left,0px));right:max(10px,env(safe-area-inset-right,0px));bottom:calc(58px + env(safe-area-inset-bottom,0px));background:var(--glass);border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:grid;gap:7px;backdrop-filter:blur(8px);max-width:420px;max-height:55vh;overflow:auto}
+.sl{display:grid;grid-template-columns:96px 1fr 58px;gap:8px;align-items:center}.sl span{color:var(--dim)}.sl output{text-align:right;color:var(--sand);font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;accent-color:var(--acc)}
+#joyB,#joyK{position:fixed;border-radius:50%;pointer-events:none;display:none}
+#joyB{width:110px;height:110px;margin:-55px;border:1.5px solid rgba(255,255,255,.35);background:rgba(10,20,25,.2)}#joyK{width:46px;height:46px;margin:-23px;background:rgba(255,255,255,.45)}
+#err{position:fixed;inset:30% 16px auto;padding:14px;background:#3a1a1a;color:#fff;border-radius:10px;font-size:13px}
+</style></head><body>
+<canvas id="c"></canvas>
+<div class="hud"><h1>Lebende Welt <small id="fps">–</small></h1><div id="st"></div></div>
+<div class="top"><button id="bSet">Regler</button><button id="bRes">PS2</button><button id="bN">512²</button><button id="bNeu">Neu</button></div>
+<div class="tools" id="tools"><button data-t="schauen">Schauen</button><button data-t="graben">Graben</button><button data-t="sand">Sand</button><button data-t="fels">Fels</button><button data-t="wasser">Wasser +</button><button data-t="trocken">Wasser −</button><button data-t="stein">Stein</button><button data-t="holz">Holz</button><button id="bPause">Pause</button></div>
+<button id="bJump">Sprung</button>
+<div class="sheet" id="sheet" hidden>
+<label class="sl"><span>Pinsel</span><input type="range" id="rPin" min="0.25" max="4" step="0.05" value="0.8"><output></output></label>
+<label class="sl"><span>Stärke</span><input type="range" id="rStr" min="0.5" max="20" step="0.5" value="4"><output></output></label>
+<label class="sl"><span>Objektgröße</span><input type="range" id="rObj" min="0.15" max="1.5" step="0.05" value="0.5"><output></output></label>
+<label class="sl"><span>Quelle</span><input type="range" id="rSrc" min="0" max="4" step="0.1" value="0.8"><output></output></label>
+<label class="sl"><span>Sand trocken</span><input type="range" id="rDry" min="15" max="50" step="1" value="33"><output></output></label>
+<label class="sl"><span>Sand nass</span><input type="range" id="rWet" min="20" max="65" step="1" value="42"><output></output></label>
+<label class="sl"><span>Tempo</span><input type="range" id="rSpd" min="1" max="8" step="1" value="2"><output></output></label>
+</div>
+<div id="joyB"></div><div id="joyK"></div>
+<script type="module" src="js/main.js"></script>
+</body></html>
