@@ -19,4 +19,6 @@ Je Schritt spielbarer vertikaler Schnitt statt neuer isolierter Demo. Seed repro
 
 Die einklappbare Minikarte zeigt Gelände, Wasser, Norden und Blickrichtung um die Spielfigur. Sie fragt dafür den laufenden Planetengenerator in lokalen Metern ab und baut das Kartenbild bei größerer Bewegung oder Geländeänderungen neu auf.
 
-Als Nächstes steht die gemeinsame Abfrage für konkrete Assets und Kollisionen an. Der Editor bleibt offen.
+Die Bewegungsphysik liest die Höhe zu Fuß bevorzugt aus den sichtbaren, feinen Geländekacheln. Diese Kacheln dienen bereits als Höhenquelle für die Vegetation. An Gewässern und bei fehlenden Feinkacheln gilt die prozedurale Höhe.
+
+Als Nächstes stehen die Kollisionsabfragen für konkrete Assets an. Der Editor bleibt offen.

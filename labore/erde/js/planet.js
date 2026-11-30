@@ -29,6 +29,7 @@ import { createWolken } from './wolken.js';
 import { WERKZEUGE } from './herstellen-daten.js';
 import { createFernSchatten } from './fernschatten.js';
 import { createBodenNetz } from './boden-netz.js';
+import { createGehboden } from './planet-gehboden.js';
 import { createGrasTeppich, GRAS_EBENE } from './gras-teppich.js';
 import { createGrabFeld } from './graben-feld.js';
 import { createPlanetMinikarte } from './planet-minikarte.js';
@@ -338,6 +339,7 @@ function erzeuge(d) {
 }
 // Boden-Netz: welche Kachel gerade gezeichnet wird → Natur sitzt genau auf dem sichtbaren Boden (boden-netz.js)
 const bodenNetz = createBodenNetz({ N: ZELLEN, maxStufe: MAX_STUFE + 2 });   // +2: feinere Kacheln an Grabstellen
+const fussHoehe = createGehboden({ planet, bodenNetz, minStufe: Math.max(0, MAX_STUFE - 1) });
 let netzNeu = false, netzT = 0;
 function netzDaten(d) {
   const [f, L, ix, iy] = String(d.key).split('/').map(Number), M = ZELLEN + 1, radien = new Float32Array(M * M);
@@ -588,6 +590,13 @@ let neigung = 0;
 const oben = new THREE.Vector3(), blick = new THREE.Vector3(), rechts = new THREE.Vector3(), tmp = new THREE.Vector3();
 const wandAlt = new THREE.Vector3(), schrittV = new THREE.Vector3();
 const boden = (v) => { tmp.copy(v).normalize(); return Math.max(0, planet.oberflaeche(tmp.x, tmp.y, tmp.z, 0.5)); };
+function gehOberflaeche(v) {
+  if (VOXEL_MODUS) return boden(v);
+  tmp.copy(v).normalize();
+  const probe = planet.probe(tmp.x, tmp.y, tmp.z, 0.5);
+  return Math.max(0, probe.wasser, fussHoehe(tmp.x, tmp.y, tmp.z, probe));
+}
+
 
 const ORTE = {
   orbit:  { ziel: 'kueste', h: 900_000, nei: -89, blick: 'berg' },
@@ -1023,9 +1032,9 @@ function bild() {
     // Steile Wände (Grubenrand, Klippe) kann man nicht hinauflaufen: Schritt verwerfen, wenn der Boden vorn zu steil steigt
     if (amBoden && !schwimmt && l > 0) {
       wandAlt.copy(cam);
-      const hAlt = boden(cam), weit = tempo * dt;
+      const hAlt = gehOberflaeche(cam), weit = tempo * dt;
       cam.addScaledVector(schritt, weit);
-      if ((boden(cam) - hAlt) / Math.max(weit, 0.02) > 2.4) cam.copy(wandAlt);   // steiler als ~67°: Wand (springen geht, Rampe graben auch)
+      if ((gehOberflaeche(cam) - hAlt) / Math.max(weit, 0.02) > 2.4) cam.copy(wandAlt);   // steiler als ~67°: Wand (springen geht, Rampe graben auch)
     } else cam.addScaledVector(schritt, tempo * dt);
     if (amBoden && !schwimmt && hoch <= 0) kleben = 0.6 + tempo * dt * Math.min(l, 1) * 1.5;
     if (hoch > 0 && (amBoden || schwimmt)) { fallV = schwimmt ? 2.5 : SPRUNG; amBoden = false; }
@@ -1059,7 +1068,7 @@ function bild() {
   const pr = planet.probe(oben.x, oben.y, oben.z, 0.5);
   const bau = gehen ? (erwWelt.dienste.bau?.bodenUnter?.(cam) ?? null) : null;   // Fundament, Boden, Treppe
   const vb = voxel.boden(cam, AUGE);   // in einer Grabstelle: Boden aus Voxeln (Grube, Tunnel), sonst null
-  const hG = vb ?? pr.h;
+  const hG = vb ?? (gehen && !VOXEL_MODUS ? fussHoehe(oben.x, oben.y, oben.z, pr) : pr.h);
   const g2 = Math.max(vb === null ? 0 : -Infinity, hG, pr.wasser, bau ?? -Infinity);
   schwimmt = gehen && bau === null && pr.wasser > hG + AUGE - 0.3 && cam.length() < R + pr.wasser + AUGE + 0.5;   // nicht hoch in der Luft über dem Meer
   const minR = R + (schwimmt ? pr.wasser + 0.3 : Math.max(hG, pr.wasser, bau ?? -Infinity) + AUGE), maxR = R + 3e7;

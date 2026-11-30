@@ -32,7 +32,7 @@ export function kugelZuWuerfel(dx, dy, dz, out = { f: 0, u: 0, v: 0 }) {
 // Zahl-Schlüssel statt Text (f, L ≤ 31, ix/iy < 2^20): kein String je Abfrage → schnell genug für zehntausende Stücke
 const nKey = (f, L, ix, iy) => ((f * 32 + L) * 1048576 + ix) * 1048576 + iy;
 
-/** N = Zellen je Kachel. setze(key, {f,L,ix,iy}, radien (N+1)², nass Uint8 (N+1)² oder null) / weg(key) / radius(d) / radiusUV(f,u,v) */
+/** N = Zellen je Kachel. setze(key, {f,L,ix,iy}, radien (N+1)², nass Uint8 (N+1)² oder null) / weg(key) / radius(dx,dy,dz,minStufe?) / radiusUV(f,u,v,minStufe?) */
 export function createBodenNetz({ N = 32, maxStufe = 20 } = {}) {
   const kacheln = new Map(), zahl = new Map();   // Text-Schlüssel → Zahl-Schlüssel
   let maxL = 0, stand = 0;
@@ -42,9 +42,9 @@ export function createBodenNetz({ N = 32, maxStufe = 20 } = {}) {
     zahl.set(key, nk); kacheln.set(nk, { ...k, radien, nass }); if (k.L > maxL) maxL = k.L; stand++;
   }
   function weg(key) { const nk = zahl.get(key); if (nk === undefined) return; zahl.delete(key); kacheln.delete(nk); stand++; }
-  /** Radius (m) des gezeichneten Landes an Würfelstelle (f,u,v), oder NaN (keine Kachel / Wasser). */
-  function radiusUV(f, u, v) {
-    for (let L = Math.min(maxL, maxStufe); L >= 0; L--) {
+  /** Radius (m) des gezeichneten Landes oder NaN bei Wasser oder fehlender Kachel ab minStufe. */
+  function radiusUV(f, u, v, minStufe = 0) {
+    for (let L = Math.min(maxL, maxStufe); L >= minStufe; L--) {
       const n = 1 << L, s = 2 / n;
       const ix = Math.min(n - 1, Math.floor((u + 1) / s)), iy = Math.min(n - 1, Math.floor((v + 1) / s));
       const k = kacheln.get(nKey(f, L, ix, iy));
@@ -61,7 +61,11 @@ export function createBodenNetz({ N = 32, maxStufe = 20 } = {}) {
     return NaN;
   }
   /** Radius (m) des gezeichneten Landes in Richtung d, oder NaN (keine Kachel / Wasser). */
-  function radius(dx, dy, dz) { kugelZuWuerfel(dx, dy, dz, w); return radiusUV(w.f, w.u, w.v); }
+  function radius(dx, dy, dz, minStufe = 0) {
+    if (maxL < minStufe) return NaN;
+    kugelZuWuerfel(dx, dy, dz, w);
+    return radiusUV(w.f, w.u, w.v, minStufe);
+  }
   // stand: zählt jede Änderung – Nutzer merken sich Ergebnisse und rechnen nur neu, wenn sich das Netz geändert hat
   return { setze, weg, radius, radiusUV, get anzahl() { return kacheln.size; }, get stand() { return stand; } };
 }
