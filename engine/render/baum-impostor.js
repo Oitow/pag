@@ -1,13 +1,13 @@
 /**
  * @modul    baum-impostor
- * @zweck    Ferne Bäume als „Foto“ des echten Modells: jede Art wird beim Start aus N Richtungen und 2 Höhen (seitlich, 40° von oben) in einen Atlas (Farbe + Normale) gerendert und fern als EIN Quad (2 Dreiecke) gezeigt, das sich zur Kamera dreht; Licht aus der gebackenen Normale → sieht aus wie der nahe Baum, kostet fast nichts
- * @api      createBaumImpostor({ renderer, baeume: [{ art, geometrie }], richtungen = 8, px = 128, streulicht = 0.28, alphaTest = 0.42, spalten = 1, zone = false, saum = 0.25, mipAlpha = 0, normalStaerke = 1 }) (Instanz-Attribut `ueber` optional, engine/render/ueberblenden, mit Option zone das Attribut `ueberZone` und Abstand im Shader, mit Option spalten liegen Einträge nebeneinander im Atlas, z. B. Varianten – `art` ist nur ein Schlüssel) -> { material, geometrie(art) -> BufferGeometry (Quad, für InstancedMesh), hat(art), dispose() }
+ * @zweck    Ferne Bäume als „Foto“ des echten Modells: jede Art wird aus N Richtungen und 2 Höhen (seitlich, 40° von oben) in einen Atlas (Farbe + Normale) gerendert und fern als EIN Quad (2 Dreiecke) gezeigt, das sich zur Kamera dreht; Licht aus der gebackenen Normale → sieht aus wie der nahe Baum, kostet fast nichts
+ * @api      createBaumImpostor({ renderer, baeume: [{ art, geometrie }], richtungen = 8, px = 128, streulicht = 0.28, alphaTest = 0.42, spalten = 1, zone = false, saum = 0.25, mipAlpha = 0, normalStaerke = 1, schrittweise = false }) (Instanz-Attribut `ueber` optional, engine/render/ueberblenden, mit Option zone das Attribut `ueberZone` und Abstand im Shader, mit Option spalten liegen Einträge nebeneinander im Atlas, z. B. Varianten – `art` ist nur ein Schlüssel) -> { material, geometrie(art) -> BufferGeometry (Quad, für InstancedMesh), hat(art), weiter(maxBilder = 8) -> fertig, fertig, dispose() }
  * @beispiel
  *   import { createBaumImpostor } from '../../engine/render/baum-impostor.js';
  *   const imp = createBaumImpostor({ renderer, baeume: [{ art: 'eiche', geometrie: eicheGeo }] });
  *   const fern = new THREE.InstancedMesh(imp.geometrie('eiche'), imp.material, 500);   // Instanz-Matrix: Fußpunkt, +Y = oben, Drehung, Skala
  * @tags     render, baum, impostor, billboard, atlas, lod, fern, wald, performance, handy
- * @version  1.3.0
+ * @version  1.4.0
  * @status   entwurf
  * @three    ja
  */
@@ -56,11 +56,15 @@ ${zone ? 'if (vUeber < 0.0) gl_Position = vec4(0.0, 0.0, -2.0, 1.0);' : ''}
 // saum: Helligkeit der Randfarbe (× mittlere Kronenfarbe) – 1 = keine dunklen Umrisse in der Ferne (alt 0.25)
 // normalStaerke: < 1 mischt die gebackene Normale mit „zur Kamera“ → keine dunklen Ränder an der Krone (1 = wie bisher)
 // mipAlpha: Deckkraft mit der Entfernung (Mip-Stufe) anheben → Kronen bleiben geschlossen statt zu „Krümeln“ zu zerfallen
-export function createBaumImpostor({ renderer, baeume, richtungen = 8, px = 128, streulicht = 0.28, alphaTest = 0.42, spalten = 1, zone = false, saum = 0.25, mipAlpha = 0, normalStaerke = 1 } = {}) {
+export function createBaumImpostor({ renderer, baeume, richtungen = 8, px = 128, streulicht = 0.28, alphaTest = 0.42, spalten = 1, zone = false, saum = 0.25, mipAlpha = 0, normalStaerke = 1, schrittweise = false } = {}) {
   spalten = Math.max(1, Math.min(spalten | 0, baeume.length));
-  const n = Math.ceil(baeume.length / spalten), W = richtungen * px * spalten, H = n * 2 * px;
+  const n = Math.max(1, Math.ceil(baeume.length / spalten));
+  const limit = renderer.capabilities.maxTextureSize;
+  px = Math.min(px, Math.floor(limit / Math.max(richtungen * spalten, n * 2)));
+  if (px < 1) throw new RangeError('Baum-Atlas überschreitet die maximale Texturgröße.');
+  const W = richtungen * px * spalten, H = n * 2 * px;
   const ziel = (srgb) => {
-    const rt = new THREE.WebGLRenderTarget(W, H, { minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: true, depthBuffer: true });
+    const rt = new THREE.WebGLRenderTarget(W, H, { minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false, depthBuffer: true });
     rt.texture.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
     return rt;
   };
@@ -77,65 +81,88 @@ export function createBaumImpostor({ renderer, baeume, richtungen = 8, px = 128,
   szene.add(mesh);
   const quads = new Map();
 
-  // Renderer-Zustand sichern
-  const altZiel = renderer.getRenderTarget(), altAuto = renderer.autoClear, altFarbe = new THREE.Color(), altAlpha = renderer.getClearAlpha();
-  renderer.getClearColor(altFarbe);
-  renderer.autoClear = false;
-
-  baeume.forEach(({ art, geometrie }, nr) => {
-    const zeile = Math.floor(nr / spalten), spalte = nr % spalten, x0 = spalte * richtungen * px;
-    geometrie.computeBoundingBox();
-    const bb = geometrie.boundingBox, h = bb.max.y;
-    let rxz = 0;
-    const p = geometrie.attributes.position.array, c = geometrie.attributes.color.array, mittelF = [0, 0, 0];
-    for (let i = 0; i < p.length; i += 3) {
-      rxz = Math.max(rxz, Math.hypot(p[i], p[i + 2]));
-      if (p[i + 1] > h * 0.5) { mittelF[0] += c[i]; mittelF[1] += c[i + 1]; mittelF[2] += c[i + 2]; }
-    }
-    // Quadrat um den ganzen Baum (auch schräg von oben gesehen), Mitte in halber Höhe
-    const cy = h * 0.5, S = Math.max(h * 0.5, rxz, 0.5 * (h * Math.cos(HOCH) + 2 * rxz * Math.sin(HOCH))) * 1.04;
-    const D = S * 4;
-    Object.assign(cam, { left: -S, right: S, top: S, bottom: -S, near: 0.1, far: D + S * 2 });
-    cam.updateProjectionMatrix();
-    mesh.geometry = geometrie;
-    // Rand-Farbe = mittlere Kronenfarbe mit Alpha 0 → keine dunklen Säume in den Mipmaps
-    const summe = Math.max(1e-6, (mittelF[0] + mittelF[1] + mittelF[2]) / 3) ;
-    const rand = new THREE.Color(mittelF[0] / summe * saum, mittelF[1] / summe * saum, mittelF[2] / summe * saum);
-    for (const [rt, mat, klar] of [[farbRT, farbMat, rand], [normRT, normMat, new THREE.Color(0.5, 0.5, 1)]]) {
-      mesh.material = mat;
-      renderer.setRenderTarget(rt);
-      for (let k = 0; k < richtungen * 2; k++) {
-        const th = ((k % richtungen) / richtungen) * Math.PI * 2, e = k < richtungen ? 0 : HOCH, z2 = zeile * 2 + (k < richtungen ? 0 : 1);
-        cam.position.set(Math.sin(th) * Math.cos(e) * D, cy + Math.sin(e) * D, Math.cos(th) * Math.cos(e) * D);
-        cam.up.set(0, 1, 0);
-        cam.lookAt(0, cy, 0);
-        rt.viewport.set(x0 + (k % richtungen) * px, z2 * px, px, px);
-        rt.scissor.set(x0 + (k % richtungen) * px, z2 * px, px, px);
-        rt.scissorTest = true;
-        renderer.setRenderTarget(rt);
-        renderer.setClearColor(klar, 0);
-        renderer.clear(true, true, false);
-        renderer.render(szene, cam);
+  // Iterator hält pro Baum Kamera und Aufnahmeposition. Der Atlas wird erst vollständig veröffentlicht.
+  function* aufnahmen() {
+    for (const [nr, { art, geometrie }] of baeume.entries()) {
+      const zeile = Math.floor(nr / spalten), spalte = nr % spalten, x0 = spalte * richtungen * px;
+      geometrie.computeBoundingBox();
+      const bb = geometrie.boundingBox, h = bb.max.y;
+      let rxz = 0;
+      const p = geometrie.attributes.position.array, c = geometrie.attributes.color.array, mittelF = [0, 0, 0];
+      for (let i = 0; i < p.length; i += 3) {
+        rxz = Math.max(rxz, Math.hypot(p[i], p[i + 2]));
+        if (p[i + 1] > h * 0.5) { mittelF[0] += c[i]; mittelF[1] += c[i + 1]; mittelF[2] += c[i + 2]; }
       }
+      // Quadrat um den ganzen Baum (auch schräg von oben gesehen), Mitte in halber Höhe
+      const cy = h * 0.5, S = Math.max(h * 0.5, rxz, 0.5 * (h * Math.cos(HOCH) + 2 * rxz * Math.sin(HOCH))) * 1.04;
+      const D = S * 4;
+      Object.assign(cam, { left: -S, right: S, top: S, bottom: -S, near: 0.1, far: D + S * 2 });
+      cam.updateProjectionMatrix();
+      mesh.geometry = geometrie;
+      // Rand-Farbe = mittlere Kronenfarbe mit Alpha 0 → keine dunklen Säume in den Mipmaps
+      const summe = Math.max(1e-6, (mittelF[0] + mittelF[1] + mittelF[2]) / 3) ;
+      const rand = new THREE.Color(mittelF[0] / summe * saum, mittelF[1] / summe * saum, mittelF[2] / summe * saum);
+      for (const [rt, mat, klar] of [[farbRT, farbMat, rand], [normRT, normMat, new THREE.Color(0.5, 0.5, 1)]]) {
+        mesh.material = mat;
+        renderer.setRenderTarget(rt);
+        for (let k = 0; k < richtungen * 2; k++) {
+          const th = ((k % richtungen) / richtungen) * Math.PI * 2, e = k < richtungen ? 0 : HOCH, z2 = zeile * 2 + (k < richtungen ? 0 : 1);
+          cam.position.set(Math.sin(th) * Math.cos(e) * D, cy + Math.sin(e) * D, Math.cos(th) * Math.cos(e) * D);
+          cam.up.set(0, 1, 0);
+          cam.lookAt(0, cy, 0);
+          rt.viewport.set(x0 + (k % richtungen) * px, z2 * px, px, px);
+          rt.scissor.set(x0 + (k % richtungen) * px, z2 * px, px, px);
+          rt.scissorTest = true;
+          renderer.setRenderTarget(rt);
+          renderer.setClearColor(klar, 0);
+          renderer.clear(true, true, false);
+          renderer.render(szene, cam);
+          yield;
+        }
+      }
+      // Anzeige-Quad (um die Baummitte: x quer, y hoch; impMitte = Höhe der Mitte)
+      const q = new THREE.BufferGeometry();
+      q.setAttribute('position', new THREE.Float32BufferAttribute([-S, -S, 0, S, -S, 0, S, S, 0, -S, S, 0], 3));
+      q.setAttribute('impMitte', new THREE.Float32BufferAttribute([cy, cy, cy, cy], 1));
+      q.setAttribute('normal', new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1], 3));
+      q.setAttribute('impUv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2));
+      q.setAttribute('impZeile', new THREE.Float32BufferAttribute([zeile, zeile, zeile, zeile], 1));
+      q.setAttribute('impSpalte', new THREE.Float32BufferAttribute([spalte, spalte, spalte, spalte], 1));
+      q.setIndex([0, 1, 2, 0, 2, 3]);
+      q.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, cy, 0), S * 1.5);
+      quads.set(art, q);
     }
-    // Anzeige-Quad (um die Baummitte: x quer, y hoch; impMitte = Höhe der Mitte)
-    const q = new THREE.BufferGeometry();
-    q.setAttribute('position', new THREE.Float32BufferAttribute([-S, -S, 0, S, -S, 0, S, S, 0, -S, S, 0], 3));
-    q.setAttribute('impMitte', new THREE.Float32BufferAttribute([cy, cy, cy, cy], 1));
-    q.setAttribute('normal', new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1], 3));
-    q.setAttribute('impUv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2));
-    q.setAttribute('impZeile', new THREE.Float32BufferAttribute([zeile, zeile, zeile, zeile], 1));
-    q.setAttribute('impSpalte', new THREE.Float32BufferAttribute([spalte, spalte, spalte, spalte], 1));
-    q.setIndex([0, 1, 2, 0, 2, 3]);
-    q.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, cy, 0), S * 1.5);
-    quads.set(art, q);
-  });
-  for (const rt of [farbRT, normRT]) { rt.scissorTest = false; rt.viewport.set(0, 0, W, H); rt.scissor.set(0, 0, W, H); }
-  renderer.setRenderTarget(altZiel);
-  renderer.autoClear = altAuto;
-  renderer.setClearColor(altFarbe, altAlpha);
-  mesh.geometry = new THREE.BufferGeometry();
-  farbMat.dispose(); normMat.dispose();
+
+    // Three.js erzeugt Mipmaps nach renderer.render(). Erst nach der letzten Aufnahme
+    // einschalten und je Textur einen leeren Renderdurchlauf auslösen.
+    szene.remove(mesh);
+    for (const rt of [farbRT, normRT]) {
+      rt.scissorTest = false;
+      rt.viewport.set(0, 0, W, H);
+      rt.scissor.set(0, 0, W, H);
+      rt.texture.generateMipmaps = true;
+      renderer.setRenderTarget(rt);
+      renderer.render(szene, cam);
+    }
+    farbMat.dispose(); normMat.dispose();
+  }
+
+  const arbeit = aufnahmen();
+  let fertig = false, entsorgt = false;
+  function weiter(maxBilder = 8) {
+    if (fertig || entsorgt) return fertig;
+    const ziel = renderer.getRenderTarget(), seite = renderer.getActiveCubeFace(), ebene = renderer.getActiveMipmapLevel();
+    const autoClear = renderer.autoClear, alpha = renderer.getClearAlpha(), farbe = renderer.getClearColor(new THREE.Color());
+    renderer.autoClear = false;
+    try {
+      for (let i = 0; i < maxBilder && !fertig; i++) fertig = arbeit.next().done;
+      return fertig;
+    } finally {
+      renderer.setRenderTarget(ziel, seite, ebene);
+      renderer.autoClear = autoClear;
+      renderer.setClearColor(farbe, alpha);
+    }
+  }
 
   const material = new THREE.MeshStandardMaterial({ map: farbRT.texture, alphaTest, roughness: 0.9, metalness: 0, side: THREE.DoubleSide });
   material.onBeforeCompile = (sh) => {
@@ -159,12 +186,25 @@ export function createBaumImpostor({ renderer, baeume, richtungen = 8, px = 128,
   };
   material.customProgramCacheKey = () => 'baum-impostor' + (zone ? '-zone' : '') + (mipAlpha > 0 ? '-mip' + mipAlpha : '') + (normalStaerke !== 1 ? '-n' + normalStaerke : '');
 
-  return {
-    material,
-    geometrie: (art) => quads.get(art),
-    hat: (art) => quads.has(art),
+  const atlas = {
+    material, weiter,
+    get fertig() { return fertig; },
+    geometrie: (art) => fertig ? quads.get(art) : undefined,
+    hat: (art) => fertig && quads.has(art),
     /** Nur für Tests/Galerie: die Atlas-Texturen. */
     atlas: { farbe: farbRT.texture, normale: normRT.texture },
-    dispose() { for (const q of quads.values()) q.dispose(); material.dispose(); farbRT.dispose(); normRT.dispose(); },
+    dispose() {
+      if (entsorgt) return;
+      entsorgt = true;
+      if (!fertig) { arbeit.return(); farbMat.dispose(); normMat.dispose(); }
+      for (const q of quads.values()) q.dispose();
+      quads.clear();
+      material.dispose(); farbRT.dispose(); normRT.dispose();
+    },
   };
+  if (!schrittweise) {
+    try { weiter(Infinity); }
+    catch (fehler) { atlas.dispose(); throw fehler; }
+  }
+  return atlas;
 }
