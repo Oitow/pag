@@ -11,7 +11,7 @@ Je Technik ein Labor, gemessen auf Gois Android. Bestanden = stabile 30 fps (bes
 | 3 | Weltgedächtnis | Erosion, Flüsse, Klima auf 512² → Biome, Wege, Orte | offen | |
 | 4 | Vegetation | 1 Mio. Pflanzen: nah Modelle, fern Impostors, Gras instanziert | offen | |
 | 5 | Licht | Höhenfeld-Schatten + AO, Tageszeit | offen | |
-| 6 | Lebende Zone GPU | Sand/Wasser aus `labore/lebendes-tal` in Shader (Ping-Pong) | `labore/lebende-zone/` | gebaut (256²/512² à 25 cm) |
+| 6 | Lebende Zone GPU | Sand/Wasser aus `labore/lebendes-tal` in Shader (Ping-Pong) | `labore/lebende-zone/` | gebaut (256²/512² à 25 cm) + Werkzeuge/Regler, Stein/Holz mit Auftrieb |
 | 7 | Mikro-Voxel nah | Graben → feine Voxel im kleinen Radius | offen | |
 | 8 | Speichern | nur Änderungsliste speichern | offen | |
 
