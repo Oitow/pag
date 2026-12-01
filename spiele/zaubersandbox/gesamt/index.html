@@ -13,6 +13,9 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;touch-action:none
 #fps{font:11px monospace;color:#cfe0b0;text-shadow:0 1px 2px #000;min-width:92px;white-space:pre}
 #manaW{flex:1;max-width:240px;height:14px;margin:0 auto;background:#140e1ccc;border:1px solid #6a5a80;position:relative}
 #mana{height:100%;width:100%;background:linear-gradient(#6ab0ff,#2a4aa8)}
+#xpW{position:absolute;left:-1px;right:-1px;bottom:-6px;height:4px;background:#140e1ccc;border:1px solid #6a5a80;border-top:0}#xpB{height:100%;width:0;background:linear-gradient(90deg,#c08a30,#ffd060)}
+#bookB.up{animation:pls .9s infinite alternate}@keyframes pls{to{box-shadow:0 0 12px #ffc040;border-color:#ffd070}}
+.card .ks{display:block;font-size:10px;opacity:.65;letter-spacing:.5px}.card.nw{border-color:#c8a060}.card.pass{border-color:#6a6a8a}
 #manaT{position:absolute;inset:0;font:10px/14px monospace;text-align:center;color:#fff}
 #reset,#menu,#bookB{pointer-events:auto;touch-action:none;font:12px Georgia,serif;color:#f0dcb0;background:#2a1c18dd;border:1px solid #8a6a40;border-radius:4px;padding:6px 8px}
 #spells{position:fixed;z-index:3;right:calc(10px + env(safe-area-inset-right));bottom:calc(22px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:10px;align-items:center}
@@ -93,7 +96,7 @@ setTimeout(function(){if(!window.__zs){var d=document.getElementById('err');if(d
 <canvas id="c"></canvas>
 <div id="touch"></div>
 <div id="vig"></div>
-<div id="hud"><div id="fps">-- FPS</div><div id="manaW"><div id="mana"></div><span id="manaT">100</span></div><button id="bookB">&#x2726; <span id="essT">0</span> &#xB7; Buch</button><button id="reset">Welt zurücksetzen</button><button id="menu">&#x275A;&#x275A;</button></div>
+<div id="hud"><div id="fps">-- FPS</div><div id="manaW"><div id="mana"></div><span id="manaT">100</span><div id="xpW"><div id="xpB"></div></div></div><button id="bookB"><span id="lvT">St. 1</span> &#xB7; &#x2726; <span id="essT">0</span></button><button id="reset">Welt zurücksetzen</button><button id="menu">&#x275A;&#x275A;</button></div>
 <canvas id="map" width="128" height="128"></canvas><div id="book"></div>
 <div id="hud2"><div class="bar"><div id="hpB"></div><span id="hpT"></span></div><div class="bar"><div id="campB"></div><span id="campT"></span></div><div id="wv"></div></div>
 <div id="boss"><div id="bossB"></div><span>TROLL</span></div>
@@ -1042,7 +1045,7 @@ for(const b of bodies){if(!b.active)continue;const rx=b.p.x-sx,rz=b.p.z-sz,t=rx*
 quakeEnemies(q,s0,s1,px,pz);}
 // --- Kombos (entdeckbar) ---
 const COMBOS=['Kettenblitz','Feuertornado','Wasserhose','Dampfexplosion','Schockfrost','Eisschmelze','Zersplittert','Gelöscht','Glutkern','Wasserkugel','Sturmtreiber','Flammensturm','Lavadampf'],found=new Set(),comboCd={};
-function combo(n){if((comboCd[n]||0)>now)return;comboCd[n]=now+2.5;const neu=!found.has(n);found.add(n);if(neu)addEss(30);toast(`Kombo: ${n}!`+(neu?`  (${found.size}/${COMBOS.length}) +30 ✦`:''),true);}
+function combo(n){if((comboCd[n]||0)>now)return;comboCd[n]=now+2.5;const neu=!found.has(n);found.add(n);if(neu){addEss(30);addXP(25);}toast(`Kombo: ${n}!`+(neu?`  (${found.size}/${COMBOS.length}) +30 ✦ +25 EP`:''),true);}
 // --- Geschosse: 0 Feuerball, 1 Frostlanze, 2 Glutpfeil, 3 Frostsplitter, 4 Arkangeschoss (sucht Gegner), 5 Felsbrocken (wird beim Aufprall echter Fels) ---
 // v = Tempo (m/s), g = Leuchtgröße, c = Leuchtfarbe, n = Pool
 const PK=[{v:26,g:2.6,c:0xff7a20,n:5},{v:42,g:1.6,c:0x80c0ff,n:5},{v:38,g:1.2,c:0xff9a30,n:12},{v:40,g:1,c:0x9ad8ff,n:12},{v:24,g:1.5,c:0xb070ff,n:10},{v:30,g:0,c:0,n:6}];
@@ -1096,7 +1099,7 @@ for(let k=0;k<pk(26);k++)fire.add(x,y+.3,z,(R()-.5)*7,R()*6,(R()-.5)*7,.3+R()*.3
 function splinterHit(x,z,yy){const y=yy!=null?Math.max(yy,topAt(x,z)):topAt(x,z),r=1.7*CK.rad;if(freezeDisk(x,z,r*1.3)>2)combo('Schockfrost');
 for(const t of trees){if(t.state===4||Math.hypot(t.x-x,t.z-z)>t.r+r)continue;if(extinguish(t))combo('Gelöscht');if(t.wet>0){t.frz=10;t.wet=0;combo('Schockfrost');}}
 for(const b of bodies){if(!b.active||Math.hypot(b.p.x-x,b.p.y-y,b.p.z-z)>r)continue;b.burn=0;if(b.wet>0||b.inW){b.frz=8;b.wet=0;if(!b.sleep)b.v.multiplyScalar(.3);}}
-hitFoes(x,z,r,7,e=>{if(e.burn>0){e.burn=0;combo('Gelöscht');}const w=e.wet>0||e.inW;e.frz=Math.max(e.frz,w?3:1.3);e.wet=0;if(e.st===1||e.st===2){e.st=0;clearMk(e);}if(w)combo('Schockfrost');},T=>{T.frz=Math.max(T.frz,.5);});
+hitFoes(x,z,r,9,e=>{if(e.burn>0){e.burn=0;combo('Gelöscht');}const w=e.wet>0||e.inW;e.frz=Math.max(e.frz,w?3:1.3);e.wet=0;if(e.st===1||e.st===2){e.st=0;clearMk(e);}if(w)combo('Schockfrost');},T=>{T.frz=Math.max(T.frz,.5);});
 shards(x,y+.3,z,.4,10);tint(x,z,1.6*CK.rad,ICEC,.3);}
 function arcaneHit(P){const x=P.x,z=P.z,y=Math.max(P.y,topAt(x,z));hitFoes(x,z,1.4*CK.rad,15,(e,dx,dz,d)=>{if(e.type===0||R()<.3)fling(e,dx/d*4,3,dz/d*4,6);});
 wakeRadius(x,y,z,2.6*CK.rad,7,3);for(let k=0;k<pk(30);k++)fire.add(x,y,z,(R()-.5)*8,(R()-.5)*8,(R()-.5)*8,.35+R()*.25,.7,.45,1,1,2);flash(x,y+.5,z,350,.03,0xb080ff);}
@@ -1356,13 +1359,25 @@ const SPELLS=[
 const SPM={};for(const s of SPELLS)SPM[s.id]=s;
 const NSLOT=12,KEYN=['Digit1','Digit2','Digit3','Digit4','Digit5','Digit6','Digit7','Digit8','Digit9','Digit0','Minus','Equal'],KEYL=['1','2','3','4','5','6','7','8','9','0','ß','´'];
 // Fortschritt (bleibt gespeichert): Essenz ✦, Ränge, gelernte Zauber, Belegung, Taschen, angelegte Gegenstände
-const PRG0=()=>({ess:120,rk:{},un:['funken','feuerball','meteor','splitter','frost','flut','funkenschlag','wind','sturm','tornado','stein','spalter','geschoss','brunnen'],
- slots:['meteor','sturm','tornado','spalter','frost','flut','feuerball','brunnen','funken','splitter','stein','geschoss'],inv:[],eq:[0,0,0],uid:1});
-let PRG=PRG0();try{const v=JSON.parse(localStorage.getItem('zs_gesamt_prog')||'null');if(v&&v.un&&v.slots)PRG=Object.assign(PRG0(),v);}catch(e){}
-for(const s of SPELLS)if(s.t===1&&!PRG.un.includes(s.id))PRG.un.push(s.id);while(PRG.slots.length<NSLOT)PRG.slots.push(null);
-let saveT=0;function save(now_){saveT=0;try{localStorage.setItem('zs_gesamt_prog',JSON.stringify(PRG));}catch(e){}}
+// Start mit nichts: der erste Zauber wird gewählt, jede Stufe bringt eine Wahl (lv Stufe, xp Erfahrung, pend offene Wahlen, bon Gaben)
+const PRG0=()=>({ess:0,rk:{},un:[],slots:[],inv:[],eq:[0,0,0],uid:1,lv:1,xp:0,pend:0,bon:{m:0,r:0,h:0,cd:0}});
+let PRG=PRG0();try{const v=JSON.parse(localStorage.getItem('zs_gesamt_prog2')||'null');if(v&&v.un&&v.slots)PRG=Object.assign(PRG0(),v);}catch(e){}
+while(PRG.slots.length<NSLOT)PRG.slots.push(null);
+let saveT=0;function save(now_){saveT=0;try{localStorage.setItem('zs_gesamt_prog2',JSON.stringify(PRG));}catch(e){}}
 function addEss(n){PRG.ess+=n;saveT=saveT||2;}
-const rkCost=(s,r)=>Math.round(s.t*30*r);
+const rkCost=(s,r)=>Math.round(s.t*25*r);
+// === STUFEN: 1–15. Kreis II ab 3, III ab 6, IV ab 10 · Kreis III höchstens 2, Urgewalt (IV) nur 1 · Plätze wachsen 2 → 8 · Rang-Deckel steigt mit der Stufe ===
+const LVMAX=15,KREIS_LV=[0,1,3,6,10],KCAP=[0,99,99,2,1],SLOT_LV=[1,1,2,4,6,8,11,14],STARTER=['funken','splitter','stein'];
+const xpNeed=l=>40+30*(l-1)+5*(l-1)*(l-1);
+const nSlots=()=>{let n=0;for(const l of SLOT_LV)if(PRG.lv>=l)n++;return n;};
+const maxKreis=(L=PRG.lv)=>{let t=1;for(let k=2;k<5;k++)if(L>=KREIS_LV[k])t=k;return t;};
+const rkCap=()=>Math.min(5,1+Math.floor(PRG.lv/3)),rkLv=r=>3*(r-1);// Rang r erreichbar ab Stufe rkLv(r)
+const nKreis=t=>PRG.un.reduce((n,id)=>n+(SPM[id].t===t),0);
+const canLearn=(s,L)=>!PRG.un.includes(s.id)&&s.t<=maxKreis(L)&&nKreis(s.t)<KCAP[s.t];
+function addXP(n){if(PRG.lv>=LVMAX||n<=0)return;PRG.xp+=Math.ceil(n);let up=0;
+while(PRG.lv<LVMAX&&PRG.xp>=xpNeed(PRG.lv)){PRG.xp-=xpNeed(PRG.lv);PRG.lv++;PRG.pend++;up++;}if(PRG.lv>=LVMAX)PRG.xp=0;
+if(up){mana=manaMax();const k=KREIS_LV.indexOf(PRG.lv),ns=SLOT_LV.indexOf(PRG.lv);
+ banner(`Stufe ${PRG.lv}!`,k>1?`Kreis ${KREIS[k]} geöffnet · ${KNAME[k]}`:ns>0?'Neuer Zauberplatz':'Eine neue Wahl wartet',2.2);}saveT=saveT||1;}
 // --- Gegenstände: Stab / Ring / Amulett, 4 Seltenheiten, Affixe + Legendär-Effekt ---
 const SLOTN=['Stab','Ring','Amulett'],RAR=[{n:'Gewöhnlich',c:'#d8d0c0'},{n:'Magisch',c:'#7ab0ff'},{n:'Selten',c:'#ffd050'},{n:'Legendär',c:'#ff8a30'}],SALV=[6,15,40,100];
 const BASEN=[['Eichenstab','Runenstab','Knochenstab','Kristallstab','Sternenstab'],['Kupferring','Silberring','Runenring','Mondring','Sonnenring'],['Talisman','Amulett','Anhänger','Fetisch','Reliquie']];
@@ -1385,17 +1400,17 @@ const itemById=id=>PRG.inv.find(o=>o.id===id);
 function calcIS(){IS.pow.fill(0);IS.rad.fill(0);for(const k of ['powA','cost','cd','mana','regen','dur','proj','echo','chain','star','leech'])IS[k]=0;
 for(const id of PRG.eq){const it=id&&itemById(id);if(!it)continue;for(const a of it.a){if(a.k==='pow'||a.k==='rad')IS[a.k][a.s]+=a.v;else IS[a.k]+=a.v;}if(it.sp)IS[it.sp]=1;}
 IS.cost=Math.min(.5,IS.cost);IS.cd=Math.min(.5,IS.cd);}calcIS();
-const manaMax=()=>upg.manaMax+IS.mana;
+const manaMax=()=>upg.manaMax+IS.mana+PRG.bon.m+4*(PRG.lv-1);// +4 Mana je Stufe
 // Stärke eines Zaubers aus Rang + Gegenständen (+ Belagerungs-Gaben über upg)
 function kOf(id){const s=SPM[id],r=PRG.rk[id]||1,nr=s.nR||[0,0];
 return{id,r,pow:(1+.18*(r-1))*(1+IS.pow[s.s]+IS.powA),rad:(1+.07*(r-1))*(1+IS.rad[s.s]),dur:(1+.1*(r-1))*(1+IS.dur),
- n:(s.cnt||1)+(r>=3?nr[0]:0)+(r>=5?nr[1]:0)+(s.p?IS.proj:0),cost:Math.max(1,Math.round(s.c*(1-.04*(r-1))*(1-IS.cost))),cd:s.cd*(1-.05*(r-1))*(1-IS.cd)*upg.cdMul};}
+ n:(s.cnt||1)+(r>=3?nr[0]:0)+(r>=5?nr[1]:0)+(s.p?IS.proj:0),cost:Math.max(1,Math.round(s.c*(1-.04*(r-1))*(1-IS.cost))),cd:s.cd*(1-.05*(r-1))*(1-IS.cd)*(1-PRG.bon.cd)*upg.cdMul};}
 // --- Beute: Essenz + Gegenstand (Pickup-Kugel am Boden, siehe WELT) ---
 function giveItem(it,src){if(PRG.inv.length>=40){addEss(SALV[it.rar]);toast(`Taschen voll – ${it.nm} zerlegt (+${SALV[it.rar]} ✦)`);return;}
 PRG.inv.push(it);saveT=saveT||1;msgEl.style.color=RAR[it.rar].c;toast(`${src||'Gefunden'}: ${it.nm}`,true);setTimeout(()=>msgEl.style.color='',2200);}
 
 // === EINGABE / UI (Fortsetzung) ===
-addEventListener('keydown',e=>{keys[e.code]=true;if(!e.repeat){const k=KEYN.indexOf(e.code);if(k>=0&&gs!=='book')tryCast(k);if(e.code==='KeyQ'||e.code==='Tab'){e.preventDefault();setPage((page+1)%3);}
+addEventListener('keydown',e=>{keys[e.code]=true;if(!e.repeat){if(gs==='lvl'){const d=['Digit1','Digit2','Digit3'].indexOf(e.code);if(d>=0)takeLvl(d);return;}const k=KEYN.indexOf(e.code);if(k>=0&&gs!=='book')tryCast(k);if(e.code==='KeyQ'||e.code==='Tab'){e.preventDefault();setPage(page+1);}
  if(e.code==='KeyB')gs==='book'?closeBook():openBook();
  if(e.code==='KeyG')applyGfx((gfxI+1)%3);if(e.code==='KeyP'||(e.code==='Escape'&&gs!=='book'))togglePause();if(e.code==='Escape'&&gs==='book')closeBook();}if(e.code.startsWith('Arrow')||e.code==='Space')e.preventDefault();});
 addEventListener('keyup',e=>{keys[e.code]=false;});addEventListener('blur',()=>{for(const k in keys)keys[k]=false;});
@@ -1406,23 +1421,24 @@ for(let i=0;i<NSLOT;i++){const b=document.createElement('div');b.className='sp';
 function buildBtns(){for(let i=0;i<NSLOT;i++){const s=SPM[PRG.slots[i]],b=btns[i];b.style.setProperty('--c',s?SCH[s.s].c:'#5a4a40');
  b.innerHTML=`<div class="cd"></div><em>${KEYL[i]}</em>`+(s?`<i style="color:${SCH[s.s].c}">${s.i}</i><span>${s.sn||s.n}</span>`:'<i>+</i><span>leer</span>')+'<u></u>';
  cdEls[i]=b.querySelector('.cd');cdTx[i]=b.querySelector('u');uiC[i]=uiT[i]=null;}slotK.fill(null);setPage(page);}
-function setPage(p){page=p;btns.forEach((b,i)=>b.classList.toggle('hid',((i/4)|0)!==page));pageEl.textContent=`Seite ${page+1}/3 ⇅`;}
-pageEl.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();setPage((page+1)%3);});
+const nPages=()=>Math.ceil(nSlots()/4);
+function setPage(p){const np=nPages();page=p%np;const n=nSlots();btns.forEach((b,i)=>b.classList.toggle('hid',i>=n||((i/4)|0)!==page));pageEl.style.display=np>1?'':'none';pageEl.textContent=`Seite ${page+1}/${np} ⇅`;}
+pageEl.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();setPage(page+1);});
 $('reset').addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();if(gs==='free')resetWorld();});
 $('menu').addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();togglePause();});
 $('bookB').addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();openBook();});
-const msgEl=$('msg'),flashEl=$('flash'),manaEl=$('mana'),manaTx=$('manaT'),fpsEl=$('fps'),essEl=$('essT');let toastT=0;
+const msgEl=$('msg'),flashEl=$('flash'),manaEl=$('mana'),manaTx=$('manaT'),fpsEl=$('fps'),essEl=$('essT'),lvEl=$('lvT'),xpEl=$('xpB'),bookBEl=$('bookB');let toastT=0;
 function toast(s,k){msgEl.textContent=s;msgEl.className=k?'k':'';msgEl.style.opacity=1;toastT=k?2:1.3;}
 let starN=0;
-const canCast=()=>(gs==='free'||gs==='intro'||gs==='fight'||gs==='clear')&&hp>0;function tryCast(i){if(charge||!canCast())return;const id=PRG.slots[i],s=SPM[id];if(!s){openBook();return;}
+const canCast=()=>(gs==='free'||gs==='intro'||gs==='fight'||gs==='clear')&&hp>0;function tryCast(i){if(charge||!canCast()||i>=nSlots())return;const id=PRG.slots[i],s=SPM[id];if(!s){openBook();return;}
 const k=kOf(id);if(cds[i]>0){toast(`${s.n}: noch ${cds[i].toFixed(1)} s`);return;}if(mana<k.cost){toast('Nicht genug Mana');return;}
 mana-=k.cost;cds[i]=cdMax[i]=k.cd;castAnim=.6;orbMat.color.setHex(s.col);orbGlow.material.color.setHex(s.col);
 if(s.ch)charge={t:0,k};else s.f(k);
 if(IS.echo&&id!=='blink'&&R()<.2)echoQ.push({t:.45,s,k,x:aim.x,z:aim.z});
 if(IS.star&&++starN%5===0)spawnMeteor(aim,{...K0,rad:.55,pow:.7});}
 const uiC=[],uiT=[],slotK=new Array(NSLOT).fill(null);let uiN=0;
-function updUI(){const mm=manaMax();manaEl.style.width=(mana/mm*100).toFixed(1)+'%';manaTx.textContent=mana|0;if(uiN++%10===0){essEl.textContent=PRG.ess;slotK.fill(null);}
-for(let i=page*4;i<page*4+4;i++){const id=PRG.slots[i];if(!id)continue;const k=slotK[i]||(slotK[i]=kOf(id)),c=cds[i],tf=`scaleY(${clamp(c/cdMax[i],0,1).toFixed(2)})`,tx=c>0?c.toFixed(1):'';
+function updUI(){const mm=manaMax();manaEl.style.width=(mana/mm*100).toFixed(1)+'%';manaTx.textContent=mana|0;if(uiN++%10===0){essEl.textContent=PRG.ess;lvEl.textContent='St. '+PRG.lv;xpEl.style.width=(PRG.lv>=LVMAX?100:PRG.xp/xpNeed(PRG.lv)*100).toFixed(1)+'%';bookBEl.classList.toggle('up',PRG.pend>0);slotK.fill(null);}
+for(let i=page*4;i<Math.min(nSlots(),page*4+4);i++){const id=PRG.slots[i];if(!id)continue;const k=slotK[i]||(slotK[i]=kOf(id)),c=cds[i],tf=`scaleY(${clamp(c/cdMax[i],0,1).toFixed(2)})`,tx=c>0?c.toFixed(1):'';
  if(uiC[i]!==tf){uiC[i]=tf;cdEls[i].style.transform=tf;}if(uiT[i]!==tx){uiT[i]=tx;cdTx[i].textContent=tx;}
  btns[i].classList.toggle('lo',mana<k.cost);btns[i].classList.toggle('on',!!charge&&!!SPM[id].ch);}if(mode==='menu')return;
 hpB.style.width=(hp/upg.hpMax*100).toFixed(1)+'%';hpT.textContent='Leben '+Math.ceil(hp);let tb=null;for(const T of trolls)if(T.act&&T.hp>0&&(mode==='siege'||T.agT>0)){tb=T;break;}
@@ -1432,18 +1448,22 @@ campB.style.width=(camp/upg.campMax*100).toFixed(1)+'%';campT.textContent='Lager
 // --- Zauberbuch: Zauber lernen/aufwerten/belegen, Gegenstände anlegen/zerlegen ---
 const bookEl=$('book');let bkTab=0,bkSel=null,bkPrev='free';
 function openBook(){if(gs==='book')return;if(!['free','fight','intro','clear','pause'].includes(gs))return;bkPrev=gs==='pause'?prevGs:gs;if(gs==='pause')hideOv();gs='book';charge=null;renderBook();bookEl.style.display='block';}
-function closeBook(){if(gs!=='book')return;bookEl.style.display='none';gs=bkPrev;bkSel=null;save();buildBtns();}
-function renderBook(){const e=PRG.ess;let h=`<div class="bk-h"><b>Zauberbuch</b><span>&#x2726; ${e} Essenz</span><button data-b="x">Schließen</button></div>
+function closeBook(){if(gs!=='book')return;bookEl.style.display='none';gs=bkPrev;bkSel=null;save();buildBtns();mana=Math.min(mana,manaMax());}
+function renderBook(){const e=PRG.ess,L=PRG.lv,ns=nSlots(),cap=rkCap();let h=`<div class="bk-h"><b>Zauberbuch</b><span>Stufe ${L} · &#x2726; ${e}</span><button data-b="x">Schließen</button></div>
 <div class="bk-tabs"><button data-b="t0" class="${bkTab===0?'on':''}">Zauber</button><button data-b="t1" class="${bkTab===1?'on':''}">Gegenstände (${PRG.inv.length})</button></div>`;
-if(bkTab===0){h+=`<div class="bk-slots">${PRG.slots.map((id,i)=>{const s=SPM[id];return`<div class="sl${bkSel&&id===bkSel?' cur':''}" data-b="s${i}"><em>${KEYL[i]}</em>${s?`<i style="color:${SCH[s.s].c}">${s.i}</i>`:'<i>+</i>'}</div>`;}).join('')}</div>
-<p class="bk-hint">${bkSel?`<b>${SPM[bkSel].n}</b> gewählt – jetzt oben einen Platz antippen.`:'Zauber antippen, dann oben einen Platz wählen. Ränge: mehr Macht, Radius, Dauer; Rang 3 und 5 geben Bonus-Geschosse.'}</p>`;
+if(bkTab===0){const nx=SLOT_LV.find(l=>l>L),kx=KREIS_LV.find(l=>l>L);
+ h+=`<p class="bk-hint">${L<LVMAX?`Erfahrung ${PRG.xp}/${xpNeed(L)} bis Stufe ${L+1}`:'Höchste Stufe erreicht'}${PRG.pend?` · <b>${PRG.pend} Wahl offen</b> – Buch schließen`:''}<br>Plätze ${ns}${nx?` (nächster ab St. ${nx})`:''} · Rang bis ${cap}${cap<5?` (Rang ${cap+1} ab St. ${rkLv(cap+1)})`:''} · Kreis ${KREIS[maxKreis()]} offen${kx?` (${KREIS[maxKreis()+1]} ab St. ${kx})`:''}<br>Großzauber (III): ${nKreis(3)}/2 · Urgewalt (IV): ${nKreis(4)}/1 – wähle mit Bedacht.</p>`;
+ h+=`<div class="bk-slots">${PRG.slots.slice(0,ns).map((id,i)=>{const s=SPM[id];return`<div class="sl${bkSel&&id===bkSel?' cur':''}" data-b="s${i}"><em>${KEYL[i]}</em>${s?`<i style="color:${SCH[s.s].c}">${s.i}</i>`:'<i>+</i>'}</div>`;}).join('')}</div>
+<p class="bk-hint">${bkSel?`<b>${SPM[bkSel].n}</b> gewählt – jetzt oben einen Platz antippen.`:'Gelernten Zauber antippen, dann oben einen Platz wählen. Neue Zauber gibt es nur beim Stufenaufstieg. Ränge (mit &#x2726;): mehr Macht, Radius, Dauer; Rang 3 und 5 geben Bonus-Geschosse.'}</p>`;
  for(let sc=0;sc<5;sc++){h+=`<div class="bk-sch" style="color:${SCH[sc].c}">${SCH[sc].n}</div>`;
   for(const s of SPELLS.filter(q=>q.s===sc)){const un=PRG.un.includes(s.id),r=PRG.rk[s.id]||1,k=kOf(s.id);let bt;
-   if(!un)bt=`<button data-b="u:${s.id}" class="${e>=UC[s.t]?'':'no'}">Lernen<br>${UC[s.t]} &#x2726;</button>`;else if(r<5){const c=rkCost(s,r);bt=`<button data-b="r:${s.id}" class="${e>=c?'':'no'}">Rang ${r+1}<br>${c} &#x2726;</button>`;}else bt='<button class="no">Meister</button>';
+   if(!un)bt=`<button class="no">${s.t>maxKreis()?`ab Stufe ${KREIS_LV[s.t]}`:nKreis(s.t)>=KCAP[s.t]?'Kreis<br>voll':'per<br>Stufe'}</button>`;
+   else if(r>=5)bt='<button class="no">Meister</button>';else if(r>=cap)bt=`<button class="no">Rang ${r+1}<br>ab St. ${rkLv(r+1)}</button>`;
+   else{const c=rkCost(s,r);bt=`<button data-b="r:${s.id}" class="${e>=c?'':'no'}">Rang ${r+1}<br>${c} &#x2726;</button>`;}
    const nr=s.nR&&(s.nR[0]||s.nR[1])?`<small class="rb">Rang 3 / 5: +${s.nR[0]} / +${s.nR[1]}</small>`:'';
    h+=`<div class="bk-row${un?'':' lock'}${bkSel===s.id?' sel':''}" data-b="p:${s.id}"><i style="color:${SCH[sc].c}">${s.i}</i><div><b>${s.n}</b> <em>${KREIS[s.t]} · ${KNAME[s.t]}</em><br>
 <span class="st">${'&#x2605;'.repeat(r)}${'&#x2606;'.repeat(5-r)}</span> <span class="mt">${k.cost} Mana · ${k.cd.toFixed(1)} s${k.n>1?' · '+k.n+'×':''}${k.pow>1.001?' · '+Math.round(k.pow*100)+' %':''}</span><small>${s.d}</small>${nr}</div>${bt}</div>`;}}
- h+=`<div class="bk-foot"><button data-b="all">Test: alles lernen</button><button data-b="ess">Test: +500 &#x2726;</button><button data-b="loot">Test: 3 Gegenstände</button><button data-b="wipe">Fortschritt löschen</button></div>`;}
+ h+=`<div class="bk-foot"><button data-b="lv">Test: +1 Stufe</button><button data-b="all">Test: alles lernen</button><button data-b="ess">Test: +500 &#x2726;</button><button data-b="loot">Test: 3 Gegenstände</button><button data-b="wipe">Fortschritt löschen</button></div>`;}
 else{const eqI=PRG.eq.map(id=>id&&itemById(id));
  h+=`<div class="bk-eq">${SLOTN.map((n,i)=>{const it=eqI[i];return`<div class="eqs"><em>${n}</em>${it?`<b style="color:${RAR[it.rar].c}">${it.nm}</b>`:'<span>– leer –</span>'}</div>`;}).join('')}</div>`;
  const bon=[];for(let s=0;s<5;s++){if(IS.pow[s])bon.push(`+${Math.round(IS.pow[s]*100)} % Macht ${SCH[s].n}`);if(IS.rad[s])bon.push(`+${Math.round(IS.rad[s]*100)} % Radius ${SCH[s].n}`);}
@@ -1457,17 +1477,53 @@ ${it.a.map(a=>`<small>${affTxt(a)}</small>`).join('')}${it.sp?`<small class="rb"
 bookEl.innerHTML=h;}
 function bkAct(k){const [c,id]=k.split(':');
 if(c==='x')return closeBook();if(c==='t0'||c==='t1'){bkTab=+c[1];bkSel=null;}
-else if(c==='p'){bkSel=bkSel===id||!PRG.un.includes(id)?null:id;if(!PRG.un.includes(id))toast('Erst lernen');}
-else if(c[0]==='s'&&c.length>1&&!id){const i=+c.slice(1);if(bkSel){const j=PRG.slots.indexOf(bkSel);if(j>=0&&j!==i){PRG.slots[j]=PRG.slots[i];cds[j]=0;}PRG.slots[i]=bkSel;cds[i]=0;bkSel=null;}}
-else if(c==='u'){const s=SPM[id];if(PRG.ess>=UC[s.t]&&!PRG.un.includes(id)){PRG.ess-=UC[s.t];PRG.un.push(id);bkSel=id;toast(`${s.n} gelernt!`,true);}}
-else if(c==='r'){const s=SPM[id],r=PRG.rk[id]||1,cst=rkCost(s,r);if(r<5&&PRG.ess>=cst){PRG.ess-=cst;PRG.rk[id]=r+1;toast(`${s.n}: Rang ${r+1}`,true);}}
+else if(c==='p'){bkSel=bkSel===id||!PRG.un.includes(id)?null:id;if(!PRG.un.includes(id))toast('Neue Zauber gibt es beim Stufenaufstieg');}
+else if(c[0]==='s'&&c.length>1&&!id){const i=+c.slice(1);if(bkSel&&i<nSlots()){const j=PRG.slots.indexOf(bkSel);if(j>=0&&j!==i){PRG.slots[j]=PRG.slots[i];cds[j]=0;}PRG.slots[i]=bkSel;cds[i]=0;bkSel=null;}}
+else if(c==='r'){const s=SPM[id],r=PRG.rk[id]||1,cst=rkCost(s,r);if(r<rkCap()&&PRG.ess>=cst){PRG.ess-=cst;PRG.rk[id]=r+1;toast(`${s.n}: Rang ${r+1}`,true);}}
 else if(c==='e'||c==='o'){const it=itemById(+id);if(it)PRG.eq[it.slot]=c==='e'?it.id:0;calcIS();}
 else if(c==='z'){const i=PRG.inv.findIndex(o=>o.id===+id);if(i>=0&&!PRG.eq.includes(+id)){addEss(SALV[PRG.inv[i].rar]);PRG.inv.splice(i,1);}}
-else if(c==='all'){for(const s of SPELLS)if(!PRG.un.includes(s.id))PRG.un.push(s.id);}
+else if(c==='all'){for(const s of SPELLS)if(!PRG.un.includes(s.id))PRG.un.push(s.id);PRG.lv=LVMAX;PRG.xp=0;PRG.pend=0;}
+else if(c==='lv'){addXP(xpNeed(PRG.lv)-PRG.xp);}
 else if(c==='ess')PRG.ess+=500;else if(c==='loot'){for(let j=0;j<3;j++)PRG.inv.push(mkItem(3));bkTab=1;}
-else if(c==='wipe'){if(!bookEl.dataset.w){bookEl.dataset.w=1;toast('Nochmal tippen zum Löschen');setTimeout(()=>delete bookEl.dataset.w,2500);return;}PRG=PRG0();calcIS();}
+else if(c==='wipe'){if(!bookEl.dataset.w){bookEl.dataset.w=1;toast('Nochmal tippen zum Löschen');setTimeout(()=>delete bookEl.dataset.w,2500);return;}upg.hpMax-=PRG.bon.h;hp=Math.min(hp,upg.hpMax);PRG=PRG0();while(PRG.slots.length<NSLOT)PRG.slots.push(null);calcIS();}
 save();renderBook();}
 bookEl.addEventListener('click',e=>{const el=e.target&&e.target.closest?e.target.closest('[data-b]'):null;if(el)bkAct(el.dataset.b);});
+
+// === STUFENWAHL: 3 Karten – neuer Zauber (eigene Schulen bevorzugt), Rang oder Gabe. Alles bekommt man nie. ===
+const PASS=[{n:'Manaquell',i:'&#x2726;',d:'+20 max. Mana',f:()=>{PRG.bon.m+=20;mana+=20;}},
+{n:'Sammlung',i:'&#x223F;',d:'+15 % Manaregeneration',f:()=>{PRG.bon.r+=.15;}},
+{n:'Zähigkeit',i:'&#x2665;&#xFE0E;',d:'+25 max. Leben',f:()=>{PRG.bon.h+=25;upg.hpMax+=25;hp+=25;}},
+{n:'Schnelle Hände',i:'&#xBB;',d:'Alle Abklingzeiten −6 %',ok:()=>PRG.bon.cd<.23,f:()=>{PRG.bon.cd+=.06;}}];
+const shuf=a=>{for(let i=a.length-1;i>0;i--){const j=(R()*(i+1))|0;[a[i],a[j]]=[a[j],a[i]];}return a;};
+function wPick(arr,w){let t=0;for(const x of arr)t+=w(x);let r=R()*t;for(const x of arr)if((r-=w(x))<=0)return x;return arr[arr.length-1];}
+function genOffer(){if(!PRG.un.length)return{h:'Dein erster Zauber',p:'Wähle eine Schule. Jede Stufe bringt eine neue Wahl – alles bekommst du nie.',c:STARTER.map(id=>({k:'n',id}))};
+const L=Math.max(2,PRG.lv-PRG.pend+1),nk=KREIS_LV.indexOf(L),pool=SPELLS.filter(s=>canLearn(s,L));// L = Stufe, zu der diese Wahl gehört
+if(nk>1){const p=shuf(pool.filter(s=>s.t===nk)).slice(0,3);if(p.length>=2)return{h:`Stufe ${L} · Kreis ${KREIS[nk]}`,
+ p:nk===4?'Urgewalt: du kannst nur <b>eine</b> besitzen.':nk===3?'Großzauber: höchstens <b>zwei</b> – dies ist der erste.':'Stärkere Zauber sind offen. Wähle einen.',c:p.map(s=>({k:'n',id:s.id}))};}
+const own=new Set(PRG.un.map(id=>SPM[id].s)),c=[],cap=rkCap();
+// 1) Zauber aus eigener Schule (Tiefe), 2) Zauber aus fremder Schule (Breite) – höhere Kreise etwas seltener
+const w=s=>(s.t===1?1:s.t===2?1.3:.7);
+const a=pool.filter(s=>own.has(s.s)),b=pool.filter(s=>!own.has(s.s));
+if(a.length)c.push({k:'n',id:wPick(a,w).id});if(b.length)c.push({k:'n',id:wPick(b,w).id});
+// 3) Rang (umsonst) oder Gabe
+const rk=PRG.un.filter(id=>(PRG.rk[id]||1)<cap),ps=PASS.filter(p=>!p.ok||p.ok());
+if(rk.length&&(R()<.6||!ps.length))c.push({k:'r',id:rk[(R()*rk.length)|0]});else c.push({k:'p',p:ps[(R()*ps.length)|0]});
+while(c.length<3){const rest=pool.filter(s=>!c.some(o=>o.id===s.id));if(rest.length)c.push({k:'n',id:wPick(rest,w).id});
+ else{const q=ps.filter(p=>!c.some(o=>o.p===p));if(!q.length)break;c.push({k:'p',p:q[(R()*q.length)|0]});}}
+return{h:`Stufe ${L}`,p:'Wähle eine Gabe.',c};}
+function cardHtml(o,i){if(o.k==='p')return`<div class="card pass" data-k="l${i}"><i>${o.p.i}</i><div><b>${o.p.n}</b><span class="ks">GABE</span><span>${o.p.d}</span></div></div>`;
+const s=SPM[o.id],col=SCH[s.s].c;if(o.k==='r'){const r=PRG.rk[o.id]||1,nr=s.nR||[0,0],ex=r+1===3&&nr[0]?` · +${nr[0]} Geschoss`:r+1===5&&nr[1]?` · +${nr[1]} Geschoss`:'';
+ return`<div class="card" data-k="l${i}"><i style="color:${col}">${s.i}</i><div><b>${s.n} · Rang ${r+1}</b><span class="ks" style="color:${col}">VERTIEFEN · ${'&#x2605;'.repeat(r+1)}</span><span>+18 % Macht, +7 % Radius, billiger${ex}</span></div></div>`;}
+const k=kOf(o.id);return`<div class="card nw" data-k="l${i}"><i style="color:${col}">${s.i}</i><div><b>${s.n}</b><span class="ks" style="color:${col}">NEU · ${SCH[s.s].n} · Kreis ${KREIS[s.t]}</span><span>${s.d}</span><span class="ks">${k.cost} Mana · ${k.cd.toFixed(1)} s</span></div></div>`;}
+let lvOff=null,lvPrev='free';
+function showLvl(){lvPrev=gs;gs='lvl';charge=null;lvOff=genOffer();if(!lvOff.c.length){PRG.pend=0;gs=lvPrev;return;}
+showOv(`<h2>${lvOff.h}</h2><p>${lvOff.p}</p><div class="cards">${lvOff.c.map(cardHtml).join('')}</div>`);}
+function takeLvl(i){const o=lvOff&&lvOff.c[i];if(!o)return;const first=!PRG.un.length;
+if(o.k==='n'){PRG.un.push(o.id);let j=PRG.slots.indexOf(null);if(j<0||j>=nSlots()){j=-1;for(let q=0;q<nSlots();q++)if(!PRG.slots[q]){j=q;break;}}if(j>=0)PRG.slots[j]=o.id;
+ toast(`${SPM[o.id].n} gelernt!`+(j<0?' (Buch: Platz zuweisen)':''),true);}
+else if(o.k==='r'){PRG.rk[o.id]=(PRG.rk[o.id]||1)+1;toast(`${SPM[o.id].n}: Rang ${PRG.rk[o.id]}`,true);}else{o.p.f();toast(o.p.n+'!',true);}
+if(!first)PRG.pend=Math.max(0,PRG.pend-1);lvOff=null;hideOv();gs=lvPrev;save();buildBtns();}
+const wantLvl=()=>(!PRG.un.length||PRG.pend>0)&&(gs==='free'||gs==='fight'||gs==='intro')&&mode!=='menu';
 
 // === SPIELER / KAMERA / ZIELEN ===
 const pVel=new V3();
@@ -1558,7 +1614,7 @@ e.hp=e.mhp=T.hp*(1+.1*(wave-1));e.hh=T.hh*e.sc;e.hd=T.hd*e.sc;e.r=T.r*e.sc;
 e.p.set(x,hAt(x,z)+e.hh,z);e.v.set(0,0,0);e.w.set(0,0,0);e.yaw=Math.atan2(CAMP.x-x,CAMP.z-z);e.q.setFromAxisAngle(UP,e.yaw);
 const s=.8+R()*.35;e.col.setRGB(s,s*(ty?.95:1.05),s*.95);return e;}
 function countAlive(){let n=0;for(const e of enemies)if(e.act&&e.hp>0)n++;for(const T of trolls)if(T.act&&T.hp>0)n++;return n;}
-function addKill(pts){score+=pts;kills++;comboN++;comboT=1.3;addEss(Math.max(2,Math.round(pts/4)));const l=upg.leech+(IS.leech?8:0);if(l)mana=Math.min(manaMax(),mana+l);}function freeMk(m,own){if(m&&m.own===own)m.t=99;}
+function addKill(pts){score+=pts;kills++;comboN++;comboT=1.3;addEss(Math.max(2,Math.round(pts/4)));addXP(mode==='siege'?pts*.5:pts);const l=upg.leech+(IS.leech?8:0);if(l)mana=Math.min(manaMax(),mana+l);}function freeMk(m,own){if(m&&m.own===own)m.t=99;}
 function clearMk(e){freeMk(e.mk,e);e.mk=null;}function damage(e,d){if(!e.act||e.hp<=0)return;d*=CK.pow;if(e.burn>0)d*=upg.burnD;e.hp-=d;e.agT=8;if(d>2)e.flash=.1;
 if(e.hp<=0){addKill(ET[e.type].sc);onKill(e.p.x,e.p.z,e.type);clearMk(e);if(e.st!==3){e.st=3;e.settle=0;e.v.set((R()-.5)*2,2.5,(R()-.5)*2);e.w.set(Math.cos(e.yaw),0,-Math.sin(e.yaw)).multiplyScalar(4+R()*3);}}}
 // Gefrorene Gegner zerspringen bei jedem Stoß
@@ -1782,7 +1838,7 @@ if(st>campStage){campStage=st;toast('Das Lager bröckelt!');let n=0;for(const b 
 if(camp<=0){const y=hAt(CAMP.x,CAMP.z);wakeRadius(CAMP.x,y+1,CAMP.z,7,9,8);_t.set(CAMP.x,y+1,CAMP.z);for(const b of bodies)if(b.active&&b.wood&&b.p.distanceTo(_t)<6)burnB(b,4+R()*3);gameOver('Das Lager ist gefallen!');}}
 
 // === WELT: Lager (freier Modus), Truhen, Beute, Vulkan, Gebiete, Karte ===
-const CAMPS=[{x:-168,z:-34,n:'Frostlager'},{x:176,z:44,n:'Aschelager'},{x:-52,z:178,n:'Sumpflager'},{x:2,z:-186,n:'Burghof',troll:1},{x:-150,z:-150,n:'Nordwaldlager'},{x:150,z:150,n:'Südwaldlager'}];
+const CAMPS=[{x:34,z:80,n:'Koboldsenke',gob:3,orc:0},{x:-74,z:-88,n:'Waldrandlager',gob:3,orc:1},{x:-168,z:-34,n:'Frostlager'},{x:176,z:44,n:'Aschelager'},{x:-52,z:178,n:'Sumpflager'},{x:2,z:-186,n:'Burghof',troll:1},{x:-150,z:-150,n:'Nordwaldlager'},{x:150,z:150,n:'Südwaldlager'}];
 for(const c of CAMPS)Object.assign(c,{cleared:false,resp:0});
 const CHESTS=[{x:-158,z:30},{x:160,z:-40},{x:30,z:182},{x:7,z:-183},{x:-176,z:-140},{x:178,z:150},{x:-20,z:-70}];
 const chestBase=mergeCol([[bxg(1,.5,.62,0,.25,0),0x5a3a20],[bxg(1.04,.07,.66,0,.1,0),0xa88a40],[bxg(1.04,.07,.66,0,.42,0),0xa88a40]]);
@@ -1796,8 +1852,8 @@ function dropLoot(x,z,it){let L=loot.find(o=>!o.on);if(!L){L=loot[0];for(const o
 Object.assign(L,{on:true,x,z,y:topAt(x,z),t:0,it});L.c.material.color.set(RAR[it.rar].c);L.sp.material.color.set(RAR[it.rar].c);L.g.visible=true;}
 // Besiegte Gegner: Kobold 7 %, Ork 25 %, Troll immer (gute Beute)
 function onKill(x,z,ty){if(mode==='menu')return;if(R()<[.07,.25,1][ty])dropLoot(x,z,mkItem([0,1,3][ty]));}
-function spawnCamp(c){c.cleared=false;c.resp=0;for(let j=0;j<4;j++){const a=j/4*PI2+R(),e=spawnEnemy(0,c.x+Math.cos(a)*4,c.z+Math.sin(a)*4);if(e){e.home=c;e.slot=a;}}
-const o=spawnEnemy(1,c.x+R()*2,c.z+R()*2);if(o){o.home=c;o.slot=R()*PI2;}
+function spawnCamp(c){c.cleared=false;c.resp=0;const ng=c.gob??4;for(let j=0;j<ng;j++){const a=j/ng*PI2+R(),e=spawnEnemy(0,c.x+Math.cos(a)*4,c.z+Math.sin(a)*4);if(e){e.home=c;e.slot=a;}}
+if(c.orc!==0){const o=spawnEnemy(1,c.x+R()*2,c.z+R()*2);if(o){o.home=c;o.slot=R()*PI2;}}
 if(c.troll){const T=trolls.find(t=>!t.act);if(T){spawnTroll(T,c.x,c.z,true);T.home=c;T.hp=T.mhp=900;}}}
 // Vulkan: Lava im Krater (leuchtet, entzündet), Wasser darin verdampft explosiv
 const lavaY=VRIM-7.5+.3,lava=new THREE.Mesh(new THREE.CircleGeometry(5.6,28).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:0xff5a10}));lava.position.set(VOLC.x,lavaY,VOLC.z);scene.add(lava);
@@ -1811,14 +1867,14 @@ if(downT>0&&(downT-=dt)<=0){hp=upg.hpMax;mana=manaMax();P.set(START.x,hAt(START.
 if(mode==='free'&&hp>0&&now-hurtAt>5)hp=Math.min(upg.hpMax,hp+4*dt);
 // Truhen und Beute einsammeln
 for(const c of CHESTS){if(c.open){if(c.lid.rotation.x>-1.9)c.lid.rotation.x-=dt*4;continue;}c.gl.material.opacity=.55+.3*Math.sin(now*3+c.x);
- if(hp>0&&Math.hypot(P.x-c.x,P.z-c.z)<2.4){c.open=true;c.gl.visible=false;const e=60+((R()*60)|0);addEss(e);giveItem(mkItem(2),`Truhe (+${e} ✦)`);
+ if(hp>0&&Math.hypot(P.x-c.x,P.z-c.z)<2.4){c.open=true;c.gl.visible=false;const e=60+((R()*60)|0);addEss(e);addXP(30);giveItem(mkItem(2),`Truhe (+${e} ✦ +30 EP)`);
   for(let k=0;k<pk(60);k++)fire.add(c.x,c.g.position.y+.6,c.z,(R()-.5)*4,2+R()*5,(R()-.5)*4,.6+R()*.4,1,.8,.3,1,2);}}
 for(const L of loot){if(!L.on)continue;L.t+=dt;L.g.position.set(L.x,L.y+.7+Math.sin(now*3+L.x)*.15,L.z);L.c.rotation.y+=dt*2;
  if(hp>0&&Math.hypot(P.x-L.x,P.z-L.z)<2.2){L.on=false;L.g.visible=false;giveItem(L.it,'Beute');}else if(L.t>180){L.on=false;L.g.visible=false;}}
 // Lager: zerschlagen -> Belohnung, später neu besetzt (wenn der Magier weit weg ist)
 if(mode==="free"&&(campTk-=dt)<=0){campTk=1;for(const c of CAMPS){
  if(!c.cleared){let n=0;for(const e of enemies)if(e.act&&e.hp>0&&e.home===c)n++;for(const T of trolls)if(T.act&&T.hp>0&&T.home===c)n++;
-  if(!n){c.cleared=true;c.resp=now+90;addEss(40);toast(`${c.n} zerschlagen! +40 ✦`,true);if(R()<.6)dropLoot(c.x,c.z,mkItem(1));}}
+  if(!n){c.cleared=true;c.resp=now+90;const b=c.orc===0?20:40;addEss(b);addXP(b);toast(`${c.n} zerschlagen! +${b} ✦ +${b} EP`,true);if(R()<(c.orc===0?.3:.6))dropLoot(c.x,c.z,mkItem(c.orc===0?0:1));}}
  else if(now>c.resp&&Math.hypot(P.x-c.x,P.z-c.z)>80)spawnCamp(c);}}
 // Vulkan
 const dv=Math.hypot(P.x-VOLC.x,P.z-VOLC.z);lava.material.color.setRGB(1,.33+.08*Math.sin(now*2.3),.06);
@@ -1891,14 +1947,14 @@ buildVillage();}function takeCard(c){c.f();hideOv();repairVillage();
 camp=Math.min(upg.campMax,camp+upg.campMax*.4);const r=camp/upg.campMax;campStage=r<.33?2:r<.66?1:0;toast(c.n+'!');startWave(wave+1);}
 function gameOver(why){if(gs==='over')return;gs='over';gsT=1.8;overWhy=why;charge=null;if(score>best){best=score;try{localStorage.setItem('zs_gesamt_best',String(best));}catch(e){}}banner(why,'',1.8);}
 function showOver(){showOv(`<h2>${overWhy}</h2><p>Welle ${wave} · ${score} Punkte · ${kills} Gegner besiegt</p><p>Bestwert: ${best}</p><button class="btn" data-k="new">Neu starten</button><button class="btn sm" data-k="menu">Hauptmenü</button>`);}
-const TIPS='<p class="tip">Links ziehen: laufen · Rechts ziehen: Kamera &amp; Zielen · 12 Plätze auf 3 Seiten (&#x21C5;).<br>&#x2726; Buch: 22 Zauber in 5 Schulen und 4 Kreisen lernen, aufwerten (Rang 1–5) und belegen; Gegenstände anlegen.<br>Elemente kombinieren: Nass + Blitz = Kettenblitz · Gefroren + Stoß = zerspringt · Feuer taut Eis.<br>Karte oben links: Pässe führen zu Frostsee, Ascheland, Sumpf und Burgruine – mit Lagern, Truhen und einem Troll.</p>';
+const TIPS='<p class="tip">Links ziehen: laufen · Rechts ziehen: Kamera &amp; Zielen <br>Du beginnst mit <b>einem</b> Zauber. Gegner, Lager, Truhen und neue Kombos geben Erfahrung – jede Stufe: 1 aus 3 wählen (neuer Zauber, Rang oder Gabe). Kreis II ab Stufe 3, III ab 6, IV ab 10 – Urgewalt nur eine. &#x2726; im Buch: Ränge kaufen, Plätze belegen.<br>Elemente kombinieren: Nass + Blitz = Kettenblitz · Gefroren + Stoß = zerspringt · Feuer taut Eis.<br>Karte oben links: Pässe führen zu Frostsee, Ascheland, Sumpf und Burgruine – mit Lagern, Truhen und einem Troll.</p>';
 function showMenu(){gs='menu';mode='menu';showOv(`<h2>Zauber-Sandbox</h2><p>Wähle einen Modus</p><button class="btn" data-k="free">Freies Zaubern</button><button class="btn" data-k="siege">Belagerung</button>
 <button class="btn sm" data-k="gfx">Grafik: ${Gx.n}</button><p>Bestwert Belagerung: ${best} · Kombos entdeckt: ${found.size}/${COMBOS.length}</p>${TIPS}`);}
 function togglePause(){if(gs==='pause'){gs=prevGs;hideOv();return;}if(gs!=='free'&&gs!=='fight'&&gs!=='intro'&&gs!=='clear')return;prevGs=gs;gs='pause';
 showOv(mode==='free'?`<h2>Pause</h2><p>Freies Zaubern · Kombos ${found.size}/${COMBOS.length}</p><button class="btn" data-k="go">Weiter</button><button class="btn" data-k="new">Welt zurücksetzen</button><button class="btn sm" data-k="gfx">Grafik: ${Gx.n}</button><button class="btn sm" data-k="menu">Hauptmenü</button>${TIPS}`
 :`<h2>Pause</h2><p>Welle ${wave} · ${score} Punkte</p><button class="btn" data-k="go">Weiter</button><button class="btn" data-k="new">Neu starten</button><button class="btn sm" data-k="gfx">Grafik: ${Gx.n}</button><button class="btn sm" data-k="menu">Hauptmenü</button>${TIPS}<p class="tip">Rote Kreise: dort schlägt gleich etwas ein – raus da! Meteor wirft den Troll um; liegend nimmt er mehr Schaden.</p>`);}
 function ovAct(k){if(performance.now()-ovAt<450)return;
-if(k[0]==='c'&&gs==='pick'){const c=offer[+k.slice(1)];if(c)takeCard(c);}else if(k==='go'&&gs==='pause'){gs=prevGs;hideOv();}
+if(k[0]==='c'&&gs==='pick'){const c=offer[+k.slice(1)];if(c)takeCard(c);}else if(k[0]==='l'&&gs==='lvl')takeLvl(+k.slice(1));else if(k==='go'&&gs==='pause'){gs=prevGs;hideOv();}
 else if(k==='new'){hideOv();if(mode==='free'){gs='free';resetWorld();}else newGame();}
 else if(k==='free')startFree();else if(k==='siege')newGame();else if(k==='menu'){hideOv();clearSiege();mode='menu';setModeUI();resetWorld(true);showMenu();}
 else if(k==='gfx')applyGfx((gfxI+1)%3);}
@@ -1907,11 +1963,11 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden&&(gs==='fig
 function setModeUI(){const s=mode==='siege';$('hud2').style.display=mode==='menu'?'none':'flex';campB.parentNode.style.display=s?'':'none';$('reset').style.display=mode==='free'?'':'none';if(!s){bossEl.style.display='none';for(const o of orcBars)if(o.on){o.on=false;o.i.style.display='none';}}}
 function clearSiege(){for(const e of enemies){e.act=false;e.mk=null;}for(const T of trolls){T.act=false;T.root.visible=false;T.mk=null;}
 for(const pj of PJ){pj.act=false;pj.mk=null;}for(const m of markers){m.t=99;m.ring.visible=m.disc.visible=false;}
-Object.assign(upg,UPG0);hp=upg.hpMax;camp=upg.campMax;cdMax.fill(1);wave=0;score=0;kills=0;trollN=0;queue.length=0;comboN=0;comboT=0;campStage=0;pInv=0;hurtV=0;hurtEl.style.opacity=0;
+Object.assign(upg,UPG0);upg.hpMax+=PRG.bon.h;hp=upg.hpMax;camp=upg.campMax;cdMax.fill(1);wave=0;score=0;kills=0;trollN=0;queue.length=0;comboN=0;comboT=0;campStage=0;pInv=0;hurtV=0;hurtEl.style.opacity=0;
 gobIM.count=orcIM.count=spearIM.count=stoneIM.count=0;for(const c of CAMPS){c.resp=0;c.cleared=false;}}
-function startFree(){hideOv();clearSiege();mode='free';gs='free';setModeUI();resetWorld(true);banner('Freies Zaubern','22 Zauber · Zauberbuch (B) · vier Pässe führen in die Außengebiete',3.2);}
+function startFree(){hideOv();clearSiege();mode='free';gs='free';setModeUI();resetWorld(true);banner('Freies Zaubern',PRG.un.length?`Stufe ${PRG.lv} · Zauberbuch (B) · Lager im Tal und hinter den Pässen`:'Wähle deinen ersten Zauber',3.2);}
 function newGame(){hideOv();clearSiege();mode='siege';setModeUI();resetWorld(true);gs='intro';gsT=3.2;banner('Die Belagerung','Verteidige das Lager vor den Horden!',3);}
-function updGame(dt){if(banT>0&&(banT-=dt)<=0)banEl.style.opacity=0;if(pInv>0)pInv-=dt;hurtV=Math.max(0,hurtV-dt*1.8);if(mode!=='siege')return;
+function updGame(dt){if(banT>0&&(banT-=dt)<=0)banEl.style.opacity=0;if(wantLvl()){showLvl();return;}if(pInv>0)pInv-=dt;hurtV=Math.max(0,hurtV-dt*1.8);if(mode!=='siege')return;
 if(comboT>0&&(comboT-=dt)<=0){if(comboN>=3){const b=comboN*comboN*2;score+=b;toast(`${comboN}er-Kombo! +${b}`);}comboN=0;}
 if(gs==='intro'){if((gsT-=dt)<=0)startWave(1);}
 else if(gs==='fight'){if(queue.length&&(spawnT-=dt)<=0){const q=queue[0],k=doSpawn(q);q.n-=k;
@@ -1928,8 +1984,8 @@ genTerrain();initWater();{const top=hAt(RE[0]+RD.x*7,RE[1]+RD.z*7)+.2,fh=Math.ma
 fall.position.copy(fallP);fall.scale.set(7,fh,1);fall.rotation.y=Math.atan2(-RD.x,-RD.z);fallTex.repeat.set(2,fh/8);}
 mkBoulders();mkShafts();mkMapBg();applyGfx(gfxI,true);buildBtns();setModeUI();resetWorld(true);showMenu();drawMap();let last=performance.now(),acc=0,fc=0,fpsT=0,fpsN=0;
 function frame(raw){const dt=Math.min(.05,raw);fc++;
-if(gs==='menu'||gs==='pause'||gs==='book'){if(gs==='menu'){camYaw+=dt*.05;updCam(dt);flushTerrain();updChunks();updGrass(dt);updTreeDraw();sunFollow();sky.position.copy(camera.position);}renderer.render(scene,camera);return;}
-const sdt=hitStop>0?dt*.06:dt;hitStop=Math.max(0,hitStop-dt);now+=sdt;mana=Math.min(manaMax(),mana+upg.regen*(1+IS.regen)*dt);for(let i=0;i<NSLOT;i++)cds[i]=Math.max(0,cds[i]-dt);
+if(gs==='menu'||gs==='pause'||gs==='book'||gs==='lvl'){if(gs==='menu'){camYaw+=dt*.05;updCam(dt);flushTerrain();updChunks();updGrass(dt);updTreeDraw();sunFollow();sky.position.copy(camera.position);}renderer.render(scene,camera);return;}
+const sdt=hitStop>0?dt*.06:dt;hitStop=Math.max(0,hitStop-dt);now+=sdt;mana=Math.min(manaMax(),mana+upg.regen*(1+IS.regen+PRG.bon.r)*dt);for(let i=0;i<NSLOT;i++)cds[i]=Math.max(0,cds[i]-dt);
 updPlayer(dt);updCam(dt);
 if(charge){charge.t+=dt;orb.getWorldPosition(_t);fire.add(_t.x+(R()-.5)*.6,_t.y+(R()-.5)*.6,_t.z+(R()-.5)*.6,0,.6,0,.35,1,.5,.15,1,0);if(charge.t>=1){const k=charge.k;spawnMeteor(aim,k);if(k.n>1){const{dx,dz}=aimDir();spawnMeteor({x:aim.x-dz*7,z:aim.z+dx*7},k);}charge=null;castAnim=.6;}}
 updAim();
@@ -1949,7 +2005,7 @@ fpsN++;fpsT+=raw;if(fpsT>=.5){fpsEl.textContent=`${Math.round(fpsN/fpsT)} FPS ·
 function loop(ts){requestAnimationFrame(loop);const raw=Math.max(0,(ts-last)/1000);last=ts;frame(raw);}
 // Testhaken (Konsole / Headless-Test)
 window.__zs={frame,tryCast,ovAct,startFree,newGame,startWave,resetWorld,togglePause,applyGfx,zielen:(x,z)=>{aimLock=x==null?null:{x,z};},
- PRG:()=>PRG,SPELLS,kOf,openBook,closeBook,bkAct,mkItem,giveItem,calcIS,CAMPS,CHESTS,toggleMap,get regName(){return regName;},
+ PRG:()=>PRG,SPELLS,kOf,addXP,genOffer,takeLvl,nSlots,spawnCamp,openBook,closeBook,bkAct,mkItem,giveItem,calcIS,CAMPS,CHESTS,toggleMap,get regName(){return regName;},
  castId:id=>{const s=SPM[id],k=kOf(id);if(s.ch)spawnMeteor(aim,k);else s.f(k);},hin:(x,z)=>{player.p.set(x,hAt(x,z),z);},
  get gs(){return gs;},get mode(){return mode;},get wave(){return wave;},get hp(){return hp;},set hp(v){hp=v;},get camp(){return camp;},set camp(v){camp=v;},get score(){return score;},get mana(){return mana;},set mana(v){mana=v;},
  enemies,trolls,bodies,trees,player,cds,found,upg,tornados,fires,get now(){return now;},evalSupport,get graphDirty(){return graphDirty;}};requestAnimationFrame(loop);
