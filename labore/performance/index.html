@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="de">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>PAG Performance Lab 0.1</title>
+<style>
+*{box-sizing:border-box}html{color-scheme:dark}body{margin:0;background:#101b22;color:#eef;font:14px system-ui}canvas{display:block;touch-action:none}
+#hud{position:fixed;top:calc(10px + env(safe-area-inset-top));left:10px;background:#10202de8;padding:12px;border:1px solid #49606a;border-radius:12px;pointer-events:none;white-space:pre-line;font-variant-numeric:tabular-nums;line-height:1.55}
+#panel{position:fixed;bottom:calc(10px + env(safe-area-inset-bottom));left:10px;right:10px;max-width:440px;background:#14232af5;padding:14px;border:1px solid #4b6269;border-radius:14px;max-height:58dvh;overflow:auto;overscroll-behavior:contain}
+label{display:block;margin:10px 0}input[type=range]{width:100%;accent-color:#74c9a7}button,select{background:#304b50;color:white;border:1px solid #638080;padding:9px;border-radius:8px;font:inherit}button{cursor:pointer;min-height:40px}button:hover{background:#3f6669}#toggle{position:fixed;right:10px;top:calc(10px + env(safe-area-inset-top));background:#214d50}#err{position:fixed;left:10px;right:10px;top:40%;padding:20px;pointer-events:none;color:#ffd2c5}small{color:#aac2c4}#result{line-height:1.6}a{color:#a1e2c6}
+</style></head>
+<body><div id="hud">PAG • lädt…</div><button id="toggle" aria-expanded="true" aria-controls="panel">Menü schließen</button>
+<div id="panel"><b>🔬 PAG / PERFORMANCE LAB 0.1</b>
+<label>Teststation <select id="mode"><option value="forest">🌲 Vegetation</option><option value="geometry">🪨 Geometrie</option><option value="particles">✨ Partikel</option><option value="terrain">⛰ Terrain</option></select></label>
+<label>Methode <select id="method"><option value="instance">Instancing / effizient</option><option value="mesh">Einzelmeshes / Vergleich</option></select></label>
+<label>Last: <strong id="num">500</strong><input id="count" type="range" min="100" max="10000" step="100" value="500"></label>
+<label>Renderauflösung <select id="scale"><option value=".5">50%</option><option value=".75">75%</option><option selected value="1">100%</option><option value="1.5">150%</option></select></label>
+<label><input id="shadows" type="checkbox"> Dynamische Schatten</label>
+<label><input id="orbit" type="checkbox" checked> Automatische Kamerafahrt</label>
+<button id="apply">Anwenden</button> <button id="bench">Auto-Benchmark</button> <button id="save">JSON exportieren</button>
+<p><small>Wischen: Kamera drehen. Benchmark: vier Laststufen mit je 2 s Aufwärmphase und 4 s Messung. Bei Einzelmeshes werden höchstens 3.000 Objekte verwendet. Die angezeigten FPS sind echte Browser-Messungen, keine Schätzung.</small></p><div id="result" aria-live="polite"></div><p><small><a href="../../">← PAG Projektübersicht</a></small></p>
+</div><div id="err" role="alert"></div>
+<script type="module">
+import * as T from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
+const $=id=>document.getElementById(id);
+try {
+const r=new T.WebGLRenderer({antialias:false,powerPreference:'high-performance'});
+document.body.prepend(r.domElement);
+const s=new T.Scene();s.background=new T.Color(0x9bb7c5);s.fog=new T.FogExp2(0x9bb7c5,.003);
+const cam=new T.PerspectiveCamera(60,1,.1,1500);
+s.add(new T.HemisphereLight(0xe4f3ff,0x535039,2));
+const sun=new T.DirectionalLight(0xffe2b4,2);sun.position.set(80,120,40);sun.shadow.mapSize.set(1024,1024);Object.assign(sun.shadow.camera,{left:-100,right:100,top:100,bottom:-100,far:350});s.add(sun);
+const ground=new T.Mesh(new T.PlaneGeometry(800,800),new T.MeshStandardMaterial({color:0x526d42}));ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;s.add(ground);
+let group=new T.Group();s.add(group);
+let angle=0,frames=[],last=performance.now(),report=[],job=null,actual=0,buildMs=0,config={},particle=null;
+function resize(){r.setPixelRatio(Math.min(2,devicePixelRatio)*Number($('scale').value));r.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()}
+addEventListener('resize',resize);resize();
+function clear(){const gs=new Set(),ms=new Set();group.traverse(o=>{if(o.geometry)gs.add(o.geometry);if(o.material){const a=Array.isArray(o.material)?o.material:[o.material];a.forEach(m=>ms.add(m))}});gs.forEach(g=>g.dispose());ms.forEach(m=>m.dispose());s.remove(group);group=new T.Group();s.add(group);particle=null}
+function build(){
+ const start=performance.now();clear();
+ let seed=42;const rand=()=>((seed=Math.imul(seed,1664525)+1013904223|0)>>>0)/4294967296;
+ const mode=$('mode').value,method=$('method').value;let n=Number($('count').value);
+ if(method==='mesh'&&['forest','geometry'].includes(mode))n=Math.min(n,3000);
+ actual=n;config={mode,method,n,scale:Number($('scale').value),shadows:$('shadows').checked};
+ r.shadowMap.enabled=config.shadows;sun.castShadow=config.shadows;resize();
+ const dummy=new T.Object3D();
+ function batch(g,m,positions){
+  if(method==='instance'){const a=new T.InstancedMesh(g,m,positions.length);
+   positions.forEach((p,i)=>{dummy.position.set(p[0],p[1],p[2]);dummy.scale.setScalar(p[3]);dummy.rotation.y=p[4];dummy.updateMatrix();a.setMatrixAt(i,dummy.matrix)});
+   a.instanceMatrix.needsUpdate=true;a.castShadow=a.receiveShadow=config.shadows;group.add(a);
+  }else positions.forEach(p=>{const a=new T.Mesh(g,m);a.position.set(p[0],p[1],p[2]);a.scale.setScalar(p[3]);a.rotation.y=p[4];a.castShadow=a.receiveShadow=config.shadows;group.add(a)});
+ }
+ if(mode==='forest'||mode==='geometry'){
+  const pos=Array.from({length:n},()=>[(rand()-.5)*380,0,(rand()-.5)*380,.7+rand()*1.5,rand()*6.28]);
+  if(mode==='forest'){
+   batch(new T.CylinderGeometry(.25,.55,5,7),new T.MeshStandardMaterial({color:0x60432d}),pos.map(p=>[p[0],2.5*p[3],p[2],p[3],p[4]]));
+   batch(new T.ConeGeometry(2.4,8,9),new T.MeshStandardMaterial({color:0x285b36}),pos.map(p=>[p[0],6*p[3],p[2],p[3],p[4]]));
+  } else batch(new T.IcosahedronGeometry(1.5,2),new T.MeshStandardMaterial({color:0xb8a58c}),pos.map(p=>[p[0],2*p[3],p[2],p[3],p[4]]));
+ } else if(mode==='particles'){
+  const a=new Float32Array(n*3);
+  for(let i=0;i<n;i++){a[i*3]=(rand()-.5)*160;a[i*3+1]=rand()*40;a[i*3+2]=(rand()-.5)*160}
+  const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(a,3));
+  particle=new T.Points(g,new T.PointsMaterial({color:0xffae44,size:1.2,transparent:true,opacity:.65,depthWrite:false,blending:T.AdditiveBlending}));group.add(particle);
+ } else {
+  const seg=Math.min(300,Math.max(10,Math.floor(Math.sqrt(n)*3)));
+  const g=new T.PlaneGeometry(380,380,seg,seg);g.rotateX(-Math.PI/2);const p=g.attributes.position;
+  for(let i=0;i<p.count;i++)p.setY(i,12+10*Math.sin(p.getX(i)*.035)*Math.cos(p.getZ(i)*.04));
+  g.computeVertexNormals();const a=new T.Mesh(g,new T.MeshStandardMaterial({color:0x789354}));a.castShadow=a.receiveShadow=config.shadows;group.add(a);actual=p.count;
+ }
+ buildMs=performance.now()-start;frames=[];last=performance.now();$('num').textContent=$('count').value;
+}
+function stats(a){if(!a.length)return {fps:0,ms:0,low:0};const mean=a.reduce((x,y)=>x+y,0)/a.length;const sorted=[...a].sort((x,y)=>y-x);const worst=sorted.slice(0,Math.max(1,Math.ceil(a.length*.01)));return {fps:1000/mean,ms:mean,low:1000/(worst.reduce((x,y)=>x+y,0)/worst.length)}}
+$('count').oninput=()=>$('num').textContent=$('count').value;
+$('apply').onclick=()=>{job=null;$('bench').textContent='Auto-Benchmark';build()};
+$('toggle').onclick=()=>{const p=$('panel');p.hidden=!p.hidden;$('toggle').textContent=p.hidden?'☰ Menü':'Menü schließen';$('toggle').setAttribute('aria-expanded',String(!p.hidden))};
+let drag=null;r.domElement.onpointerdown=e=>{drag=e.clientX;r.domElement.setPointerCapture(e.pointerId)};
+r.domElement.onpointermove=e=>{if(drag!==null){angle+=(e.clientX-drag)*.008;drag=e.clientX}};
+r.domElement.onpointerup=r.domElement.onpointercancel=()=>drag=null;
+function stage(){ $('count').value=job.levels[job.i];build();job.start=performance.now();job.samples=[]}
+$('bench').onclick=()=>{if(job){job=null;$('bench').textContent='Auto-Benchmark';return}report=[];$('result').textContent='Benchmark läuft…';job={i:0,levels:[100,500,1500,3000]};$('bench').textContent='Stop';stage()};
+$('save').onclick=()=>{const blob=new Blob([JSON.stringify({results:report,current:{...config,...stats(frames),drawCalls:r.info.render.calls,triangles:r.info.render.triangles}},null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='pag-benchmark.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
+build();
+let hudTime=0;
+function loop(t){
+ requestAnimationFrame(loop);const dt=t-last;last=t;
+ if(dt>0&&dt<2000&&!document.hidden){frames.push(dt);if(frames.length>180)frames.shift()}
+ if($('orbit').checked&&drag===null)angle+=Math.min(dt,100)*.00012;
+ cam.position.set(Math.sin(angle)*125,55,Math.cos(angle)*125);cam.lookAt(0,8,0);
+ if(particle)particle.rotation.y=angle*.5;
+ r.render(s,cam);
+ if(job&&!document.hidden){
+  const elapsed=t-job.start;if(elapsed>2000&&dt>0&&dt<2000)job.samples.push(dt);
+  if(elapsed>6000){report.push({...config,...stats(job.samples),drawCalls:r.info.render.calls,triangles:r.info.render.triangles,buildMs});
+   $('result').textContent=report.map(a=>a.n+': '+a.fps.toFixed(1)+' FPS').join(' | ');
+   if(++job.i>=job.levels.length){job=null;$('bench').textContent='Auto-Benchmark'}else stage();
+  }
+ }
+ if(t-hudTime>300){hudTime=t;const a=stats(frames);$('hud').textContent='PAG / '+config.mode+'\n'+a.fps.toFixed(1)+' FPS · '+a.ms.toFixed(1)+' ms\n1% Low: '+a.low.toFixed(1)+' FPS\nDraw Calls: '+r.info.render.calls+'\nTriangles: '+r.info.render.triangles.toLocaleString('de-DE')+'\nAnzahl: '+actual+' · Aufbau: '+buildMs.toFixed(0)+' ms'}
+}
+document.addEventListener('visibilitychange',()=>{if(job){job=null;$('bench').textContent='Auto-Benchmark';$('result').textContent='Abgebrochen: Tab gewechselt'}frames=[];last=performance.now()});
+requestAnimationFrame(loop);
+}catch(e){$('err').textContent='WebGL-Fehler: '+e.message;console.error(e)}
+</script></body></html>
