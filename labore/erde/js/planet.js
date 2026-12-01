@@ -39,6 +39,9 @@ import { createPlanetLicht } from './planet-licht.js';
 import { BODEN_PER, createPlanetOberflaeche, SCHICHT_PER } from './planet-oberflaeche.js';
 import { createPlanetMinikarte } from './planet-minikarte.js';
 import { findePlanetSpawn, landepunktVon, leseLandepunkt, planetSpawn } from './planet-spawn.js';
+import { createAutoAufloesung, ZIELE } from './leistung.js';
+import { createMessfahrt } from './messfahrt.js';
+import { createSchattenCache } from './schatten-cache.js';
 
 const P = new URLSearchParams(location.search);
 const SEED = +(P.get('seed') || 7);
@@ -76,7 +79,7 @@ planet = createPlanetHoehe({ seed: SEED, radius: R, geo, G: GITTER, eingriffe, f
 }
 
 // ---------- Renderer ----------
-const renderer = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: true });
+const renderer = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: P.get('logtiefe') !== 'aus' });   // ?logtiefe=aus nur zum Messen (Tiefenfehler!)
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -104,6 +107,9 @@ const himmelLicht = new THREE.HemisphereLight(0xa8ccff, 0x3b3424, 0.7);
 const hellBlau = new THREE.Color(0xa8ccff);
 // Fernschatten (Berge über Täler, ~1,6 km): zweites, dunkles Richtungslicht direkt nach der Sonne (Schattenindex 1)
 const fern = createFernSchatten({ renderer });
+// Schatten-Cache: ruhende Sonnenschatten nur bei Bedarf neu, Figur/Tiere jedes Bild obendrauf (schatten-cache.js)
+const schatten = createSchattenCache({ renderer, sonne, scene, camera });
+schatten.aus = P.get('schattencache') === 'aus';
 scene.add(sonne, sonne.target, fern.licht, fern.licht.target, himmelLicht, new THREE.AmbientLight(0x404858, 0.25));
 installiereDunst(); // vor dem ersten Material: Nebel-Bausteine ersetzen
 scene.fog = new THREE.FogExp2(0x9cc4ec, 0);
@@ -557,6 +563,7 @@ const erwWelt = {
     return out.multiplyScalar(R + Math.max(pr.h, pr.wasser));
   },
   spieler: () => ({ gehen, schwimmt, amBoden, fallV }),
+  bewegt: (obj) => schatten.bewegt(obj),   // Figur, Tiere: kommen jedes Bild frisch in die Sonnenschattenkarte
   ansicht: () => (MENUE.person === 1 ? 1 : 3),
   setzeFall: (v) => { fallV = v; },
   drehe: (w) => { vorn.applyAxisAngle(oben, w); },   // Blick um die Ortsnormale drehen (Bogenmaß, + = links)
@@ -661,7 +668,7 @@ const MENUE = (() => { try { return JSON.parse(localStorage.getItem('erde-menue'
   || { auf: !(navigator.maxTouchPoints > 0 || innerWidth < 700), groesse: 1, info: innerWidth < 640 ? 'kurz' : 'voll' };
 const menueEl = document.getElementById('menue'), hudEl = document.getElementById('hud');
 if (P.get('info')) MENUE.info = P.get('info');
-if (P.get('debug')) window.__erde = { natur, renderer, scene, grasTeppich, get cam() { return cam; } };   // Testschalter: Messen im Browser   // Testschalter: ?info=kurz|aus
+if (P.get('debug')) window.__erde = { natur, renderer, scene, grasTeppich, schatten, zw, get cam() { return cam; } };   // Testschalter: Messen im Browser   // Testschalter: ?info=kurz|aus
 if (P.get('person')) MENUE.person = +P.get('person') === 1 ? 1 : 3;
 else if (MENUE.person == null) MENUE.person = 3;
 function menueSichern() { try { localStorage.setItem('erde-menue', JSON.stringify(MENUE)); } catch { /* egal */ } }
@@ -723,10 +730,13 @@ if (P.get('grafik')) { grafik = P.get('grafik'); G_OPT = null; }
 if (grafik !== 'Eigen' && !GRAFIK[grafik]) grafik = 'Hoch';
 if (!G_OPT) G_OPT = { ...GRAFIK[grafik === 'Eigen' ? 'Mittel' : grafik] };
 const gEl = document.getElementById('grafikBox');
+// Bildrate-Ziel: Auflösung passt sich an (leistung.js); „Auflösung“ im Grafik-Fenster ist die schärfste erlaubte Stufe
+if (MENUE.fps == null) MENUE.fps = true;
+const aufl = createAutoAufloesung({ renderer, ziel: P.get('ziel') ? (isNaN(+P.get('ziel')) ? P.get('ziel') : +P.get('ziel')) : MENUE.ziel ?? 'max' });
+const ZIEL_TEXT = (z) => (z === 'aus' ? 'aus (feste Auflösung)' : z === 'max' ? 'Bildschirm (max)' : z + ' fps');
 function wendeGrafikAn(speichern = true) {
   const g = G_OPT;
-  renderer.setPixelRatio(Math.min(devicePixelRatio, g.pixel));
-  renderer.setSize(innerWidth, innerHeight);
+  aufl.setzeMax(g.pixel);
   natur.setzeWeite(g.natur);
   grasTeppich.setzeStufe(P.get('gras') !== null ? +P.get('gras') : g.gras ?? 2);
   // Sonnenschatten nah: Kartengröße; 4096 = weich (PCFSoft, alle Materialien werden einmal neu übersetzt)
@@ -745,6 +755,10 @@ function wendeGrafikAn(speichern = true) {
     Object.keys(GRAFIK).map((n) => `<div class="b${n === grafik ? ' on' : ''}" data-stufe="${n}">${n}</div>`).join('') + '</div>' +
     '<div class="titel">Einzeln (tippen = nächster Wert)</div>' +
     Object.entries(REGLER).map(([k, r]) => `<div class="zeile" data-regler="${k}"><span>${r.name}</span><b>${r.text(g[k])}</b></div>`).join('') +
+    '<div class="titel">Bildrate</div>' +
+    `<div class="zeile" data-leistung="ziel"><span>Ziel (Auflösung passt sich an)</span><b>${ZIEL_TEXT(aufl.ziel)}</b></div>` +
+    `<div class="zeile" data-leistung="fps"><span>FPS anzeigen</span><b>${MENUE.fps ? 'an' : 'aus'}</b></div>` +
+    '<div class="b" data-leistung="mess" style="margin-top:6px">⏱ Messfahrt starten (30 s)</div>' +
     '<div class="b" data-zu="1" style="margin-top:6px">Schließen</div>';
   if (speichern) try { localStorage.setItem('erde-grafik2', JSON.stringify({ stufe: grafik, opt: G_OPT })); } catch { /* egal */ }
 }
@@ -752,8 +766,11 @@ function setzeGrafik(name) { grafik = name; G_OPT = { ...GRAFIK[name] }; wendeGr
 document.getElementById('bGrafik').onclick = () => { const n = Object.keys(GRAFIK); setzeGrafik(n[(n.indexOf(grafik) + 1) % n.length]); };
 document.getElementById('bGrafikMehr').onclick = () => gEl.classList.toggle('auf');
 gEl.addEventListener('click', (e) => {
-  const st = e.target.closest('[data-stufe]'), rg = e.target.closest('[data-regler]');
-  if (st) setzeGrafik(st.dataset.stufe);
+  const st = e.target.closest('[data-stufe]'), rg = e.target.closest('[data-regler]'), le = e.target.closest('[data-leistung]')?.dataset.leistung;
+  if (le === 'ziel') { MENUE.ziel = ZIELE[(ZIELE.indexOf(aufl.ziel) + 1) % ZIELE.length]; aufl.setzeZiel(MENUE.ziel); menueSichern(); wendeGrafikAn(false); }
+  else if (le === 'fps') { MENUE.fps = !MENUE.fps; menueSichern(); wendeGrafikAn(false); }
+  else if (le === 'mess') { gEl.classList.remove('auf'); mess.starte(); }
+  else if (st) setzeGrafik(st.dataset.stufe);
   else if (rg) { const k = rg.dataset.regler, w = REGLER[k].werte; G_OPT[k] = w[(w.indexOf(G_OPT[k]) + 1) % w.length]; grafik = 'Eigen'; wendeGrafikAn(); }
   else if (e.target.closest('[data-zu]')) gEl.classList.remove('auf');
 });
@@ -885,6 +902,32 @@ function aktualisiereMinikarte(jetzt) {
   minikarte.update({ sichtbar: gehen, oben, vorn, jetzt, version: feld.version + eingriffe.version });
 }
 
+// ---------- Messfahrt (Benchmark): feste Strecke ab dem Startplatz, danach zurück wie vorher ----------
+let messVorher = null, messAuto = P.get('mess') === '1' ? 1 : 0;
+const mess = createMessfahrt({
+  renderer,
+  start() {
+    messVorher = { cam: cam.clone(), vorn: vorn.clone(), neigung, gehen, uhr: zw.uhr.zustand(), tempo: tempoEl.value, heimat: heimat.clone() };
+    tempoEl.value = 0;
+    aufl.pausiere(true);   // feste, schärfste Auflösung: Ergebnisse bleiben vergleichbar
+    landeAufPlanet({ richtung: heimat.toArray(), hoehe: boden(heimat) });   // Startplatz, Blick wie beim Spielstart
+    zw.stelleOrtszeit(heimat.toArray(), 10);
+  },
+  ende() {
+    const v = messVorher; messVorher = null; auto = null;
+    cam.copy(v.cam); vorn.copy(v.vorn); neigung = v.neigung; heimat.copy(v.heimat);
+    setzeGehen(v.gehen); zw.uhr.lade(v.uhr); tempoEl.value = v.tempo;
+    aufl.pausiere(false);
+  },
+  hoch(m) { setzeGehen(false); auto = null; const d = cam.clone().normalize(); cam.copy(d).multiplyScalar(R + boden(d) + m); },
+  abstieg(m) { setzeGehen(false); const d = cam.clone().normalize(); cam.copy(d).multiplyScalar(R + boden(d) + m); auto = { stufen: [2], pause: 0, punkt: d }; },
+  info() {
+    const gl = renderer.getContext(), dbg = gl.getExtension('WEBGL_debug_renderer_info');
+    return { grafik, pixel: +aufl.pixel.toFixed(2), takt: aufl.takt, breite: renderer.domElement.width, hoehe: renderer.domElement.height,
+      gpuName: String(gl.getParameter(dbg ? dbg.UNMASKED_RENDERER_WEBGL : gl.RENDERER)).slice(0, 60) };
+  },
+});
+
 // ---------- Schleife ----------
 const hud = document.getElementById('ortInfo');
 const vital = document.getElementById('vital');
@@ -903,7 +946,7 @@ let alt = performance.now(), fpsT = 0, fpsN = 0, fps = 0, wahlT = 1, info = { an
 const kachelFokus = new THREE.Vector3(Infinity, 0, 0);
 const suchOptionen = { R, maxStufe: MAX_STUFE, hBoden: 0, teilung: 0, fein: (k) => feld.inFleck(k.f, k.L, k.ix, k.iy) };
 let kachelWunsch = [], kachelVersion = '';
-let geladen = false, tempoAnzeige = 0, ortT = 1, ortText = '';
+let geladen = false, tempoAnzeige = 0, ortT = 1, ortText = '', schattenQuote = '–';
 /** Was ist hier? Gestein, Biom/Gewässer, Temperatur, Feuchte – direkt aus der Geologie. */
 const klimaHier = { tMittel: 10, feuchte: 0.5 };
 let bodenText = '', waechstText = '';
@@ -926,9 +969,10 @@ function ortsInfo(d) {
 const ladeEl = document.getElementById('load');
 
 function bild() {
-  const jetzt = performance.now(), dt = Math.min(0.1, (jetzt - alt) / 1000);
+  const jetzt = performance.now(), dtMs = jetzt - alt, dt = Math.min(0.1, dtMs / 1000);
   alt = jetzt;
-  fpsT += dt; fpsN++; if (fpsT > 0.5) { fps = fpsN / fpsT; fpsT = 0; fpsN = 0; }
+  aufl.bild(geladen ? dtMs : 0);   // Bildrate-Ziel: Auflösung anpassen (erst, wenn die Welt steht)
+  fpsT += dtMs / 1000; fpsN++; if (fpsT > 0.5) { fps = fpsN / fpsT; fpsT = 0; fpsN = 0; }
 
   oben.copy(cam).normalize();
   const grund = boden(cam);
@@ -948,6 +992,8 @@ function bild() {
   if (tasten.has('ArrowRight')) drehe(-1.5 * dt, 0);
   if (tasten.has('Space') || tasten.has('KeyE')) hoch += 1;
   if (tasten.has('ShiftLeft') || tasten.has('KeyQ')) hoch -= 1;
+  const me = mess.eingabe(dt);   // Messfahrt fährt eine feste Strecke (Eingaben vom Spieler zählen dann nicht)
+  if (me) { vor = me.vor; seit = me.seit; hoch = me.hoch; if (me.dreh) drehe(me.dreh * dt, 0); }
   if (vor || seit || hoch) auto = null;
   const altPos = cam.clone();
   const fallVAnfang = fallV, warAmBoden = amBoden;
@@ -1050,10 +1096,14 @@ if (geladen && info.angezeigt > 0 && naturAn) natur.fernAtlasSchritt?.();
 natur.update(cam, naturAn ? [...streuDa.values()] : [], jetzt / 1000, naturAn, hoeheBoden, naturBlick);
   voxel.update(cam);
 
-  // Floating Origin: Kamera im Ursprung, Welt verschoben
+  // Floating Origin: Kamera im Ursprung, Welt verschoben. Nebenbei: Zeichen der nahen Kacheln (ändert sich nur, wenn dort
+  // neue/feinere Kacheln kommen → Schatten-Cache zeichnet neu; ferne Kacheln werfen nicht in den ±40-m-Kasten)
+  let nahZeichen = 0, nahN = 0;
   for (const m of strom.sichtbar()) {
     const c = m.userData.mitte;
     m.position.set(c[0] - cam.x, c[1] - cam.y, c[2] - cam.z);
+    const r = 120 + (m.geometry.boundingSphere?.radius ?? 0);
+    if (m.position.lengthSq() < r * r) { nahZeichen = (nahZeichen + Math.imul(m.id, 2654435761)) >>> 0; nahN++; }
   }
   atmo.position.set(-cam.x, -cam.y, -cam.z);
   anker.position.set(-cam.x, -cam.y, -cam.z);
@@ -1142,8 +1192,8 @@ natur.update(cam, naturAn ? [...streuDa.values()] : [], jetzt / 1000, naturAn, h
   wasserU.uFuell.value = 0.05 + 0.3 * tag * (1 - 0.3 * wolken);
   // Schatten nur nah am Boden und wenn die Sonne scheint; Wolken machen sie weich/blass
   const schattenAn = G_OPT.schatten > 0 && hoeheBoden < 300 && hs > -0.03 && !stufenFarben;
-  sonne.shadow.needsUpdate = schattenAn;
-  sonne.shadow.intensity = schattenAn ? 0.85 * (1 - 0.75 * wolken) : 0;
+  schatten.update(cam, SONNE, schattenAn, `${feld.version}/${eingriffe.version}/${nahZeichen}:${nahN}/${natur.info.anzahl}/${natur.info.dreiecke}/${erwWelt.dienste.bau?.version ?? 0}`,
+    0.85 * (1 - 0.75 * wolken));
   // Bergschatten (bis 1,6 km): solange die Sonne über dem Horizont steht und man nicht hoch im Himmel ist
   fern.update(dt, cam, SONNE, G_OPT.fern > 0 && hs > 0 && hoeheBoden < 4000 && !stufenFarben,
     0.8 * (1 - 0.75 * wolken) * THREE.MathUtils.smoothstep(hs, 0, 0.06));
@@ -1171,7 +1221,11 @@ natur.update(cam, naturAn ? [...streuDa.values()] : [], jetzt / 1000, naturAn, h
   rauch.update(dt, zw.windWelt, fernU.uPixel.value, fernU.uLicht.value);
   wolkenDecke?.update(dt, { cam, wetter: W, windWelt: zw.windWelt, sonne: SONNE, tag, licht: fernU.uLicht.value, himmel, raum });
   renderer.info.reset();
+  mess.vorRender();
   renderer.render(scene, camera);
+  mess.nachRender(dtMs, renderer.info.render);
+  if (messAuto === 1 && geladen) messAuto = jetzt;   // ?mess=1: 2,5 s nach dem Laden starten
+  else if (messAuto > 1 && jetzt - messAuto > 2500) { messAuto = 0; mess.starte(); }
   fern.nachRender();
   zw.zeichne(renderer, camera);
   aktualisiereMinikarte(jetzt);
@@ -1182,7 +1236,7 @@ natur.update(cam, naturAn ? [...streuDa.values()] : [], jetzt / 1000, naturAn, h
 
   const r = renderer.info.render;
   ortT += dt;
-  if (ortT > 0.3) { ortT = 0; ortText = ortsInfo(oben); invText = inventarText(); }
+  if (ortT > 0.3) { ortT = 0; ortText = ortsInfo(oben); invText = inventarText(); schattenQuote = Math.round(100 * schatten.quote()) + ' %'; }
   const zeitText = zw.text(oben);
   const kompakt = MENUE.info === 'kurz';
   const leben = erwWelt.dienste.ueberleben;
@@ -1194,8 +1248,9 @@ natur.update(cam, naturAn ? [...streuDa.values()] : [], jetzt / 1000, naturAn, h
       if (vitalMeter[i].value !== wert) vitalMeter[i].value = wert;
     }
   }
-  hud.textContent = kompakt ?
-    `${ortText.split(' · ', 1)[0]} · ${zw.tJetzt.toFixed(0)} °C · ${laenge(Math.max(0, hoeheBoden))}` :
+  const fpsText = MENUE.fps ? ` · ${fps.toFixed(0)} fps` : '';
+  hud.textContent = mess.laeuft ? `${mess.text()}${fpsText}` : kompakt ?
+    `${ortText.split(' · ', 1)[0]} · ${zw.tJetzt.toFixed(0)} °C · ${laenge(Math.max(0, hoeheBoden))}${fpsText}` :
     `Hier        ${ortText}\n` +
     `Zeit        ${zeitText} · Tempo ${zw.tempo}×\n` +
     (gehen ? `Boden       ${bodenText}\nWächst      ${waechstText}\nTasche      ${invText}\n` + erw.hud().map((z) => z + '\n').join('') : '') +
@@ -1207,7 +1262,8 @@ natur.update(cam, naturAn ? [...streuDa.values()] : [], jetzt / 1000, naturAn, h
     `Planet      R ${laenge(R)} · Seed ${SEED} · Stufen 0–${MAX_STUFE}\n` +
     `Natur       ${natur.info.anzahl.toLocaleString('de-DE')} Stück · ${natur.info.dreiecke.toLocaleString('de-DE')} Dreiecke (${natur.info.top}) · ${streuDa.size} Streu-Kacheln\n` +
     `Geologie    ${geo.platten.length} Platten · Land ${(geo.stat.land * 100).toFixed(0)} % · ${geo.stat.flussZellen} Fluss- · ${geo.stat.seeZellen} See-Zellen · ${(geoMs / 1000).toFixed(1)} s\n` +
-    `Dreiecke    ${r.triangles.toLocaleString('de-DE')} · ${r.calls} Draw-Calls · ${fps.toFixed(0)} fps`;
+    `Dreiecke    ${r.triangles.toLocaleString('de-DE')} · ${r.calls} Draw-Calls · ${fps.toFixed(0)} fps\n` +
+    `Bildrate    ${aufl.text()} · Bildschirm ${aufl.takt} Hz · Schatten neu ${schattenQuote}`;
   requestAnimationFrame(bild);
 }
 

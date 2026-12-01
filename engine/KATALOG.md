@@ -3898,10 +3898,10 @@ psx.setze({ an: false });                             // Vergleich: normaler Loo
 
 Genutzt von: enklave, figuren, handwerk, riesenjagd · Tags: psx, ps1, retro, look, shader, dithering, pixel, vertex-snap, splitscreen, stimmung, grading · THREE: ja
 
-### qualitaet · `engine/render/qualitaet.js` · v1.0.0 · entwurf
+### qualitaet · `engine/render/qualitaet.js` · v1.1.0 · entwurf
 Automatische Qualitätsstufe nach Bildzeit (Handy-Schutz): wird es langsam, sinken Pixelverhältnis, Schattenkarte, Partikel und Schadens-Zahlen; wird es lange schnell, steigen sie wieder – mit Hysterese, reine Logik (das Spiel wendet die Werte an)
 
-- `createQualitaet({ ziel = 1/50, stufen, schlechtNach = 1.5, besserNach = 4 }) -> { update(dtEcht) -> stufe|null (nur bei Wechsel), stufe, nr, fps, setze(n), fest(bool), stufen, dispose() }`
+- `createQualitaet({ ziel = 1/50, stufen, schlechtNach = 1.5, besserNach = 4, schlechtAb = 1.15, besserAb = 0.85 }) -> { update(dtEcht) -> stufe|null (nur bei Wechsel), stufe, nr, fps, setze(n), fest(bool), stufen, dispose() }`
 - `QUALITAETS_STUFEN`
 
 ```js
@@ -3911,10 +3911,11 @@ const s = q.update(echtDt);                       // jedes Bild; s = neue Stufe 
 if (s) { renderer.setPixelRatio(Math.min(devicePixelRatio, s.pixel)); sonne.castShadow = s.schatten > 0; fx.anteil = s.partikel; }
 ```
 
-Genutzt von: daemmerwald, enklave, figuren · Tags: qualität, leistung, fps, bildzeit, adaptiv, auflösung, schatten, handy, performance · THREE: nein
+Genutzt von: daemmerwald, enklave, erde, figuren · Tags: qualität, leistung, fps, bildzeit, adaptiv, auflösung, schatten, handy, performance · THREE: nein
 Stufe 0 = beste. Jede Stufe: { pixel (max. Pixelverhältnis), schatten (Kartengröße, 0 = aus), partikel (Anteil 0…1), zahlen (max. Schadens-Zahlen) }.
-Schlechter: geglättete Bildzeit > ziel × 1.15 für `schlechtNach` s. Besser: < ziel × 0.85 für `besserNach` s (verdoppelt sich, wenn eine
+Schlechter: geglättete Bildzeit > ziel × `schlechtAb` (1.15) für `schlechtNach` s. Besser: < ziel × `besserAb` (0.85) für `besserNach` s (verdoppelt sich, wenn eine
 Verbesserung binnen 20 s wieder zurückgenommen werden musste – verhindert Hin-und-her). Pausen (Bildzeit > 0.5 s) zählen nicht.
+Ziel = Bildschirm-Takt (z. B. 1/120): Die Bildzeit kann nie unter das Ziel fallen → `besserAb: 1.04` (am Anschlag = Luft nach oben).
 
 ### splat-look · `engine/render/splat-look.js` · v1.0.0 · entwurf
 Gaussian-Splat-Look für eine fertige Szene: das Bild wird klein gerendert und als zehntausende weiche, längliche Gauß-Flecken neu gemalt (entlang der Kanten ausgerichtet, nah größer als fern) – Stil-Experiment, keine echten 3D-Splats

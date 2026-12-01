@@ -24,6 +24,7 @@
 | Unified World Studio (`testfeld/`, Integration) | ChatGPT | `chatgpt/unified-world-studio` | 30.11. | Gemeinsame Welt-Arbeitsoberfläche |
 
 | Superworld Projektstrategie (Integration) | ChatGPT | `chatgpt/superworld-vision` | 30.11. | Vision, Hub und Agentenregeln |
+| Superworld Turbo (`labore/erde/js/leistung.js`, `messfahrt.js`, `schatten-cache.js` + Anbindung in `planet.js`; engine `qualitaet` additiv) | Claude | `claude/superworld-turbo` | 01.12. | Bildrate-Ziel mit Auto-Auflösung, Messfahrt, Schatten-Cache |
 | Lebende Welt Nebenprojekt (`labore/lebende-welt/`, Plan `docs/plaene/LEBENDE-WELT.md`) | Claude (+ Agents je Phase) | `claude/lebende-welt-*` | 30.11. | Kern zerlegen, dann parallel Schönheit, Materialien, Partikel, Größe |
 
 ## Geteilte Dateien (nur beim Zusammenführen ändern)

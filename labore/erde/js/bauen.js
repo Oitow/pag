@@ -59,7 +59,9 @@ export function createBauen(welt) {
   // ---------- Darstellung ----------
   const flammenMat = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
   const matrix = (t, sy = 1) => { q.setFromAxisAngle(Y, t.rot * Math.PI / 2); s1.set(1, sy, 1); return m4.compose(t2.set(t.x, t.y, t.z), q, s1); };
+  let zeichenNr = 0;   // zählt jede Änderung an Bauten (Schatten-Cache zeichnet dann neu)
   function neuZeichnen(pl) {
+    zeichenNr++;
     for (const m of pl.meshes) { pl.gruppe.remove(m); m.dispose(); }
     pl.meshes = []; pl.feuer = []; pl.memo.clear();
     for (const art of ARTEN) {
@@ -224,6 +226,7 @@ export function createBauen(welt) {
 
   // ---------- Dienste ----------
   const dienste = {
+    get version() { return zeichenNr; },
     /** Lagerfeuer (absolute Punkte, Kopien) im Umkreis r um p – für Zierrat wie glühen.js. */
     feuerPunkte(p, r = 40) { return alleFeuer().filter((f) => f.w.distanceTo(p) <= r).map((f) => f.w.clone()); },
     waermeBei(p) {

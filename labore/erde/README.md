@@ -2,7 +2,7 @@
 
 Erfundener Planet (Standard R = 100 km) vom Orbit bis zum Boden, zu Fuß begehbar, mit Geologie, Klima, Wetter, Natur und Graben.
 Ausprobieren: `https://oitow.github.io/pag/labore/erde/` · Baum-Galerie: `labore/erde/baeume.html` (`?art=eiche`, `?zeit=herbst`, `?nah=1`) · Sprungmarken `?ort=orbit|berg|kueste|fjord|strand|boden|himmel|fluss|ufer|see|vulkan|krater|wald|tafel|biom0…9|gestein0…4`
-· Testschalter `?grafik=Niedrig|Mittel|Hoch|Ultra`, `?gras=0…4`, `?nei=-12` (Blick-Neigung °), `?info=kurz|aus`, `?ton=aus`, `?belichtung=1.3`, `?test=1` (kein Spielstand), `?hunger=0.2`, `?tasche=voll`, `?herstellen=offen`, `?bautest=1`, `?tiere=test|aus`, `?ueberleben=aus`, `?schmiedetest=1`, `?gleiter=1&flug=1` (300 m) / `&flug=800`, `?tagebuch=offen|aus`, `?feldtest=1`, `?wetter=regen|schnee|gewitter|nebel|sturm|klar`, `?uhr=19` (Ortszeit), `?seed=`, `?r=` (km), `?neu=1`.
+· Testschalter `?grafik=Niedrig|Mittel|Hoch|Ultra`, `?gras=0…4`, `?nei=-12` (Blick-Neigung °), `?info=kurz|aus`, `?ton=aus`, `?belichtung=1.3`, `?test=1` (kein Spielstand), `?hunger=0.2`, `?tasche=voll`, `?herstellen=offen`, `?bautest=1`, `?tiere=test|aus`, `?ueberleben=aus`, `?schmiedetest=1`, `?gleiter=1&flug=1` (300 m) / `&flug=800`, `?tagebuch=offen|aus`, `?feldtest=1`, `?wetter=regen|schnee|gewitter|nebel|sturm|klar`, `?uhr=19` (Ortszeit), `?seed=`, `?r=` (km), `?neu=1`, `?mess=1` (Messfahrt), `?ziel=60`, `?schattencache=aus`, `?logtiefe=aus` (nur Messen).
 
 **Küstenpanorama** im Ortsmenü oder mit `?ort=fjord` öffnet eine prozedural gewählte Gebirgsküste im Flugmodus. Die Suche staffelt Wasser, Ufer und Bergketten im Blickfeld und läuft erst beim Sprung.
 
@@ -28,6 +28,9 @@ Ausprobieren: `https://oitow.github.io/pag/labore/erde/` · Baum-Galerie: `labor
 | `planet-licht.js`, `planet-oberflaeche.js` | radialer Himmelsverlauf, gemeinsame Farben für Himmel und Wasser; Tiefenfarbe, Schaum, Felsfalten und pixelgefilterte Wellen |
 | `planet-fernwald.js` | zeichnet einen Punkt pro Baum oder Baumgruppe mit eigenen Kronenprofilen und radialem Wuchs |
 | `planet.js` | Seite: Steuerung, Kamera, Himmel, Sonnenschatten, Mond, Grafik-Stufe, HUD, Karte |
+| `leistung.js` | **Bildrate-Ziel**: Auflösung passt sich an (engine `qualitaet`), erkennt den Bildschirm-Takt (60/90/120/144 Hz). Grafik ⚙ → „Ziel“, `?ziel=aus|30|60|90|120|max` |
+| `messfahrt.js` | **Messfahrt** (Benchmark, 30 s): Gehen → Umsehen → Tiefflug → Abstieg aus 3 km; Ø/1-%-tief-fps, Ruckler, Draw-Calls, GPU-Zeit. Grafik ⚙ → „Messfahrt“ oder `?mess=1` |
+| `schatten-cache.js` | **Schatten-Cache**: ruhende Sonnenschatten nur bei Bedarf neu (statt jedes Bild), Figur/Tiere jedes Bild obendrauf; Licht-Sparen im Shader. Vergleich: `?schattencache=aus` |
 | `erweiterungen.js` | Andock-Stelle für Spiel-Module (Vertrag oben in der Datei); Plan: `docs/plaene/ERDE-UEBERLEBEN.md` |
 | `ueberleben.js` (+ `-regeln`) | Leben, Hunger, Durst, Körperwärme (Wetter, Nässe, Kleidung, Feuer, Dach), Essen, Trinken, Tod/Aufwachen, Lava |
 | `herstellen.js` (+ `-daten`) | Herstellen-Fenster (engine `rezepte`), Stationen Lagerfeuer/Werkbank, Kleidung tragen |

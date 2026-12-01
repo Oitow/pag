@@ -53,3 +53,9 @@ test('fps ist geglättet, dispose stoppt', () => {
   q.dispose();
   assert.equal(lauf(q, 0.1, 5), null);
 });
+test('am Bildschirm-Anschlag (besserAb > 1) wird probiert, Einbruch nimmt zurück', () => {
+  const q = createQualitaet({ ziel: 1 / 120, start: 2, besserAb: 1.04, schlechtAb: 1.12 });
+  assert.equal(lauf(q, 1 / 120, 5).nr, 1);   // läuft am 120-Hz-Anschlag → eine Stufe schöner
+  assert.equal(lauf(q, 1 / 95, 2).nr, 2);    // bricht auf 95 fps ein → wieder zurück
+  assert.equal(lauf(q, 1 / 120, 6), null);   // danach länger warten (kein Hin-und-her)
+});
