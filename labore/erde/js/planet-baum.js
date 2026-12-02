@@ -52,15 +52,18 @@ export function enthaelt(k1, k2) {
  * Welche Kacheln braucht man für eine Kamera bei Position p (Meter, Planetenmitte = 0)?
  * Kacheln hinter dem Horizont werden nicht weiter geteilt und als `verdeckt` markiert.
  * opts: R, maxStufe, teilung (Abstand < teilung · Kante → teilen), maxBerg (m, für den Horizont),
+ *       sichtweite (optionale maximale Distanz in m),
  *       hBoden (m, Geländehöhe unter der Kamera: Kachelmitten liegen auf dieser Höhe statt auf Meereshöhe –
  *       sonst bekäme man auf Hochebenen nie die feinste Stufe)
  */
 // fein(k) → true: Kachel darf noch 1 Stufe feiner werden (Grabstellen: ~0,3 m Punktabstand nah an der Kamera)
-export function waehleKacheln(p, { R, maxStufe, teilung = 1.8, maxBerg = 4500, hBoden = 0, fein = null }) {
+export function waehleKacheln(p, { R, maxStufe, teilung = 1.8, maxBerg = 4500, hBoden = 0, fein = null, sichtweite = Infinity }) {
   const lp = Math.hypot(p[0], p[1], p[2]);
   const pd = [p[0] / lp, p[1] / lp, p[2] / lp];
   // Horizont: bis wohin sieht man? Großzügig, damit Berge hinter der Kante nicht fehlen.
   const hor = Math.acos(Math.min(1, R / Math.max(lp, R + 1))) + Math.acos(R / (R + maxBerg));
+  // Winkelkappe um die Kamera: unabhängig von der Höhe eines Berges.
+  const sichtWinkel = sichtweite < lp ? Math.asin(sichtweite / lp) : Infinity;
   const raus = [];
   const stapel = [];
   for (let f = 0; f < 6; f++) stapel.push({ f, L: 0, ix: 0, iy: 0 });
@@ -69,7 +72,10 @@ export function waehleKacheln(p, { R, maxStufe, teilung = 1.8, maxBerg = 4500, h
     const { d, kante } = kachelMitte(k, R);
     const winkelKachel = (kante / R) * 0.75;
     const cosW = d[0] * pd[0] + d[1] * pd[1] + d[2] * pd[2];
-    const verdeckt = Math.acos(Math.max(-1, Math.min(1, cosW))) > hor + winkelKachel;
+    const winkel = Math.acos(Math.max(-1, Math.min(1, cosW)));
+    // Am Testrand grobe Kacheln großzügig behalten, damit kein Loch in der Landschaft entsteht.
+    if (winkel > sichtWinkel + kante / R) continue;
+    const verdeckt = winkel > hor + winkelKachel;
     const rb = R + hBoden;
     const dist = Math.hypot(d[0] * rb - p[0], d[1] * rb - p[1], d[2] * rb - p[2]);
     if (!verdeckt && dist < teilung * kante && (k.L < maxStufe || (fein && k.L < maxStufe + 1 && fein(k)))) {
