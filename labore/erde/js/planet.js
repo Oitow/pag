@@ -346,8 +346,19 @@ const stollen = createStollen({
   sende(job) { if (!worker.length) return false; worker[wi++ % worker.length].postMessage(job); return true; },
   // natürliche Höhlen (hoehlen.js): wenige, groß, Eingang am steilen Hang. ?hoehlen=aus schaltet sie ab, ?hoehle=1 springt hin.
   hoehlen: !VOXEL_MODUS && P.get('hoehlen') !== 'aus', seed: SEED,
-  beiHoehle: (h) => { for (const k of h.kapseln) hoehleFleck(k); },
+  beiHoehle: (h) => { fleckWarte.push(...h.kapseln); },
 });
+// Flecken über Höhlen erst, wenn man näher als ~250 m kommt, und höchstens einer je Bild (jeder kostet einige ms)
+const fleckWarte = [];
+function hoehleFleckenNah() {
+  for (let i = 0; i < fleckWarte.length; i++) {
+    const k = fleckWarte[i];
+    if (Math.hypot(k.a[0] - cam.x, k.a[1] - cam.y, k.a[2] - cam.z) > 250) continue;
+    fleckWarte.splice(i, 1);
+    hoehleFleck(k);
+    return;
+  }
+}
 // Natur über Mundlöchern (Höhlen, Stollen) stünde in der Luft: Stücke, deren Fuß im Hohlraum steht, weg (wie beim Graben)
 let naturRaeumT = 0;
 function hoehleNaturRaeumen() {
@@ -1298,6 +1309,7 @@ natur.update(cam, naturAn ? [...streuDa.values()] : [], jetzt / 1000, naturAn, h
   voxel.update(cam);
   stollen.update(cam);
   if (!VOXEL_MODUS && (naturRaeumT += dt) > 1.5 && hoeheBoden < 400) { naturRaeumT = 0; hoehleNaturRaeumen(); }
+  if (fleckWarte.length) hoehleFleckenNah();
 
   // Floating Origin: Kamera im Ursprung, Welt verschoben. Nebenbei: Zeichen der nahen Kacheln (ändert sich nur, wenn dort
   // neue/feinere Kacheln kommen → Schatten-Cache zeichnet neu; ferne Kacheln werfen nicht in den ±40-m-Kasten)
