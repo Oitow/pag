@@ -1,18 +1,19 @@
 /* himmel.js – Himmel-Verlauf, Sonne/Mond, Tageszeit, gemeinsames Licht-GLSL (Schatten aus dem Höhenfeld)
  * Vertrag: createHimmel(ktx,{zeit}) → {zeit (0..24, frei setzbar), berechne(), setze(u), zeichne(cam,tanH,aspekt), dispose}
- *          lichtGlsl(N,CS,SC) → GLSL-Text (Uniforms CAM,FOG,ZEN,LS,SUNC,HO,HU; shade(), schatten(), fogit(), hs())
+ *          lichtGlsl(N,CS,SC,fogK) → GLSL-Text (Uniforms CAM,FOG,ZEN,LS,SUNC,HO,HU,ZO; shade(), schatten(), fogit(), hs())
+ *          ZO = Zonen-Ursprung in Metern: schatten() bekommt Weltpunkte und liest Textur A in Zonenzellen (Phase 5 „Größe“)
  * Reine Zahlen: berechne() hängt nur von `zeit` ab. Phase 2 „Schönheit“, docs/plaene/LEBENDE-WELT.md. */
 const sm=(a,b,x)=>{const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-2*t)};
 const mix=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t);
 const nrm=v=>{const l=Math.hypot(...v)||1;return v.map(q=>q/l)};
 
-export function lichtGlsl(N,CS,SC){return `precision highp sampler2D;uniform vec3 CAM,FOG,ZEN,LS,SUNC,HO,HU;
+export function lichtGlsl(N,CS,SC,fogK=.016/SC){return `precision highp sampler2D;uniform vec3 CAM,FOG,ZEN,LS,SUNC,HO,HU;uniform vec2 ZO;
 float hs(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 vec3 shade(vec3 c,vec3 n,float sh,float ao){float d=max(dot(n,LS),0.);return c*(mix(HU,HO,n.y*.5+.5)*ao+d*SUNC*sh);}
 vec3 shade(vec3 c,vec3 n){return shade(c,n,1.,1.);}
-vec3 fogit(vec3 c,vec3 w){return mix(c,FOG,1.-exp(-pow(distance(w,CAM)*${(.016/SC).toFixed(4)},1.5)));}
+vec3 fogit(vec3 c,vec3 w){return mix(c,FOG,1.-exp(-pow(distance(w,CAM)*${fogK.toFixed(4)},1.5)));}
 float schatten(sampler2D A,vec3 p,float steps){float r=1.,j=hs(p.xz*91.);p.y+=.12;
- for(int i=0;i<12;i++){if(float(i)>=steps)break;float s=(.35+j*.12)*pow(1.38,float(i));vec3 q=p+LS*s;vec2 c=q.xz*${(1/CS).toFixed(4)};
+ for(int i=0;i<12;i++){if(float(i)>=steps)break;float s=(.35+j*.12)*pow(1.38,float(i));vec3 q=p+LS*s;vec2 c=(q.xz-ZO)*${(1/CS).toFixed(4)};
   if(c.x<0.||c.y<0.||c.x>${N-1}.||c.y>${N-1}.)break;vec4 a=texelFetch(A,ivec2(c+.5),0);r=min(r,clamp(6.*(q.y-(a.x+a.y))/s,0.,1.));}
  return r;}`}
 

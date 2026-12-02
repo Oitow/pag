@@ -1,5 +1,5 @@
 /* sim-wasser.js – GLSL-Shader Fluss + Wasser + Sedimenttransport (Textur A/F)
- * Vertrag: exportiert FLUSS und WASSER; sim.js stellt den Kopf (N, CS, G, ld) voran
+ * Vertrag: exportiert FLUSS und WASSER; sim.js stellt den Kopf (N, CS, G, ld, randW, Materialtabelle, Textur M) voran
  * Herkunft: 1:1 aus labore/lebende-zone (Phase 1 „Kern“, docs/plaene/LEBENDE-WELT.md). */
 // 1) Fluss zwischen Zellen (virtuelle Rohre); Spielerkörper ist ein Hindernis -> verdrängt Wasser
 export const FLUSS=`
@@ -24,7 +24,7 @@ void main(){ivec2 c=ivec2(gl_FragCoord.xy);vec4 a=ld(A,c),f=ld(F,c);float iw=0.,
  if(c.x>0){iw+=ld(F,c+L).y;is+=sTo(c+L,1);}if(c.x<N-1){iw+=ld(F,c+Rr).x;is+=sTo(c+Rr,0);}
  if(c.y>0){iw+=ld(F,c+B).w;is+=sTo(c+B,3);}if(c.y<N-1){iw+=ld(F,c+T).z;is+=sTo(c+T,2);}
  float W=max(0.,a.z+(iw-dot(f,vec4(1)))*DT/AR),S=a.y-sOut(c,a,f)+is;
- if(distance(vec2(c),SRC.xy)<SRC.z)W+=SRC.w*DT;if(c.y>=N-2)W*=c.y==N-1?.8:.93;
+ if(distance(vec2(c),SRC.xy)<SRC.z)W+=SRC.w*DT;W=randW(c,W);  // Größe: Zonenrand strebt zum Seed-Wasser (statt Abfluss nur unten)
  o=vec4(a.x,S,W,W>.03?1.:a.w*.9993);}`;
 // Material-Pass zum Wasserschritt: gespültes Material wandert mit (Mehrheit nach Masse); liest A/F/M vor dem Wasserpass
 export const MAT_WASSER=WASSER_FN+`

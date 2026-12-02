@@ -1,5 +1,6 @@
 /* gras.js – instanzierte Grashalme (ein Draw-Call), nur auf Gras-Zellen nahe der Spielfigur
  * Vertrag: createGras(ktx,{N,CS,licht,R}) → {neueWelt(RA), zeichne(setup,texA,pl,TM,schritte), dispose, anzahl}
+ *   pl in Weltmetern; setup(u) setzt auch ZO (Zonen-Ursprung, Meter) → Textur A/RA werden in Zonenzellen gelesen.
  *   `licht` = lichtGlsl(...)-Text aus himmel.js; `setup(u)` setzt VP/CAM/Licht-Uniforms (macht render.js).
  * Halme verschwinden auf Sand/Wasser/steilem Fels/Fels-Flecken (liest Textur A im Vertex-Shader) und biegen sich vom Spieler weg. */
 export function createGras(ktx,{N,CS,licht,R=18}){
@@ -10,7 +11,7 @@ out vec3 vC,vW;
 void main(){int i=gl_InstanceID%${M},j=gl_InstanceID/${M};vec2 o=vec2(float(i),float(j))*${f3(SP)};
  vec2 r=vec2(hs(o*1.31+3.7),hs(o*2.17+9.1));o+=(r-.5)*${f3(SP)};
  vec2 w=o-${f3(SPAN)}*floor((o-PL.xz+${f3(SPAN/2)})/${f3(SPAN)});
- float dd=length(w-PL.xz);vec2 g=w*${(1/CS).toFixed(4)};ivec2 c0=ivec2(floor(g));vec2 f=g-vec2(c0);
+ float dd=length(w-PL.xz);vec2 g=(w-ZO)*${(1/CS).toFixed(4)};ivec2 c0=ivec2(floor(g));vec2 f=g-vec2(c0);
  if(g.x<1.||g.y<1.||g.x>${N-2}.||g.y>${N-2}.||dd>${R.toFixed(1)}){gl_Position=vec4(0,0,2,1);return;}
  vec4 a=texelFetch(A,c0,0),bb=texelFetch(A,c0+ivec2(1,0),0),cc=texelFetch(A,c0+ivec2(0,1),0),d=texelFetch(A,c0+ivec2(1,1),0);
  float h0=a.x+a.y,h1=bb.x+bb.y,h2=cc.x+cc.y,h3=d.x+d.y;float h=mix(mix(h0,h1,f.x),mix(h2,h3,f.x),f.y);
