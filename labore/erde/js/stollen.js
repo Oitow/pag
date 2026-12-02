@@ -9,9 +9,11 @@ const MUND_WEIT = 400;                // m: weiter weg zählt kein Mundloch mehr
 const KOERPER = 0.3;                  // m: Abstand des Körpers zu Wänden
 
 /** Bodenshader: Höhenfeld im Hohlraum wegwerfen (p = Lage relativ zur Kamera). */
-export const STOLLEN_GLSL = `uniform vec4 uStA[${MUND_MAX}]; uniform vec4 uStB[${MUND_MAX}]; uniform vec4 uStE[${MUND_MAX}]; uniform int uStN;
+export const STOLLEN_GLSL = `uniform vec4 uStA[${MUND_MAX}]; uniform vec4 uStB[${MUND_MAX}]; uniform vec4 uStE[${MUND_MAX}]; uniform int uStN; uniform vec4 uStK;
 varying vec3 vRelW;
 bool imLoch(vec3 p) {
+  vec3 k = p - uStK.xyz;
+  if (uStN == 0 || dot(k, k) > uStK.w) return false;   // eine Kugel um alle Mundlöcher: fast jedes Pixel ist sofort fertig
   for (int i = 0; i < ${MUND_MAX}; i++) {
     if (i >= uStN) break;
     if (dot(p, uStE[i].xyz) < uStE[i].w) continue;   // unter dem flachen Stollenboden
@@ -35,7 +37,8 @@ export function createStollen({ THREE, planet, gruppe, material, auge = 1.7, sen
   const mund = new Set();       // Kapseln, die durchs Gelände stoßen
   const U = { A: [], B: [], E: [] }, n = { value: 0 };
   for (let i = 0; i < MUND_MAX; i++) { U.A.push(new THREE.Vector4()); U.B.push(new THREE.Vector4()); U.E.push(new THREE.Vector4()); }
-  const uniforms = { uStA: { value: U.A }, uStB: { value: U.B }, uStE: { value: U.E }, uStN: n };
+  const kugel = new THREE.Vector4();
+  const uniforms = { uStA: { value: U.A }, uStB: { value: U.B }, uStE: { value: U.E }, uStN: n, uStK: { value: kugel } };
   const cam = new THREE.Vector3(), t = new THREE.Vector3(), g = new THREE.Vector3(), q = new THREE.Vector3();
   let keys = [], keysV = -1, version = 0, mundV = 0;
 
@@ -114,6 +117,13 @@ export function createStollen({ THREE, planet, gruppe, material, auge = 1.7, sen
       U.B[i].set(k.b[0] - cam.x, k.b[1] - cam.y, k.b[2] - cam.z, 0);
       U.E[i].set(k.n[0], k.n[1], k.n[2], k.f - (k.n[0] * cam.x + k.n[1] * cam.y + k.n[2] * cam.z) + 0.03);
     }
+    // Hüllkugel aller gewählten Mundloch-Kapseln (kamerarelativ)
+    let mx = 0, my = 0, mz = 0;
+    for (let i = 0; i < anz; i++) { mx += (U.A[i].x + U.B[i].x) / 2; my += (U.A[i].y + U.B[i].y) / 2; mz += (U.A[i].z + U.B[i].z) / 2; }
+    if (anz) { mx /= anz; my /= anz; mz /= anz; }
+    let rk = 0;
+    for (let i = 0; i < anz; i++) for (const P of [U.A[i], U.B[i]]) rk = Math.max(rk, Math.hypot(P.x - mx, P.y - my, P.z - mz) + Math.sqrt(U.A[i].w) + 0.1);
+    kugel.set(mx, my, mz, rk * rk);
     if (n.value !== anz) mundV++;
     n.value = anz;
   }

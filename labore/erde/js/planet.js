@@ -65,7 +65,7 @@ const SPEICHER = `erde-${SEED}-${R}`;
 let stand = null;
 try { if (!P.has('neu') && !P.has('test')) stand = JSON.parse(localStorage.getItem(SPEICHER) || 'null'); } catch { stand = null; }
 const eingriffe = createEingriffe({ radius: R, zustand: stand?.eingriffe });
-// Graben = feines Höhenfeld (graben-feld.js, 0,2 m) – Voxel-Gruben/Tunnel nur noch zum Ausprobieren mit ?voxel=1
+// Graben = feines Höhenfeld (graben-feld.js, 0,2 m), Tunnel = Stollen (stollen.js) – Voxel-Gruben nur noch zum Ausprobieren mit ?voxel=1
 const VOXEL_MODUS = P.get('voxel') === '1';
 let planet = null;
 const feld = createGrabFeld({ radius: R, basis: (x, y, z) => { const p = planet.probe(x, y, z, 1); return p.h - p.feld; } });
@@ -1552,6 +1552,10 @@ if ((P.get('grabtest') || P.get('stollentest')) && !VOXEL_MODUS) {
     feld.setze({ typ: 'mark', d: [m.x, m.y, m.z], r: 6 });
     for (const [v] of kette) { const q = dir(v, 0); feld.setze({ typ: 'mark', d: [q.x, q.y, q.z], r: 3 }); }
     for (const w of worker) w.postMessage({ art: 'planet', opts: { seed: SEED, radius: R, geo }, eingriffe: eingriffe.zustand(), feld: feld.zustand() });
+    // Kleinzeug (Gras, Blumen) der alten Oberfläche schwebt sonst über der Test-Grube – sobald die Natur geladen ist, weg
+    const mitte = dir(9, 0).multiplyScalar(R + boden0);
+    const raeumen = (n) => { const l = natur.kleineIm(mitte, 9); for (const o of l) eingriffe.entferne(o.id); if (l.length) natur.neu(); else if (n) setTimeout(() => raeumen(n - 1), 1500); };
+    setTimeout(() => raeumen(8), 3000);
     if (st === 1) { cam.copy(dir(6.6, 0)).multiplyScalar(R + boden0 + AUGE); neigung = -0.06; }
     else if (st === 2 || st === 4) { cam.copy(dir(15, 0)).multiplyScalar(R + boden0 - 0.7 + AUGE); neigung = -0.08; if (st === 4) vorn.negate(); }
     else { cam.copy(dir(2.6, 0.4)).multiplyScalar(R + boden(dir(2.6, 0.4)) + AUGE + 0.4); neigung = -0.32; }

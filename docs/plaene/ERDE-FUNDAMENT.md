@@ -12,6 +12,16 @@ Abfrage O(1), Gelände-Kacheln über Flecken 1 Stufe feiner (~0,3 m). Keine Näh
 Tunnel/Höhlen später als **exakte Mischung** (Recherche 26.11.): Voxel-Dichte aus dem GEZEICHNETEN Höhenfeld, Randpunkte auf das Kachelnetz
 schnappen, Höhenfeld-Vierecke aus dem Index nehmen statt `discard`, triplanar. Bis dahin: alter Voxel-Weg mit `?voxel=1`.
 
+**Umgesetzt 02.12. – Stollen statt Voxel-Tunnel** (`stollen-form.js`, `stollen.js`): Ein Tunnel ist eine Kette aus Kapseln mit flachem Boden.
+Dieselbe Form entscheidet alles – Kollision (`fest = unter dem Gelände UND außerhalb aller Kapseln`), Netz und Ausschnitt:
+- Höhenfeld: der Bodenshader wirft Pixel genau im Hohlraum weg (nur Kapseln, die durchs Gelände stoßen = Mundloch, ≤ 12 nächste,
+  Hüllkugel als Schnelltest). Exakt, egal wie fein die Kachel ist; auch Schatten und Gras nutzen es.
+- Stollenwand: Surface Nets (0,25 m) nur von der Kapsel-Form je 8-m-Würfel im Worker; Attribut `ueber` (m über dem Gelände) → was
+  über dem Gelände liegt, wirft der Shader weg. Am Rand überlappen beide 3–8 cm statt eines Spalts.
+- Kein Voxel-Gitter im Speicher, gespeichert wird je Schlag eine Kapsel (7 Zahlen). Über Stollen: Flecken (Op `mark`) → feine Kacheln
+  mit kurzen Schürzen (die 15-m-Schürzen standen sonst als Wand im Stollen).
+- Offen: Höhlen aus der Geologie (natürliche Kapsel-Ketten), Stollen aufschütten/abstützen, Erz-Adern in den Wänden, Licht (Fackeln, A2).
+
 ## 1. Grundsatz: eine Wahrheit, zwei Darstellungen
 | | Fern (bis Horizont) | Nah (um Grabstellen, ~16-m-Würfel) |
 |---|---|---|
