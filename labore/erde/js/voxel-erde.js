@@ -12,7 +12,7 @@ export const VOXEL_STOFFE = Object.keys(STOFFE);
 export const stoffId = (name) => VOXEL_STOFFE.indexOf(name) + 1;
 export const stoffName = (id) => VOXEL_STOFFE[id - 1] ?? null;
 const GESTEIN_NR = { sandstein: 0, kalkstein: 1, granit: 2, schiefer: 3, basalt: 4 };
-const FUND_FARBE = { kohle: [0.1, 0.1, 0.1], eisenerz: [0.55, 0.32, 0.22], kupfererz: [0.35, 0.55, 0.45], gold: [0.85, 0.7, 0.25], salz: [0.9, 0.88, 0.85], quarz: [0.85, 0.85, 0.9] };
+export const FUND_FARBE = { kohle: [0.1, 0.1, 0.1], eisenerz: [0.55, 0.32, 0.22], kupfererz: [0.35, 0.55, 0.45], gold: [0.85, 0.7, 0.25], salz: [0.9, 0.88, 0.85], quarz: [0.85, 0.85, 0.9] };
 /** Farbe eines Stoffs (linear 0…1). */
 export function stoffFarbe(name) {
   const s = STOFFE[name];

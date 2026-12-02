@@ -5,7 +5,9 @@
 //   Shader weg (Attribut `ueber` = m über dem Gelände). Das Höhenfeld wirft der Shader genau dort weg, wo es im Hohlraum liegt
 //   (Mundloch). Beides rechnet mit derselben Form → keine Säulen, keine Stufen, keine Nähte, kein Voxel-Gitter im Speicher.
 // - Gespeichert wird nur die Kapsel-Liste (wenige Zahlen je Schlag).
-import { bodenSaeule, stoffInSaeule, wandFarbe } from './voxel-erde.js';
+import { bodenSaeule, stoffInSaeule, stoffName, wandFarbe, FUND_FARBE } from './voxel-erde.js';
+import { fundAn } from './boden.js';
+import { hashSeed } from '../../../engine/core/rng.js';
 
 export const STOLLEN_R = 1.3;            // m: Querschnitt ~2,6 m breit
 export const BODEN_UNTER_ACHSE = 1.05;   // m: flacher Boden unter der Achse → 2,35 m hoch, unten ~1,5 m breit
@@ -222,6 +224,12 @@ export function baueStollenChunk(job, planet) {
         farbe[0] += f2[0]; farbe[1] += f2[1]; farbe[2] += f2[2];
       }
       farbe[0] /= 3; farbe[1] /= 3; farbe[2] /= 3;
+    }
+    // Erz/Kohle in der Wand: dort, wo Graben einen Fund gibt (gleiche 2-m-Zellen wie boden.grabung), Flecken in seiner Farbe
+    const fund = fundAn(stoffName(st0), [x, y, z], tiefe, planet.seed);
+    if (fund && FUND_FARBE[fund]) {
+      const fleck = hashSeed(7, Math.round(x * 2.5), Math.round(y * 2.5), Math.round(z * 2.5)) / 4294967296 < 0.45 ? 0.75 : 0.18, fc = FUND_FARBE[fund];
+      farbe[0] += (fc[0] - farbe[0]) * fleck; farbe[1] += (fc[1] - farbe[1]) * fleck; farbe[2] += (fc[2] - farbe[2]) * fleck;
     }
     // Licht kommt nur durchs Mundloch: je weiter (Luftlinie) davon weg, desto dunkler; ohne Mundloch in der Nähe dunkel
     let dm = 40;

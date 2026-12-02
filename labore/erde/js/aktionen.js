@@ -121,16 +121,17 @@ export function createAktionen({ planet, eingriffe, natur, inventar, seed = 1, v
     if (plan.zuWeit) return { ok: false, text: 'Zu weit weg – näher an die Wand' };
     const o = naturImWeg(p);
     if (o && (o.r > 0.5 || o.art === 'granitblock')) return { ok: false, text: `Erst ${o.art} wegräumen` };
-    const u = untergrund(p), stoff = stoffInTiefe(u.schichten, plan.tiefe + 0.3);
+    // Stoff + Fund dort, wo man hinschlägt (Tiefe unter der alten Oberfläche) – so passt es zu dem, was die Wand zeigt
+    const u = untergrund(p), tiefe = Math.max(0, u.pr.h - u.pr.eingriff - (Math.hypot(p.x, p.y, p.z) - R)), stoff = stoffInTiefe(u.schichten, tiefe);
     const hacke = werkzeug().hacke;
-    const g = grabung(stoff, [p.x, p.y, p.z], plan.tiefe, hacke, seed);
+    const g = grabung(stoff, [p.x, p.y, p.z], tiefe, hacke, seed);
     if (!g.ok) return { ok: false, text: `${NAME(stoff)}: ${STOFFE[stoff] ? hackeName(STOFFE[stoff].haerte) + ' nötig' : g.grund}` };
     if (o) { eingriffe.entferne(o.id); beiEntfernen(); }
     const e = stollen.eingriff(plan);
     if (e.mund) raeumeKleines(p, 1.9);   // Gras/Blumen am Mundloch schweben sonst in der Luft
     beiStollen({ mund: e.mund, d: richtung(p), db: richtung({ x: e.b[0], y: e.b[1], z: e.b[2] }) });
     inventar.gib(g.stoff, g.menge);
-    let text = `+${g.menge} ${NAME(g.stoff)} · Stollen` + (plan.tiefe > 1.5 ? ` ${plan.tiefe.toFixed(1)} m tief` : '');
+    let text = `+${g.menge} ${NAME(g.stoff)} · Stollen` + (tiefe > 1.5 ? ` ${tiefe.toFixed(1)} m tief` : '');
     if (g.fund && (FUND_STUFE[g.fund] || 0) > hacke) text += ` · ${NAME(g.fund)} im Fels – ${hackeName(FUND_STUFE[g.fund])} nötig`;
     else if (g.fund) { inventar.gib(g.fund, 1); text += ` · Fund: ${NAME(g.fund)}!`; }
     return { ok: true, text };
