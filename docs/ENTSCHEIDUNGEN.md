@@ -3,6 +3,7 @@
 > Dauerhafte Festlegungen, neueste oben, je eine Zeile: **was** – warum. `/ende` hängt hier an. Überholtes durchstreichen, nicht löschen.
 
 ## Aufbau & Zusammenarbeit
+- Zauber-Sandbox bekommt Ziele über einen Feldzug („Die Wichtflut“, 7 Kapitel) im freien Modus statt eines neuen Spielmodus – Lager, Truhen, Stufen und Horde bleiben dieselben Systeme; der Feldzug hat eine eigene Figur (`zs_feldzug_prog`), damit freies Zaubern nicht verdorben wird (03.12.2026)
 - Repo-Ordner: engine/ (Module) → labore/ → testfeld/ (alles zusammen) → erlenwacht/ (echtes Spiel, nur fertige Module); andere Spiele in spiele/ – Goi will, dass mehrere KIs sauber getrennt an Modulen arbeiten und man sieht, was was ist (23.11.2026)
 - Stufe eines Moduls steht nur in engine/spiel/module-register.js; Regeln für alle KIs in AGENTS.md, Zuständigkeit in docs/ARBEIT.md – damit zwei KIs nicht dieselben Dateien ändern (23.11.2026)
 

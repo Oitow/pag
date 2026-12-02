@@ -26,6 +26,7 @@
 | Superworld Projektstrategie (Integration) | ChatGPT | `chatgpt/superworld-vision` | 30.11. | Vision, Hub und Agentenregeln |
 | Superworld Turbo (`labore/erde/js/leistung.js`, `messfahrt.js`, `schatten-cache.js` + Anbindung in `planet.js`; engine `qualitaet` additiv) | Claude | `claude/superworld-turbo` | 01.12. | Bildrate-Ziel mit Auto-Auflösung, Messfahrt, Schatten-Cache |
 | Lebende Welt Nebenprojekt (`labore/lebende-welt/`, Plan `docs/plaene/LEBENDE-WELT.md`) | Claude (+ Agents je Phase) | `claude/lebende-welt-*` | 30.11. | Kern zerlegen, dann parallel Schönheit, Materialien, Partikel, Größe |
+| Zauber-Sandbox Feldzug + Hindernisse (`spiele/zaubersandbox/gesamt/`) | Claude | `claude/zaubersandbox-feldzug` | 03.12. | 7 Kapitel mit Zielen, Bannsteine gegen die Horde, Aschetroll; Horde läuft nicht mehr durch Hütten/Mauern |
 
 ## Geteilte Dateien (nur beim Zusammenführen ändern)
 Diese Dateien fasst nur der **Zusammenführ-Schritt** an (ein eigener Branch/PR, nachdem die Modul-PRs drin sind),
