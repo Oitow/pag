@@ -23,62 +23,80 @@ export function stoffFarbe(name) {
 }
 const glatt = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
+/**
+ * Bodensäule an Richtung d: Höhe + Schichtgrenzen (m unter der Oberfläche) + Stoff-IDs. Gleich in Worker und Hauptthread.
+ * ohneGraben: Höhe der ursprünglichen Oberfläche (ohne Gruben/Eingriffe) – dort beginnen die Schichten (Stollen).
+ */
+export function bodenSaeule(planet, dx, dy, dz, ohneGraben = false) {
+  const e = 2 / planet.radius;
+  const pr = { ...planet.probe(dx, dy, dz, 0.5) }, h = ohneGraben ? pr.h - pr.eingriff : pr.h;   // Kopie: probe() liefert immer dasselbe Objekt
+  // Hangneigung aus einer Nachbarprobe (wie aktionen.steilAm) → am Steilhang dünner Boden
+  const a = Math.abs(dy) < 0.9 ? [0, 1, 0] : [1, 0, 0];
+  let tx = dy * a[2] - dz * a[1], ty = dz * a[0] - dx * a[2], tz = dx * a[1] - dy * a[0];
+  const tl = Math.hypot(tx, ty, tz); tx /= tl; ty /= tl; tz /= tl;
+  const qx = dx + tx * e, qy = dy + ty * e, qz = dz + tz * e, ql = Math.hypot(qx, qy, qz);
+  const q = planet.probe(qx / ql, qy / ql, qz / ql, 0.5);
+  const steil = Math.abs((ohneGraben ? q.h - q.eingriff : q.h) - h) / 2;
+  const sch = schichten({ ...pr, h }, biom(pr.temp, pr.feuchte), steil);
+  const bis = new Float32Array(sch.length), ids = new Uint8Array(sch.length);
+  let t = 0;
+  sch.forEach((x, i) => { t += x.dicke; bis[i] = t; ids[i] = stoffId(x.stoff); });
+  return { h, jetzt: pr.h, bis, ids };
+}
+/** Stoff-ID einer Säule in tiefe m unter ihrer Oberfläche. */
+export function stoffInSaeule(s, tiefe) {
+  for (let i = 0; i < s.bis.length; i++) if (tiefe < s.bis[i]) return s.ids[i];
+  return s.ids[s.ids.length - 1];
+}
+
+/**
+ * Farbe (linear 0…1, in out) eines Wandpunkts (x,y,z) mit Normale n: Stoff + Gesteinsbänke, nah der alten Oberfläche
+ * deren Farbe (Gras, Sand …), tief im Berg dunkler. tiefe = m unter der ursprünglichen Oberfläche.
+ */
+export function wandFarbe(planet, x, y, z, nx, ny, nz, tiefe, stoff, out, ff = [0, 0, 0]) {
+  const R = planet.radius, l = Math.hypot(x, y, z), dx = x / l, dy = y / l, dz = z / l;
+  const name = stoffName(stoff), st = stoffFarbe(name);
+  let r = st[0], g = st[1], b = st[2];
+  if (STOFFE[name]?.gestein) {   // Gesteinsbänke: waagrechte Lagen (~1,4 m), leicht wellig – sieht man in jeder Grubenwand
+    const hoch = l - R, welle = 0.6 * Math.sin(dx * R / 37 + dz * R / 41) + 0.4 * Math.sin(dy * R / 29 - dx * R / 53);
+    const bank = 0.5 + 0.5 * Math.sin(hoch * 4.5 + welle * 1.8), fein = 0.5 + 0.5 * Math.sin(hoch * 17 + welle * 3);
+    const k = 0.78 + 0.32 * bank + 0.08 * fein;
+    r *= k; g *= k * (0.98 + 0.04 * bank); b *= k * (0.96 + 0.06 * (1 - bank));
+  }
+  if (tiefe < 0.6) {   // an der alten Oberfläche: dieselbe Farbe wie das Höhenfeld (Gras, Sand …)
+    const pr = { ...planet.probe(dx, dy, dz, 0.5) };
+    pr.wasser = -Infinity;
+    const flach = nx * dx + ny * dy + nz * dz;
+    planet.farbe(dx, dy, dz, pr, Math.max(0, flach), ff);
+    const w = glatt(0.12, 0.6, tiefe) * (1 - glatt(0.6, 0.9, flach) * (tiefe < 0.25 ? 1 : 0));
+    r = ff[0] + (r - ff[0]) * w; g = ff[1] + (g - ff[1]) * w; b = ff[2] + (b - ff[2]) * w;
+  }
+  const dunkel = 1 - 0.3 * glatt(2, 10, tiefe);   // tief im Berg etwas dunkler (wenig Streulicht)
+  out[0] = r * dunkel; out[1] = g * dunkel; out[2] = b * dunkel;
+  return out;
+}
+
 /** Voxel-Kugel mit Planetenhöhe und Bodenschichten (gleich in Worker und Hauptthread). */
 function voxelKugelFuer(planet) {
-  const R = planet.radius, e = 2 / R;
   return createVoxelKugel({
-    radius: R,
-    saeule(dx, dy, dz) {
-      const pr = planet.probe(dx, dy, dz, 0.5);
-      // Hangneigung aus einer Nachbarprobe (wie aktionen.steilAm) → am Steilhang dünner Boden
-      const a = Math.abs(dy) < 0.9 ? [0, 1, 0] : [1, 0, 0];
-      let tx = dy * a[2] - dz * a[1], ty = dz * a[0] - dx * a[2], tz = dx * a[1] - dy * a[0];
-      const tl = Math.hypot(tx, ty, tz); tx /= tl; ty /= tl; tz /= tl;
-      const qx = dx + tx * e, qy = dy + ty * e, qz = dz + tz * e, ql = Math.hypot(qx, qy, qz);
-      const steil = Math.abs(planet.probe(qx / ql, qy / ql, qz / ql, 0.5).h - pr.h) / 2;
-      const sch = schichten(pr, biom(pr.temp, pr.feuchte), steil);
-      const bis = new Float32Array(sch.length), ids = new Uint8Array(sch.length);
-      let t = 0;
-      sch.forEach((x, i) => { t += x.dicke; bis[i] = t; ids[i] = stoffId(x.stoff); });
-      return { h: pr.h, bis, ids };
-    },
-    stoff(s, tiefe) {
-      for (let i = 0; i < s.bis.length; i++) if (tiefe < s.bis[i]) return s.ids[i];
-      return s.ids[s.ids.length - 1];
-    },
+    radius: planet.radius,
+    saeule: (dx, dy, dz) => bodenSaeule(planet, dx, dy, dz),
+    stoff: stoffInSaeule,
   });
 }
 
 /** Worker-Seite. */
 export function createVoxelBauer(planet) {
-  const vk = voxelKugelFuer(planet), R = planet.radius;
+  const vk = voxelKugelFuer(planet);
   const ff = [0, 0, 0];
   function baue({ key, ops }) {
     const t0 = performance.now();
     const D = vk.erzeuge(key, ops), N = vk.netz(D, { rand: true });
-    const nv = N.pos.length / 3, col = new Uint8Array(nv * 3), nass = new Uint8Array(nv);
+    const nv = N.pos.length / 3, col = new Uint8Array(nv * 3), nass = new Uint8Array(nv), c = [0, 0, 0];
     const [ox, oy, oz] = N.ursprung;
     for (let v = 0; v < nv; v++) {
-      const x = ox + N.pos[v * 3], y = oy + N.pos[v * 3 + 1], z = oz + N.pos[v * 3 + 2], l = Math.hypot(x, y, z);
-      const dx = x / l, dy = y / l, dz = z / l;
-      const tiefe = N.tiefe[v], name = stoffName(N.stoff[v]), st = stoffFarbe(name);
-      let r = st[0], g = st[1], b = st[2];
-      if (STOFFE[name]?.gestein) {   // Gesteinsbänke: waagrechte Lagen (~1,4 m), leicht wellig – sieht man in jeder Grubenwand
-        const hoch = l - R, welle = 0.6 * Math.sin(dx * R / 37 + dz * R / 41) + 0.4 * Math.sin(dy * R / 29 - dx * R / 53);
-        const bank = 0.5 + 0.5 * Math.sin(hoch * 4.5 + welle * 1.8), fein = 0.5 + 0.5 * Math.sin(hoch * 17 + welle * 3);
-        const k = 0.78 + 0.32 * bank + 0.08 * fein;
-        r *= k; g *= k * (0.98 + 0.04 * bank); b *= k * (0.96 + 0.06 * (1 - bank));
-      }
-      if (tiefe < 0.6) {   // an der alten Oberfläche: dieselbe Farbe wie das Höhenfeld (Gras, Sand …)
-        const pr = { ...planet.probe(dx, dy, dz, 0.5) };
-        pr.wasser = -Infinity;
-        const flach = N.nor[v * 3] * dx + N.nor[v * 3 + 1] * dy + N.nor[v * 3 + 2] * dz;
-        planet.farbe(dx, dy, dz, pr, Math.max(0, flach), ff);
-        const w = glatt(0.12, 0.6, tiefe) * (1 - glatt(0.6, 0.9, flach) * (tiefe < 0.25 ? 1 : 0));
-        r = ff[0] + (r - ff[0]) * w; g = ff[1] + (g - ff[1]) * w; b = ff[2] + (b - ff[2]) * w;
-      }
-      const dunkel = 1 - 0.3 * glatt(2, 10, tiefe);   // tief im Berg etwas dunkler (wenig Streulicht)
-      col[v * 3] = Math.min(255, r * dunkel * 255); col[v * 3 + 1] = Math.min(255, g * dunkel * 255); col[v * 3 + 2] = Math.min(255, b * dunkel * 255);
+      wandFarbe(planet, ox + N.pos[v * 3], oy + N.pos[v * 3 + 1], oz + N.pos[v * 3 + 2], N.nor[v * 3], N.nor[v * 3 + 1], N.nor[v * 3 + 2], N.tiefe[v], N.stoff[v], c, ff);
+      col[v * 3] = Math.min(255, c[0] * 255); col[v * 3 + 1] = Math.min(255, c[1] * 255); col[v * 3 + 2] = Math.min(255, c[2] * 255);
     }
     return {
       typ: 'voxel', key, ms: performance.now() - t0,

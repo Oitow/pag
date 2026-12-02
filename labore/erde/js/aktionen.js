@@ -22,8 +22,9 @@ export { NAME as gegenstandName };
 export const VOXEL_GRAB_R = 0.85, VOXEL_AUF_R = 0.75;
 /** voxel = createVoxelErde (optional): dann gräbt man in Blickrichtung (Gruben, Tunnel) statt das Höhenfeld abzusenken. */
 /** feld = createGrabFeld (graben-feld.js): Graben/Aufschütten als feines Höhenfeld (Standard). beiFeld({ op, betroffen }) = an Worker schicken + Kacheln neu bauen. */
+/** stollen = createStollen (stollen.js, optional): waagerecht in eine Wand mit Fels darüber → Stollen statt Grube. beiStollen({ mund, d, db }) = speichern + Gelände über der Spitze db (und am Mundloch d) fein. */
 export const FELD_R = 0.95, FELD_TIEFE = 0.45;
-export function createAktionen({ planet, eingriffe, natur, inventar, seed = 1, voxel = null, feld = null, beiVoxel = () => {}, beiFeld = () => {}, beiEingriff = () => {}, beiEntfernen = () => {} }) {
+export function createAktionen({ planet, eingriffe, natur, inventar, seed = 1, voxel = null, feld = null, stollen = null, beiVoxel = () => {}, beiFeld = () => {}, beiStollen = () => {}, beiEingriff = () => {}, beiEntfernen = () => {} }) {
   const R = planet.radius;
   // axt = Stufe 0…3 (0 = keine), hacke = Stufe 0…4 (Stein 2, Kupfer 3, Eisen 4) – Tabellen in herstellen-daten.js
   const hat = (id) => inventar.hat(id, 1);
@@ -64,7 +65,10 @@ export function createAktionen({ planet, eingriffe, natur, inventar, seed = 1, v
   }
 
   function graben(p, blickR = null) {
-    if (feld) return grabenFeld(p, 'weg');
+    if (feld) {
+      const plan = stollen && blickR ? stollen.plane(p, blickR) : null;
+      return plan ? grabenStollen(p, plan) : grabenFeld(p, 'weg');
+    }
     if (voxel && blickR) return grabenVoxel(p, blickR);
     const o = naturImWeg(p);
     if (o && (o.r > 0.5 || o.art === 'granitblock')) return { ok: false, text: `Erst ${o.art} wegräumen` };
@@ -112,6 +116,26 @@ export function createAktionen({ planet, eingriffe, natur, inventar, seed = 1, v
     return { ok: true, text: `−1 ${NAME(stoff)} aufgeschüttet` };
   }
 
+  /** Stollen: ein Stück (~1–4 m) weiter in den Berg, Stoff = Schicht in der Tiefe der Stollenspitze. */
+  function grabenStollen(p, plan) {
+    if (plan.zuWeit) return { ok: false, text: 'Zu weit weg – näher an die Wand' };
+    const o = naturImWeg(p);
+    if (o && (o.r > 0.5 || o.art === 'granitblock')) return { ok: false, text: `Erst ${o.art} wegräumen` };
+    const u = untergrund(p), stoff = stoffInTiefe(u.schichten, plan.tiefe + 0.3);
+    const hacke = werkzeug().hacke;
+    const g = grabung(stoff, [p.x, p.y, p.z], plan.tiefe, hacke, seed);
+    if (!g.ok) return { ok: false, text: `${NAME(stoff)}: ${STOFFE[stoff] ? hackeName(STOFFE[stoff].haerte) + ' nötig' : g.grund}` };
+    if (o) { eingriffe.entferne(o.id); beiEntfernen(); }
+    const e = stollen.eingriff(plan);
+    if (e.mund) raeumeKleines(p, 1.9);   // Gras/Blumen am Mundloch schweben sonst in der Luft
+    beiStollen({ mund: e.mund, d: richtung(p), db: richtung({ x: e.b[0], y: e.b[1], z: e.b[2] }) });
+    inventar.gib(g.stoff, g.menge);
+    let text = `+${g.menge} ${NAME(g.stoff)} · Stollen` + (plan.tiefe > 1.5 ? ` ${plan.tiefe.toFixed(1)} m tief` : '');
+    if (g.fund && (FUND_STUFE[g.fund] || 0) > hacke) text += ` · ${NAME(g.fund)} im Fels – ${hackeName(FUND_STUFE[g.fund])} nötig`;
+    else if (g.fund) { inventar.gib(g.fund, 1); text += ` · Fund: ${NAME(g.fund)}!`; }
+    return { ok: true, text };
+  }
+
   /** Graben in Blickrichtung: Kugel aus dem Voxel-Boden, Stoff = was dort wirklich liegt (Schichten, Gestein). */
   function grabenVoxel(p, richtung) {
     const o = naturImWeg(p);
@@ -135,6 +159,7 @@ export function createAktionen({ planet, eingriffe, natur, inventar, seed = 1, v
   function bauen(p, blickR = null) {
     const stoff = BAUSTOFFE.find((s) => inventar.hat(s, 1));
     if (!stoff) return { ok: false, text: 'Nichts zum Aufschütten (erst graben)' };
+    if (feld && stollen && stollen.abstand(p.x, p.y, p.z) < 1.2) return { ok: false, text: 'Im Stollen geht Aufschütten noch nicht' };
     if (feld) { inventar.nimm(stoff, 1); return grabenFeld(p, 'fest', stoff); }
     if (voxel && blickR) {   // vor die getroffene Fläche setzen (Richtung Spieler)
       inventar.nimm(stoff, 1);

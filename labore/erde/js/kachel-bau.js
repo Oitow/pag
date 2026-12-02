@@ -1,5 +1,6 @@
 // Baut die Daten einer Planeten-Kachel (reine Logik, ohne THREE, läuft im Worker oder im Hauptthread).
 // Ergebnis: Typed Arrays, Lage relativ zum Kachel-Mittelpunkt auf Meereshöhe (genau genug für Float32).
+import { FLECK_L } from './graben-feld.js';
 import { kachelUV, kachelMitte, wuerfelZuKugel } from './planet-baum.js';
 import { FELDER } from './planet-hoehe.js';
 import { waldDichte, nadelAnteil, biom, BIOM } from './klima.js';
@@ -107,8 +108,10 @@ export function baueKachel(k, planet, N = ZELLEN) {
     } else { land[v * 3] = col[v * 3]; land[v * 3 + 1] = col[v * 3 + 1]; land[v * 3 + 2] = col[v * 3 + 2]; }
   }
 
-  // Schürze: Randpunkte noch einmal, nach unten versetzt – verdeckt Risse zu gröberen Nachbarn
-  const tiefe = abstand * 4 + 15;
+  // Schürze: Randpunkte noch einmal, nach unten versetzt – verdeckt Risse zu gröberen Nachbarn.
+  // An Grabstellen/über Stollen (Flecken) nur kurz: dort sind die Nachbarn gleich fein, und eine 15-m-Schürze stünde sonst
+  // als grüne Wand mitten im Stollen.
+  const tiefe = k.L >= FLECK_L && planet.feld?.inFleck(k.f, k.L, k.ix, k.iy) ? abstand + 0.35 : abstand * 4 + 15;
   const umlauf = [];
   for (let i = 0; i < N; i++) umlauf.push(i);                          // unten, links → rechts
   for (let j = 0; j < N; j++) umlauf.push(j * (N + 1) + N);            // rechts, unten → oben

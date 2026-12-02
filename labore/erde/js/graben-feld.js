@@ -30,7 +30,7 @@ const fKey = (f, ix, iy) => (f * 8192 + ix) * 8192 + iy;
 
 /**
  * basis(dx,dy,dz) → Bodenhöhe (m über R) OHNE dieses Feld. radius = R.
- * Op = { typ: 'weg'|'fest', d: [x,y,z] Einheitsrichtung, r (m), ziel (m über R) }
+ * Op = { typ: 'weg'|'fest'|'mark', d: [x,y,z] Einheitsrichtung, r (m), ziel (m über R) } – 'mark' legt nur Flecken an (feineres Gelände)
  */
 export function createGrabFeld({ radius = 100_000, basis, zustand = null } = {}) {
   const R = radius, M = FLECK_M, P = M + 1, n = 1 << FLECK_L, s = 2 / n;
@@ -80,13 +80,15 @@ export function createGrabFeld({ radius = 100_000, basis, zustand = null } = {})
   function stempel(op) {
     // Form: flacher Boden (Radius 0,6 r), Wände als Kegel mit Böschung WAND (≈ 60°) – unabhängig vom Raster → glatte Ränder.
     // Ein Schlag wirkt so weit, wie die Böschung bis zur alten Oberfläche reicht (tiefe Grube → breiterer Rand).
-    const [dx, dy, dz] = op.d, r = op.r, innen = r * 0.6, rand = innen + 9 / WAND + 0.3;   // bis ~9 m tief bleibt die Böschung schräg
+    // typ 'mark': nur Flecken anlegen (Gelände dort feiner, z. B. am Stollen-Mundloch), Höhe bleibt
+    const [dx, dy, dz] = op.d, r = op.r, mark = op.typ === 'mark', innen = r * 0.6, rand = mark ? r : innen + 9 / WAND + 0.3;   // bis ~9 m tief bleibt die Böschung schräg
     const c = kugelZuWuerfel(dx, dy, dz, { f: 0, u: 0, v: 0 });   // eigenes Objekt: fleck() → basis → delta benutzt w
     const du = (rand / R) * 2.2;   // Würfelkoordinaten ändern sich höchstens ~2× schneller als der Winkel
     const betroffen = [];
     for (let iy = Math.floor((c.v - du + 1) / s); iy <= Math.floor((c.v + du + 1) / s); iy++) {
       for (let ix = Math.floor((c.u - du + 1) / s); ix <= Math.floor((c.u + du + 1) / s); ix++) {
         if (ix < 0 || iy < 0 || ix >= n || iy >= n) continue;   // Würfelkante: Nachbarseite fehlt (selten, ~6 Linien)
+        if (mark) { if (!fleck(c.f, ix, iy, false)) { fleck(c.f, ix, iy, true); betroffen.push({ f: c.f, ix, iy }); } continue; }   // nur neue
         const fl = fleck(c.f, ix, iy, true);
         let hit = false;
         // nur die Punkte im Umkreis (Würfelkoordinaten-Fenster) statt aller 97² je Fleck
@@ -110,7 +112,7 @@ export function createGrabFeld({ radius = 100_000, basis, zustand = null } = {})
 
   /** Neuer Eingriff (wird gespeichert). → { op, betroffen } */
   function setze(op) {
-    const o = { typ: op.typ, d: op.d.map((x) => +x.toFixed(9)), r: +op.r.toFixed(3), ziel: +op.ziel.toFixed(3) };
+    const o = { typ: op.typ, d: op.d.map((x) => +x.toFixed(9)), r: +op.r.toFixed(3), ziel: +(op.ziel ?? 0).toFixed(3) };
     ops.push(o);
     return { op: o, betroffen: stempel(o) };
   }

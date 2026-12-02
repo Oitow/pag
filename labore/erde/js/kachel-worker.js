@@ -6,6 +6,7 @@ import { streueKachel } from './natur-streu.js';
 import { createEingriffe } from './eingriffe.js';
 import { createGrabFeld } from './graben-feld.js';
 import { createVoxelBauer, voxelTransfer } from './voxel-erde.js';
+import { baueStollenChunk, stollenTransfer } from './stollen-form.js';
 
 let planet = null, voxel = null;
 self.onmessage = (e) => {
@@ -32,6 +33,11 @@ self.onmessage = (e) => {
     voxel ??= createVoxelBauer(planet);
     const r = voxel.baue(m);
     self.postMessage(r, voxelTransfer(r));
+    return;
+  }
+  if (m.art === 'stollen') { // Stollen-Würfel: Hohlraum-Wände mit Farben, Höhe über dem Gelände je Ecke
+    const r = baueStollenChunk(m, planet);
+    self.postMessage(r, stollenTransfer(r));
     return;
   }
   if (m.art === 'streu') { // Natur einer Streu-Kachel (Bäume, Felsen, Schilf …)
