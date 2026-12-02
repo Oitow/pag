@@ -3,29 +3,23 @@
 > Wird von `/ende` überschrieben und von `/start` gelesen. Höchstens 35 Zeilen. Dauerhafte Festlegungen: `docs/ENTSCHEIDUNGEN.md`.
 
 ## Zuletzt gemacht
-- **Zauber-Sandbox Horde (02.12., `claude/zaubersandbox-horde`)**: statt 40 jetzt bis zu 1 500/4 000/9 000 Gegner (Niedrig/Mittel/Hoch, `?horde=N` bis 12 000) in `spiele/zaubersandbox/gesamt/` (Abschnitt `// === HORDE`). Datenfelder statt Objekte, Flussfeld 4 m (Dijkstra über mehrere Bilder verteilt, Wege um Wasser/Steilhang/Bäume, Eis begehbar), Nachbar-Raster 2 m, ferne Gegner nur jedes 2./3. Bild. Zeichnen: 2 Modelle × nah/fern, Bewegung im Vertex-Shader, Fackelträger leuchten, Kontaktschatten – 5 Draw-Calls. Alle Zauber, Trümmer und Elemente (Brand springt über, Kettenblitz durch Nasse, Eis zerspringt) treffen die Horde. Belagerung: jede Welle zusätzlich Horde über 1–4 Pässe (40·n^1,45); freier Modus: Knopf „Horde“ / Taste H
-- **Superworld Turbo (01.12. nachts, `claude/superworld-turbo`)**: Bildrate-Ziel mit Auto-Auflösung (`labore/erde/js/leistung.js`, engine `qualitaet` 1.1 mit `besserAb`/`schlechtAb` für den Bildschirm-Anschlag), erkennt 60/90/120/144 Hz; Messfahrt/Benchmark (`messfahrt.js`, Grafik ⚙ oder `?mess=1`: Gehen → Umsehen → Tiefflug → Abstieg, Ø/1-%-tief-fps, Ruckler, Draw-Calls, GPU-Zeit, Kopieren); Schatten-Cache (`schatten-cache.js`): ruhende Sonnenschatten nur bei Bedarf neu, Figur/Tiere jedes Bild obendrauf, Licht-Sparen im Shader (Lichter ohne Helligkeit rechnen nichts); FPS im Kurz-HUD
-- Messung SwiftShader (nur Vergleich, Mittel, 360×640): GPU 543 → 446 ms/Bild (−18 %), Draw-Calls 310 → 245, Dreiecke 924k → 736k. `?logtiefe=aus` (nur Messen) spart weitere ~9 %
-- **Wildgrund Wald-Leistung (26.11. nachts)**: Regenwald 983k → 586k Dreiecke (Mittel): Astbäume-Stufen enger (18/36/62 m), Mittel-/Fern-Natur hinter der Kamera weg (Blickkegel, Neuaufbau bei Drehung > 20°), Baum-Fotos ohne dun…
-- **Wildgrund Graben neu (26.11. abends)**: Graben/Aufschütten als feines Höhenfeld (`labore/erde/js/graben-feld.js`, 0,2 m, Gruben mit flachem Boden und ~60°-Wänden) statt Voxel-Säulen – keine Nähte/Stufen, keine Loch-Maske, K…
+- **Zauber-Sandbox Feldzug (03.12. nachts, `claude/zaubersandbox-feldzug`)**: Menü „Feldzug: Die Wichtflut“ in `spiele/zaubersandbox/gesamt/` (Abschnitt `// === FELDZUG`). 7 Kapitel mit Geschichte und Ziel: Koboldsenke → Waldrandlager → Truhe der Wächter → Burghof-Troll → **Bannstein in der Burgruine halten** (4 Horden-Wellen) → **Aschetroll** am Vulkan (Boss) → **Finale: Dorf-Bannstein gegen die Flut aus allen 4 Pässen + 2 Trolle**. Ziel oben rechts mit Pfeil + Entfernung, Lichtsäule über dem Ziel, Raute auf der Karte, Balken „Bannstein“. Fällt der Stein: Kapitel neu. Eigene Figur + Kapitel gespeichert (Fortsetzen im Menü). URL: `?modus=feldzug&kapitel=1..7&test=1&ort=bannstein|ziel`, auch `?modus=frei|belagerung`
+- **Hindernis-Raster (1 m)**: stehende Bauteile (Hütte, Turm, Zaun, Brunnen, Burgmauern) sperren Horde und Kobolde/Orks (Gleiten an der Wand, Flussfeld meidet verstellte Zellen); Eingestürztes sperrt nicht mehr – behebt „Gegner laufen durch Hütten“
+- Horde 02.12.: bis 1 500/4 000/9 000 Gegner (Niedrig/Mittel/Hoch), Flussfeld 4 m, 5 Draw-Calls; Superworld Turbo 01.12.: Auto-Auflösung, Messfahrt, Schatten-Cache
 
 ## Läuft / kaputt
-- Horde 02.12.: headless geprüft (keine Konsolenfehler, alle 22 Zauber gegen 500 Gegner, Marsch 4 000 Gegner über 4 Pässe – nach 60 s ~75 % am Ziel, keiner hängt; Belagerung Welle 1–7, Lager-Schaden, Wellenende). Logik ~4,4 ms/Bild für 3 800 Gegner (Desktop-CPU), Flussfeld 5–6 ms verteilt. NICHT geprüft: echtes Handy (Bildrate Mittel 4 000), Gegner laufen noch durch Hütten/Zäune (nur Umweg-Kosten)
-- Turbo 01.12.: Tests grün (Engine 890, `tests/erde-leistung`), Messfahrt headless komplett durchgelaufen, Schattenkarte geprüft (gespeicherte Karte = volle Karte, Würfel auf Bewegt-Ebene erscheint, unter Bäumen korrekt verdeckt). NICHT geprüft: echtes Handy (Auto-Auflösung pendelt? Takt 120/144 erkannt? Schatten-Zeichnen alle ~0,3 s spürbar?), Ultra (PCFSoft)
-- Superworld-Küstenpanorama (30.11.): Seed-Suche und Wasser-/Fels-/Fernwald-Rendering im Chromium-Hochformat geprüft. Bildrate und Touch-Steuerung auf einem echten Handy stehen aus.
-- Superworld-Gehboden (30.11.): Kontakt mit Feinkachel und Rückfall bei fehlendem Netz in Chromium geprüft. Die Sichtprüfung an einer 3D-Grabkante und ein Handytest stehen aus.
-- Superworld-Direktstart (30.11.): Start zu Fuß, Positionspfeil und Kartenknopf in Chromium im Hochformat geprüft. Offen sind die Sichtprüfung der vollständigen 3D-Szene und der Test auf einem echten Handy.
-- Erde Graben 26.11.: Erde-Tests grün, Bilder Grube (quer/hoch) ohne Konsolenfehler. NICHT geprüft: echtes Handy (Bildrate beim Graben, Ruckler beim ersten Schlag in einen neuen 19-m-Fleck ~20–40 ms), Tunnel gibt es vorerst nicht
-- Erde Gras 26.11.: Erde-Tests grün, Bilder Wiese/Ufer/Küste ohne Konsolenfehler. NICHT geprüft: echte Bildrate am Handy (Gras Mittel ≈ 150k, Hoch ≈ 700k Dreiecke max.), Fliegen von oben nach unten am echten Gerät
+- Feldzug 03.12.: headless alle 7 Kapitel bis „Das Tal ist gerettet“ durchgespielt (Ziele per Testhaken erfüllt), Bannstein-Fall → Kapitel neu geprüft, Menü/Pause/Fortsetzen, getrennte Spielstände. Bilder (Hochformat) angesehen: Geschichtskarte, Ziel-HUD + Pfeil, Bannstein leuchtet, Horde umringt ihn im Burghof, Dorf-Finale, Aschetroll mit Bossbalken. 0 von 1 520 Wichten in Hindernissen. Belagerung + freier Modus mit Horde ohne Fehler
+- NICHT geprüft: echtes Handy (Bildrate im Finale mit ~3 000 Wichten auf Mittel), **Balance** (Bannstein 350/600 Leben, Wellengrößen, Aschetroll ~1 500 Leben – nur geschätzt, nie von Hand gespielt), Lauf­wege zu Fuß zwischen den Kapiteln
+- Smoke: 6 Orte (naturstimmungen, autobattler, planet, sammelspiel, siedlung, voxel-tiere) scheitern in der Cloud nur an fehlendem Netz (CDN) – nicht angefasst
+- Ältere offene Punkte: Turbo/Horde/Wildgrund-Gras/Graben nie am echten Handy gemessen (siehe Messfahrt)
 
 ## Nächster Schritt
-- Vorschlag Fokus: Zauber-Sandbox = Flaggschiff. Nächste Stufen: (1) Horde am Handy messen, (2) Welt 512 m → mehrere km mit Fernsicht aus Wildgrund, (3) Pässe/Burgen als Verteidigungspunkte, (4) Geschichte/Ziele statt endloser Wellen
-- Goi: Messfahrt am Handy laufen lassen (Grafik ⚙ → Messfahrt) und das Ergebnis schicken → danach gezielt optimieren
-- Log-Tiefe ersetzen (Early-Z zurück, am Handy vermutlich mehr als die 9 % aus SwiftShader): zwei Tiefen-Durchgänge nah/fern statt `logarithmicDepthBuffer` in `labore/erde/js/planet.js`
-- Superworld-Fahrplan weiter: Kollisionsabfragen für Assets (`docs/plaene/SUPERWORLD.md`)
-- Goi entscheidet: welche Module zurück auf Stufe `testfeld` (alle 12 stehen noch auf `spiel`, damit Erlenwacht gleich bleibt); alte Branches/PRs #8 #9 #11 löschen?
-- Am Handy spielen: Tutorial bis Brandt, Bildrate + Touch melden
+- Goi: Feldzug am Handy spielen – https://oitow.github.io/pag/spiele/zaubersandbox/gesamt/ (nach dem Merge) – und sagen: zu leicht/schwer? Wo langweilig? Bildrate im Finale?
+- Danach Balance in `FZC` (Abschnitt `// === FELDZUG`, Spalte `P`: Sekunde, Anteil, Richtungen, Troll) und `def.max` anpassen
+- Ausbau: Kapitel für Frostsee und Sumpf (dritter/vierter Bannstein), Bannstein-Licht als echtes Licht, Wichte zerlegen Zäune statt nur davor zu stehen
+- Weiter offen: Welt 512 m → mehrere km mit Fernsicht aus Wildgrund; Log-Tiefe in `labore/erde/js/planet.js` ersetzen; Kollision für Assets (`docs/plaene/SUPERWORLD.md`)
 
 ## Ideen-Parkplatz
+- Feldzug: Begleiter (gerettete Dorfbewohner), Belagerungsgeräte der Wichte, Nacht-Kapitel mit Fackel-Wichten
 - SDF-Kreaturen und -Zauber, Splat-LOD nach Entfernung, Koloss-Silhouette fern zwischen den Stämmen
 - Sammelspiel mit den Voxel-Tieren; Händler in Erlenwacht; Dungeons
