@@ -253,6 +253,7 @@ function starteWorker() {
       w.onmessage = (e) => {
         if (e.data.typ === 'voxel') { voxel.fertig(e.data); return; }
         if (e.data.typ === 'stollen') { stollen.fertig(e.data); return; }
+        if (e.data.typ === 'hoehle') { stollen.hoehleFertig(e.data.key, e.data.h); return; }
         if (e.data.typ === 'streu') { w.offen.delete('s:' + e.data.key); streuFertig(e.data); return; }
         w.offen.delete(e.data.key); bauMs += e.data.ms; bauN++; strom.fertigGebaut(e.data.key, e.data);
       };
@@ -343,7 +344,24 @@ scene.add(stollenGruppe);
 const stollen = createStollen({
   THREE, planet, gruppe: stollenGruppe, material: stollenMat, auge: 1.7 /* = AUGE */, zustand: VOXEL_MODUS ? null : stand?.stollen,
   sende(job) { if (!worker.length) return false; worker[wi++ % worker.length].postMessage(job); return true; },
+  // natürliche Höhlen (hoehlen.js): wenige, groß, Eingang am steilen Hang. ?hoehlen=aus schaltet sie ab, ?hoehle=1 springt hin.
+  hoehlen: !VOXEL_MODUS && P.get('hoehlen') !== 'aus', seed: SEED,
+  beiHoehle: (h) => { for (const k of h.kapseln) hoehleFleck(k); },
 });
+// Natur über Mundlöchern (Höhlen, Stollen) stünde in der Luft: Stücke, deren Fuß im Hohlraum steht, weg (wie beim Graben)
+let naturRaeumT = 0;
+function hoehleNaturRaeumen() {
+  let weg = 0;
+  for (const m of stollen.muenderNah(cam, 60)) for (const o of natur.alleIm(m.p, m.r)) if (stollen.abstand(o.x, o.y, o.z) < 0.15) { eingriffe.entferne(o.id); weg++; }
+  if (weg) { natur.neu(); speichern(); }
+}
+// Über einer Höhle Flecken anlegen (nicht gespeichert – die Höhle kommt jedes Mal gleich aus dem Seed): feine Kacheln, kurze Schürzen
+function hoehleFleck(k) {
+  const m = [(k.a[0] + k.b[0]) / 2, (k.a[1] + k.b[1]) / 2, (k.a[2] + k.b[2]) / 2], l = Math.hypot(...m);
+  const op = { typ: 'mark', d: m.map((v) => v / l), r: Math.hypot(k.b[0] - k.a[0], k.b[1] - k.a[1], k.b[2] - k.a[2]) / 2 + k.r + 2 };
+  const betroffen = feld.stempel(op);
+  if (betroffen.length) feldGeaendert({ op, betroffen });
+}
 const loch = VOXEL_MODUS ? voxel : stollen;   // schneidet das Höhenfeld aus, kennt Wände/Decken/Boden an Grabstellen
 Object.assign(wasserU, loch.uniforms);
 // Gras-Teppich: Gras überall (GPU), liest Höhe/Menge aus einer Höhenkarte der gezeichneten Kacheln; Grabstellen bleiben frei
@@ -693,7 +711,10 @@ function zielAnzeigen() {
   const z = zielSuchen();
   nehmenEl.classList.toggle('zielbar', z?.art === 'natur' || schwimmt);
   zielEl.classList.toggle('treffer', !!z);
-  zielEl.dataset.text = z ? (z.art === 'natur' ? z.o.art : 'Boden') : '';
+  // Ziel-Text: zeigt vorab, ob ⛏ hier einen Stollen gräbt (waagerecht auf eine Wand mit Fels darüber) oder eine Grube
+  let bodenText = 'Boden';
+  if (z?.art === 'boden' && !VOXEL_MODUS) { const plan = stollen.plane(z.p, blick); if (plan) bodenText = plan.zuWeit ? 'Stollen – näher ran' : 'Stollen'; }
+  zielEl.dataset.text = z ? (z.art === 'natur' ? z.o.art : bodenText) : '';
 }
 document.getElementById('aBenutzen').onclick = () => handle('nehmen');
 document.getElementById('aNehmen').onclick = () => handle('nehmen');
@@ -1276,6 +1297,7 @@ if (geladen && info.angezeigt > 0 && naturAn) natur.fernAtlasSchritt?.();
 natur.update(cam, naturAn ? [...streuDa.values()] : [], jetzt / 1000, naturAn, hoeheBoden, naturBlick);
   voxel.update(cam);
   stollen.update(cam);
+  if (!VOXEL_MODUS && (naturRaeumT += dt) > 1.5 && hoeheBoden < 400) { naturRaeumT = 0; hoehleNaturRaeumen(); }
 
   // Floating Origin: Kamera im Ursprung, Welt verschoben. Nebenbei: Zeichen der nahen Kacheln (ändert sich nur, wenn dort
   // neue/feinere Kacheln kommen → Schatten-Cache zeichnet neu; ferne Kacheln werfen nicht in den ±40-m-Kasten)
@@ -1572,6 +1594,20 @@ if ((P.get('grabtest') || P.get('stollentest')) && !VOXEL_MODUS) {
     if (voxel.info().saeulen < 2) setTimeout(stelle, 400);   // erst wenn die Voxel stehen, sonst hebt der alte Boden einen heraus
   };
   stelle();
+}
+// ?hoehle=1: vor den Eingang der nächsten Höhle stellen (sucht Ring um Ring, bis ~7 km)
+if (P.get('hoehle') && !VOXEL_MODUS) {
+  const d = [cam.x / cam.length(), cam.y / cam.length(), cam.z / cam.length()];
+  let h = null;
+  for (let ring = 1; ring <= 6 && !h; ring++) h = stollen.hoehleBei(d, ring);
+  if (h) {
+    const e = new THREE.Vector3(...h.eingang), b = new THREE.Vector3(...h.blick), weg = +P.get('hoehle') > 1 ? -2 : 7;   // 2 = schon drin
+    const stand0 = e.clone().addScaledVector(b, -weg);
+    setzeGehen(true);
+    cam.copy(stand0).normalize().multiplyScalar(R + boden(stand0) + AUGE);
+    if (weg < 0) cam.setLength(R + stollen.boden(cam, AUGE) + AUGE);
+    vorn.copy(b); neigung = weg > 0 ? Math.atan2(e.length() + 1.2 - cam.length(), weg) : -0.05;
+  } else melde('Keine Höhle in der Nähe gefunden', false);
 }
 if (P.get('uhr')) zw.stelleOrtszeit([cam.x / cam.length(), cam.y / cam.length(), cam.z / cam.length()], +P.get('uhr'));
 aktualisiereMinikarte(performance.now());

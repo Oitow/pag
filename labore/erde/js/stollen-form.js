@@ -13,8 +13,8 @@ export const CHUNK = 8;                  // m: Würfel im Weltraster (kartesisch
 export const ZELLE = 0.25;               // m: Netz-Auflösung
 const RAND = 1.0;                        // m: Kapseln zählen in Würfeln bis so weit außerhalb (Abstand dort genau)
 
-/** Kapsel mit flachem Boden. a, b = Achsenpunkte (m, Planetenmitte = 0). */
-export function kapsel(a, b, r = STOLLEN_R) {
+/** Kapsel mit flachem Boden. a, b = Achsenpunkte (m, Planetenmitte = 0), boden = m unter der Achse. */
+export function kapsel(a, b, r = STOLLEN_R, boden = BODEN_UNTER_ACHSE) {
   const ab = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], L2 = ab[0] ** 2 + ab[1] ** 2 + ab[2] ** 2;
   // Bodenebene: enthält die Achse (um BODEN_UNTER_ACHSE nach unten verschoben), Normale = „oben“ senkrecht zur Achse
   const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2, mz = (a[2] + b[2]) / 2, ml = Math.hypot(mx, my, mz);
@@ -24,8 +24,8 @@ export function kapsel(a, b, r = STOLLEN_R) {
     const q = [n[0] - ab[0] * t, n[1] - ab[1] * t, n[2] - ab[2] * t], ql = Math.hypot(...q);
     if (ql > 0.2) n = [q[0] / ql, q[1] / ql, q[2] / ql];
   }
-  const f = a[0] * n[0] + a[1] * n[1] + a[2] * n[2] - BODEN_UNTER_ACHSE;
-  return { a, b, r, ab, L2, n, f };
+  const f = a[0] * n[0] + a[1] * n[1] + a[2] * n[2] - boden;
+  return { a, b, r, ab, L2, n, f, boden };
 }
 
 /** Vorzeichen-Abstand (m) zur Kapsel: < 0 im Hohlraum. */
@@ -43,7 +43,14 @@ const cKey = (cx, cy, cz) => `${cx},${cy},${cz}`;
 export const chunkVon = (x, y, z) => cKey(Math.floor(x / CHUNK), Math.floor(y / CHUNK), Math.floor(z / CHUNK));
 export const chunkUrsprung = (key) => key.split(',').map((v) => +v * CHUNK);
 
-/** Kapsel-Sammlung mit Würfel-Index. zustand = { k: [[ax,ay,az,bx,by,bz,r], …] } */
+/** Als Zahlenliste (Worker-Auftrag): [ax,ay,az,bx,by,bz,r,boden] */
+export const kapselZahlen = (k) => [...k.a, ...k.b, k.r, k.boden];
+const ausZahlen = (q) => kapsel([q[0], q[1], q[2]], [q[3], q[4], q[5]], q[6], q[7] ?? BODEN_UNTER_ACHSE);
+
+/**
+ * Kapsel-Sammlung mit Würfel-Index. zustand = { k: [[ax,ay,az,bx,by,bz,r], …] } (nur gegrabene Stollen).
+ * natur(liste) fügt Kapseln hinzu, die nicht gespeichert werden (Höhlen – kommen aus dem Seed jedes Mal gleich wieder).
+ */
 export function createStollenForm({ zustand = null } = {}) {
   const kapseln = [], jeChunk = new Map();
   let version = 0;
@@ -57,6 +64,7 @@ export function createStollenForm({ zustand = null } = {}) {
       jeChunk.get(key).push(i);
       keys.push(key);
     }
+    k.keys = keys; k.v = version;   // Würfel der Kapsel; ab Stand v zeigen ihre Würfel sie
     return keys;
   }
   /** Neue Kapsel → { kapsel, chunks: [Würfel, die neu gebaut werden müssen] } */
@@ -84,14 +92,26 @@ export function createStollenForm({ zustand = null } = {}) {
   }
   function lade(z) {
     kapseln.length = 0; jeChunk.clear();
-    for (const q of z?.k ?? []) { kapseln.push(kapsel([q[0], q[1], q[2]], [q[3], q[4], q[5]], q[6])); einordnen(kapseln.length - 1); }
+    for (const q of z?.k ?? []) { kapseln.push(ausZahlen(q)); einordnen(kapseln.length - 1); }
     version++;
+  }
+  /** Kapseln aus der Natur (Höhlen), nicht gespeichert. liste = [{ a, b, r, boden }] → Würfel, die neu gebaut werden müssen */
+  function natur(liste) {
+    const keys = new Set();
+    for (const q of liste) {
+      const k = kapsel(q.a, q.b, q.r, q.boden);
+      k.natur = true;
+      kapseln.push(k);
+      for (const key of einordnen(kapseln.length - 1)) keys.add(key);
+    }
+    version++;
+    return [...keys];
   }
   if (zustand) lade(zustand);
   return {
-    setze, abstand, naechste, imChunk, lade,
+    setze, abstand, naechste, imChunk, lade, natur,
     chunks: () => [...jeChunk.keys()],
-    zustand: () => ({ k: kapseln.map((k) => [...k.a, ...k.b, k.r]) }),
+    zustand: () => ({ k: kapseln.filter((k) => !k.natur).map((k) => [...k.a, ...k.b, k.r]) }),
     get kapseln() { return kapseln; }, get anzahl() { return kapseln.length; }, get version() { return version; },
   };
 }
@@ -104,15 +124,15 @@ function sdfListe(liste, x, y, z) {
 }
 
 /**
- * Netz eines Würfels (Worker oder Hauptthread). job = { key, k: [[ax,ay,az,bx,by,bz,r], …] } (Kapseln in diesem Würfel),
+ * Netz eines Würfels (Worker oder Hauptthread). job = { key, k: [[ax,ay,az,bx,by,bz,r,boden], …] } (Kapseln in diesem Würfel),
  * m = Mundloch-Kapseln in der Nähe (gleiches Format; je weiter weg, desto dunkler die Wand).
  * planet = createPlanetHoehe (mit Feld/Eingriffen). → { typ:'stollen', key, pos (rel. ursprung), nor, col, ueber, index, ursprung, ms }
  * Normalen zeigen in den Hohlraum (dort steht man), Dreiecke auch (Vorderseite innen).
  */
 export function baueStollenChunk(job, planet) {
   const t0 = performance.now();
-  const R = planet.radius, liste = job.k.map((q) => kapsel([q[0], q[1], q[2]], [q[3], q[4], q[5]], q[6]));
-  const muender = (job.m ?? []).map((q) => kapsel([q[0], q[1], q[2]], [q[3], q[4], q[5]], q[6]));   // Licht kommt nur durchs Mundloch
+  const R = planet.radius, liste = job.k.map(ausZahlen);
+  const muender = (job.m ?? []).map(ausZahlen);   // Licht kommt nur durchs Mundloch
   const O = chunkUrsprung(job.key), N = Math.round(CHUNK / ZELLE), P = N + 2;   // Punkte -1 … N
   const s = new Float32Array(P * P * P);
   const pi = (i, j, k) => ((k + 1) * P + (j + 1)) * P + (i + 1);
@@ -128,7 +148,7 @@ export function baueStollenChunk(job, planet) {
     const v = sdfListe(liste, O[0] + i * ZELLE, O[1] + j * ZELLE, O[2] + k * ZELLE);
     s[pi(i, j, k)] = v; if (v < 0) neg++;
   }
-  const leer = { typ: 'stollen', key: job.key, pos: new Float32Array(0), nor: new Float32Array(0), col: new Uint8Array(0), ueber: new Float32Array(0), index: new Uint32Array(0), ursprung: O, ms: 0 };
+  const leer = { typ: 'stollen', key: job.key, v: job.v, pos: new Float32Array(0), nor: new Float32Array(0), col: new Uint8Array(0), ueber: new Float32Array(0), index: new Uint32Array(0), ursprung: O, ms: 0 };
   if (!neg) { leer.ms = performance.now() - t0; return leer; }
 
   // 1) Ecke je Zelle mit Vorzeichenwechsel (Zellen -1 … N-1): Mittel der Kanten-Schnittpunkte
@@ -170,7 +190,7 @@ export function baueStollenChunk(job, planet) {
   }
   // 3) Je Ecke: Normale (in den Hohlraum), Höhe über dem Gelände, Farbe aus den Schichten
   const nv = pos.length / 3, nor = new Float32Array(nv * 3), ueber = new Float32Array(nv), col = new Uint8Array(nv * 3);
-  const saeulen = new Map(), farbe = [0, 0, 0], ff = [0, 0, 0], e = 0.04;
+  const saeulen = new Map(), farbe = [0, 0, 0], f2 = [0, 0, 0], ff = [0, 0, 0], e = 0.04;
   const mx = O[0] + CHUNK / 2, my = O[1] + CHUNK / 2, mz = O[2] + CHUNK / 2, ml = Math.hypot(mx, my, mz);
   const up = [mx / ml, my / ml, mz / ml], t1 = Math.abs(up[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0];
   let u1 = [up[1] * t1[2] - up[2] * t1[1], up[2] * t1[0] - up[0] * t1[2], up[0] * t1[1] - up[1] * t1[0]];
@@ -192,12 +212,26 @@ export function baueStollenChunk(job, planet) {
     let h = sa.jetzt;
     if (Math.abs(l - R - h) < 2.5) h = planet.probe(dx, dy, dz, 0.5).h;   // nah am Gelände (Mundloch): genau
     ueber[v] = l - R - h;
-    const tiefe = Math.max(0, sa.h - (l - R));
-    wandFarbe(planet, x, y, z, gx, gy, gz, tiefe, stoffInSaeule(sa, tiefe), farbe, ff);
+    const tiefe = Math.max(0, sa.h - (l - R)), st0 = stoffInSaeule(sa, tiefe);
+    wandFarbe(planet, x, y, z, gx, gy, gz, tiefe, st0, farbe, ff);
+    // an Schichtgrenzen weich überblenden (sonst Sägezahn im 0,25-m-Netz)
+    const sa1 = stoffInSaeule(sa, Math.max(0, tiefe - 0.3)), sa2 = stoffInSaeule(sa, tiefe + 0.3);
+    if (sa1 !== st0 || sa2 !== st0) {
+      for (const [t2, s2] of [[Math.max(0, tiefe - 0.3), sa1], [tiefe + 0.3, sa2]]) {
+        wandFarbe(planet, x, y, z, gx, gy, gz, t2, s2, f2, ff);
+        farbe[0] += f2[0]; farbe[1] += f2[1]; farbe[2] += f2[2];
+      }
+      farbe[0] /= 3; farbe[1] /= 3; farbe[2] /= 3;
+    }
     // Licht kommt nur durchs Mundloch: je weiter (Luftlinie) davon weg, desto dunkler; ohne Mundloch in der Nähe dunkel
     let dm = 40;
     for (const k of muender) { const x0 = kapselAbstand(k, x, y, z) + k.r; if (x0 < dm) dm = x0; }
-    const tm = Math.min(1, Math.max(0, (dm - 1.5) / 14)), dunkel = 1 - 0.62 * tm * tm * (3 - 2 * tm);
+    const tm = Math.min(1, Math.max(0, (dm - 1.5) / 14));
+    // unter dem Gelände (auch gleich hinter dem Mundloch) etwas dunkler, Ecken (Boden/Wand) dunkler: Umgebungsverdeckung aus der Form
+    const tg = Math.min(1, Math.max(0, (-ueber[v] - 0.5) / 3.5));
+    let ao = 0;
+    for (const d of [0.3, 0.7, 1.4]) ao += Math.max(0, d + sdfListe(liste, x + gx * d, y + gy * d, z + gz * d)) / d;
+    const dunkel = Math.max(0.22, (1 - 0.62 * tm * tm * (3 - 2 * tm)) * (1 - 0.3 * tg * tg * (3 - 2 * tg)) * (1 - 0.28 * Math.min(1, ao)));
     col[v * 3] = Math.min(255, farbe[0] * dunkel * 255); col[v * 3 + 1] = Math.min(255, farbe[1] * dunkel * 255); col[v * 3 + 2] = Math.min(255, farbe[2] * dunkel * 255);
   }
   // Dreiecke ganz über dem Gelände weglassen (spart Pixel; der Shader schneidet den Rest genau)
@@ -208,7 +242,7 @@ export function baueStollenChunk(job, planet) {
     out.push(a, b, c);
   }
   return {
-    typ: 'stollen', key: job.key, pos: new Float32Array(pos), nor, col, ueber,
+    typ: 'stollen', key: job.key, v: job.v, pos: new Float32Array(pos), nor, col, ueber,
     index: nv < 65536 ? new Uint16Array(out) : new Uint32Array(out), ursprung: O, ms: performance.now() - t0,
   };
 }

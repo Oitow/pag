@@ -29,7 +29,7 @@ const bei = (vor, tief) => O.u.map((x, i) => x * (R + O.h - tief) + O.t[i] * vor
 function netzVon(form) {
   const tri = [], verts = [];
   for (const key of form.chunks()) {
-    const k = form.imChunk(key).map((q) => [...q.a, ...q.b, q.r]);
+    const k = form.imChunk(key).map((q) => [...q.a, ...q.b, q.r, q.boden]);
     const n = baueStollenChunk({ key, k }, planet);
     const base = verts.length;
     for (let v = 0; v < n.pos.length / 3; v++) verts.push({ p: [n.ursprung[0] + n.pos[v * 3], n.ursprung[1] + n.pos[v * 3 + 1], n.ursprung[2] + n.pos[v * 3 + 2]], n: [n.nor[v * 3], n.nor[v * 3 + 1], n.nor[v * 3 + 2]], ueber: n.ueber[v] });
@@ -82,4 +82,16 @@ test('Mundloch: Kapsel durch die Oberfläche → Netz teils über dem Gelände (
   // ueber ist die Höhe über dem echten Gelände (genau nah der Oberfläche)
   const v = verts.find((x) => Math.abs(x.ueber) < 0.5), l = Math.hypot(...v.p);
   assert.ok(Math.abs(l - R - planet.probe(v.p[0] / l, v.p[1] / l, v.p[2] / l, 0.5).h - v.ueber) < 1e-3);
+});
+
+test('Höhlen: gleiche Zelle → gleiche Höhle; Gang unter Fels, Eingang stößt durchs Gelände', async () => {
+  const { hoehleInZelle, zellenUm } = await import('../labore/erde/js/hoehlen.js');
+  let h = null, z = null;
+  for (let f = 0; f < 6 && !h; f++) for (let i = 30; i < 70 && !h; i += 3) for (let j = 40; j < 80 && !h; j += 3) { h = hoehleInZelle(planet, 5, f, i, j); z = [f, i, j]; }
+  assert.ok(h, 'keine Höhle gefunden');
+  assert.deepEqual(hoehleInZelle(planet, 5, ...z), h);
+  assert.ok(h.kapseln.length >= 4 && zellenUm(...h.eingang.map((v) => v / R), 1).length === 9);
+  const unter = (p) => { const l = Math.hypot(...p), q = planet.probe(p[0] / l, p[1] / l, p[2] / l, 1); return q.h - q.eingriff - (l - R); };
+  for (const k of h.kapseln.slice(1)) assert.ok(unter(k.b) > k.r + 2.4, 'zu wenig Fels über dem Gang');
+  assert.ok(unter(h.kapseln[0].a) < h.kapseln[0].r);   // Anfang: Decke über dem Gelände → Mundloch
 });

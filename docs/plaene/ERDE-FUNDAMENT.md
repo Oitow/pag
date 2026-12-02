@@ -20,7 +20,9 @@ Dieselbe Form entscheidet alles – Kollision (`fest = unter dem Gelände UND au
   über dem Gelände liegt, wirft der Shader weg. Am Rand überlappen beide 3–8 cm statt eines Spalts.
 - Kein Voxel-Gitter im Speicher, gespeichert wird je Schlag eine Kapsel (7 Zahlen). Über Stollen: Flecken (Op `mark`) → feine Kacheln
   mit kurzen Schürzen (die 15-m-Schürzen standen sonst als Wand im Stollen).
-- Offen: Höhlen aus der Geologie (natürliche Kapsel-Ketten), Stollen aufschütten/abstützen, Erz-Adern in den Wänden, Licht (Fackeln, A2).
+- **Höhlen** (`hoehlen.js`, 03.12.): dieselben Kapseln aus dem Seed – je ~1,2-km-Zelle vielleicht eine, Eingang am steilen Hang,
+  Gang unter ≥ 2,5 m Fels, Kammern, Seitengänge. Nicht gespeichert (gleicher Seed → gleiche Höhle, gerechnet mit dem Gelände ohne Gruben).
+- Offen: Stollen aufschütten/abstützen, Erz-Adern in den Wänden, Licht (Fackeln, A2), Höhlen-Eingänge an echten Klippen statt im Hang.
 
 ## 1. Grundsatz: eine Wahrheit, zwei Darstellungen
 | | Fern (bis Horizont) | Nah (um Grabstellen, ~16-m-Würfel) |

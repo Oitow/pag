@@ -7,6 +7,7 @@ import { createEingriffe } from './eingriffe.js';
 import { createGrabFeld } from './graben-feld.js';
 import { createVoxelBauer, voxelTransfer } from './voxel-erde.js';
 import { baueStollenChunk, stollenTransfer } from './stollen-form.js';
+import { hoehleInZelle } from './hoehlen.js';
 
 let planet = null, voxel = null;
 self.onmessage = (e) => {
@@ -38,6 +39,10 @@ self.onmessage = (e) => {
   if (m.art === 'stollen') { // Stollen-Würfel: Hohlraum-Wände mit Farben, Höhe über dem Gelände je Ecke
     const r = baueStollenChunk(m, planet);
     self.postMessage(r, stollenTransfer(r));
+    return;
+  }
+  if (m.art === 'hoehle') { // Höhle einer Zelle suchen (Hang, Gang) – kostet einige ms, darum hier
+    self.postMessage({ typ: 'hoehle', key: m.key, h: hoehleInZelle(planet, m.seed, m.f, m.i, m.j) });
     return;
   }
   if (m.art === 'streu') { // Natur einer Streu-Kachel (Bäume, Felsen, Schilf …)
