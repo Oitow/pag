@@ -96,6 +96,14 @@ body.menueAuf #minikarte{visibility:hidden}
 .minikarte-pfeil::before{content:"";position:absolute;inset:0;background:#fff1bd;clip-path:polygon(50% 0,100% 100%,50% 77%,0 100%)}
 .minikarte-massstab{display:block;margin:4px auto 0;border-bottom:1px solid #f7f1de;white-space:nowrap;font:10px system-ui;text-align:center}
 @media(max-width:640px){#minikarte{width:108px;top:calc(max(8px,env(safe-area-inset-top)) + 45px)}}
+#sichttest{position:fixed;left:50%;bottom:calc(118px + env(safe-area-inset-bottom));transform:translateX(-50%);width:min(360px,calc(100vw - 20px));z-index:9;box-sizing:border-box;padding:10px 12px;border:1px solid #e8c38b65;border-radius:12px;background:#101b22f2;color:#edf2f2}
+#sichttest[hidden]{display:none}
+#sichttest header{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:8px}
+#sichttest .b{min-width:0;min-height:44px}
+#sichttest .vergleich{margin-top:5px;width:100%}
+#sichttest .weiten{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
+#sichtMessung{white-space:pre-line;font:12px/1.5 ui-monospace,monospace;margin:8px 0 0;color:#d9e3e3}
+body.menueAuf #sichttest{visibility:hidden}
 </style>
 </head>
 <body>
@@ -110,6 +118,8 @@ body.menueAuf #minikarte{visibility:hidden}
   <div id="menue">
     <div class="titel">Orte</div>
     <div class="raster">
+      <button class="b gelb" id="bTurm" type="button">Aussichtsturm</button><button class="b" id="bTurmFuss" type="button">Turmfuß</button>
+      <button class="b" id="bSichttest" type="button" aria-controls="sichttest" aria-expanded="false" style="grid-column:1/-1">Sichtweite testen</button>
       <div class="b gelb" id="bOrbit">▶ Orbit-Test</div><div class="b" id="bAll">Weltall</div>
       <div class="b" id="bBerg">Berg</div><div class="b" id="bKueste">Küste</div>
       <button class="b" id="bFjord" type="button" style="grid-column:1/-1">Küstenpanorama</button>
@@ -145,6 +155,17 @@ body.menueAuf #minikarte{visibility:hidden}
 </aside>
 <div id="aktionen" class="ui"><div class="b" id="aNehmen">✋ Nehmen</div><button class="b" id="bWerkzeuge" aria-expanded="false" aria-controls="werkzeuge">Werkzeuge</button><div id="werkzeuge"><button class="b" id="aBenutzen" type="button">Benutzen</button><div class="b" id="aGraben">⛏ Graben</div><div class="b" id="aBauen">⛰ Aufschütten</div></div></div>
 <div id="grafikBox" class="ui"></div>
+<section id="sichttest" aria-labelledby="sichtTitel" hidden>
+  <header><strong id="sichtTitel">Sichtweite testen</strong><button class="b" id="sichtZu" type="button">Schließen</button></header>
+  <div class="weiten" role="group" aria-label="Maximale Sichtweite">
+    <button class="b" type="button" data-weite="0" aria-pressed="true">Auto</button>
+    <button class="b" type="button" data-weite="4000" aria-pressed="false">4 km</button>
+    <button class="b" type="button" data-weite="12000" aria-pressed="false">12 km</button>
+    <button class="b" type="button" data-weite="24000" aria-pressed="false">24 km</button>
+  </div>
+  <button class="b vergleich on" id="bFernwald" type="button" aria-pressed="true">Fernwald an</button>
+  <p id="sichtMessung"></p>
+</section>
 <div id="meldung"></div>
 <div id="ziel"></div>
 <div id="joy" role="group" aria-label="Joystick zum Bewegen"><div id="knob"></div></div>
@@ -153,6 +174,6 @@ body.menueAuf #minikarte{visibility:hidden}
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}
 </script>
-<script type="module" src="js/planet.js?v=20261130-steuerung"></script>
+<script type="module" src="js/planet.js?v=20261202-aussichtsturm"></script>
 </body>
 </html>

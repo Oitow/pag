@@ -1,8 +1,12 @@
 # 🌍 Wildgrund (Erde-Labor)
 
 Erfundener Planet (Standard R = 100 km) vom Orbit bis zum Boden, zu Fuß begehbar, mit Geologie, Klima, Wetter, Natur und Graben.
-Ausprobieren: `https://oitow.github.io/pag/labore/erde/` · Baum-Galerie: `labore/erde/baeume.html` (`?art=eiche`, `?zeit=herbst`, `?nah=1`) · Sprungmarken `?ort=orbit|berg|kueste|fjord|strand|boden|himmel|fluss|ufer|see|vulkan|krater|wald|tafel|biom0…9|gestein0…4`
+Ausprobieren: `https://oitow.github.io/pag/labore/erde/` · Baum-Galerie: `labore/erde/baeume.html` (`?art=eiche`, `?zeit=herbst`, `?nah=1`) · Sprungmarken `?ort=turm|orbit|berg|kueste|fjord|strand|boden|himmel|fluss|ufer|see|vulkan|krater|wald|tafel|biom0…9|gestein0…4`
 · Testschalter `?grafik=Niedrig|Mittel|Hoch|Ultra`, `?gras=0…4`, `?nei=-12` (Blick-Neigung °), `?info=kurz|aus`, `?ton=aus`, `?belichtung=1.3`, `?test=1` (kein Spielstand), `?hunger=0.2`, `?tasche=voll`, `?herstellen=offen`, `?bautest=1`, `?tiere=test|aus`, `?ueberleben=aus`, `?schmiedetest=1`, `?gleiter=1&flug=1` (300 m) / `&flug=800`, `?tagebuch=offen|aus`, `?feldtest=1`, `?wetter=regen|schnee|gewitter|nebel|sturm|klar`, `?uhr=19` (Ortszeit), `?seed=`, `?r=` (km), `?neu=1`, `?mess=1` (Messfahrt), `?ziel=60`, `?schattencache=aus`, `?logtiefe=aus` (nur Messen).
+
+**Aussichtsturm**: Der normale Einstieg und das Aufwachen nach dem Tod führen auf das 280 m hohe, begehbare Deck. Im Ortsmenü geht es über **Turmfuß** zum Gelände und über **Aussichtsturm** zurück. Direkte Landungslinks mit `landung` steigen am Boden ein.
+
+**Sichtweite testen** im Menü schaltet zwischen Auto, 4, 12 und 24 km um (`?sicht=4|12|24`). Der Fernwald lässt sich für einen direkten Vergleich aus- und einschalten. Die Anzeige meldet FPS, Draw Calls, Dreiecke, Kacheln und Auflösung. Der Orbit nutzt den natürlichen Horizont. Für vergleichbare Tests am selben Standort unter **Grafik ⚙** das Bildrate-Ziel ausschalten und warten, bis das Gelände bereit ist.
 
 **Küstenpanorama** im Ortsmenü oder mit `?ort=fjord` öffnet eine prozedural gewählte Gebirgsküste im Flugmodus. Die Suche staffelt Wasser, Ufer und Bergketten im Blickfeld und läuft erst beim Sprung.
 

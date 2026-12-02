@@ -42,6 +42,7 @@ import { findePlanetSpawn, landepunktVon, leseLandepunkt, planetSpawn } from './
 import { createAutoAufloesung, ZIELE } from './leistung.js';
 import { createMessfahrt } from './messfahrt.js';
 import { createSchattenCache } from './schatten-cache.js';
+import { createAussichtsturm, TURM_HOEHE } from './aussichtsturm.js';
 
 const P = new URLSearchParams(location.search);
 const SEED = +(P.get('seed') || 7);
@@ -90,7 +91,8 @@ renderer.info.autoReset = false; // Zählung über Hauptszene + Niederschlag (Re
 renderer.setSize(innerWidth, innerHeight);
 document.body.prepend(renderer.domElement);
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(65, innerWidth / innerHeight, 0.2, 5e8);
+const STANDARD_FERNE = 5e8;
+const camera = new THREE.PerspectiveCamera(65, innerWidth / innerHeight, 0.2, STANDARD_FERNE);
 const sonne = new THREE.DirectionalLight(0xfff1dc, 2.4);
 sonne.position.copy(SONNE);
 // Schatten der Sonne: Kasten ±SCHATTEN m um den Spieler, folgt der Kamera in Texel-Schritten (kein Flimmern)
@@ -547,11 +549,19 @@ function setzeGehen(an) {
   bGehen.classList.toggle('on', an);
   if (an) { auto = null; neigung = THREE.MathUtils.clamp(neigung, -0.6, 0.6); }
 }
-bGehen.onclick = () => { setzeGehen(!gehen); if (gehen) { const d = cam.clone().normalize(); cam.copy(d).multiplyScalar(R + boden(d) + AUGE); } };
+bGehen.onclick = () => {
+  setzeGehen(!gehen);
+  if (gehen) {
+    const d = cam.clone().normalize();
+    cam.setLength(R + (turm?.aufDeck(cam, AUGE) ?? boden(d)) + AUGE);
+    amBoden = true;
+  }
+};
 
 // ---------- Erweiterungen (Überleben, Bauen, Tiere, Herstellen): Vertrag in erweiterungen.js ----------
 const anker = new THREE.Group();
 scene.add(anker);
+let turm, turmBasis, turmHeimat = false;
 const rauch = createVulkanRauch(anker, { vulkane: geo.vulkane, planet, R });
 const wolkenDecke = P.get('wolken') === 'aus' ? null : createWolken(scene, { R });
 const erwWelt = {
@@ -571,6 +581,7 @@ const erwWelt = {
   speichern: () => speichern(),
   // nach dem Tod: zurück zum Startplatz (Ort beim Start bzw. letzter Sprung), zu Fuß
   aufwachen() {
+    if (turmHeimat && sprungZumTurm()) return;
     const d = heimat.clone();
     cam.copy(d).multiplyScalar(R + boden(d) + AUGE); fallV = 0;
     if (!gehen) setzeGehen(true);
@@ -668,7 +679,7 @@ const MENUE = (() => { try { return JSON.parse(localStorage.getItem('erde-menue'
   || { auf: !(navigator.maxTouchPoints > 0 || innerWidth < 700), groesse: 1, info: innerWidth < 640 ? 'kurz' : 'voll' };
 const menueEl = document.getElementById('menue'), hudEl = document.getElementById('hud');
 if (P.get('info')) MENUE.info = P.get('info');
-if (P.get('debug')) window.__erde = { natur, renderer, scene, grasTeppich, schatten, zw, get cam() { return cam; } };   // Testschalter: Messen im Browser   // Testschalter: ?info=kurz|aus
+if (P.get('debug')) window.__erde = { natur, renderer, scene, grasTeppich, schatten, zw, camera, cam, get kacheln() { return info; } };
 if (P.get('person')) MENUE.person = +P.get('person') === 1 ? 1 : 3;
 else if (MENUE.person == null) MENUE.person = 3;
 function menueSichern() { try { localStorage.setItem('erde-menue', JSON.stringify(MENUE)); } catch { /* egal */ } }
@@ -873,6 +884,48 @@ document.getElementById('bOrbit').onclick = () => {
 };
 for (const [id, ort] of [['bAll', 'orbit'], ['bBerg', 'berg'], ['bKueste', 'kueste'], ['bFjord', 'fjord'], ['bBoden', 'boden'], ['bFluss', 'fluss'], ['bSee', 'see'], ['bVulkan', 'vulkan'], ['bWald', 'wald']])
   document.getElementById(id).onclick = () => setzeOrt(ort);
+function ansichtFreigeben() {
+  MENUE.auf = false;
+  menueZeigen();
+}
+document.getElementById('bTurm').onclick = () => { sprungZumTurm(); ansichtFreigeben(); };
+document.getElementById('bTurmFuss').onclick = () => { sprungZumTurmfuss(); ansichtFreigeben(); };
+const sichtKnopf = document.getElementById('bSichttest');
+const sichtPanel = document.getElementById('sichttest');
+const sichtMessung = document.getElementById('sichtMessung');
+document.getElementById('bFernwald').onclick = ({ currentTarget }) => {
+  const aktiv = !fernMat.visible;
+  fernMat.visible = markenMat.visible = aktiv;
+  currentTarget.classList.toggle('on', aktiv);
+  currentTarget.setAttribute('aria-pressed', String(aktiv));
+  currentTarget.textContent = aktiv ? 'Fernwald an' : 'Fernwald aus';
+};
+const sichtOptionen = [...sichtPanel.querySelectorAll('[data-weite]')];
+const sichtURL = +(P.get('sicht') || 0) * 1000;
+let sichtweite = sichtOptionen.some(b => +b.dataset.weite === sichtURL) ? sichtURL : 0;
+let sichtMesszeit = -Infinity;
+function sichtPanelZeigen(auf) {
+  sichtPanel.hidden = !auf;
+  sichtKnopf.setAttribute('aria-expanded', String(auf));
+  if (auf) ansichtFreigeben();
+}
+function markiereSichtweite() {
+  for (const knopf of sichtOptionen) {
+    const aktiv = +knopf.dataset.weite === sichtweite;
+    knopf.classList.toggle('on', aktiv);
+    knopf.setAttribute('aria-pressed', String(aktiv));
+  }
+}
+markiereSichtweite();
+sichtKnopf.onclick = () => sichtPanelZeigen(true);
+document.getElementById('sichtZu').onclick = () => sichtPanelZeigen(false);
+for (const knopf of sichtOptionen) knopf.onclick = () => {
+  const weite = +knopf.dataset.weite;
+  if (sichtweite === weite) return;
+  sichtweite = weite;
+  sichtMessung.textContent = 'Sichtweite wird geändert …';
+  markiereSichtweite();
+};
 document.getElementById('bLod').onclick = (e) => {
   stufenFarben = !stufenFarben;
   e.currentTarget.classList.toggle('on', stufenFarben);
@@ -895,6 +948,68 @@ function landeAufPlanet({ richtung, hoehe }) {
   neigung = -0.08;
   sonneZu(oben);
   setzeGehen(true);
+}
+
+function findeStartplatz() {
+  const startAnker = [orte.wald, orte.kueste, ...BIOM_ORTE.map(id => orte[id])].map(landepunktVon);
+  return findePlanetSpawn(planet, startAnker);
+}
+function turmPanorama(mitte, grund) {
+  const d = new THREE.Vector3(), richtung = new THREE.Vector3();
+  const vor = orte.berg.clone().projectOnPlane(mitte);
+  if (vor.lengthSq() < 1e-8) vor.set(-mitte.z, 0, mitte.x);
+  vor.normalize();
+  const beste = vor.clone();
+  let bestwert = -Infinity;
+  // Richtungen mit freiem Blick ins Tal bevorzugen, mit Bergsilhouette in der Ferne.
+  for (let i = 0; i < 16; i++) {
+    richtung.copy(vor).applyAxisAngle(mitte, i * Math.PI / 8);
+    let nah = -Infinity, fern = -Infinity;
+    for (const distanz of [500, 1400, 3000, 6500]) {
+      d.copy(mitte).addScaledVector(richtung, distanz / R).normalize();
+      const horizont = (d.dot(mitte) * (R + boden(d)) - R - grund - TURM_HOEHE) / distanz;
+      if (distanz <= 1400) nah = Math.max(nah, horizont);
+      else fern = Math.max(fern, horizont);
+    }
+    const wert = -nah + 0.3 * Math.min(0.2, fern);
+    if (wert > bestwert) { beste.copy(richtung); bestwert = wert; }
+  }
+  return beste;
+}
+function bereitTurm() {
+  if (turm) return turm;
+  turmBasis = findeStartplatz();
+  if (!turmBasis) return null;
+  const d = new THREE.Vector3().fromArray(turmBasis.richtung);
+  const vor = turmPanorama(d, turmBasis.hoehe);
+  turm = createAussichtsturm({ radius: R, richtung: turmBasis.richtung, grund: turmBasis.hoehe, blick: vor, seed: SEED });
+  anker.add(turm.objekt);
+  return turm;
+}
+function sprungZumTurm() {
+  if (!bereitTurm()) return false;
+  landeAufPlanet(turmBasis);
+  turm.spawn(AUGE, cam);
+  vorn.copy(turm.blick);
+  neigung = -0.12;
+  turmHeimat = true;
+  amBoden = true;
+  schwimmt = false;
+  return true;
+}
+function sprungZumTurmfuss() {
+  if (!bereitTurm()) return;
+  const quer = new THREE.Vector3().crossVectors(turm.oben, turm.blick).normalize();
+  const ankunft = [turm.blick, quer, turm.blick.clone().negate(), quer.clone().negate()].map(d =>
+    landepunktVon(turm.oben.clone().addScaledVector(d, 56 / R)));
+  const platz = findePlanetSpawn(planet, ankunft);
+  if (!platz || turm.oben.distanceTo(new THREE.Vector3().fromArray(platz.richtung)) * R < 22) {
+    melde('Kein ebener Platz am Turmfuß', false);
+    return;
+  }
+  landeAufPlanet(platz);
+  amBoden = true;
+  schwimmt = false;
 }
 
 const minikarte = createPlanetMinikarte({ container: document.getElementById('minikarte'), planet });
@@ -945,7 +1060,7 @@ let alt = performance.now(), fpsT = 0, fpsN = 0, fps = 0, wahlT = 1, info = { an
 // Die Kachelwahl hängt nur von Position, Geländehöhe und Einstellungen ab, auch beim Drehen im Stand.
 const kachelFokus = new THREE.Vector3(Infinity, 0, 0);
 const suchOptionen = { R, maxStufe: MAX_STUFE, hBoden: 0, teilung: 0, fein: (k) => feld.inFleck(k.f, k.L, k.ix, k.iy) };
-let kachelWunsch = [], kachelVersion = '';
+let kachelWunsch = [], kachelVersion = '', kachelSicht = '';
 let geladen = false, tempoAnzeige = 0, ortT = 1, ortText = '', schattenQuote = '–';
 /** Was ist hier? Gestein, Biom/Gewässer, Temperatur, Feuchte – direkt aus der Geologie. */
 const klimaHier = { tMittel: 10, feuchte: 0.5 };
@@ -1041,11 +1156,14 @@ function bild() {
   }
   // Nie unter den Boden (Augenhöhe 1,7 m), nie zu weit weg. Zu Fuß: im tiefen Wasser schwimmen (Kopf über Wasser).
   oben.copy(cam).normalize();
+  const turmDeck = gehen ? turm?.aufDeck(cam, AUGE, altPos) ?? null : null;
+  if (turmDeck !== null) oben.copy(cam).normalize();
   const pr = planet.probe(oben.x, oben.y, oben.z, 0.5);
-  const bau = gehen ? (erwWelt.dienste.bau?.bodenUnter?.(cam) ?? null) : null;   // Fundament, Boden, Treppe
+  const fertigBau = gehen ? erwWelt.dienste.bau?.bodenUnter?.(cam) ?? null : null;
+  const bau = turmDeck ?? fertigBau;   // Fundament, Boden, Treppe
   const vb = voxel.boden(cam, AUGE);   // in einer Grabstelle: Boden aus Voxeln (Grube, Tunnel), sonst null
   const hG = vb ?? (gehen && !VOXEL_MODUS ? fussHoehe(oben.x, oben.y, oben.z, pr) : pr.h);
-  const g2 = Math.max(vb === null ? 0 : -Infinity, hG, pr.wasser, bau ?? -Infinity);
+  const g2 = Math.max(vb === null ? 0 : -Infinity, hG, pr.wasser, fertigBau ?? -Infinity);
   schwimmt = gehen && bau === null && pr.wasser > hG + AUGE - 0.3 && cam.length() < R + pr.wasser + AUGE + 0.5;   // nicht hoch in der Luft über dem Meer
   const minR = R + (schwimmt ? pr.wasser + 0.3 : Math.max(hG, pr.wasser, bau ?? -Infinity) + AUGE), maxR = R + 3e7;
   const lc = cam.length();
@@ -1059,6 +1177,16 @@ function bild() {
   if (gehen && amBoden && !warAmBoden && !schwimmt && fallVAnfang < -3.5) { landeAmp = Math.min(0.28, -fallVAnfang * 0.014); landeT = 0; }
   tempoAnzeige = THREE.MathUtils.lerp(tempoAnzeige, cam.distanceTo(altPos) / Math.max(dt, 1e-3), 0.1);
 
+  // Die manuelle Grenze gilt beim Erkunden, der Orbit nutzt immer den natürlichen Horizont.
+  const effektiveWeite = hoeheBoden < 4000 ? sichtweite : 0;
+  const fernEbene = effektiveWeite || STANDARD_FERNE;
+  const sichtSignatur = `${effektiveWeite}/${effektiveWeite ? camera.aspect : 0}`;
+  if (camera.far !== fernEbene) {
+    camera.far = fernEbene;
+    camera.updateProjectionMatrix();
+    sterne.scale.setScalar(effektiveWeite ? fernEbene / 6e8 : 1);
+  }
+
   // Kacheln wählen (10× pro Sekunde reicht)
   wahlT += dt;
   if (wahlT > 0.1) {
@@ -1067,12 +1195,14 @@ function bild() {
     const bodenHoehe = Math.max(0, g2);
     const version = `${feld.version}/${eingriffe.version}`;
     const neuWaehlen = cam.distanceToSquared(kachelFokus) > schritt * schritt
-      || Math.abs(bodenHoehe - suchOptionen.hBoden) > schritt || suchOptionen.teilung !== G_OPT.teilung || kachelVersion !== version;
+      || Math.abs(bodenHoehe - suchOptionen.hBoden) > schritt || suchOptionen.teilung !== G_OPT.teilung || kachelSicht !== sichtSignatur || kachelVersion !== version;
     if (neuWaehlen) {
       kachelFokus.copy(cam);
       kachelVersion = version;
+      kachelSicht = sichtSignatur;
       suchOptionen.hBoden = bodenHoehe;
       suchOptionen.teilung = G_OPT.teilung;
+      suchOptionen.sichtweite = effektiveWeite ? fernEbene * Math.hypot(1, Math.tan(THREE.MathUtils.degToRad(75 / 2)) * Math.hypot(1, camera.aspect)) : Infinity;
       kachelWunsch = waehleKacheln([cam.x, cam.y, cam.z], suchOptionen).filter(k => !k.verdeckt);
     }
     if (neuWaehlen || info.laufend || info.offen) info = strom.update(kachelWunsch);
@@ -1223,7 +1353,17 @@ natur.update(cam, naturAn ? [...streuDa.values()] : [], jetzt / 1000, naturAn, h
   renderer.info.reset();
   mess.vorRender();
   renderer.render(scene, camera);
-  mess.nachRender(dtMs, renderer.info.render);
+  const rendert = renderer.info.render;
+  mess.nachRender(dtMs, rendert);
+  if (!sichtPanel.hidden && MENUE.auf === false && jetzt - sichtMesszeit >= 300) {
+    sichtMesszeit = jetzt;
+    const bereit = kachelSicht === sichtSignatur && info.laufend + info.offen === 0;
+    sichtMessung.textContent = [
+      `${fps.toFixed(0)} FPS · ${rendert.calls} Draw Calls · ${rendert.triangles.toLocaleString('de-DE')} Dreiecke`,
+      `${info.angezeigt} Geländekacheln · ${aufl.pixel.toFixed(2)}× Auflösung`,
+      bereit ? (effektiveWeite === sichtweite ? 'Gelände bereit' : 'Orbit · automatische Sichtweite') : 'Gelände lädt …',
+    ].join('\n');
+  }
   if (messAuto === 1 && geladen) messAuto = jetzt;   // ?mess=1: 2,5 s nach dem Laden starten
   else if (messAuto > 1 && jetzt - messAuto > 2500) { messAuto = 0; mess.starte(); }
   fern.nachRender();
@@ -1274,11 +1414,9 @@ addEventListener('resize', () => {
 const startOrt = P.get('ort');
 const landepunkt = leseLandepunkt(P.get('landung'));
 const gespeicherterSpawn = landepunkt && planetSpawn(planet, landepunkt);
-if (gespeicherterSpawn || !startOrt || startOrt === 'start') {
-  const anker = [orte.wald, orte.kueste, ...BIOM_ORTE.map(id => orte[id])].map(landepunktVon);
-  const spawn = gespeicherterSpawn || findePlanetSpawn(planet, anker);
-  if (spawn) landeAufPlanet(spawn);
-  else setzeOrt('strand');
+if (gespeicherterSpawn || !startOrt || startOrt === 'start' || startOrt === 'turm') {
+  if (gespeicherterSpawn) landeAufPlanet(gespeicherterSpawn);
+  else if (!sprungZumTurm()) setzeOrt('strand');
   MENUE.auf = false;
   if (!P.has('info') && MENUE.info === 'voll') MENUE.info = 'kurz';
   menueZeigen();
