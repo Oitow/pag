@@ -51,6 +51,7 @@ export function createTiere(welt) {
     });
     modelle[art + v] = { meshes, n: [0, 0], modell };
   });
+  welt.bewegt?.(gruppe);   // Tiere laufen: jedes Bild frisch in die Sonnenschattenkarte (schatten-cache.js)
 
   // ---------- Zustand ----------
   const rudel = new Map();   // Zellschlüssel → { dir (Vector3), tiere: [] }

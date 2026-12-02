@@ -26,6 +26,7 @@ export function createSpielerfigur(welt) {
   const huelle = new THREE.Group();          // trägt Lage + Drehung auf der Kugel; modell.root bleibt lokal (y = oben, +z = vorn)
   huelle.add(modell.root);
   welt.anker.add(huelle);
+  welt.bewegt?.(huelle);   // Figur läuft: jedes Bild frisch in die Sonnenschattenkarte (schatten-cache.js)
 
   const fuss = new THREE.Vector3(), vorher = new THREE.Vector3(), quer = new THREE.Vector3(), m = new THREE.Matrix4();
   const richtung = new THREE.Vector3(0, 0, 1);

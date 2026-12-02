@@ -7,6 +7,7 @@
 - Stufe eines Moduls steht nur in engine/spiel/module-register.js; Regeln für alle KIs in AGENTS.md, Zuständigkeit in docs/ARBEIT.md – damit zwei KIs nicht dieselben Dateien ändern (23.11.2026)
 
 ## Darstellung
+- Wildgrund hält die Bildrate über die Auflösung (Bildrate-Ziel, Standard „Bildschirm“), nicht über weniger Welt; Schatten von Ruhendem werden zwischengespeichert, nur Bewegtes jedes Bild – Goi will „unbegrenzte FPS“ (01.12.2026)
 - Neue Welten folgen `docs/ART-DIRECTION.md`: düster, groß, weich, echt; Mensch = 1.8 m, alles in Metern – Goi will Größe wie Shadow of the Colossus, kein Playmobil (16.11.2026)
 - Meshes sind die Spiel-Wahrheit, SDF formt sie, Gauß-Splats sind nur Aussehen und abschaltbar – Handy-Rückfall, Kollision bleibt einfach (16.11.2026)
 - Splats werden per Seed erzeugt, nicht gescannt; eigener kleiner Renderer statt Spark.js – kein Download, file://, Three bleibt 0.170.0 (16.11.2026)
