@@ -27,6 +27,8 @@
 | Superworld Turbo (`labore/erde/js/leistung.js`, `messfahrt.js`, `schatten-cache.js` + Anbindung in `planet.js`; engine `qualitaet` additiv) | Claude | `claude/superworld-turbo` | 01.12. | Bildrate-Ziel mit Auto-Auflösung, Messfahrt, Schatten-Cache |
 | Lebende Welt Nebenprojekt (`labore/lebende-welt/`, Plan `docs/plaene/LEBENDE-WELT.md`) | Claude (+ Agents je Phase) | `claude/lebende-welt-*` | 30.11. | Kern zerlegen, dann parallel Schönheit, Materialien, Partikel, Größe |
 
+| Natur-Generator-Studio (`labore/natur-generatoren/`) | ChatGPT | `chatgpt/natur-generator-studio` | 30.11. | Vorhandene Generatoren und Scatter gemeinsam testen |
+
 ## Geteilte Dateien (nur beim Zusammenführen ändern)
 Diese Dateien fasst nur der **Zusammenführ-Schritt** an (ein eigener Branch/PR, nachdem die Modul-PRs drin sind),
 sonst gibt es Konflikte zwischen den KIs:
