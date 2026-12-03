@@ -3,6 +3,7 @@
 import { kachelUV, kachelMitte, wuerfelZuKugel } from './planet-baum.js';
 import { FELDER } from './planet-hoehe.js';
 import { waldDichte, nadelAnteil, biom, BIOM } from './klima.js';
+import { waldDeckung } from './wald-lod.js';
 import { rng, hashSeed } from '../../../engine/core/rng.js';
 import { waldmarken, waldSkala, ZIEL_HOEHE } from './waldmassstab.js';
 const NF = FELDER.length, WI = FELDER.indexOf('wasser');
@@ -179,7 +180,9 @@ function fernBaeume(k, planet, N, M, P, D, IF, nor, kante, abstand, cx, cy, cz) 
     const T = IF[g * NF + FW.temp], F = IF[g * NF + FW.feuchte];
     const fl = planet.flecken(D[g * 3], D[g * 3 + 1], D[g * 3 + 2]);
     const wald = waldDichte(T, F, fl);
-    const dichte = (wald * 0.24 + 0.002) / 16;   // Bäume je m² (wie natur-streu)
+    const r = planet.radius;
+    const deckung = waldDeckung(D[g * 3] * r, D[g * 3 + 1] * r, D[g * 3 + 2] * r);
+    const dichte = (wald * 0.24 + 0.002) * deckung / 16;
     const erwartet = dichte * flaeche;
     let anzahl = erwartet < 1 ? (z() < erwartet ? 1 : 0) : Math.min(maxJeZelle, Math.round(erwartet));
     if (!anzahl) continue;
@@ -201,8 +204,8 @@ function fernBaeume(k, planet, N, M, P, D, IF, nor, kante, abstand, cx, cy, cz) 
       pos.push(p[0] + p[0] / l * mitteH - cx, p[1] + p[1] / l * mitteH - cy, p[2] + p[2] / l * mitteH - cz);
       gr.push(hoehe, nadel ? 0 : 1);
       const t = 0.85 + 0.3 * z() + (fl - 0.5) * 0.2;
-      if (nadel) col.push(0.15 * t, 0.29 * t, 0.19 * t);
-      else col.push((0.22 - 0.06 * warm) * t, (0.4 - 0.04 * warm) * t, (0.15 - 0.03 * warm) * t);
+      if (nadel) col.push(0.14 * t, 0.24 * t, 0.18 * t);
+      else col.push((0.21 - 0.05 * warm) * t, (0.31 - 0.03 * warm) * t, (0.16 - 0.02 * warm) * t);
     }
   }
   if (!pos.length) return null;
