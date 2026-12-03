@@ -35,6 +35,7 @@ import { createGrasTeppich, GRAS_EBENE } from './gras-teppich.js';
 import { createGrabFeld } from './graben-feld.js';
 import { baueFernmarken, createPlanetFernwald } from './planet-fernwald.js';
 import { MARKEN_BLENDE, MARKEN_INDEX, STREU_FERN, waldmarken } from './waldmassstab.js';
+import { WALD_UEBERGANG } from './wald-lod.js';
 import { findeKuestenpanorama } from './planet-panoramen.js';
 import { createPlanetLicht } from './planet-licht.js';
 import { BODEN_PER, createPlanetOberflaeche, SCHICHT_PER } from './planet-oberflaeche.js';
@@ -291,8 +292,12 @@ function hauptBau(budgetMs) {
 const STREU_L = streuStufe(R);
 const streuQueue = [], streuDa = new Map(), streuLaeuft = new Set();
 let streuSchnitt = 0; // reihum über die Worker
-let naturNeu = false;   // neue Streu-Kachel → Natur neu, aber nicht im selben Bild wie neue Kachel-Meshes
-function streuFertig(d) { streuLaeuft.delete(d.key); streuDa.set(d.key, d); naturNeu = true; }
+let naturNeuSeit = null;
+function streuFertig(d) {
+  streuLaeuft.delete(d.key);
+  streuDa.set(d.key, d);
+  naturNeuSeit ??= performance.now();
+}
 function streuen(wunsch) {
   for (const k of wunsch) {
     if (streuDa.has(k.key) || streuLaeuft.has(k.key)) continue;
@@ -1310,9 +1315,10 @@ function bild() {
   if (!worker.length) hauptBau(geladen ? 8 : 30);
   const neuMeshes = strom.verarbeite(geladen ? 2.5 : 30, geladen ? 3 : 200);   // Kachel-Meshes: Bild-Budget, wichtigste zuerst
   bodenNetz.fokus(oben.x, oben.y, oben.z, 1500 / R);   // nur Netz-Änderungen nahe der Kamera betreffen die Natur
-  netzT += dt;
-  if (naturNeu && !neuMeshes) { naturNeu = false; natur.neu(); }
-  if (netzNeu && !neuMeshes && netzT > 0.6) { netzNeu = false; netzT = 0; natur.neu(); }   // Kacheln verfeinert/neu → Natur neu aufs Netz setzen
+  netzT += dtMs / 1000;
+  // Natur bevorzugt in freien Bildern aufbauen. Beim dauernden Nachladen das Warten begrenzen.
+  if (naturNeuSeit !== null && (!neuMeshes || jetzt - naturNeuSeit > 500)) { naturNeuSeit = null; natur.neu(); }
+  if (netzNeu && netzT > 0.6 && (!neuMeshes || netzT > 1.3)) { netzNeu = false; netzT = 0; natur.neu(); }
   { // Blickkegel für die Natur: halbe Bild-Diagonale + 30° Rand
   const tv = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)), diag = Math.atan(Math.hypot(tv, tv * camera.aspect));
   camera.getWorldDirection(naturBlick.dir);
@@ -1436,7 +1442,7 @@ natur.update(cam, naturAn ? [...streuDa.values()] : [], jetzt / 1000, naturAn, h
 
   // Fernwald: Pixelmaßstab, Licht wie die Natur (Sonne + Himmel), Nebel wie die Szene
   fernU.uPixel.value = renderer.domElement.height / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
-  fernU.uNah.value = 270 * G_OPT.natur;
+  fernU.uNah.value = WALD_UEBERGANG * G_OPT.natur;
   fernU.uMarkeNah.value = STREU_FERN * G_OPT.natur;
   fernU.uMarkeBlende.value = MARKEN_BLENDE * G_OPT.natur;
   const lichtStaerke = 0.3 + 0.85 * THREE.MathUtils.smoothstep(hs, -0.05, 0.25) * (1 - 0.5 * wolken) + 0.1 * (1 - tag);
