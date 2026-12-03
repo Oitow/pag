@@ -397,7 +397,7 @@ Object.assign(wasserU, loch.uniforms);
 // Gras-Teppich: Gras überall (GPU), liest Höhe/Menge aus einer Höhenkarte der gezeichneten Kacheln; Grabstellen bleiben frei
 let lochAlt = -1;
 const naturBlick = { dir: new THREE.Vector3(0, 0, 1), cos: 0 };
-var grasTeppich = createGrasTeppich({ renderer, scene, loch: { uniforms: loch.uniforms, glsl: LOCH_GLSL } });
+var grasTeppich = createGrasTeppich({ renderer, scene, camera, loch: { uniforms: loch.uniforms, glsl: LOCH_GLSL } });
 let grobT = 0;
 const grobOffen = [];
 // Über dem Stollen Flecken anlegen: Gelände dort fein, Kachel-Schürzen kurz (sonst hängen sie als Wand in den Stollen)

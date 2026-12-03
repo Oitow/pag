@@ -25,7 +25,9 @@ export const GRAS_STUFEN = [
 
 const H_BEREICH = 512;   // Höhe in Bild A: ±512 m um die Kamera (1,6 cm Schritte)
 
-function halmGeometrie(K, halme, seg) {
+const KEILE = 8;   // Sektoren um die Kamera: nur die im Blickfeld werden gezeichnet
+
+function halmGeometrie(z, halme, seg) {
   // Ein Grasbüschel = `halme` Halme; Halm = seg Segmente (Paare links/rechts) + Spitze. halm = (Nummer, t 0…1, Seite −1/0/1)
   const h = [], idx = [];
   for (let b = 0; b < halme; b++) {
@@ -40,10 +42,8 @@ function halmGeometrie(K, halme, seg) {
   g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3));   // Pflicht für THREE, Lage kommt aus dem Shader
   g.setAttribute('halm', new THREE.BufferAttribute(new Float32Array(h), 3));
   g.setIndex(idx);
-  const z = new Float32Array(K * K * 2);
-  for (let j = 0, q = 0; j < K; j++) for (let i = 0; i < K; i++) { z[q++] = i - (K >> 1); z[q++] = j - (K >> 1); }
   g.setAttribute('zelle', new THREE.InstancedBufferAttribute(z, 2));
-  g.instanceCount = K * K;
+  g.instanceCount = z.length / 2;
   g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e9);
   return g;
 }
@@ -142,7 +142,7 @@ void main() {
   gl_Position = projectionMatrix * viewMatrix * w;
 }`;
 
-export function createGrasTeppich({ renderer, scene, loch = null }) {
+export function createGrasTeppich({ renderer, scene, camera = null, loch = null }) {
   const gruppe = new THREE.Group();
   gruppe.frustumCulled = false;
   scene.add(gruppe);
@@ -176,7 +176,9 @@ void main() {
   };
   let ringe = [], stufe = 0, S = 256;
   function baueRinge(n) {
-    for (const r of ringe) { gruppe.remove(r.mesh); r.mesh.geometry.dispose(); r.mesh.material.dispose(); }
+    const mats = new Set();
+    for (const r of ringe) { gruppe.remove(r.mesh); r.mesh.geometry.dispose(); mats.add(r.mesh.material); }
+    for (const m of mats) m.dispose();
     ringe = [];
     rtA?.dispose(); rtB?.dispose(); rtA = rtB = null;
     stufe = n;
@@ -187,7 +189,7 @@ void main() {
     rtA = ziel(st.res); rtB = ziel(st.res);
     gemeinsam.uKarteA.value = rtA.texture; gemeinsam.uKarteB.value = rtB.texture; gemeinsam.uS.value = S;
     let von = 0, vonBand = 0;
-    st.ringe.forEach((rg) => {
+    st.ringe.forEach((rg, ri) => {
       const band = Math.max(2.5, rg.bis * 0.14);
       const K = Math.ceil((2 * (rg.bis + rg.abst)) / rg.abst) + 2;
       const eigen = { uAbst: { value: rg.abst }, uVon: { value: von }, uVonBand: { value: vonBand }, uBis: { value: rg.bis }, uBisBand: { value: band },
@@ -216,13 +218,25 @@ void main() {
 #endif`);
       };
       mat.customProgramCacheKey = () => 'gras-teppich-2';
-      const mesh = new THREE.Mesh(halmGeometrie(K, rg.halme, rg.seg), mat);
-      mesh.frustumCulled = false;
-      mesh.receiveShadow = true;
-      mesh.castShadow = false;
-      mesh.matrixAutoUpdate = false;
-      gruppe.add(mesh);
-      ringe.push({ mesh, K, halme: rg.halme, seg: rg.seg });
+      // Nur Zellen im Ring (statt K×K-Quadrat), aufgeteilt in Keile (Blickrichtung) + Mitte (immer)
+      const innen = Math.max(0, von - vonBand - 2 * rg.abst), aussen = rg.bis + 2 * rg.abst, mitte = Math.max(4, 6 * rg.abst);
+      const h = K >> 1, teile = Array.from({ length: KEILE + 1 }, () => []);
+      for (let j = -h; j <= h; j++) for (let i = -h; i <= h; i++) {
+        const dd = Math.hypot(i, j) * rg.abst;
+        if (dd < innen || dd > aussen) continue;
+        const k = dd < mitte ? KEILE : Math.floor(((Math.atan2(j, i) / (2 * Math.PI)) + 1) * KEILE) % KEILE;
+        teile[k].push(i, j);
+      }
+      teile.forEach((zellen, k) => {
+        if (!zellen.length) return;
+        const mesh = new THREE.Mesh(halmGeometrie(new Float32Array(zellen), rg.halme, rg.seg), mat);
+        mesh.frustumCulled = false;
+        mesh.receiveShadow = ri < 2;   // nur die nahen Ringe bekommen Schatten (spart Fragmentarbeit)
+        mesh.castShadow = false;
+        mesh.matrixAutoUpdate = false;
+        gruppe.add(mesh);
+        ringe.push({ mesh, keil: k < KEILE ? k : -1, r0: Math.max(mitte, innen), r1: aussen, n: zellen.length / 2, halme: rg.halme, seg: rg.seg });
+      });
       von = rg.bis; vonBand = band;
     });
   }
@@ -278,6 +292,38 @@ void main() {
     gemeinsam.uWind.value = wind;
     if (windRicht) gemeinsam.uWindRicht.value.copy(windRicht);
     gemeinsam.uAus.value = aus;
+    keileWaehlen();
+  }
+  // Keile hinter/neben dem Blickfeld weglassen (der Shader verwirft dort zwar auch, aber erst nach der Vertex-Arbeit).
+  // Getestet von der echten Kameralage aus (3rd-Person: Kamera steht hinter der Figur = Keil-Spitze).
+  const blick = new THREE.Vector3();
+  const winkel = (w) => Math.atan2(Math.sin(w), Math.cos(w));
+  function keileWaehlen() {
+    if (!camera) return;
+    camera.getWorldDirection(blick);
+    const T1 = gemeinsam.uT1.value, T2 = gemeinsam.uT2.value;
+    const fx = blick.dot(T1), fy = blick.dot(T2), fz = blick.dot(kU.uU.value);
+    const ox = camera.position.dot(T1), oy = camera.position.dot(T2);
+    const alle = fz < -0.6 || Math.hypot(fx, fy) < 0.3;   // steil nach unten: alles nah sichtbar
+    const a = Math.atan2(fy, fx), ca = Math.cos(a), sa = Math.sin(a);
+    const halb = Math.atan(Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) * camera.aspect) + 0.15;
+    const dw = 2 * Math.PI / KEILE;
+    for (const r of ringe) {
+      if (r.keil < 0 || alle) { r.mesh.visible = true; continue; }
+      const w0 = r.keil * dw;
+      let sicht = false;
+      // Randpunkte des Keils im Blickkegel?
+      for (let u = 0; u <= 2 && !sicht; u++) for (let v = 0; v <= 2 && !sicht; v++) {
+        const w = w0 + dw * u / 2, rr = r.r0 + (r.r1 - r.r0) * v / 2;
+        sicht = Math.abs(winkel(Math.atan2(rr * Math.sin(w) - oy, rr * Math.cos(w) - ox) - a)) < halb;
+      }
+      // Blickachse läuft durch den Keil (schmales Hochformat-Blickfeld)?
+      for (let t = 2; t < r.r1 * 1.5 && !sicht; t *= 1.6) {
+        const px = ox + ca * t, py = oy + sa * t, rr = Math.hypot(px, py);
+        sicht = rr >= r.r0 && rr <= r.r1 && winkel(Math.atan2(py, px) - (w0 + dw / 2)) * 1 <= dw / 2 && winkel(Math.atan2(py, px) - (w0 + dw / 2)) >= -dw / 2;
+      }
+      r.mesh.visible = sicht;
+    }
   }
   /** Gelände hat sich geändert (Kacheln getauscht, gegraben) → Höhenkarte bald neu. */
   const neu = () => { schmutzig = true; };
@@ -285,7 +331,8 @@ void main() {
   function dispose() { baueRinge(0); matA.dispose(); matB.dispose(); scene.remove(gruppe); }
   return { update, neu, setzeStufe, dispose, gruppe, get info() {
     let dr = 0;
-    for (const r of ringe) dr += r.K * r.K * r.halme * (2 * r.seg - 1);
-    return { stufe, dreieckeMax: dr };
+    let sicht = 0;
+    for (const r of ringe) { const n = r.n * r.halme * (2 * r.seg - 1); dr += n; if (r.mesh.visible) sicht += n; }
+    return { stufe, dreieckeMax: dr, dreieckeGezeichnet: sicht };
   } };
 }
