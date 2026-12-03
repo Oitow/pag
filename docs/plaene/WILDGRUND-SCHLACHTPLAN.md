@@ -43,6 +43,8 @@ Wetter/Wolken, Überleben (Hunger/Durst/Wärme), Herstellen, Bauen (Fundament/Wa
 - Goi entscheidet den Look nach eigenem Test. Kein Umbau von `labore/erde` in diesem Branch.
 
 ## A1 · Welt-Fundament — Branch `claude/erde-fundament` (übernimmt die bestehende Zeile)
+> Stand 02.12. (`claude/erde-fundament-3`, ersetzt PR #70): Flug-FPS (Kachel-Budget) + Graben ohne Ruckler nachgezogen;
+> Tunnel als **Stollen** (Kapsel-Kette statt Voxel, siehe `ERDE-FUNDAMENT.md` §0). Offen: natürliche Höhlen, Flüsse/Meere ohne Durchscheinen.
 - **Graben neu & sauber:** Höhenfeld (`graben-feld.js`) bleibt die Basis. Tunnel/Überhänge/Höhlen als **exakte Mischung** laut
   `ERDE-FUNDAMENT.md` §0: lokale Voxel-Dichte aus dem *gezeichneten* Höhenfeld, Rand auf das Kachelnetz schnappen, Höhenfeld-Vierecke
   aus dem Index nehmen statt `discard`, triplanar, Stoff je Schicht. Keine Stufen, keine Nähte, kein FPS-Einbruch je Schlag

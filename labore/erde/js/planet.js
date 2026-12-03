@@ -12,6 +12,7 @@ import { installiereDunst, aktualisiereDunst } from './dunst.js';
 import { createMond } from '../../../engine/render/mond.js';
 import { createEingriffe } from './eingriffe.js';
 import { createVoxelErde, LOCH_MAX } from './voxel-erde.js';
+import { createStollen, STOLLEN_GLSL } from './stollen.js';
 import { createZeitWetter } from './zeit-wetter.js';
 import { createAktionen, gegenstandName, GRAB_RADIUS } from './aktionen.js';
 import { waechstHier } from './wachstum.js';
@@ -64,7 +65,7 @@ const SPEICHER = `erde-${SEED}-${R}`;
 let stand = null;
 try { if (!P.has('neu') && !P.has('test')) stand = JSON.parse(localStorage.getItem(SPEICHER) || 'null'); } catch { stand = null; }
 const eingriffe = createEingriffe({ radius: R, zustand: stand?.eingriffe });
-// Graben = feines Höhenfeld (graben-feld.js, 0,2 m) – Voxel-Gruben/Tunnel nur noch zum Ausprobieren mit ?voxel=1
+// Graben = feines Höhenfeld (graben-feld.js, 0,2 m), Tunnel = Stollen (stollen.js) – Voxel-Gruben nur noch zum Ausprobieren mit ?voxel=1
 const VOXEL_MODUS = P.get('voxel') === '1';
 let planet = null;
 const feld = createGrabFeld({ radius: R, basis: (x, y, z) => { const p = planet.probe(x, y, z, 1); return p.h - p.feld; } });
@@ -116,8 +117,9 @@ scene.add(sonne, sonne.target, fern.licht, fern.licht.target, himmelLicht, new T
 installiereDunst(); // vor dem ersten Material: Nebel-Bausteine ersetzen
 scene.fog = new THREE.FogExp2(0x9cc4ec, 0);
 
-// Loch-Maske: in Voxel-Säulen (Grabstellen) wird das Höhenfeld ausgeschnitten – Mitte/Achsen kommen kamerarelativ aus voxel-erde.js
-const LOCH_GLSL = `uniform vec4 uLochM[${LOCH_MAX}]; uniform vec4 uLochA[${LOCH_MAX}]; uniform vec4 uLochB[${LOCH_MAX}]; uniform int uLochN;
+// Loch-Maske: wo das Höhenfeld im Hohlraum liegt, wirft der Bodenshader es weg. Standard: Stollen-Mundlöcher (stollen.js, Kapseln
+// kamerarelativ, exakt). ?voxel=1: Voxel-Säulen (Grabstellen) – Mitte/Achsen kommen kamerarelativ aus voxel-erde.js
+const LOCH_GLSL = !VOXEL_MODUS ? STOLLEN_GLSL : `uniform vec4 uLochM[${LOCH_MAX}]; uniform vec4 uLochA[${LOCH_MAX}]; uniform vec4 uLochB[${LOCH_MAX}]; uniform int uLochN;
 varying vec3 vRelW;
 bool imLoch(vec3 p) {
   for (int i = 0; i < ${LOCH_MAX}; i++) {
@@ -144,6 +146,15 @@ voxelMat.defines = { VOXEL: 1 };
 voxelMat.shadowSide = THREE.BackSide;   // Schattenbild aus den Rückseiten: kein Selbstschatten-Flimmern (Akne) auf der Grabfläche
 voxelMat.onBeforeCompile = bodenMat.onBeforeCompile;
 voxelMat.customProgramCacheKey = () => 'erde-boden-voxel';
+// Stollen-Wände: wie Voxel, aber was über dem Gelände liegt (Attribut ueber, m), wirft der Shader weg → das Mundloch passt genau
+const stollenMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0 });
+stollenMat.defines = { VOXEL: 1 };
+stollenMat.onBeforeCompile = (sh, r) => {
+  bodenMat.onBeforeCompile(sh, r);
+  sh.vertexShader = 'attribute float ueber;\nvarying float vUeber;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvUeber = ueber;');
+  sh.fragmentShader = 'varying float vUeber;\n' + sh.fragmentShader.replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif (vUeber > 0.08) discard;');
+};
+stollenMat.customProgramCacheKey = () => 'erde-boden-stollen';
 const stufenMat = []; // Debug: jede Stufe eigene Farbe
 for (let i = 0; i <= MAX_STUFE; i++) stufenMat.push(new THREE.MeshStandardMaterial({ color: new THREE.Color().setHSL((i * 0.13) % 1, 0.6, 0.55), roughness: 1 }));
 let stufenFarben = false;
@@ -172,7 +183,7 @@ function erzeuge(d) {
   geo.setAttribute('hohl', new THREE.BufferAttribute(d.hohl, 1, true));
   geo.setAttribute('gras', new THREE.BufferAttribute(d.gras, 2, true));   // Gras-Teppich: Menge, Trockenheit
   geo.setIndex(new THREE.BufferAttribute(d.idx, 1));
-  geo.computeBoundingSphere();
+  if (d.kugel) geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(d.kugel[0], d.kugel[1], d.kugel[2]), d.kugel[3]); else geo.computeBoundingSphere();
   const m = new THREE.Mesh(geo, stufenFarben ? stufenMat[d.L] : bodenMat);
   m.receiveShadow = true;
   m.customDepthMaterial = bodenTiefe;
@@ -207,8 +218,8 @@ const bodenNetz = createBodenNetz({ N: ZELLEN, maxStufe: MAX_STUFE + 2 });   // 
 const fussHoehe = createGehboden({ planet, bodenNetz, minStufe: Math.max(0, MAX_STUFE - 1) });
 let netzNeu = false, netzT = 0;
 function netzDaten(d) {
-  const [f, L, ix, iy] = String(d.key).split('/').map(Number), M = ZELLEN + 1, radien = new Float32Array(M * M);
-  for (let v = 0; v < M * M; v++) radien[v] = Math.hypot(d.pos[v * 3] + d.mitte[0], d.pos[v * 3 + 1] + d.mitte[1], d.pos[v * 3 + 2] + d.mitte[2]);
+  const [f, L, ix, iy] = String(d.key).split('/').map(Number), M = ZELLEN + 1, radien = d.radien ?? new Float32Array(M * M);
+  if (!d.radien) for (let v = 0; v < M * M; v++) radien[v] = Math.hypot(d.pos[v * 3] + d.mitte[0], d.pos[v * 3 + 1] + d.mitte[1], d.pos[v * 3 + 2] + d.mitte[2]);
   return { key: d.key, k: { f, L, ix, iy }, radien, nass: d.nass.subarray(0, M * M) };
 }
 const zeige = (m, an) => {
@@ -241,12 +252,14 @@ function starteWorker() {
       w.offen = new Map();
       w.onmessage = (e) => {
         if (e.data.typ === 'voxel') { voxel.fertig(e.data); return; }
+        if (e.data.typ === 'stollen') { stollen.fertig(e.data); return; }
+        if (e.data.typ === 'hoehle') { stollen.hoehleFertig(e.data.key, e.data.h); return; }
         if (e.data.typ === 'streu') { w.offen.delete('s:' + e.data.key); streuFertig(e.data); return; }
         w.offen.delete(e.data.key); bauMs += e.data.ms; bauN++; strom.fertigGebaut(e.data.key, e.data);
       };
       w.onerror = () => { // Worker kaputt → seine Aufträge in den Hauptthread
         worker = worker.filter((x) => x !== w);
-        voxel?.verloren();
+        voxel?.verloren(); stollen?.verloren();
         for (const [key, k] of w.offen) (key.startsWith('s:') ? streuQueue : hauptQueue).push(k);
         w.terminate();
       };
@@ -277,7 +290,8 @@ function hauptBau(budgetMs) {
 const STREU_L = streuStufe(R);
 const streuQueue = [], streuDa = new Map(), streuLaeuft = new Set();
 let streuSchnitt = 0; // reihum über die Worker
-function streuFertig(d) { streuLaeuft.delete(d.key); streuDa.set(d.key, d); natur.neu(); }
+let naturNeu = false;   // neue Streu-Kachel → Natur neu, aber nicht im selben Bild wie neue Kachel-Meshes
+function streuFertig(d) { streuLaeuft.delete(d.key); streuDa.set(d.key, d); naturNeu = true; }
 function streuen(wunsch) {
   for (const k of wunsch) {
     if (streuDa.has(k.key) || streuLaeuft.has(k.key)) continue;
@@ -308,7 +322,7 @@ function speichern() {
   if (P.get('test')) return;   // ?test=1: kein Spielstand
   clearTimeout(speicherT);
   speicherT = setTimeout(() => {
-    try { localStorage.setItem(SPEICHER, JSON.stringify({ eingriffe: eingriffe.zustand(), feld: feld.zustand(), voxel: VOXEL_MODUS ? voxel.zustand() : stand?.voxel, inventar: inventar.zustand(), zeit: zw.zustand(), erw: erw?.zustand() })); } catch { /* voll/privat */ }
+    try { localStorage.setItem(SPEICHER, JSON.stringify({ eingriffe: eingriffe.zustand(), feld: feld.zustand(), voxel: VOXEL_MODUS ? voxel.zustand() : stand?.voxel, stollen: VOXEL_MODUS ? stand?.stollen : stollen.zustand(), inventar: inventar.zustand(), zeit: zw.zustand(), erw: erw?.zustand() })); } catch { /* voll/privat */ }
   }, 800);
 }
 /** Kachel vom Eingriff e betroffen? (Mitte näher als halbe Diagonale + Radius) */
@@ -324,19 +338,75 @@ const voxel = createVoxelErde({
   THREE, planet, gruppe: voxelGruppe, material: voxelMat, zustand: VOXEL_MODUS ? stand?.voxel : null,
   sende(job) { if (!worker.length) return false; worker[wi++ % worker.length].postMessage(job); return true; },
 });
-Object.assign(wasserU, voxel.uniforms);
+// Stollen (Standard): waagerecht in eine Wand graben → Kapsel-Tunnel, Höhenfeld bleibt (stollen.js)
+const stollenGruppe = new THREE.Group();
+scene.add(stollenGruppe);
+const stollen = createStollen({
+  THREE, planet, gruppe: stollenGruppe, material: stollenMat, auge: 1.7 /* = AUGE */, zustand: VOXEL_MODUS ? null : stand?.stollen,
+  sende(job) { if (!worker.length) return false; worker[wi++ % worker.length].postMessage(job); return true; },
+  // natürliche Höhlen (hoehlen.js): wenige, groß, Eingang am steilen Hang. ?hoehlen=aus schaltet sie ab, ?hoehle=1 springt hin.
+  hoehlen: !VOXEL_MODUS && P.get('hoehlen') !== 'aus', seed: SEED,
+  beiHoehle: (h) => { fleckWarte.push(...h.kapseln); },
+});
+// Flecken über Höhlen erst, wenn man näher als ~250 m kommt, und höchstens einer je Bild (jeder kostet einige ms)
+const fleckWarte = [];
+function hoehleFleckenNah() {
+  for (let i = 0; i < fleckWarte.length; i++) {
+    const k = fleckWarte[i];
+    if (Math.hypot(k.a[0] - cam.x, k.a[1] - cam.y, k.a[2] - cam.z) > 250) continue;
+    fleckWarte.splice(i, 1);
+    hoehleFleck(k);
+    return;
+  }
+}
+// Natur über Mundlöchern (Höhlen, Stollen) stünde in der Luft: Stücke, deren Fuß im Hohlraum steht, weg (wie beim Graben)
+let naturRaeumT = 0;
+function hoehleNaturRaeumen() {
+  let weg = 0;
+  for (const m of stollen.muenderNah(cam, 60)) for (const o of natur.alleIm(m.p, m.r)) if (stollen.abstand(o.x, o.y, o.z) < 0.15) { eingriffe.entferne(o.id); weg++; }
+  if (weg) { natur.neu(); speichern(); }
+}
+// Über einer Höhle Flecken anlegen (nicht gespeichert – die Höhle kommt jedes Mal gleich aus dem Seed): feine Kacheln, kurze Schürzen
+function hoehleFleck(k) {
+  const m = [(k.a[0] + k.b[0]) / 2, (k.a[1] + k.b[1]) / 2, (k.a[2] + k.b[2]) / 2], l = Math.hypot(...m);
+  const op = { typ: 'mark', d: m.map((v) => v / l), r: Math.hypot(k.b[0] - k.a[0], k.b[1] - k.a[1], k.b[2] - k.a[2]) / 2 + k.r + 2 };
+  const betroffen = feld.stempel(op);
+  if (betroffen.length) feldGeaendert({ op, betroffen });
+}
+const loch = VOXEL_MODUS ? voxel : stollen;   // schneidet das Höhenfeld aus, kennt Wände/Decken/Boden an Grabstellen
+Object.assign(wasserU, loch.uniforms);
 // Gras-Teppich: Gras überall (GPU), liest Höhe/Menge aus einer Höhenkarte der gezeichneten Kacheln; Grabstellen bleiben frei
 let lochAlt = -1;
 const naturBlick = { dir: new THREE.Vector3(0, 0, 1), cos: 0 };
-var grasTeppich = createGrasTeppich({ renderer, scene, loch: { uniforms: voxel.uniforms, glsl: LOCH_GLSL } });
+var grasTeppich = createGrasTeppich({ renderer, scene, loch: { uniforms: loch.uniforms, glsl: LOCH_GLSL } });
+let grobT = 0;
+const grobOffen = [];
+// Über dem Stollen Flecken anlegen: Gelände dort fein, Kachel-Schürzen kurz (sonst hängen sie als Wand in den Stollen)
+function stollenFlecken(mund, d, db) {
+  for (const [q, r] of [[db, 3], ...(mund ? [[d, 6]] : [])]) {
+    const x = feld.setze({ typ: 'mark', d: q, r });
+    if (x.betroffen.length) feldGeaendert(x);
+  }
+  speichern();
+}
+function feldGeaendert({ op, betroffen }) {
+  for (const w of worker) w.postMessage({ art: 'feld', op });
+  // je Schlag nur die feinen Kacheln (≤ ~40 m) sofort neu; grobe (bis ~1,2 km) gesammelt 2 s nach dem letzten Schlag
+  strom.erneuere((k) => k.L >= 11 && feld.kachelTrifft(k, betroffen));
+  grobOffen.push(...betroffen); clearTimeout(grobT);
+  grobT = setTimeout(() => { const b = grobOffen.splice(0); strom.erneuere((k) => k.L >= 7 && k.L < 11 && feld.kachelTrifft(k, b)); kachelVersion = ''; }, 2000);   // '' → nächstes Bild wählt neu und baut sie
+}
 const aktionen = createAktionen({
   planet, eingriffe, natur, inventar, seed: SEED, voxel: VOXEL_MODUS ? voxel : null, feld: VOXEL_MODUS ? null : feld,
   beiVoxel: () => speichern(),
-  beiFeld: ({ op, betroffen }) => {
-    for (const w of worker) w.postMessage({ art: 'feld', op });
-    strom.erneuere((k) => k.L >= 7 && feld.kachelTrifft(k, betroffen));   // grobe Kacheln: eine Grube sieht man dort nicht
+  beiFeld: (x) => {
+    feldGeaendert(x);
+    const d = x.op.d, h = R + feld.hoehe(d[0], d[1], d[2]);
+    stollen.aufFeld([d[0] * h, d[1] * h, d[2] * h]);   // Grube an einem Stollen: Mundloch/Wände dort neu
     speichern();
   },
+  stollen: VOXEL_MODUS ? null : stollen,
+  beiStollen: ({ mund, d, db }) => stollenFlecken(mund, d, db),
   beiEingriff: (e) => { for (const w of worker) w.postMessage({ art: 'eingriff', e }); strom.erneuere((k) => betroffen(k, e)); speichern(); },
   beiEntfernen: () => {
     natur.neu();
@@ -346,7 +416,7 @@ const aktionen = createAktionen({
 });
 
 starteWorker();
-const strom = createKachelStrom({ bauen, erzeuge, zeige, entsorge, parallel: Math.max(3, worker.length * 3) });
+const strom = createKachelStrom({ bauen, erzeuge, zeige, entsorge, parallel: Math.max(3, worker.length * 3), budget: true });   // Meshes je Bild nach Budget (Sinkflug)
 
 // ---------- Lufthülle von außen, Sterne ----------
 const atmo = new THREE.Mesh(new THREE.SphereGeometry(R + ATMO, 160, 80), new THREE.ShaderMaterial({
@@ -472,6 +542,8 @@ const wandAlt = new THREE.Vector3(), schrittV = new THREE.Vector3();
 const boden = (v) => { tmp.copy(v).normalize(); return Math.max(0, planet.oberflaeche(tmp.x, tmp.y, tmp.z, 0.5)); };
 function gehOberflaeche(v) {
   if (VOXEL_MODUS) return boden(v);
+  const sb = stollen.boden(v, AUGE);   // im/am Stollen: dessen flacher Boden
+  if (sb !== null) return sb;
   tmp.copy(v).normalize();
   const probe = planet.probe(tmp.x, tmp.y, tmp.z, 0.5);
   return Math.max(0, probe.wasser, fussHoehe(tmp.x, tmp.y, tmp.z, probe));
@@ -606,7 +678,7 @@ function inventarText() {
 const zielP = new THREE.Vector3();
 /** Was liegt im Blick (bis 7 m)? → { art: 'natur', o } | { art: 'boden', p } | null */
 function zielSuchen() {
-  const treffer = voxel.strahl(cam, blick, 7);   // Voxel in Grabstellen, sonst Höhenfeld
+  const treffer = loch.strahl(cam, blick, 7);   // Stollenwände/Voxel an Grabstellen, sonst Höhenfeld
   const bis = treffer ? treffer.p.distanceTo(cam) : 7;
   for (let t = 0.4; t <= bis; t += 0.15) {
     zielP.copy(cam).addScaledVector(blick, t);
@@ -650,7 +722,10 @@ function zielAnzeigen() {
   const z = zielSuchen();
   nehmenEl.classList.toggle('zielbar', z?.art === 'natur' || schwimmt);
   zielEl.classList.toggle('treffer', !!z);
-  zielEl.dataset.text = z ? (z.art === 'natur' ? z.o.art : 'Boden') : '';
+  // Ziel-Text: zeigt vorab, ob ⛏ hier einen Stollen gräbt (waagerecht auf eine Wand mit Fels darüber) oder eine Grube
+  let bodenText = 'Boden';
+  if (z?.art === 'boden' && !VOXEL_MODUS) { const plan = stollen.plane(z.p, blick); if (plan) bodenText = plan.zuWeit ? 'Stollen – näher ran' : 'Stollen'; }
+  zielEl.dataset.text = z ? (z.art === 'natur' ? z.o.art : bodenText) : '';
 }
 document.getElementById('aBenutzen').onclick = () => handle('nehmen');
 document.getElementById('aNehmen').onclick = () => handle('nehmen');
@@ -1058,7 +1133,7 @@ const grau = new THREE.Color(), abend = new THREE.Color(1, 0.55, 0.3);
 const blau = new THREE.Color(0x8fbfea), nacht = new THREE.Color(0x0a1020), schwarz = new THREE.Color(0x01030a), himmel = new THREE.Color();
 let alt = performance.now(), fpsT = 0, fpsN = 0, fps = 0, wahlT = 1, info = { angezeigt: 0, gebaut: 0, laufend: 0, offen: 0 };
 // Die Kachelwahl hängt nur von Position, Geländehöhe und Einstellungen ab, auch beim Drehen im Stand.
-const kachelFokus = new THREE.Vector3(Infinity, 0, 0);
+const kachelFokus = new THREE.Vector3(Infinity, 0, 0), kachelBlick = new THREE.Vector3();
 const suchOptionen = { R, maxStufe: MAX_STUFE, hBoden: 0, teilung: 0, fein: (k) => feld.inFleck(k.f, k.L, k.ix, k.iy) };
 let kachelWunsch = [], kachelVersion = '', kachelSicht = '';
 let geladen = false, tempoAnzeige = 0, ortT = 1, ortText = '', schattenQuote = '–';
@@ -1141,7 +1216,7 @@ function bild() {
       if (d < r && d > 1e-4) cam.addScaledVector(tmp, (r - d) / d);
     }
     // Grabstellen: Tunnelwände schieben, Decke stoppt den Sprung
-    if (voxel.schiebe(cam, oben, AUGE).decke && fallV > 0) fallV = 0;
+    if (loch.schiebe(cam, oben, AUGE).decke && fallV > 0) fallV = 0;
   } else {
     const schritt = tmp.set(0, 0, 0).addScaledVector(blick, vor).addScaledVector(rechts, seit).addScaledVector(oben, hoch);
     cam.addScaledVector(schritt, tempo * dt);
@@ -1161,11 +1236,12 @@ function bild() {
   const pr = planet.probe(oben.x, oben.y, oben.z, 0.5);
   const fertigBau = gehen ? erwWelt.dienste.bau?.bodenUnter?.(cam) ?? null : null;
   const bau = turmDeck ?? fertigBau;   // Fundament, Boden, Treppe
-  const vb = voxel.boden(cam, AUGE);   // in einer Grabstelle: Boden aus Voxeln (Grube, Tunnel), sonst null
+  const vb = loch.boden(cam, AUGE);   // im Stollen (bzw. ?voxel=1 in einer Grabstelle): dessen Boden, sonst null
   const hG = vb ?? (gehen && !VOXEL_MODUS ? fussHoehe(oben.x, oben.y, oben.z, pr) : pr.h);
-  const g2 = Math.max(vb === null ? 0 : -Infinity, hG, pr.wasser, fertigBau ?? -Infinity);
-  schwimmt = gehen && bau === null && pr.wasser > hG + AUGE - 0.3 && cam.length() < R + pr.wasser + AUGE + 0.5;   // nicht hoch in der Luft über dem Meer
-  const minR = R + (schwimmt ? pr.wasser + 0.3 : Math.max(hG, pr.wasser, bau ?? -Infinity) + AUGE), maxR = R + 3e7;
+  const wasserH = !VOXEL_MODUS && vb !== null && cam.length() - R < pr.h ? -Infinity : pr.wasser;   // im Stollen unter dem Meeresspiegel: trocken
+  const g2 = Math.max(vb === null ? 0 : -Infinity, hG, wasserH, fertigBau ?? -Infinity);
+  schwimmt = gehen && bau === null && wasserH > hG + AUGE - 0.3 && cam.length() < R + wasserH + AUGE + 0.5;   // nicht hoch in der Luft über dem Meer
+  const minR = R + (schwimmt ? wasserH + 0.3 : Math.max(hG, wasserH, bau ?? -Infinity) + AUGE), maxR = R + 3e7;
   const lc = cam.length();
   if (lc < minR) { cam.setLength(minR); if (fallV < 0) fallV = 0; amBoden = true; }
   else if (lc > maxR) cam.setLength(maxR);
@@ -1194,10 +1270,13 @@ function bild() {
     const schritt = THREE.MathUtils.clamp(hoeheBoden * 0.03, 0.8, 20);
     const bodenHoehe = Math.max(0, g2);
     const version = `${feld.version}/${eingriffe.version}`;
-    const neuWaehlen = cam.distanceToSquared(kachelFokus) > schritt * schritt
+    camera.getWorldDirection(tmp);   // Blickrichtung → Priorität je Kachel (was man sieht, kommt zuerst)
+    const neuWaehlen = cam.distanceToSquared(kachelFokus) > schritt * schritt || tmp.dot(kachelBlick) < 0.94
       || Math.abs(bodenHoehe - suchOptionen.hBoden) > schritt || suchOptionen.teilung !== G_OPT.teilung || kachelSicht !== sichtSignatur || kachelVersion !== version;
     if (neuWaehlen) {
       kachelFokus.copy(cam);
+      kachelBlick.copy(tmp);
+      suchOptionen.blick = [tmp.x, tmp.y, tmp.z];
       kachelVersion = version;
       kachelSicht = sichtSignatur;
       suchOptionen.hBoden = bodenHoehe;
@@ -1214,8 +1293,11 @@ function bild() {
     streuen(streuKacheln([cam.x, cam.y, cam.z], R, STREU_L, streuRadius));
   }
   if (!worker.length) hauptBau(geladen ? 8 : 30);
+  const neuMeshes = strom.verarbeite(geladen ? 2.5 : 30, geladen ? 3 : 200);   // Kachel-Meshes: Bild-Budget, wichtigste zuerst
+  bodenNetz.fokus(oben.x, oben.y, oben.z, 1500 / R);   // nur Netz-Änderungen nahe der Kamera betreffen die Natur
   netzT += dt;
-  if (netzNeu && netzT > 0.6) { netzNeu = false; netzT = 0; natur.neu(); }   // Kacheln verfeinert/neu → Natur neu aufs Netz setzen
+  if (naturNeu && !neuMeshes) { naturNeu = false; natur.neu(); }
+  if (netzNeu && !neuMeshes && netzT > 0.6) { netzNeu = false; netzT = 0; natur.neu(); }   // Kacheln verfeinert/neu → Natur neu aufs Netz setzen
   { // Blickkegel für die Natur: halbe Bild-Diagonale + 30° Rand
   const tv = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)), diag = Math.atan(Math.hypot(tv, tv * camera.aspect));
   camera.getWorldDirection(naturBlick.dir);
@@ -1225,6 +1307,9 @@ function bild() {
 if (geladen && info.angezeigt > 0 && naturAn) natur.fernAtlasSchritt?.();
 natur.update(cam, naturAn ? [...streuDa.values()] : [], jetzt / 1000, naturAn, hoeheBoden, naturBlick);
   voxel.update(cam);
+  stollen.update(cam);
+  if (!VOXEL_MODUS && (naturRaeumT += dt) > 1.5 && hoeheBoden < 400) { naturRaeumT = 0; hoehleNaturRaeumen(); }
+  if (fleckWarte.length) hoehleFleckenNah();
 
   // Floating Origin: Kamera im Ursprung, Welt verschoben. Nebenbei: Zeichen der nahen Kacheln (ändert sich nur, wenn dort
   // neue/feinere Kacheln kommen → Schatten-Cache zeichnet neu; ferne Kacheln werfen nicht in den ±40-m-Kasten)
@@ -1237,7 +1322,8 @@ natur.update(cam, naturAn ? [...streuDa.values()] : [], jetzt / 1000, naturAn, h
   }
   atmo.position.set(-cam.x, -cam.y, -cam.z);
   anker.position.set(-cam.x, -cam.y, -cam.z);
-  if (voxel.uniforms.uLochN.value !== lochAlt) { lochAlt = voxel.uniforms.uLochN.value; grasTeppich.neu(); }   // neue Grabstelle → Gras dort weg
+  const lochZahl = VOXEL_MODUS ? voxel.uniforms.uLochN.value : stollen.mundVersion;
+  if (lochZahl !== lochAlt) { lochAlt = lochZahl; grasTeppich.neu(); }   // neue Grabstelle → Gras dort weg
   grasTeppich.update(dt, cam, { an: naturAn, aus: THREE.MathUtils.smoothstep(hoeheBoden, 45, 90), zeit: jetzt / 1000, wind: 0.25 + 1.1 * zw.wetter.wind, windRicht: zw.windWelt });
   erw.update(dt);
   camera.position.set(0, 0, 0);
@@ -1258,11 +1344,13 @@ natur.update(cam, naturAn ? [...streuDa.values()] : [], jetzt / 1000, naturAn, h
       unter = Math.max(unter, R + Math.max(kp.h, kp.wasser) + 0.4 - kamAbs.length());
     }
     // In Grabstellen (Grube, Tunnel): Strahl vom Kopf zur Wunschkamera, bei Fels davor stehen bleiben – nicht hochheben
-    if (voxel.fest(cam.x, cam.y, cam.z) !== null) {
+    if (loch.fest(cam.x, cam.y, cam.z) !== null) {
+      // im Stollen: Kamera bleibt im Hohlraum (sonst schaut sie von draußen über den Rand des Mundlochs)
+      const imHohl = !VOXEL_MODUS && stollen.abstand(cam.x, cam.y, cam.z) < 0;
       let frei = 1;
       for (let f = 0.05; f <= 1.001; f += 0.05) {
         kamAbs.copy(cam).addScaledVector(kamOff, f);
-        let hart = voxel.fest(kamAbs.x, kamAbs.y, kamAbs.z);
+        let hart = imHohl ? stollen.abstand(kamAbs.x, kamAbs.y, kamAbs.z) > -0.25 : loch.fest(kamAbs.x, kamAbs.y, kamAbs.z);
         if (hart === null) { const kd = tmp.copy(kamAbs).normalize(), kp = planet.probe(kd.x, kd.y, kd.z, 0.5); hart = kamAbs.length() < R + Math.max(kp.h, kp.wasser) + 0.2; }
         if (hart) { frei = f - 0.1; break; }
       }
@@ -1397,7 +1485,7 @@ natur.update(cam, naturAn ? [...streuDa.values()] : [], jetzt / 1000, naturAn, h
     `Höhe        ${laenge(Math.max(0, hoeheBoden))} über Boden\n` +
     `Meereshöhe  ${laenge(Math.max(0, g2))} Boden · ${laenge(Math.max(0, ueberMeer))} Kamera\n` +
     `Tempo       ${Math.round(tempoAnzeige * 3.6).toLocaleString('de-DE')} km/h\n` +
-    `Kacheln     ${info.angezeigt} sichtbar · ${info.gebaut} gebaut · ${info.offen} offen\n` +
+    `Kacheln     ${info.angezeigt} sichtbar · ${info.gebaut} gebaut · ${info.offen} offen · ${info.eingang} im Eingang\n` +
     `Bau         ${worker.length ? worker.length + ' Worker' : 'Hauptthread'} · ${(bauMs / Math.max(1, bauN)).toFixed(1)} ms/Kachel\n` +
     `Planet      R ${laenge(R)} · Seed ${SEED} · Stufen 0–${MAX_STUFE}\n` +
     `Natur       ${natur.info.anzahl.toLocaleString('de-DE')} Stück · ${natur.info.dreiecke.toLocaleString('de-DE')} Dreiecke (${natur.info.top}) · ${streuDa.size} Streu-Kacheln\n` +
@@ -1464,13 +1552,14 @@ const zeigeArt = P.get('zeige');
 if (zeigeArt === 'waldgigant') zeigeNatur(zeigeArt);
 else if (zeigeArt) setTimeout(() => zeigeNatur(zeigeArt), 9000);
 // Testschalter ?grabtest=1 (an den Rand einer 4-m-Grube mit Tunnel stellen) | 2 (im Tunnel stehen): Voxel-Graben ansehen
-if (P.get('grabtest') && !VOXEL_MODUS) {
+if ((P.get('grabtest') || P.get('stollentest')) && !VOXEL_MODUS) {
   // Feines Höhenfeld: Grube 3 m tief (2 × 4 m) mit Rampe, daneben ein Erdhügel – so wie ein Spieler es gräbt (Schlag für Schlag)
   const auf = cam.clone().normalize(), v = vorn.clone(), q = new THREE.Vector3().crossVectors(auf, v).normalize();
   const dir = (vor, quer) => auf.clone().multiplyScalar(R).addScaledVector(v, vor).addScaledVector(q, quer).normalize();
   const hier = (d) => feld.hoehe(d.x, d.y, d.z);
   const alle = [];
-  for (let t = 0; t < 7; t++) for (let a = 0; a <= 4; a += 0.7) for (const b of [-0.7, 0, 0.7]) {
+  const tiefSt = P.get('stollentest') ? 13 : 7;   // Stollen-Test: ~6 m tiefe Grube, damit Fels über dem Stollen liegt
+  for (let t = 0; t < tiefSt; t++) for (let a = 0; a <= 4; a += 0.7) for (const b of [-0.7, 0, 0.7]) {
     const d = dir(6 + a, b);
     alle.push(...feld.setze({ typ: 'weg', d: [d.x, d.y, d.z], r: 0.95, ziel: hier(d) - 0.45 }).betroffen);
   }
@@ -1480,6 +1569,31 @@ if (P.get('grabtest') && !VOXEL_MODUS) {
   setzeGehen(true);
   cam.copy(dir(1.5, -1.2)).multiplyScalar(R + boden(dir(1.5, -1.2)) + AUGE);
   neigung = -0.45;
+  // ?stollentest=1 (in der Grube vor dem Mundloch) | 2 (im Stollen) | 3 (von oben am Grubenrand) | 4 (im Stollen, Blick hinaus)
+  // | 5 (nur Grube: am Grubenboden vor der Wand, selbst graben mit G / ⛏)
+  const st = +P.get('stollentest');
+  if (st) inventar.gib('eisenhacke', 1);   // Testszene: Fels (Granit, Basalt) muss gehen
+  if (st === 5) { const b = hier(dir(8, 0)); cam.copy(dir(8.2, 0)).multiplyScalar(R + b + AUGE); neigung = -0.05; }
+  else if (st) {
+    const boden0 = hier(dir(8, 0));
+    const achse = (vor, ab) => dir(vor, 0).multiplyScalar(R + boden0 + ab + 0.9);
+    const kette = [[8.6, 0], [12.5, -0.4], [16.5, -1.0], [20.5, -1.5]];   // leicht abwärts: Fels darüber, auch wenn das Gelände fällt
+    for (let i = 1; i < kette.length; i++) {
+      const a = achse(...kette[i - 1]), b = achse(...kette[i]);
+      stollen.eingriff({ a: [a.x, a.y, a.z], b: [b.x, b.y, b.z], r: 1.3 });
+    }
+    const m = dir(11, 0);
+    feld.setze({ typ: 'mark', d: [m.x, m.y, m.z], r: 6 });
+    for (const [v] of kette) { const q = dir(v, 0); feld.setze({ typ: 'mark', d: [q.x, q.y, q.z], r: 3 }); }
+    for (const w of worker) w.postMessage({ art: 'planet', opts: { seed: SEED, radius: R, geo }, eingriffe: eingriffe.zustand(), feld: feld.zustand() });
+    // Kleinzeug (Gras, Blumen) der alten Oberfläche schwebt sonst über der Test-Grube – sobald die Natur geladen ist, weg
+    const mitte = dir(9, 0).multiplyScalar(R + boden0);
+    const raeumen = (n) => { const l = natur.kleineIm(mitte, 9); for (const o of l) eingriffe.entferne(o.id); if (l.length) natur.neu(); else if (n) setTimeout(() => raeumen(n - 1), 1500); };
+    setTimeout(() => raeumen(8), 3000);
+    if (st === 1) { cam.copy(dir(6.6, 0)).multiplyScalar(R + boden0 + AUGE); neigung = -0.06; }
+    else if (st === 2 || st === 4) { cam.copy(dir(15, 0)).multiplyScalar(R + boden0 - 0.7 + AUGE); neigung = -0.08; if (st === 4) vorn.negate(); }
+    else { cam.copy(dir(2.6, 0.4)).multiplyScalar(R + boden(dir(2.6, 0.4)) + AUGE + 0.4); neigung = -0.32; }
+  }
 } else if (P.get('grabtest')) {
   const auf = cam.clone().normalize(), v = vorn.clone();
   const bei = (vor, tief) => { const d = auf.clone().multiplyScalar(R).addScaledVector(v, vor).normalize(); return d.multiplyScalar(R + boden(d) - tief); };
@@ -1492,6 +1606,20 @@ if (P.get('grabtest') && !VOXEL_MODUS) {
     if (voxel.info().saeulen < 2) setTimeout(stelle, 400);   // erst wenn die Voxel stehen, sonst hebt der alte Boden einen heraus
   };
   stelle();
+}
+// ?hoehle=1: vor den Eingang der nächsten Höhle stellen (sucht Ring um Ring, bis ~7 km)
+if (P.get('hoehle') && !VOXEL_MODUS) {
+  const d = [cam.x / cam.length(), cam.y / cam.length(), cam.z / cam.length()];
+  let h = null;
+  for (let ring = 1; ring <= 6 && !h; ring++) h = stollen.hoehleBei(d, ring);
+  if (h) {
+    const e = new THREE.Vector3(...h.eingang), b = new THREE.Vector3(...h.blick), weg = +P.get('hoehle') > 1 ? -2 : 7;   // 2 = schon drin
+    const stand0 = e.clone().addScaledVector(b, -weg);
+    setzeGehen(true);
+    cam.copy(stand0).normalize().multiplyScalar(R + boden(stand0) + AUGE);
+    if (weg < 0) cam.setLength(R + stollen.boden(cam, AUGE) + AUGE);
+    vorn.copy(b); neigung = weg > 0 ? Math.atan2(e.length() + 1.2 - cam.length(), weg) : -0.05;
+  } else melde('Keine Höhle in der Nähe gefunden', false);
 }
 if (P.get('uhr')) zw.stelleOrtszeit([cam.x / cam.length(), cam.y / cam.length(), cam.z / cam.length()], +P.get('uhr'));
 aktualisiereMinikarte(performance.now());

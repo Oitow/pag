@@ -530,6 +530,8 @@ export function createNatur(scene, { istWeg = () => false, renderer = null, bode
     }
     return raus;
   }
+  /** Alle Stücke (auch Bäume/Felsen) im Umkreis um p – z. B. was über einem Höhleneingang in der Luft stünde. */
+  function alleIm(p, umkreis) { return nahe.filter((o) => Math.hypot(p.x - o.x, p.y - o.y, p.z - o.z) < umkreis + o.r); }
   /** Wind: staerke 0 (still) … 2 (Sturm), richtung = Weltvektor (wird je Pflanze in den Boden gelegt). */
   function setzeWind(staerke, richtung) { wind.kwStaerke.value = staerke; wind.kwRicht.value.copy(richtung); }
 
@@ -548,7 +550,7 @@ export function createNatur(scene, { istWeg = () => false, renderer = null, bode
 
   /** Sichtweiten-Faktor (Grafik-Stufe), 0.5 … 1 */
   function setzeWeite(f) { weiteF = f; schmutzig = true; for (const m of materialien.values()) { if (m.userData.u) m.userData.u.kwWeite.value = m.userData.weite * f; } }
-  return { update, fernAtlasSchritt, naheHindernisse, finde, kleineIm, setzeWind, setzeWeite, neu: () => { schmutzig = true; }, dispose, get info() {
+  return { update, fernAtlasSchritt, naheHindernisse, finde, kleineIm, alleIm, setzeWind, setzeWeite, neu: () => { schmutzig = true; }, dispose, get info() {
     const top = [...teuer].sort((a, b) => b[1] - a[1]).slice(0, 4).map(([a, n]) => `${a} ${Math.round(n / 1000)}k`).join(', ');
     return { anzahl, dreiecke: Math.round(dreiecke), top, atlasFertig: impostor?.fertig ?? false };
   } };

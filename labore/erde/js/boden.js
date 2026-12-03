@@ -87,11 +87,14 @@ export function grabung(stoff, ort, tiefe, werkzeug, seed = 1) {
   if (!S) return { ok: false, grund: 'unbekannt', stoff, menge: 0 };
   if (S.haerte > werkzeug) return { ok: false, grund: S.haerte >= 3 ? 'Eisen-Spitzhacke nötig' : S.haerte === 2 ? 'Spitzhacke nötig' : 'Schaufel nötig', stoff, menge: 0 };
   const menge = S.gestein ? 2 : 4;
-  let fund = null;
+  return { ok: true, stoff, menge, fund: fundAn(stoff, ort, tiefe, seed) };
+}
+/** Fund (Erz, Kohle …) in Stoff `stoff` am Ort (2-m-Zellen) und in dieser Tiefe – oder null. Stollenwände zeigen ihn. */
+export function fundAn(stoff, ort, tiefe, seed = 1) {
   for (const [f, w, minT] of FUNDE[stoff] || []) {
     if (tiefe < minT) continue;
     const z = hashSeed(seed, f, Math.round(ort[0] / 2), Math.round(ort[1] / 2), Math.round(ort[2] / 2), Math.round(tiefe)) / 4294967296;
-    if (z < w) { fund = f; break; }
+    if (z < w) return f;
   }
-  return { ok: true, stoff, menge, fund };
+  return null;
 }
