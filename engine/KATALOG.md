@@ -1097,7 +1097,7 @@ kamera.x = damp(kamera.x, ziel.x, 6, dt);
 zoom = clamp(zoom, 5, 80);
 ```
 
-Genutzt von: erde, figuren · Tags: mathe, interpolation, kamera · THREE: nein
+Genutzt von: atmosphaerenlicht, erde, figuren · Tags: mathe, interpolation, kamera · THREE: nein
 
 ### modul-kern · `engine/core/modul-kern.js` · v1.0.0 · entwurf
 Modul-System für Spiele: Module (Welt, Figur, Zauber …) mit Abhängigkeiten anmelden, in richtiger Reihenfolge starten, je Bild/festem Schritt takten, Dienste teilen, Zustand speichern und rückwärts aufräumen – an/abschaltbar per Name
@@ -1187,7 +1187,7 @@ const r = rng(hashSeed('insel', 42));
 const baum = pick(r, ['eiche', 'tanne']);
 ```
 
-Genutzt von: daemmerwald, enklave, erde, figuren, gigantwelt, handwerk, natur, naturstimmungen, organic-mythic, riesenjagd, wald-lod · Tags: zufall, seed, hash, welt · THREE: nein
+Genutzt von: atmosphaerenlicht, daemmerwald, enklave, erde, figuren, gigantwelt, handwerk, natur, naturstimmungen, organic-mythic, riesenjagd, wald-lod · Tags: zufall, seed, hash, welt · THREE: nein
 
 ### schleife · `engine/core/schleife.js` · v1.0.0 · entwurf
 Spielschleife mit variablem oder festem Zeitschritt, dt-Begrenzung, FPS-Anzeige und Tab-Pause
@@ -4646,7 +4646,7 @@ const stand = himmelStand({ stunde: uhr.stunde, jahresAnteil: uhr.jahresAnteil, 
 himmel.update(stand, { kamera, mitte: figur.position });
 ```
 
-Genutzt von: daemmerwald, enklave, handwerk · Tags: himmel, tag, nacht, sonne, mond, sterne, licht, farben, dämmerung, wetter · THREE: nein
+Genutzt von: atmosphaerenlicht, daemmerwald, enklave, handwerk · Tags: himmel, tag, nacht, sonne, mond, sterne, licht, farben, dämmerung, wetter · THREE: nein
 
 ### himmel · `engine/world/himmel.js` · v1.1.0 · entwurf
 Zeichnet den Himmel aus einem himmel-stand: Himmelskuppel mit Farbverlauf, Sonnenscheibe mit Schein, Mond mit Phase, ziehende Wolken, Sterne; steuert Sonnen-/Mondlicht mit mitlaufendem Schatten, Umgebungslicht und Nebel der Szene
