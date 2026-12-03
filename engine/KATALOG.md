@@ -171,6 +171,7 @@
 | kronen-lichtkarte | `engine/render/kronen-lichtkarte.js` | Lichtkarte unter einem Kronendach: kleines Render-Target, orthografisch entlang der Licht-(Sonnen-/Mond-)Richtung, nur Verdecker (Laub, Stämme) – selten neu gerendert (Sonne merklich gewandert oder Mitte verlassen). Liefert Sonnentupfer für beliebige beleuchtete Materialien (ein Texture-Lookup je Fragment, dämpft nur das erste Richtungslicht), GLSL für eigene Shader, CPU-Abfrage aus dem Readback (Lücken für Lichtstrahlen) und reine Helfer zur Lücken-Wahl | entwurf |
 | laub-karten | `engine/render/laub-karten.js` | Dichtes Laub als EIN instanziertes Mesh aus Blatt-Karten (zur Kamera gedreht): Blatt-Silhouette prozedural im Fragment-Shader (keine Textur), Alpha-Test bzw. alphaToCoverage, Richtungslicht mit Durchscheinen zur Sonne, dunkler Kern, Wind, exp²-Nebel + eigener Höhendunst | entwurf |
 | licht-pool | `engine/render/licht-pool.js` | Wenige echte PointLights, die sich die nächsten Lichtquellen zum Fokus greifen (Lagerfeuer bevorzugt), weich ein-/ausblenden, Feuer flackert, Laternen tags aus | entwurf |
+| lod-budget | `engine/render/lod-budget.js` | Verteilt ein Dreiecksbudget auf sichtbare Instanzen. Reserviert erst die günstigste Darstellung für möglichst viele und vergibt Details nach Priorität. | entwurf |
 | mesh-builder | `engine/render/mesh-builder.js` | Low-Poly-Modelle aus Primitiven (Box, Kugel, Zylinder …) mit Vertexfarben zu EINER Geometrie verschmelzen; Farbvariation pro Dreieck per Seed | entwurf |
 | mond | `engine/render/mond.js` | Mond mit Kratertextur, Phase aus dem Sonnenwinkel und Mondlicht mit Schatten (für Szenen mit Floating Origin) | entwurf |
 | natur-material | `engine/render/natur-material.js` | Gemeinsames Material für Natur-Assets: MeshStandardMaterial (Vertexfarben, flatShading) mit Wind-Schwingen im Vertex-Shader über das Attribut 'wind' (0 starr … 1 voll); Phase je Instanz aus der Weltposition; passendes Schatten-Material; optional Ausblenden ab Kamera-Entfernung | entwurf |
@@ -178,6 +179,7 @@
 | niederschlag | `engine/render/niederschlag.js` | Regen/Schnee als ein Points-Objekt um die Kamera; Bewegung komplett im Vertex-Shader (kein CPU-Aufwand je Partikel) | entwurf |
 | psx | `engine/render/psx.js` | PS1-Look für eine ganze Szene (aus Viniland übernommen): Eckpunkte rasten auf ein grobes Bildraster (Wackeln), wenige Farbstufen mit Bayer-Dithering, grobe Pixel (kleine interne Auflösung, hart hochskaliert), Stimmung (Kontrast, Sättigung, Tönung, Vignette je Ansicht/Splitscreen) – live an/aus ohne Neu-Kompilieren | entwurf |
 | qualitaet | `engine/render/qualitaet.js` | Automatische Qualitätsstufe nach Bildzeit (Handy-Schutz): wird es langsam, sinken Pixelverhältnis, Schattenkarte, Partikel und Schadens-Zahlen; wird es lange schnell, steigen sie wieder – mit Hysterese, reine Logik (das Spiel wendet die Werte an) | entwurf |
+| sichtgroessen-lod | `engine/render/sichtgroessen-lod.js` | Wählt die Modellstufe nach projizierter Größe auf dem Bildschirm. Hysterese bremst Wechsel bei kleinen Kamerabewegungen. | entwurf |
 | splat-look | `engine/render/splat-look.js` | Gaussian-Splat-Look für eine fertige Szene: das Bild wird klein gerendert und als zehntausende weiche, längliche Gauß-Flecken neu gemalt (entlang der Kanten ausgerichtet, nah größer als fern) – Stil-Experiment, keine echten 3D-Splats | entwurf |
 | ueberblenden | `engine/render/ueberblenden.js` | Weiches Überblenden zwischen Detailstufen (LOD) per Bildschirm-Raster: zwei Stufen zeichnen sich mit Gegen-Vergleich auf dasselbe 4×4-Raster → keine Lücke, kein Doppel, kein Ploppen; je Instanz ein Wert `ueber` | entwurf |
 | zauber-effekte | `engine/render/zauber-effekte.js` | Leichte Zauber-Effekte fürs Handy: ein Partikel-Points-Objekt (Funken, Schweife), leuchtende Geschoss-Kugeln, Schockwellen-Ringe, Blitze, Erdstacheln, Schutz-Aura, Meteor-Sturz – alles aus Pools | entwurf |
@@ -366,6 +368,7 @@
 | brille | character-parts-kopf, character-parts-zubehoer |
 | bruecke | bau-dorf-teile, modul-dorf, wege-lage, wege-mesh, welt-plan, worldgen-wege |
 | brunnen | bau-markt |
+| budget | lod-budget |
 | buff | kampf, zustaende, ziel-rahmen |
 | bus | ereignisse |
 | busch | natur-assets, pflanze-busch, pflanze-unterwuchs |
@@ -540,7 +543,7 @@
 | instanced | character-lod |
 | instancedmesh | bau-instanzen, horde-mesh |
 | instancing | hase, keiler, ratte, reh, wolf, grosszauber-wand-ansicht, horde-mesh, fern-wald |
-| instanzen | laub-klumpen, bau-instanzen, natur-material, ueberblenden, gras-feld, scatter-mesh |
+| instanzen | laub-klumpen, bau-instanzen, lod-budget, natur-material, ueberblenden, gras-feld, scatter-mesh |
 | instanziert | gauss-wolke, laub-karten |
 | interaktion | interaktion, tueren |
 | interest | modul-gegner |
@@ -613,7 +616,7 @@
 | localStorage | speicher |
 | lock-on | follow-camera, ziel-wahl, modul-spieler |
 | locken | character-parts-haar, figur-haar |
-| lod | character-lod, astbaum, laub-klumpen, nadelbaum, baum-impostor, ueberblenden, modul-bewohner, modul-riesenwald, modul-welt, riesenwald-teile, chunk-strom, fern-wald |
+| lod | character-lod, astbaum, laub-klumpen, nadelbaum, baum-impostor, lod-budget, sichtgroessen-lod, ueberblenden, modul-bewohner, modul-riesenwald, modul-welt, riesenwald-teile, chunk-strom, fern-wald |
 | logik | pflanze-formen |
 | look | character-look, figur-material, psx, splat-look, figur-editor |
 | loop | schleife |
@@ -688,7 +691,7 @@
 | partikel | niederschlag, zauber-effekte |
 | patrouille | character-steering-extra, character-steering |
 | pause | menue |
-| performance | character-lod, baum-impostor, qualitaet |
+| performance | character-lod, baum-impostor, lod-budget, qualitaet, sichtgroessen-lod |
 | persistenz | speicher |
 | pfad | character-steering, welt-plan, worldgen-path, worldgen-wege |
 | pfeil | aufgaben-anzeige |
@@ -715,6 +718,7 @@
 | primitive | mesh-builder |
 | priority-flood | worldgen-hydrology |
 | profil | welt-plan-formen |
+| projektion | sichtgroessen-lod |
 | projizierung | kugel-region |
 | protokoll | befehle, chat |
 | prozedural | noise, astbaum, baum-skelett, baum, fels-form, fels, natur-assets, natur-basis, riesenbaum-form, totholz, gauss-saat, worldgen |
@@ -742,7 +746,7 @@
 | registry | natur-assets |
 | reh | reh |
 | reichweite | faehigkeiten, interaktion |
-| render | baum-impostor, grosszauber-mesh, grosszauber-riss-ansicht, grosszauber-sturm-ansicht, grosszauber-wand-ansicht, grosszauber-welle-ansicht, kronen-lichtkarte, laub-karten, natur-material, natur-oberflaeche, ueberblenden, gras-feld |
+| render | baum-impostor, grosszauber-mesh, grosszauber-riss-ansicht, grosszauber-sturm-ansicht, grosszauber-wand-ansicht, grosszauber-welle-ansicht, kronen-lichtkarte, laub-karten, lod-budget, natur-material, natur-oberflaeche, sichtgroessen-lod, ueberblenden, gras-feld |
 | render-target | kronen-lichtkarte |
 | renderer | spiel |
 | rendern | horde-mesh |
@@ -914,7 +918,7 @@
 | urwald | pflanze-unterwuchs, riesenbaum-form, riesenbaum, modul-riesenwald, riesenwald-plan |
 | varianten | natur-assets |
 | variation | character-anim-idle |
-| vegetation | baum, natur-assets, natur-material, gras-feld, scatter-mesh, welt-streu, worldgen-vegetation |
+| vegetation | baum, natur-assets, natur-material, sichtgroessen-lod, gras-feld, scatter-mesh, welt-streu, worldgen-vegetation |
 | verdeckung | boden-anpassung |
 | verfolgen | horde |
 | verhalten | character-brain |
@@ -1129,7 +1133,7 @@ const n = createNoise2D(42);
 const hoehe = fbm2(n, x * 0.01, y * 0.01, 5);
 ```
 
-Genutzt von: daemmerwald, erde, figuren, riesenjagd · Tags: rauschen, noise, terrain, welt, prozedural · THREE: nein
+Genutzt von: daemmerwald, erde, figuren, riesenjagd, wald-lod · Tags: rauschen, noise, terrain, welt, prozedural · THREE: nein
 
 ### raum-gitter · `engine/core/raum-gitter.js` · v1.0.0 · entwurf
 Räumliches Raster (Spatial Hash in x/z) für bewegliche Dinge: Einträge mit id setzen/verschieben/entfernen und schnell alle im Umkreis finden – Grundlage für Kollision, Interaktion, Sinne und Sichtbereiche (Mehrspieler)
@@ -1183,7 +1187,7 @@ const r = rng(hashSeed('insel', 42));
 const baum = pick(r, ['eiche', 'tanne']);
 ```
 
-Genutzt von: daemmerwald, enklave, erde, figuren, gigantwelt, handwerk, natur, naturstimmungen, organic-mythic, riesenjagd · Tags: zufall, seed, hash, welt · THREE: nein
+Genutzt von: daemmerwald, enklave, erde, figuren, gigantwelt, handwerk, natur, naturstimmungen, organic-mythic, riesenjagd, wald-lod · Tags: zufall, seed, hash, welt · THREE: nein
 
 ### schleife · `engine/core/schleife.js` · v1.0.0 · entwurf
 Spielschleife mit variablem oder festem Zeitschritt, dt-Begrenzung, FPS-Anzeige und Tab-Pause
@@ -3172,7 +3176,7 @@ const { geometrie } = baueAstbaum('eiche', 7, { detail: 2 });   // nah: Zweige +
 // Material: weich (kein flatShading), side: DoubleSide, Normalen NICHT umdrehen (Krone wird von außen beleuchtet)
 ```
 
-Genutzt von: erde, naturstimmungen · Tags: natur, baum, aeste, zweige, blaetter, laub, nadeln, lod, wind, prozedural · THREE: ja
+Genutzt von: erde, naturstimmungen, wald-lod · Tags: natur, baum, aeste, zweige, blaetter, laub, nadeln, lod, wind, prozedural · THREE: ja
 
 ### baum-arten · `engine/models/natur/baum-arten.js` · v1.0.0 · entwurf
 Reine Parameter-Daten der Baumarten (Wuchs, Verzweigung, Laubform, Farben, Jahreszeiten) für baum-skelett/baum
@@ -3605,7 +3609,7 @@ const imp = createBaumImpostor({ renderer, baeume: [{ art: 'eiche', geometrie: e
 const fern = new THREE.InstancedMesh(imp.geometrie('eiche'), imp.material, 500);   // Instanz-Matrix: Fußpunkt, +Y = oben, Drehung, Skala
 ```
 
-Genutzt von: erde · Tags: render, baum, impostor, billboard, atlas, lod, fern, wald, performance, handy · THREE: ja
+Genutzt von: erde, wald-lod · Tags: render, baum, impostor, billboard, atlas, lod, fern, wald, performance, handy · THREE: ja
 
 ### figur-material · `engine/render/figur-material.js` · v1.1.0 · entwurf
 Weiches Figuren-Material: Standard-Material mit Randlicht (Fresnel), aufgehellter Schattenseite und kräftigeren Farben – Figuren heben sich vom Gelände ab
@@ -3808,6 +3812,18 @@ Genutzt von: – · Tags: licht, pointlight, pool, laterne, lagerfeuer, flackern
 lichter: [{ x, y, z, farbe, staerke, art }]; art 'lagerfeuer' (immer an, bevorzugt, flackert), 'fackel' (flackert, nachts stärker), sonst Laterne/Fenster (tags aus).
 Flackern: Sinus-Summe mit Phase aus Seed + Lichtposition, kein Math.random.
 
+### lod-budget · `engine/render/lod-budget.js` · v1.0.0 · entwurf
+Verteilt ein Dreiecksbudget auf sichtbare Instanzen. Reserviert erst die günstigste Darstellung für möglichst viele und vergibt Details nach Priorität.
+
+- `planeLodBudget(sichtbar, maxDreiecke) -> { eintraege, dreiecke }`
+
+```js
+const plan = planeLodBudget([{ id: 1, prioritaet: 95, wunsch: 0, kosten: [2400, 600, 2] }], 1000);
+plan.eintraege[0].stufe; // 1
+```
+
+Genutzt von: wald-lod · Tags: render, lod, performance, budget, instanzen · THREE: nein
+
 ### mesh-builder · `engine/render/mesh-builder.js` · v1.1.0 · entwurf
 Low-Poly-Modelle aus Primitiven (Box, Kugel, Zylinder …) mit Vertexfarben zu EINER Geometrie verschmelzen; Farbvariation pro Dreieck per Seed
 
@@ -3851,7 +3867,7 @@ baum.customDepthMaterial = mat.tiefenMaterial;   // Schatten schwingt mit
 // je Bild: mat.update(zeit, { staerke: 1, richtung: [1, 0.3] });
 ```
 
-Genutzt von: daemmerwald, figuren, natur · Tags: natur, material, wind, shader, vegetation, instanzen, render · THREE: ja
+Genutzt von: daemmerwald, figuren, natur, wald-lod · Tags: natur, material, wind, shader, vegetation, instanzen, render · THREE: ja
 
 ### natur-oberflaeche · `engine/render/natur-oberflaeche.js` · v1.1.0 · entwurf
 Gemeinsam genutzte, prozedural gebackene Texturen für Rindenrelief und Nadelkonturen in Farbe, Schatten und Baum-Impostors
@@ -3916,6 +3932,19 @@ Stufe 0 = beste. Jede Stufe: { pixel (max. Pixelverhältnis), schatten (Kartengr
 Schlechter: geglättete Bildzeit > ziel × `schlechtAb` (1.15) für `schlechtNach` s. Besser: < ziel × `besserAb` (0.85) für `besserNach` s (verdoppelt sich, wenn eine
 Verbesserung binnen 20 s wieder zurückgenommen werden musste – verhindert Hin-und-her). Pausen (Bildzeit > 0.5 s) zählen nicht.
 Ziel = Bildschirm-Takt (z. B. 1/120): Die Bildzeit kann nie unter das Ziel fallen → `besserAb: 1.04` (am Anschlag = Luft nach oben).
+
+### sichtgroessen-lod · `engine/render/sichtgroessen-lod.js` · v1.0.0 · entwurf
+Wählt die Modellstufe nach projizierter Größe auf dem Bildschirm. Hysterese bremst Wechsel bei kleinen Kamerabewegungen.
+
+- `bildPxProMeter(hoehePx, fovGrad) -> Projektionsfaktor`
+- `sichtgroessenStufe(pixel, grenzen, bisher = -1, hysterese = 0.15) -> stufe`
+
+```js
+const pixel = kronenDurchmesser * bildPxProMeter(800, 54) / kameraTiefe;
+const stufe = sichtgroessenStufe(pixel, [150, 56], letzteStufe);
+```
+
+Genutzt von: wald-lod · Tags: render, lod, vegetation, performance, projektion · THREE: nein
 
 ### splat-look · `engine/render/splat-look.js` · v1.0.0 · entwurf
 Gaussian-Splat-Look für eine fertige Szene: das Bild wird klein gerendert und als zehntausende weiche, längliche Gauß-Flecken neu gemalt (entlang der Kanten ausgerichtet, nah größer als fern) – Stil-Experiment, keine echten 3D-Splats
