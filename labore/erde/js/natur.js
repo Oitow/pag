@@ -23,7 +23,7 @@ import { waldAusblendMitte, waldDeckung, waldStufe } from './wald-lod.js';
 
 const FUNDUS = new Set(['granitblock', 'schiefer', 'rohrkolben', 'seerose', 'steinpilz', 'forelle', 'barsch']);
 const VOLL = [1.08, 1.25, 0.88];
-const BLATT = [0.65, 0.80, 0.78];  // kleinere Blätter auch im groben Mesh, damit der Umriss fein bleibt
+const BLATT = [0.72, 0.80, 0.78];  // kleinere Blätter auch im groben Mesh, damit der Umriss fein bleibt
 const astSeed = (v) => 31 + v * 977;
 const astbaum = (art, v, detail) => baueAstbaum(art, astSeed(v), { detail, dichte: VOLL[v], blattGroesse: BLATT[detail] });
 const GRUPPEN = new Set(['wollgras', 'pilzholz', 'flechtenbank']);   // engine/models/natur/landschaftsgruppen.js
@@ -40,9 +40,9 @@ const FISCH = new Set(['forelle', 'barsch']);
 // Sichtweiten (m): nah = volles Asset, fern = Fern-Form (nur Bäume)
 function sicht(art) {
   // Schwellen für einen 18-m-Baum. Die tatsächliche Größe und das Geräteprofil steuern die Wahl.
-  if (NADEL.has(art)) return { nah: 12, mittel: 38, fern: STREU_FERN, varianten: 3 };
-  if (kannAstbaum(art)) return { nah: 13, mittel: 26, weit: 53, fern: STREU_FERN, varianten: 3 };
-  if (BAUM.has(art)) return { nah: 20, mittel: 55, fern: STREU_FERN, varianten: 3 };
+  if (NADEL.has(art)) return { nah: 12, mittel: 75, fern: STREU_FERN, varianten: 3 };
+  if (kannAstbaum(art)) return { nah: 13, mittel: 26, weit: 90, fern: STREU_FERN, varianten: 3 };
+  if (BAUM.has(art)) return { nah: 20, mittel: 70, fern: STREU_FERN, varianten: 3 };
   if (art === 'grasbueschel') return { nah: 30, fern: 0, varianten: 3 };
   if (KLEIN.has(art)) return { nah: 45, fern: 0, varianten: 2 };
   if (MITTEL.has(art)) return { nah: 95, fern: 0, varianten: 2 };
@@ -309,7 +309,7 @@ export function createNatur(scene, { istWeg = () => false, renderer = null, bode
     try {
       impostor ??= createBaumImpostor({
         renderer, baeume: atlasBaeume, spalten: 3, px: kleinerAtlas ? 64 : 128, richtungen: kleinerAtlas ? 6 : 8,
-        zone: true, saum: 0.7, mipAlpha: 0.18, normalStaerke: 0.65, streulicht: 0.30, schrittweise: true,
+        zone: true, saum: 0.85, mipAlpha: 0.18, normalStaerke: 0.48, streulicht: 0.32, schrittweise: true,
       });
       if (!impostor.weiter(kleinerAtlas ? 4 : 8) || renderer.getContext().isContextLost()) return;
       for (const art of Object.keys(fernErsatz)) {
