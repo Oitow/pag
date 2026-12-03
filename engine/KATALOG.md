@@ -174,7 +174,7 @@
 | mesh-builder | `engine/render/mesh-builder.js` | Low-Poly-Modelle aus Primitiven (Box, Kugel, Zylinder …) mit Vertexfarben zu EINER Geometrie verschmelzen; Farbvariation pro Dreieck per Seed | entwurf |
 | mond | `engine/render/mond.js` | Mond mit Kratertextur, Phase aus dem Sonnenwinkel und Mondlicht mit Schatten (für Szenen mit Floating Origin) | entwurf |
 | natur-material | `engine/render/natur-material.js` | Gemeinsames Material für Natur-Assets: MeshStandardMaterial (Vertexfarben, flatShading) mit Wind-Schwingen im Vertex-Shader über das Attribut 'wind' (0 starr … 1 voll); Phase je Instanz aus der Weltposition; passendes Schatten-Material; optional Ausblenden ab Kamera-Entfernung | entwurf |
-| natur-oberflaeche | `engine/render/natur-oberflaeche.js` | Prozedurale Rindenmaserung und ausgeschnittene Nadelkonturen für Instanzen, Schatten und Baum-Impostors | entwurf |
+| natur-oberflaeche | `engine/render/natur-oberflaeche.js` | Gemeinsam genutzte, prozedural gebackene Texturen für Rindenrelief und Nadelkonturen in Farbe, Schatten und Baum-Impostors | entwurf |
 | niederschlag | `engine/render/niederschlag.js` | Regen/Schnee als ein Points-Objekt um die Kamera; Bewegung komplett im Vertex-Shader (kein CPU-Aufwand je Partikel) | entwurf |
 | psx | `engine/render/psx.js` | PS1-Look für eine ganze Szene (aus Viniland übernommen): Eckpunkte rasten auf ein grobes Bildraster (Wackeln), wenige Farbstufen mit Bayer-Dithering, grobe Pixel (kleine interne Auflösung, hart hochskaliert), Stimmung (Kontrast, Sättigung, Tönung, Vignette je Ansicht/Splitscreen) – live an/aus ohne Neu-Kompilieren | entwurf |
 | qualitaet | `engine/render/qualitaet.js` | Automatische Qualitätsstufe nach Bildzeit (Handy-Schutz): wird es langsam, sinken Pixelverhältnis, Schattenkarte, Partikel und Schadens-Zahlen; wird es lange schnell, steigen sie wieder – mit Hysterese, reine Logik (das Spiel wendet die Werte an) | entwurf |
@@ -3853,8 +3853,8 @@ baum.customDepthMaterial = mat.tiefenMaterial;   // Schatten schwingt mit
 
 Genutzt von: daemmerwald, figuren, natur · Tags: natur, material, wind, shader, vegetation, instanzen, render · THREE: ja
 
-### natur-oberflaeche · `engine/render/natur-oberflaeche.js` · v1.0.0 · entwurf
-Prozedurale Rindenmaserung und ausgeschnittene Nadelkonturen für Instanzen, Schatten und Baum-Impostors
+### natur-oberflaeche · `engine/render/natur-oberflaeche.js` · v1.1.0 · entwurf
+Gemeinsam genutzte, prozedural gebackene Texturen für Rindenrelief und Nadelkonturen in Farbe, Schatten und Baum-Impostors
 
 - `aktiviereNaturOberflaeche(material, { farbe = true }) -> material`
 
@@ -3863,7 +3863,7 @@ aktiviereNaturOberflaeche(material);
 aktiviereNaturOberflaeche(tiefenMaterial, { farbe: false });
 ```
 
-Genutzt von: erde · Tags: natur, baum, nadeln, rinde, shader, render · THREE: nein
+Genutzt von: erde · Tags: natur, baum, nadeln, rinde, shader, render · THREE: ja
 
 ### niederschlag · `engine/render/niederschlag.js` · v1.0.0 · entwurf
 Regen/Schnee als ein Points-Objekt um die Kamera; Bewegung komplett im Vertex-Shader (kein CPU-Aufwand je Partikel)
