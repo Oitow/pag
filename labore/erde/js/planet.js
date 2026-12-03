@@ -152,7 +152,8 @@ stollenMat.defines = { VOXEL: 1 };
 stollenMat.onBeforeCompile = (sh, r) => {
   bodenMat.onBeforeCompile(sh, r);
   sh.vertexShader = 'attribute float ueber;\nvarying float vUeber;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvUeber = ueber;');
-  sh.fragmentShader = 'varying float vUeber;\n' + sh.fragmentShader.replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif (vUeber > 0.08) discard;');
+  // 0,2 m: lieber eine schmale Kante über dem Gelände als ein Spalt (das gezeichnete Netz weicht um Zentimeter ab)
+  sh.fragmentShader = 'varying float vUeber;\n' + sh.fragmentShader.replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif (vUeber > 0.2) discard;');
 };
 stollenMat.customProgramCacheKey = () => 'erde-boden-stollen';
 const stufenMat = []; // Debug: jede Stufe eigene Farbe
@@ -350,6 +351,7 @@ const stollen = createStollen({
 });
 // Flecken über Höhlen erst, wenn man näher als ~250 m kommt, und höchstens einer je Bild (jeder kostet einige ms)
 const fleckWarte = [];
+let fleckT = 0;
 function hoehleFleckenNah() {
   for (let i = 0; i < fleckWarte.length; i++) {
     const k = fleckWarte[i];
@@ -365,6 +367,18 @@ function hoehleNaturRaeumen() {
   let weg = 0;
   for (const m of stollen.muenderNah(cam, 60)) for (const o of natur.alleIm(m.p, m.r)) if (stollen.abstand(o.x, o.y, o.z) < 0.15) { eingriffe.entferne(o.id); weg++; }
   if (weg) { natur.neu(); speichern(); }
+}
+// Stollen-Shader gleich beim Start übersetzen (unsichtbares Dreieck): sonst stockt das Bild, wenn der erste Stollen/die erste
+// Höhle ins Bild kommt (Programm-Link auf dem Handy: einige 100 ms)
+{
+  const g = new THREE.BufferGeometry(), z = (n) => new Float32Array(n);
+  g.setAttribute('position', new THREE.BufferAttribute(z(9), 3)); g.setAttribute('normal', new THREE.BufferAttribute(z(9), 3));
+  g.setAttribute('color', new THREE.BufferAttribute(new Uint8Array(9), 3, true)); g.setAttribute('land', new THREE.BufferAttribute(new Uint8Array(9), 3, true));
+  g.setAttribute('nass', new THREE.BufferAttribute(new Uint8Array(3), 1, true)); g.setAttribute('ueber', new THREE.BufferAttribute(z(3), 1));
+  const m = new THREE.Mesh(g, stollenMat);
+  m.frustumCulled = false;
+  stollenGruppe.add(m);
+  setTimeout(() => { stollenGruppe.remove(m); g.dispose(); }, 4000);
 }
 // Über einer Höhle Flecken anlegen (nicht gespeichert – die Höhle kommt jedes Mal gleich aus dem Seed): feine Kacheln, kurze Schürzen
 function hoehleFleck(k) {
@@ -1133,7 +1147,7 @@ const grau = new THREE.Color(), abend = new THREE.Color(1, 0.55, 0.3);
 const blau = new THREE.Color(0x8fbfea), nacht = new THREE.Color(0x0a1020), schwarz = new THREE.Color(0x01030a), himmel = new THREE.Color();
 let alt = performance.now(), fpsT = 0, fpsN = 0, fps = 0, wahlT = 1, info = { angezeigt: 0, gebaut: 0, laufend: 0, offen: 0 };
 // Die Kachelwahl hängt nur von Position, Geländehöhe und Einstellungen ab, auch beim Drehen im Stand.
-const kachelFokus = new THREE.Vector3(Infinity, 0, 0), kachelBlick = new THREE.Vector3();
+const kachelFokus = new THREE.Vector3(Infinity, 0, 0);
 const suchOptionen = { R, maxStufe: MAX_STUFE, hBoden: 0, teilung: 0, fein: (k) => feld.inFleck(k.f, k.L, k.ix, k.iy) };
 let kachelWunsch = [], kachelVersion = '', kachelSicht = '';
 let geladen = false, tempoAnzeige = 0, ortT = 1, ortText = '', schattenQuote = '–';
@@ -1270,12 +1284,13 @@ function bild() {
     const schritt = THREE.MathUtils.clamp(hoeheBoden * 0.03, 0.8, 20);
     const bodenHoehe = Math.max(0, g2);
     const version = `${feld.version}/${eingriffe.version}`;
-    camera.getWorldDirection(tmp);   // Blickrichtung → Priorität je Kachel (was man sieht, kommt zuerst)
-    const neuWaehlen = cam.distanceToSquared(kachelFokus) > schritt * schritt || tmp.dot(kachelBlick) < 0.94
+    // Blickrichtung → Priorität je Kachel (was man sieht, kommt zuerst). Nur beim Neuwählen übernommen – nur fürs Umsehen neu
+    // wählen kostete bei jedem 20°-Schwenk 1–3 ms (Handy), das bringt die Reihenfolge nicht wieder rein.
+    const neuWaehlen = cam.distanceToSquared(kachelFokus) > schritt * schritt
       || Math.abs(bodenHoehe - suchOptionen.hBoden) > schritt || suchOptionen.teilung !== G_OPT.teilung || kachelSicht !== sichtSignatur || kachelVersion !== version;
     if (neuWaehlen) {
       kachelFokus.copy(cam);
-      kachelBlick.copy(tmp);
+      camera.getWorldDirection(tmp);
       suchOptionen.blick = [tmp.x, tmp.y, tmp.z];
       kachelVersion = version;
       kachelSicht = sichtSignatur;
@@ -1307,9 +1322,9 @@ function bild() {
 if (geladen && info.angezeigt > 0 && naturAn) natur.fernAtlasSchritt?.();
 natur.update(cam, naturAn ? [...streuDa.values()] : [], jetzt / 1000, naturAn, hoeheBoden, naturBlick);
   voxel.update(cam);
-  stollen.update(cam);
+  stollen.update(cam, !info.offen && !info.laufend);   // Höhlen erst suchen, wenn die Kacheln fertig sind (gleiche Worker)
   if (!VOXEL_MODUS && (naturRaeumT += dt) > 1.5 && hoeheBoden < 400) { naturRaeumT = 0; hoehleNaturRaeumen(); }
-  if (fleckWarte.length) hoehleFleckenNah();
+  if (fleckWarte.length && ++fleckT % 15 === 0) hoehleFleckenNah();
 
   // Floating Origin: Kamera im Ursprung, Welt verschoben. Nebenbei: Zeichen der nahen Kacheln (ändert sich nur, wenn dort
   // neue/feinere Kacheln kommen → Schatten-Cache zeichnet neu; ferne Kacheln werfen nicht in den ±40-m-Kasten)
