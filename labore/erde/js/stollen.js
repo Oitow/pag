@@ -4,9 +4,9 @@
 import { createStollenForm, baueStollenChunk, chunkUrsprung, kapselZahlen, CHUNK, STOLLEN_R, BODEN_UNTER_ACHSE } from './stollen-form.js';
 import { hoehleInZelle, zellenUm } from './hoehlen.js';
 
-export const MUND_MAX = 12;           // so viele Kapseln am Mundloch schneidet der Bodenshader höchstens aus
+export const MUND_MAX = 8;            // so viele Kapseln am Mundloch schneidet der Bodenshader höchstens aus (je Pixel eine Schleife)
 const LADEN = 150, ENTLADEN = 200;    // m: Würfel um die Kamera
-const MUND_WEIT = 400;                // m: weiter weg zählt kein Mundloch mehr (dort ist das Gelände eh grob)
+const MUND_WEIT = 200;                // m: weiter weg zählt kein Mundloch mehr (Würfel sind dort eh entladen)
 const KOERPER = 0.3;                  // m: Abstand des Körpers zu Wänden
 
 /** Bodenshader: Höhenfeld im Hohlraum wegwerfen (p = Lage relativ zur Kamera). */
@@ -42,7 +42,8 @@ export function createStollen({ THREE, planet, gruppe, material, auge = 1.7, sen
   const kugel = new THREE.Vector4();
   const uniforms = { uStA: { value: U.A }, uStB: { value: U.B }, uStE: { value: U.E }, uStN: n, uStK: { value: kugel } };
   const cam = new THREE.Vector3(), t = new THREE.Vector3(), g = new THREE.Vector3(), q = new THREE.Vector3();
-  let keys = [], keysV = -1, version = 0, mundV = 0;
+  let keys = [], keysV = -1, version = 0, mundV = 0, tick = 0, gewaehlt = [];
+  const mitMesh = new Set();   // Würfel mit Mesh (je Bild an die Kamera rücken)
   const zellen = new Map(), zellenWarte = [];   // Höhlen: Zelle → Höhle | null; noch zu prüfende Zellen
   let zellenT = 0;
 
@@ -76,7 +77,7 @@ export function createStollen({ THREE, planet, gruppe, material, auge = 1.7, sen
     if (!c) return;
     c.laeuft = false;
     c.v = r.v ?? 0;
-    if (c.mesh) { gruppe.remove(c.mesh); c.mesh.geometry.dispose(); c.mesh = null; }
+    if (c.mesh) { gruppe.remove(c.mesh); c.mesh.geometry.dispose(); c.mesh = null; mitMesh.delete(c); }
     if (r.index.length) {
       const geo = new THREE.BufferGeometry(), nv = r.pos.length / 3;
       geo.setAttribute('position', new THREE.BufferAttribute(r.pos, 3));
@@ -91,7 +92,9 @@ export function createStollen({ THREE, planet, gruppe, material, auge = 1.7, sen
       c.mesh.receiveShadow = true;   // wirft keinen Schatten: Teile über dem Gelände sind unsichtbar
       c.mesh.position.set(c.urs[0] - cam.x, c.urs[1] - cam.y, c.urs[2] - cam.z);
       gruppe.add(c.mesh);
+      mitMesh.add(c);
     }
+    tick = 0;   // gleich neu auswählen: das Mundloch darf jetzt vielleicht auf
     version++;
   }
 
@@ -111,7 +114,7 @@ export function createStollen({ THREE, planet, gruppe, material, auge = 1.7, sen
     zellen.set(key, h);
     if (!h) return;
     form.natur(h.kapseln);
-    for (const k of form.kapseln.slice(-h.kapseln.length)) if (istMund(k)) { mund.add(k); mundV++; }
+    for (const k of form.kapseln.slice(-h.kapseln.length)) if (istMund(k)) mund.add(k);
     beiHoehle(h);
     version++;
   }
@@ -141,31 +144,21 @@ export function createStollen({ THREE, planet, gruppe, material, auge = 1.7, sen
     return naechsteHoehle({ x: d[0] * R, y: d[1] * R, z: d[2] * R });
   }
 
-  /** Je Bild: Würfel laden/entladen, Meshes an die Kamera rücken, Mundlöcher (nächste zuerst) in die Uniforms. */
-  function update(kamera) {
+  /**
+   * Je Bild: Meshes an die Kamera rücken, Mundloch-Uniforms (kamerarelativ). Nur jedes 10. Bild (oder wenn neue Kapseln da sind):
+   * alle Würfel laden/entladen und die Mundlöcher auswählen – das sind mit vielen Höhlen Tausende Würfel, das muss nicht je Bild sein.
+   * ruhig: die Kachel-Worker haben nichts zu tun → jetzt dürfen Höhlen gesucht werden (dieselben Worker).
+   */
+  function update(kamera, ruhig = true) {
     cam.copy(kamera);
-    if (hoehlen) hoehlenSuchen();
+    if (hoehlen && ruhig) hoehlenSuchen();
     if (!form.anzahl) { n.value = 0; return; }
     if (warte.length) { const job = warte.shift(); try { fertig(baueStollenChunk(job, planet)); } catch (e) { const c = chunks.get(job.key); if (c) c.laeuft = false; console.warn('Stollen-Würfel', job.key, e); } }
-    if (keysV !== form.version) { keys = form.chunks(); keysV = form.version; }
-    for (const key of keys) {
-      let c = chunks.get(key);
-      if (!c) { const o = chunkUrsprung(key); c = { laeuft: false, alt: true, mesh: null, urs: o, mitte: o.map((v) => v + CHUNK / 2), v: -1 }; chunks.set(key, c); }
-      const ab = Math.hypot(c.mitte[0] - cam.x, c.mitte[1] - cam.y, c.mitte[2] - cam.z);
-      if (ab > ENTLADEN) { if (!c.laeuft && c.v >= 0) { if (c.mesh) { gruppe.remove(c.mesh); c.mesh.geometry.dispose(); c.mesh = null; } c.alt = true; c.v = -1; } continue; }
-      if (ab < LADEN && c.alt && !c.laeuft) auftrag(key, c);
-      if (c.mesh) c.mesh.position.set(c.urs[0] - cam.x, c.urs[1] - cam.y, c.urs[2] - cam.z);
-    }
-    // Mundloch erst öffnen, wenn alle Würfel der Kapsel mit ihr gebaut sind (sonst schaut man kurz durch den Berg in den Himmel)
-    const liste = [];
-    for (const k of mund) {
-      const ab = Math.hypot((k.a[0] + k.b[0]) / 2 - cam.x, (k.a[1] + k.b[1]) / 2 - cam.y, (k.a[2] + k.b[2]) / 2 - cam.z);
-      if (ab < MUND_WEIT && k.keys.every((key) => (chunks.get(key)?.v ?? -1) >= k.v)) liste.push([ab, k]);
-    }
-    liste.sort((x, y) => x[0] - y[0]);
-    const anz = Math.min(MUND_MAX, liste.length);
+    if (tick++ % 10 === 0 || keysV !== form.version) voll();
+    for (const c of mitMesh) c.mesh.position.set(c.urs[0] - cam.x, c.urs[1] - cam.y, c.urs[2] - cam.z);
+    const anz = gewaehlt.length;
     for (let i = 0; i < anz; i++) {
-      const k = liste[i][1], r = k.r - 0.03;   // 3 cm kleiner: am Rand überlappen Boden und Stollenwand statt eines Spalts
+      const k = gewaehlt[i], r = k.r - 0.03;   // 3 cm kleiner: am Rand überlappen Boden und Stollenwand statt eines Spalts
       U.A[i].set(k.a[0] - cam.x, k.a[1] - cam.y, k.a[2] - cam.z, r * r);
       U.B[i].set(k.b[0] - cam.x, k.b[1] - cam.y, k.b[2] - cam.z, 0);
       U.E[i].set(k.n[0], k.n[1], k.n[2], k.f - (k.n[0] * cam.x + k.n[1] * cam.y + k.n[2] * cam.z) + 0.03);
@@ -177,8 +170,28 @@ export function createStollen({ THREE, planet, gruppe, material, auge = 1.7, sen
     let rk = 0;
     for (let i = 0; i < anz; i++) for (const P of [U.A[i], U.B[i]]) rk = Math.max(rk, Math.hypot(P.x - mx, P.y - my, P.z - mz) + Math.sqrt(U.A[i].w) + 0.1);
     kugel.set(mx, my, mz, rk * rk);
-    if (n.value !== anz) mundV++;
     n.value = anz;
+  }
+  function voll() {
+    if (keysV !== form.version) { keys = form.chunks(); keysV = form.version; }
+    for (const key of keys) {
+      let c = chunks.get(key);
+      if (!c) { const o = chunkUrsprung(key); c = { laeuft: false, alt: true, mesh: null, urs: o, mitte: o.map((v) => v + CHUNK / 2), v: -1 }; chunks.set(key, c); }
+      const ab = Math.hypot(c.mitte[0] - cam.x, c.mitte[1] - cam.y, c.mitte[2] - cam.z);
+      if (ab > ENTLADEN) { if (!c.laeuft && c.v >= 0) { if (c.mesh) { gruppe.remove(c.mesh); c.mesh.geometry.dispose(); c.mesh = null; mitMesh.delete(c); } c.alt = true; c.v = -1; } continue; }
+      if (ab < LADEN && c.alt && !c.laeuft) auftrag(key, c);
+    }
+    // Mundloch erst öffnen, wenn alle Würfel der Kapsel mit ihr gebaut sind (sonst schaut man kurz durch den Berg in den Himmel)
+    const liste = [];
+    for (const k of mund) {
+      const ab = Math.hypot((k.a[0] + k.b[0]) / 2 - cam.x, (k.a[1] + k.b[1]) / 2 - cam.y, (k.a[2] + k.b[2]) / 2 - cam.z);
+      if (ab < MUND_WEIT && k.keys.every((key) => (chunks.get(key)?.v ?? -1) >= k.v)) liste.push([ab, k]);
+    }
+    liste.sort((x, y) => x[0] - y[0]);
+    const neu = liste.slice(0, MUND_MAX).map((x) => x[1]);
+    // Gras/Höhenkarte nur neu, wenn sich die Auswahl wirklich ändert (nicht bei jeder fernen Höhle)
+    if (neu.length !== gewaehlt.length || neu.some((k) => !gewaehlt.includes(k))) mundV++;
+    gewaehlt = neu;
   }
 
   // ---------- Abfragen ----------
@@ -277,7 +290,7 @@ export function createStollen({ THREE, planet, gruppe, material, auge = 1.7, sen
     const { kapsel: k, chunks: neu } = form.setze(plan.a, plan.b, plan.r);
     for (const key of neu) { const c = chunks.get(key); if (c) c.alt = true; }
     const m = istMund(k);
-    if (m) { mund.add(k); mundV++; naheNeu(k.b, 24); }   // neues Mundloch: Licht in den Würfeln ringsum neu
+    if (m) { mund.add(k); naheNeu(k.b, 24); }   // neues Mundloch: Licht in den Würfeln ringsum neu
     version++;
     return { mund: m, b: k.b };
   }
@@ -293,7 +306,6 @@ export function createStollen({ THREE, planet, gruppe, material, auge = 1.7, sen
       if (m !== mund.has(k)) { if (m) mund.add(k); else mund.delete(k); neu = true; }
     }
     naheNeu(p, umkreis + (neu ? 24 : 0));
-    if (neu) mundV++;
   }
 
   return {

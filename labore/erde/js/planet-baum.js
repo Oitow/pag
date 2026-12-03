@@ -80,9 +80,9 @@ export function waehleKacheln(p, { R, maxStufe, teilung = 1.8, maxBerg = 4500, h
     const verdeckt = winkel > hor + winkelKachel;
     const rb = R + hBoden;
     const dist = Math.hypot(d[0] * rb - p[0], d[1] * rb - p[1], d[2] * rb - p[2]);
-    // Grabstellen: die letzten Stufen schon aus 3× Abstand teilen – sonst zeigt eine 0,6–1,2-m-Kachel die 60°-Wände
-    // einer Grube als Zacken/Stufen, sobald man ein paar Schritte zurückgeht. Nur dort, also kaum mehr Kacheln.
-    const grab = fein && k.L >= maxStufe - 2 && k.L <= maxStufe && dist < teilung * kante * 3 && fein(k);
+    // Grabstellen: die letzten Stufen schon aus 1,5× Abstand teilen – sonst zeigt eine 0,6–1,2-m-Kachel die 60°-Wände
+    // einer Grube als Zacken/Stufen, sobald man ein paar Schritte zurückgeht. (3× war zu teuer: viele Gruben = viele feine Kacheln.)
+    const grab = fein && k.L >= maxStufe - 1 && k.L <= maxStufe && dist < teilung * kante * 1.5 && fein(k);
     if (!verdeckt && (dist < teilung * kante || grab) && (k.L < maxStufe || grab)) {
       for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++)
         stapel.push({ f: k.f, L: k.L + 1, ix: k.ix * 2 + i, iy: k.iy * 2 + j });

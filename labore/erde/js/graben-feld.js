@@ -30,12 +30,16 @@ const fKey = (f, ix, iy) => (f * 8192 + ix) * 8192 + iy;
 
 /**
  * basis(dx,dy,dz) → Bodenhöhe (m über R) OHNE dieses Feld. radius = R.
- * Op = { typ: 'weg'|'fest'|'mark', d: [x,y,z] Einheitsrichtung, r (m), ziel (m über R) } – 'mark' legt nur Flecken an (feineres Gelände)
+ * Op = { typ: 'weg'|'fest'|'mark', d: [x,y,z] Einheitsrichtung, r (m), ziel (m über R) }
+ * 'mark' (über Stollen/Höhlen) merkt sich nur die Fleck-Stellen: dort kurze Kachel-Schürzen. Kein Höhenfeld, keine feineren Kacheln.
  */
 export function createGrabFeld({ radius = 100_000, basis, zustand = null } = {}) {
   const R = radius, M = FLECK_M, P = M + 1, n = 1 << FLECK_L, s = 2 / n;
   const flecken = new Map();     // fKey → { f, ix, iy, dh: Float32Array(P²), b: Float32Array(P²) (Basis), d: Float32Array(P²·3) }
   const eimer = new Set();
+  const markiert = new Set();    // fKey: nur markiert (Stollen/Höhle darunter) – billig, keine Daten
+  const grobe = new Set();       // gröbere Kacheln (Stufe FLECK_L-6 … FLECK_L-1), die einen echten Fleck enthalten → O(1) statt Schleife
+  const gKey = (L, f, ix, iy) => ((L * 8 + f) * 8192 + ix) * 8192 + iy;
   let ops = [], version = 0, still = false;   // still: beim Anlegen eines Flecks liefert delta 0 (basis braucht es nicht → kein Newton)
   const w = { f: 0, u: 0, v: 0 }, t3 = [0, 0, 0];
 
@@ -58,6 +62,7 @@ export function createGrabFeld({ radius = 100_000, basis, zustand = null } = {})
     }
     fl = { f, ix, iy, dh, b, d };
     flecken.set(k, fl);
+    for (let L = FLECK_L - 6; L < FLECK_L; L++) grobe.add(gKey(L, f, ix >> (FLECK_L - L), iy >> (FLECK_L - L)));
     // Eimer der vier Ecken + Mitte (ein Fleck ist viel kleiner als ein Eimer)
     for (const q of [0, M, P * M, P * P - 1, (P * P) >> 1]) eimer.add(eimerVon(d[q * 3], d[q * 3 + 1], d[q * 3 + 2]));
     return fl;
@@ -88,7 +93,7 @@ export function createGrabFeld({ radius = 100_000, basis, zustand = null } = {})
     for (let iy = Math.floor((c.v - du + 1) / s); iy <= Math.floor((c.v + du + 1) / s); iy++) {
       for (let ix = Math.floor((c.u - du + 1) / s); ix <= Math.floor((c.u + du + 1) / s); ix++) {
         if (ix < 0 || iy < 0 || ix >= n || iy >= n) continue;   // Würfelkante: Nachbarseite fehlt (selten, ~6 Linien)
-        if (mark) { if (!fleck(c.f, ix, iy, false)) { fleck(c.f, ix, iy, true); betroffen.push({ f: c.f, ix, iy }); } continue; }   // nur neue
+        if (mark) { const k = fKey(c.f, ix, iy); if (!markiert.has(k) && !flecken.has(k)) { markiert.add(k); betroffen.push({ f: c.f, ix, iy }); } continue; }   // nur neue
         const fl = fleck(c.f, ix, iy, true);
         let hit = false;
         // nur die Punkte im Umkreis (Würfelkoordinaten-Fenster) statt aller 97² je Fleck
@@ -106,7 +111,7 @@ export function createGrabFeld({ radius = 100_000, basis, zustand = null } = {})
         if (hit) betroffen.push({ f: c.f, ix, iy });
       }
     }
-    version++;
+    if (!mark) version++;   // Markierungen ändern keine Höhe → keine neue Kachelwahl, kein neuer Schatten
     return betroffen;
   }
 
@@ -120,18 +125,24 @@ export function createGrabFeld({ radius = 100_000, basis, zustand = null } = {})
   const hoehe = (dx, dy, dz) => basis(dx, dy, dz) + delta(dx, dy, dz);
   /** Liegt d in einem Fleck mit Eingriffen? (Gelände dort feiner teilen) */
   const hatFleck = (dx, dy, dz) => flecken.size > 0 && eimer.has(eimerVon(dx, dy, dz));
-  /** Liegt Gelände-Kachel (f, L, ix, iy) in einem Fleck bzw. enthält sie einen? (dort feiner teilen) */
+  /** Liegt Gelände-Kachel (f, L, ix, iy) in einem Fleck mit Eingriffen bzw. enthält sie einen? (dort feiner teilen) */
   const inFleck = (f, L, ix, iy) => {
+    if (!flecken.size) return false;
     if (L >= FLECK_L) return flecken.has(fKey(f, ix >> (L - FLECK_L), iy >> (L - FLECK_L)));
-    for (const fl of flecken.values()) if (fl.f === f && (fl.ix >> (FLECK_L - L)) === ix && (fl.iy >> (FLECK_L - L)) === iy) return true;   // gröbere Kachel enthält einen Fleck (anderer Radius)
-    return false;
+    return L >= FLECK_L - 6 && grobe.has(gKey(L, f, ix, iy));
+  };
+  /** Kurze Schürze? Kachel (Stufe ≥ FLECK_L) liegt über einer Grabstelle oder einem Stollen/einer Höhle. */
+  const kurzeSchuerze = (f, L, ix, iy) => {
+    if (L < FLECK_L) return false;
+    const k = fKey(f, ix >> (L - FLECK_L), iy >> (L - FLECK_L));
+    return flecken.has(k) || markiert.has(k);
   };
   /** Berührt Kachel k einen der Flecken? (k gröber oder feiner als die Flecken) */
   const kachelTrifft = (k, liste) => liste.some((b) => b.f === k.f && (k.L <= FLECK_L
     ? (b.ix >> (FLECK_L - k.L)) === k.ix && (b.iy >> (FLECK_L - k.L)) === k.iy
     : (k.ix >> (k.L - FLECK_L)) === b.ix && (k.iy >> (k.L - FLECK_L)) === b.iy));
-  function lade(z) { flecken.clear(); eimer.clear(); ops = []; for (const o of z?.ops || []) { ops.push(o); stempel(o); } version++; }
+  function lade(z) { flecken.clear(); eimer.clear(); markiert.clear(); grobe.clear(); ops = []; for (const o of z?.ops || []) { ops.push(o); stempel(o); } version++; }
   if (zustand) lade(zustand);
 
-  return { delta, setze, stempel, hoehe, hatFleck, inFleck, kachelTrifft, lade, zustand: () => ({ ops }), get anzahl() { return ops.length; }, get version() { return version; }, get flecken() { return flecken; } };
+  return { delta, setze, stempel, hoehe, hatFleck, inFleck, kurzeSchuerze, kachelTrifft, lade, zustand: () => ({ ops }), get anzahl() { return ops.length; }, get version() { return version; }, get flecken() { return flecken; } };
 }
