@@ -1,6 +1,7 @@
 // Gemeinsames Planetenmaterial für die Gelände-Kacheln und den Voxel-Modus.
 import * as THREE from 'three';
 import { PLANET_HIMMEL_GLSL } from './planet-licht.js';
+import { createFelsdetail, FELSDETAIL_GLSL } from './felsdetail.js';
 
 export const SCHICHT_PER = Math.PI * 2 * 100;
 export const BODEN_PER = 4096;
@@ -24,12 +25,12 @@ float relativeBodenHoehe() {
 
 export function createPlanetOberflaeche({ lochGlsl, licht }) {
   const bodenMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0 });
-  const wasserU = { ...licht, uHohl: { value: 1 }, uWasserQ: { value: 1 }, wZeit: { value: 0 }, wasserCam: { value: new THREE.Vector3() }, wWind: { value: 0 }, bodenVers: { value: new THREE.Vector4() }, uFuell: { value: 0 } };
+  const wasserU = { ...licht, uHohl: { value: 1 }, uWasserQ: { value: 1 }, wZeit: { value: 0 }, wasserCam: { value: new THREE.Vector3() }, wWind: { value: 0 }, bodenVers: { value: new THREE.Vector4() }, uFuell: { value: 0 }, uFelsdetail: { value: createFelsdetail() } };
   bodenMat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, wasserU);
     sh.vertexShader = 'attribute vec2 gras;\nvarying vec2 vGras;\nattribute float nass;\nattribute float hohl;\nvarying float vHohl;\nattribute vec3 land;\nvarying vec3 vLand;\nuniform vec3 wasserCam;\nvarying float vNass;\nvarying vec2 vWasserRand;\nvarying vec3 vWelt;\nvarying vec3 vObenW;\nvarying vec3 vRelW;\n' + sh.vertexShader
       .replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef VOXEL\nvHohl = 1.0;\nvGras = vec2(0.0);\n#else\nvHohl = hohl;\nvGras = gras;\n#endif\nvNass = nass;\nvLand = land;\nvRelW = (modelMatrix * vec4(position, 1.0)).xyz;\nvWelt = vRelW + wasserCam;\nvObenW = normalize(vWelt);\nfloat nassEcke = step(0.5, nass);\nvWasserRand = vec2((length(vWelt) - length(wasserCam)) * nassEcke, nassEcke);');
-    sh.fragmentShader = 'varying vec2 vGras;\nuniform float wZeit;\nuniform float uHohl;\nuniform float uWasserQ;\nvarying float vHohl;\nuniform float wWind;\nvarying vec3 vLand;\nvarying float vNass;\nvarying vec2 vWasserRand;\nfloat wT;\nfloat wSchaum;\nvarying vec3 vWelt;\nvarying vec3 vObenW;\nuniform vec3 wasserCam;\nuniform vec4 bodenVers;\nuniform float uFuell;\n' + lochGlsl + BODEN_RAUSCHEN + BODEN_HOEHE + PLANET_HIMMEL_GLSL + sh.fragmentShader
+    sh.fragmentShader = 'varying vec2 vGras;\nuniform float wZeit;\nuniform float uHohl;\nuniform float uWasserQ;\nvarying float vHohl;\nuniform float wWind;\nvarying vec3 vLand;\nvarying float vNass;\nvarying vec2 vWasserRand;\nfloat wT;\nfloat wSchaum;\nvarying vec3 vWelt;\nvarying vec3 vObenW;\nuniform vec3 wasserCam;\nuniform vec4 bodenVers;\nuniform float uFuell;\n' + lochGlsl + BODEN_RAUSCHEN + BODEN_HOEHE + FELSDETAIL_GLSL + PLANET_HIMMEL_GLSL + sh.fragmentShader
       // vNass = Wassertiefe (0.5 = Uferlinie, ±3.2 m): flaches Wasser klar (Grund scheint durch), Schaumsaum, nasser Sand
       .replace('#include <color_fragment>', `#include <color_fragment>
   vec3 dpx = dFdx(-vViewPosition), dpy = dFdy(-vViewPosition);
@@ -105,6 +106,9 @@ export function createPlanetOberflaeche({ lochGlsl, licht }) {
     // An die WELT geheftet: vRelW (Lage relativ zum Spieler) + Versatz aus JS – nicht an die Kamera (sonst rutscht das Muster
     // mit Kopfwippen/3.-Person-Kamera mit). Jede Wellenlänge blendet aus, sobald sie kleiner als ~3 Pixel wird (kein Flimmern).
     vec3 bP = vRelW + bodenVers.xyz;
+    vec3 felsP = bP * 0.5; // Wiederholung alle 2 m, teilt die 4096-m-Weltperiode.
+    vec3 felsDx = dFdx(felsP), felsDy = dFdy(felsP);
+    float felsRelief = 0.0;
     float bLand = (1.0 - wT) * (1.0 - wSchaum) * (1.0 - smoothstep(0.55, 0.72, diffuseColor.r - diffuseColor.b));
     float bodenRelief = 0.0, reliefStaerke = 0.0;
     if (bLand > 0.01) {
@@ -150,6 +154,12 @@ export function createPlanetOberflaeche({ lochGlsl, licht }) {
         vec3 sediment = c * vec3(1.22, 1.08, 0.88);
         vec3 gestein = mix(schiefer, sediment, clamp(0.44 + 0.37 * band + massiv - 0.5, 0.0, 1.0));
         gestein *= 1.0 + 0.12 * band + 0.43 * (massiv - 0.5) - 0.11 * riss + 0.18 * schutt;
+        float detailFade = fels * (1.0 - smoothstep(35.0, 145.0, length(vRelW)))
+                         * (1.0 - smoothstep(0.10, 0.34, bPix));
+        if (detailFade > 0.015) {
+          felsRelief = (felsTriplanar(felsP, felsDx, felsDy, nW) - 0.5) * detailFade;
+          gestein *= 1.0 + 0.49 * felsRelief;
+        }
         c = mix(c, gestein, fels * a128);
       }
       // 5) Gras-Teppich: Boden unter dem Gras dunkler/grüner (Wurzelschatten); fern trägt die Farbe allein das Gras-Bild
@@ -158,7 +168,7 @@ export function createPlanetOberflaeche({ lochGlsl, licht }) {
       c = mix(c, mix(c, gF, 0.55) * 0.8, clamp(gM, 0.0, 1.0) * 0.7);
       diffuseColor.rgb = mix(diffuseColor.rgb, c, bLand);
       // Dieselben Rauschen liefern das Relief. Der Nullpunkt liegt auf der Wasserfläche.
-      bodenRelief = (m2 - 0.5) * 0.6 + (e1 - 0.5) * 0.5 + (g1 - 0.5) * 0.35 + (g2 - 0.5) * 0.2 + fels * band * 0.6 - erde * 0.25;
+      bodenRelief = (m2 - 0.5) * 0.6 + (e1 - 0.5) * 0.5 + (g1 - 0.5) * 0.35 + (g2 - 0.5) * 0.2 + fels * band * 0.6 + felsRelief * 0.55 - erde * 0.25;
       reliefStaerke = (0.05 + 0.1 * fels) * bLand * (1.0 - smoothstep(30.0, 90.0, distanz));
     }
     // Ableitungen im gemeinsamen Kontrollfluss halten das Ufer auf Mobil-GPUs stabil.
@@ -192,6 +202,6 @@ export function createPlanetOberflaeche({ lochGlsl, licht }) {
     totalEmissiveRadiance += spiegelFarbe * fresnel * wT * (1.0 - 0.8 * wSchaum);
   }`);
   };
-  bodenMat.customProgramCacheKey = () => 'erde-boden-ufer-und-felslagen';
+  bodenMat.customProgramCacheKey = () => 'erde-boden-ufer-und-felslagen-mit-nahdetail';
   return { material: bodenMat, uniforms: wasserU };
 }
