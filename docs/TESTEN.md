@@ -27,3 +27,10 @@ ln -sfn /opt/npm-tools/node_modules/playwright node_modules/playwright     # fal
 Chrome: `tools/bild.mjs` nimmt `PAG_CHROME`, sonst Playwright-Chromium, sonst `/usr/bin/google-chrome`.
 `npm run build` geht ohne esbuild nicht – das prüft dann die CI im Pull-Request (`.github/workflows/ci.yml`).
 Wenn etwas nicht geprüft werden konnte: **in `docs/STAND.md` unter „Läuft / kaputt“ ehrlich hinschreiben**.
+
+## Wildgrund: Küstenlicht im A/B-Vergleich
+`labore/erde/?ort=fjord&seed=7&grafik=Mittel&sicht=1.5&licht=alt` zeigt den bisherigen Look,
+mit `licht=kueste` stattdessen tiefes Seitenlicht und etwas mehr Luftperspektive.
+Beide Links starten mit derselben Kamera, klarem Wetter und angehaltener Spieluhr. Sie laden oder speichern
+keinen Spielstand. Ohne `licht` läuft Wildgrund unverändert. Im Hochformat vergleichen und erst beurteilen,
+wenn die Kacheln vollständig geladen sind.
