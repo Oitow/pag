@@ -39,6 +39,8 @@ Ausprobieren: `https://oitow.github.io/pag/labore/erde/` · Baum-Galerie: `labor
 | `planet-fernwald.js` | zeichnet einen Punkt pro Baum oder Baumgruppe mit eigenen Kronenprofilen und radialem Wuchs |
 | `planet.js` | Seite: Steuerung, Kamera, Himmel, Sonnenschatten, Mond, Grafik-Stufe, HUD, Karte |
 | `leistung.js` | **Bildrate-Ziel**: Auflösung passt sich an (engine `qualitaet`), erkennt den Bildschirm-Takt (60/90/120/144 Hz). Grafik ⚙ → „Ziel“, `?ziel=aus|30|60|90|120|max` |
+| `planet-speicher.js`, `planet-kontext.js` | **Spielstand** über engine `speicher` (Schlüssel `wildgrund:<seed>-<r>`, alter Stand `erde-…` wird übernommen), sofort gesichert beim App-Wechsel, Hinweis wenn der Speicher voll ist; **WebGL-Kontextverlust** → Hinweis mit „Weiter“/„Neu laden“ statt schwarzem Bild |
+| `planet-menue.js`, `planet-grafik.js`, `planet-eingabe.js`, `planet-hud.js` | Aus `planet.js` gelöst: Menü-Zustand, Grafikstufen/Regler, Touch-Stick/Tasten, Info-Text (4×/s statt jedes Bild) |
 | `messfahrt.js` | **Messfahrt** (Benchmark, 30 s): Gehen → Umsehen → Tiefflug → Abstieg aus 3 km; Ø/1-%-tief-fps, Ruckler, Draw-Calls, GPU-Zeit. Grafik ⚙ → „Messfahrt“ oder `?mess=1` |
 | `schatten-cache.js` | **Schatten-Cache**: ruhende Sonnenschatten nur bei Bedarf neu (statt jedes Bild), Figur/Tiere jedes Bild obendrauf; Licht-Sparen im Shader. Vergleich: `?schattencache=aus` |
 | `erweiterungen.js` | Andock-Stelle für Spiel-Module (Vertrag oben in der Datei); Plan: `docs/plaene/ERDE-UEBERLEBEN.md` |

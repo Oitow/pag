@@ -1262,7 +1262,7 @@ const stand = sp.lade('slot1');          // null, wenn nichts da
 sp.auto('auto', () => ({ punkte }), 30); // dann pro Frame: sp.update(dt)
 ```
 
-Genutzt von: enklave, erlenwacht, handwerk · Tags: speichern, spielstand, localStorage, autosave, export, migration, persistenz · THREE: nein
+Genutzt von: enklave, erde, erlenwacht, handwerk · Tags: speichern, spielstand, localStorage, autosave, export, migration, persistenz · THREE: nein
 
 ### zeit · `engine/core/zeit.js` · v1.0.0 · entwurf
 Spieluhr: Tageszeit, Tage, Jahreszeiten und Jahre mit Ereignissen, Pause, Tempo und Speicherstand
