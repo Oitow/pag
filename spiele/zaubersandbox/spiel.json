@@ -1,0 +1,5 @@
+{
+  "eintrag": false,
+  "html": "index.html",
+  "smoke": { "warte": 4000 }
+}
