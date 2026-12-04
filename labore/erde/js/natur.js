@@ -19,6 +19,8 @@ import { createBaumImpostor } from '../../../engine/render/baum-impostor.js';
 import { UEBER_ZONE_VERT_KOPF, UEBER_FRAG_KOPF, UEBER_FRAG, ueberZone } from '../../../engine/render/ueberblenden.js';
 import { STREU_ARTEN, STRIDE } from './natur-streu.js';
 import { kugelZuWuerfel } from './boden-netz.js';
+import { bildPxProMeter, sichtgroessenStufe } from '../../../engine/render/sichtgroessen-lod.js';
+import { planeLodBudget } from '../../../engine/render/lod-budget.js';
 import { waldAusblendMitte, waldDeckung, waldStufe } from './wald-lod.js';
 
 const FUNDUS = new Set(['granitblock', 'schiefer', 'rohrkolben', 'seerose', 'steinpilz', 'forelle', 'barsch']);
@@ -142,6 +144,8 @@ const KOERPER = `
 `;
 
 const NEU_AB = 4;
+const REFERENZ_PROJEKTION = bildPxProMeter(720, 65);
+const dreieckeVon = ({ geo }) => (geo.index?.count ?? geo.attributes.position.count) / 3;
 const KEINE = [0, 0, 0];   // ueberZone: immer sichtbar
 const strHash = (t) => { let h = 2166136261; for (let i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 16777619); return h >>> 0; };
 
@@ -343,6 +347,7 @@ export function createNatur(scene, { istWeg = () => false, renderer = null, bode
     if (st.length > 1) {
       STUFEN[art] = st;
       c.grenzen = st.slice(0, -1).map((s) => s.bis);
+      c.pixelGrenzen = c.grenzen.map((meter) => 18 * REFERENZ_PROJEKTION / meter);
     }
   }
   const kapazitaet = (t, n) => {
@@ -420,7 +425,7 @@ export function createNatur(scene, { istWeg = () => false, renderer = null, bode
       letzteKamera.copy(cam);
       anker.copy(cam);
       for (const t of toepfe) t.n = 0;
-      const wahl = [];
+      const wahl = [], waldKandidaten = [];
       fische = []; hindernisse = []; nahe = [];
       const detail = lodEinstellung * Math.min(1, weiteF);
       const reichweite = STREU_FERN * weiteF + 10;
@@ -485,18 +490,31 @@ export function createNatur(scene, { istWeg = () => false, renderer = null, bode
             const radial = ((cam.x - ax) * ax + (cam.y - ay) * ay + (cam.z - az) * az) / wald.r;
             const krone = Math.min(baumHoehe * 0.60, Math.max(0, radial));
             const lodAb = Math.sqrt(Math.max(0, abW * abW - krone * (2 * radial - krone)));
-            const s = waldStufe(lodAb, baumHoehe, zuf, cfg.grenzen, wald.stufen[i] - 1, detail);
+            const kronenPixel = blick?.projektion
+              ? baumHoehe * blick.projektion * detail * (0.90 + 0.20 * zuf) / Math.max(1, lodAb)
+              : 0;
+            const bisher = wald.stufen[i] - 1;
+            const s = blick?.projektion ? sichtgroessenStufe(kronenPixel, cfg.pixelGrenzen, bisher)
+              : waldStufe(lodAb, baumHoehe, zuf, cfg.grenzen, bisher, detail);
             wald.stufen[i] = s + 1;
             if (aussen && s > 0 && abW > baumHoehe) continue;
             // Das Bildschirmraster greift erst an der Übergabe an den Fernwald.
-            const zone = s === letzte && ab + neuAb / weiteF >= mitte - breite
+            const fernZone = ab + neuAb / weiteF >= mitte - breite
               ? ueberZone(mitte * weiteF, breite * weiteF, 'aus') : KEINE;
-            // Bis die Fotos fertig sind, bleiben die Äste im sichtbaren Mittelgrund erhalten.
-            const pool = (marke || abW < 85) && s === letzte && !impostor?.fertig
-              ? (WEIT_T[art] ?? MITTEL_T[art] ?? st[s].pot) : st[s].pot;
-            const t = pool[v % pool.length];
-            t.n++;
-            wahl.push(t, ax, ay, az, o, d, zone);
+            if (blick?.waldBudget) {
+              const toepfe = st.map(({ pot }) => pot[v % pot.length]);
+              waldKandidaten.push({
+                id: hash >>> 0, prioritaet: kronenPixel, wunsch: s, kosten: toepfe.map(dreieckeVon),
+                toepfe, ax, ay, az, o, d, fernZone,
+              });
+            } else {
+              // Bis die Fotos fertig sind, bleiben die Äste im sichtbaren Mittelgrund erhalten.
+              const pool = (marke || abW < 85) && s === letzte && !impostor?.fertig
+                ? (WEIT_T[art] ?? MITTEL_T[art] ?? st[s].pot) : st[s].pot;
+              const t = pool[v % pool.length];
+              t.n++;
+              wahl.push(t, ax, ay, az, o, d, s === letzte ? fernZone : KEINE);
+            }
             continue;
           }
           if (ab >= cfg.nah || (aussen && abW > 25)) continue;
@@ -504,6 +522,15 @@ export function createNatur(scene, { istWeg = () => false, renderer = null, bode
           t.n++;
           wahl.push(t, ax, ay, az, o, d, KEINE);
           if (kolli && ab < 60) hindernisse.push({ x: ax, y: ay, z: az, r: kolli * d[o + 4] });
+        }
+      }
+      if (waldKandidaten.length) {
+        const { eintraege } = planeLodBudget(waldKandidaten, blick.waldBudget);
+        for (const { objekt, stufe } of eintraege) {
+          const { toepfe, ax, ay, az, o, d, fernZone } = objekt;
+          const t = toepfe[stufe];
+          t.n++;
+          wahl.push(t, ax, ay, az, o, d, stufe === toepfe.length - 1 ? fernZone : KEINE);
         }
       }
       if (netzSpeicher.size > kacheln.length + 16) for (const [key, c] of netzSpeicher) if (c.benutzt !== bauNr) netzSpeicher.delete(key);

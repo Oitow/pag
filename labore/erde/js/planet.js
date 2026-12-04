@@ -45,8 +45,11 @@ import { createAutoAufloesung, ZIELE } from './leistung.js';
 import { createMessfahrt } from './messfahrt.js';
 import { createSchattenCache } from './schatten-cache.js';
 import { createAussichtsturm, TURM_HOEHE } from './aussichtsturm.js';
+import { bildPxProMeter } from '../../../engine/render/sichtgroessen-lod.js';
 
 const P = new URLSearchParams(location.search);
+const TALDEMO = P.get('ort') === 'talflug';
+let taldemo;
 const SEED = +(P.get('seed') || 7);
 const R = (+(P.get('r') || 100)) * 1000;          // Radius in m (Standard 100 km)
 const ATMO = R * 0.25;                             // Dicke der Lufthülle (Himmel wird ab ~6 km dunkler)
@@ -64,7 +67,7 @@ ladeText.textContent = 'Erschaffe Planet…';
 // Spielstand (Graben, Gefälltes, Inventar, Uhr) je Seed im Browser – ?neu=1 fängt frisch an
 const SPEICHER = `erde-${SEED}-${R}`;
 let stand = null;
-try { if (!P.has('neu') && !P.has('test')) stand = JSON.parse(localStorage.getItem(SPEICHER) || 'null'); } catch { stand = null; }
+try { if (!TALDEMO && !P.has('neu') && !P.has('test')) stand = JSON.parse(localStorage.getItem(SPEICHER) || 'null'); } catch { stand = null; }
 const eingriffe = createEingriffe({ radius: R, zustand: stand?.eingriffe });
 // Graben = feines Höhenfeld (graben-feld.js, 0,2 m), Tunnel = Stollen (stollen.js) – Voxel-Gruben nur noch zum Ausprobieren mit ?voxel=1
 const VOXEL_MODUS = P.get('voxel') === '1';
@@ -325,7 +328,7 @@ if (stand?.inventar) inventar.lade(stand.inventar);
 else for (const w of ['axt', 'schaufel', 'spitzhacke']) inventar.gib(w, 1);
 let speicherT = null, erw = null;
 function speichern() {
-  if (P.get('test')) return;   // ?test=1: kein Spielstand
+  if (TALDEMO || P.get('test')) return;   // Testflug und automatische Tests sind temporär
   clearTimeout(speicherT);
   speicherT = setTimeout(() => {
     try { localStorage.setItem(SPEICHER, JSON.stringify({ eingriffe: eingriffe.zustand(), feld: feld.zustand(), voxel: VOXEL_MODUS ? voxel.zustand() : stand?.voxel, stollen: VOXEL_MODUS ? stand?.stollen : stollen.zustand(), inventar: inventar.zustand(), zeit: zw.zustand(), erw: erw?.zustand() })); } catch { /* voll/privat */ }
@@ -596,6 +599,7 @@ document.getElementById('bBiom').onclick = (e) => {
 let heimat = orte.kueste.clone().normalize();   // Aufwach-Platz nach dem Tod (letzter Sprung zu Fuß)
 let kuestenpanorama;
 function setzeOrt(name) {
+  taldemo?.pause();
   if (name === 'fjord') {
     if (kuestenpanorama === undefined) kuestenpanorama = findeKuestenpanorama({ planet, geo, gitter: GITTER });
     if (kuestenpanorama) {
@@ -634,6 +638,7 @@ let gehen = false, fallV = 0, amBoden = false, schwimmt = false;
 const AUGE = 1.7, GEH_TEMPO = 4.2, SPRUNG = 5.2, G_ERDE = 9.81;
 const bGehen = document.getElementById('bGehen');
 function setzeGehen(an) {
+  if (an) taldemo?.pause();
   gehen = an; fallV = 0;
   document.getElementById('aktionen').style.display = an ? 'flex' : 'none';
   bGehen.textContent = an ? '🕊 Fliegen' : '🚶 Gehen';
@@ -762,6 +767,7 @@ document.getElementById('bZeit').onclick = (e) => {
   e.currentTarget.textContent = `⏩ Zeit ${zw.tempo}×`;
 };
 document.getElementById('bReset').onclick = () => {
+  if (TALDEMO) { location.reload(); return; }
   if (!confirm('Gegrabenes, Gefälltes und Tasche zurücksetzen?')) return;
   try { localStorage.removeItem(SPEICHER); } catch { /* egal */ }
   location.reload();
@@ -955,6 +961,7 @@ function eingabenZuruecksetzen() {
 addEventListener('blur', eingabenZuruecksetzen);
 document.addEventListener('visibilitychange', () => { if (document.hidden) eingabenZuruecksetzen(); });
 function drehe(gier, nick) {
+  if (gier || nick) taldemo?.pause();
   oben.copy(cam).normalize();
   vorn.applyAxisAngle(oben, gier);
   neigung = THREE.MathUtils.clamp(neigung + nick, -1.55, 1.55);
@@ -1203,7 +1210,7 @@ function bild() {
   if (tasten.has('ShiftLeft') || tasten.has('KeyQ')) hoch -= 1;
   const me = mess.eingabe(dt);   // Messfahrt fährt eine feste Strecke (Eingaben vom Spieler zählen dann nicht)
   if (me) { vor = me.vor; seit = me.seit; hoch = me.hoch; if (me.dreh) drehe(me.dreh * dt, 0); }
-  if (vor || seit || hoch) auto = null;
+  if (vor || seit || hoch) { auto = null; taldemo?.pause(); }
   const altPos = cam.clone();
   const fallVAnfang = fallV, warAmBoden = amBoden;
   let kleben = 0;   // Bergab-Klebedistanz (m): >0 nur, wenn man zu Fuß am Boden lief und nicht springt
@@ -1249,6 +1256,7 @@ function bild() {
     if (Math.abs(Math.log(neu / ziel)) < 0.04) { auto.pause += dt; if (auto.pause > 0.6) { auto.stufen.shift(); auto.pause = 0; if (!auto.stufen.length) auto = null; } }
   }
   // Nie unter den Boden (Augenhöhe 1,7 m), nie zu weit weg. Zu Fuß: im tiefen Wasser schwimmen (Kopf über Wasser).
+  if (geladen) taldemo?.flug(dt);
   oben.copy(cam).normalize();
   const turmDeck = gehen ? turm?.aufDeck(cam, AUGE, altPos) ?? null : null;
   if (turmDeck !== null) oben.copy(cam).normalize();
@@ -1323,6 +1331,10 @@ function bild() {
   const tv = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)), diag = Math.atan(Math.hypot(tv, tv * camera.aspect));
   camera.getWorldDirection(naturBlick.dir);
   naturBlick.cos = Math.cos(Math.min(Math.PI * 0.95, diag + 0.52));
+  if (P.get('waldpixel') === '1' || (TALDEMO && P.get('waldpixel') !== '0')) {
+    naturBlick.projektion = bildPxProMeter(innerHeight, camera.fov);
+    naturBlick.waldBudget = Math.round(300_000 * G_OPT.natur ** 2);
+  }
 }
 // Bei gemischtem Browser-Cache darf ein fehlender Atlas-Schritt die Bewegungsschleife nicht beenden.
 if (geladen && info.angezeigt > 0 && naturAn) natur.fernAtlasSchritt?.();
@@ -1347,6 +1359,7 @@ natur.update(cam, naturAn ? [...streuDa.values()] : [], jetzt / 1000, naturAn, h
   if (lochZahl !== lochAlt) { lochAlt = lochZahl; grasTeppich.neu(); }   // neue Grabstelle → Gras dort weg
   grasTeppich.update(dt, cam, { an: naturAn, aus: THREE.MathUtils.smoothstep(hoeheBoden, 45, 90), zeit: jetzt / 1000, wind: 0.25 + 1.1 * zw.wetter.wind, windRicht: zw.windWelt });
   erw.update(dt);
+  taldemo?.update(dt, renderer.domElement.height);
   camera.position.set(0, 0, 0);
   camera.up.copy(oben);
   if (gehen && MENUE.person !== 1) {
@@ -1643,5 +1656,35 @@ if (P.get('hoehle') && !VOXEL_MODUS) {
   } else melde('Keine Höhle in der Nähe gefunden', false);
 }
 if (P.get('uhr')) zw.stelleOrtszeit([cam.x / cam.length(), cam.y / cam.length(), cam.z / cam.length()], +P.get('uhr'));
+const demoLink = document.getElementById('bTalflug');
+const demoSuche = new URLSearchParams();
+for (const name of ['seed', 'r']) if (P.has(name)) demoSuche.set(name, P.get(name));
+demoSuche.set('ort', 'talflug');
+demoLink.href = '?' + demoSuche;
+if (TALDEMO) {
+  document.body.classList.add('taldemo-aktiv');
+  const { createTaldemo } = await import('./taldemo.js');
+  const normalSuche = new URLSearchParams(demoSuche);
+  normalSuche.delete('ort');
+  taldemo = createTaldemo({
+    planet, geo, gitter: GITTER, seed: SEED, anker, cam, vorn, blick, start: orte.fluss, abfluss: orte.flussAb,
+    ruecklink: normalSuche.size ? '?' + normalSuche : './',
+    setzeFlug() { auto = null; setzeGehen(false); },
+    setzeNeigung(winkel) { neigung = winkel; },
+    licht(stunde, wetter) {
+      zw.stelleOrtszeit(cam.clone().normalize().toArray(), stunde);
+      zw.wetter.setze(wetter, true);
+    },
+    verforme(d, r, dh) {
+      const e = eingriffe.setze(d, r, dh);
+      for (const w of worker) w.postMessage({ art: 'eingriff', e });
+      strom.erneuere((k) => k.L >= 7 && betroffen(k, e));
+      grasTeppich.neu();
+    },
+  });
+  MENUE.auf = false;
+  menueZeigen();
+  if (P.get('station') === '1') taldemo.feuerprobe();
+}
 aktualisiereMinikarte(performance.now());
 requestAnimationFrame(bild);

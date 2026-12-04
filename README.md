@@ -1,68 +1,33 @@
-# 🌍 PAG Superworld – universelle spielbare Weltplattform
+# PAG Superworld · Wildgrund
 
-**Vision:** Eine eigenständige Sandbox vom Planeten bis zum Grashalm, mit gemeinsamen Generatoren, Figuren, Simulation und Welteditor. [Superworld-Fahrplan](docs/plaene/SUPERWORLD.md). Das Testfeld ist die aktuelle Integrationsbasis, noch nicht die fertige Superworld. Erlenwacht bleibt ein eigenständiges RPG.
+Wildgrund ist die große prozedurale Survival-Sandbox von PAG. Vom 280 m hohen Aussichtsturm geht es in eine gestreamte Welt mit Biomen, Höhlen, Fernwald, Wetter, Handwerk und verformbarem Gelände.
 
-**[Projektübersicht öffnen](https://oitow.github.io/pag/)** · [Erlenwacht starten](https://oitow.github.io/pag/erlenwacht/) · [Testfeld starten](https://oitow.github.io/pag/testfeld/)
+**[Wildgrund spielen](https://oitow.github.io/pag/labore/erde/)** · **[Talflug & Zauberprobe](https://oitow.github.io/pag/labore/erde/?ort=talflug)** · [Projektübersicht](https://oitow.github.io/pag/) · [Labore & Archiv](https://oitow.github.io/pag/projekt/)
 
-### Stand & Änderungen
+## Wildgrund v0.2.0 · 04.12.2026
 
-[Projektstand](https://github.com/Oitow/pag/blob/main/docs/STAND.md) · [Wer arbeitet woran?](https://github.com/Oitow/pag/blob/main/docs/ARBEIT.md) · [Letzte Änderungen](https://github.com/Oitow/pag/commits/main/) · [Offene Pull Requests](https://github.com/Oitow/pag/pulls) · [Engine-Katalog](https://github.com/Oitow/pag/blob/main/engine/KATALOG.md)
+Der Talflug folgt einem prozedural gewählten Flusstal und hält an einer Feuerprobe. Spawn bis zu 192 Gegner, wirke Tornado, Flutwelle oder Erdwall und teste Explosion und Meteor mit echten Kratern. Das Fadenkreuz zielt bis 220 m weit auf die Welt. Zauber per Antippen oder mit **1–6**. Die Feuerprobe läuft mit separatem temporären Zustand und lässt sich durch Neuladen zurücksetzen.
 
-## So ist das Repo aufgebaut
+## Projektaufbau
 
-```
-engine/        🧰 Baukasten: Bausteine + Spiel-Module (engine/spiel/modul-*.js)
-labore/        🔬 Labore: Bausteine einzeln ansehen und feintunen
-testfeld/      🧪 Gemeinsames Testfeld: alle Module zusammen (oder ?nur=<modul> einzeln)
-erlenwacht/    🏰 Eigenständiges RPG: nur fertige Module
-spiele/        🎮 Eigenständige Spiele und alte Prototypen
-docs/          📚 Stand, Regeln, Baupläne (docs/plaene/), Bilder
-tests/ tools/  ✅ Tests, Smoke-Test, Build, Bildschirmfotos
-```
-
-Ein Modul wandert **Labor → Testfeld → Spiel**. Die Stufe steht an einer Stelle: [`engine/spiel/module-register.js`](engine/spiel/module-register.js).
-Wie das genau geht: [docs/MODULE.md](docs/MODULE.md). Regeln für jede KI: [AGENTS.md](AGENTS.md). Wer arbeitet woran: [docs/ARBEIT.md](docs/ARBEIT.md).
-
-## 🏰 Das Spiel
-| | |
+| Pfad | Aufgabe |
 |---|---|
-| [Erlenwacht](https://oitow.github.io/pag/erlenwacht/) | Das MMO: Held erstellen, 3 Klassen, Stufen + Talente, Beute, Tutorial-Quests, Boss, Chat, Minikarte – große gestreamte Welt (≈4×4 km): Küste → Dämmerwald → Siedlung → Hochland/Moor/Gebirge |
+| [Wildgrund](labore/erde/) | Hauptwelt und integrierter Talflug |
+| [Engine](engine/) | Wiederverwendbarer Baukasten |
+| [Labore](labore/) und [Testfeld](testfeld/) | Isolierte Versuche und gemeinsamer Engine-Test |
+| [Erlenwacht](erlenwacht/) | Eigenständiges RPG |
+| [Spiele](spiele/) | Prototypen und eigenständige Spiele |
+| [Pages-Katalog](projekt/) | Labore und Archiv mit Datum und Build-Stand |
 
-## 🧪 Testfeld
-| | |
-|---|---|
-| [Testfeld](https://oitow.github.io/pag/testfeld/) | Alle Module zusammen, ohne Titel. `?nur=kampf` = ein Modul einzeln, `?labor=1` = auch unfertige Module |
+[Repo-Struktur und Integrationsstand](docs/STRUKTUR.md) · [Superworld-Fahrplan](docs/plaene/SUPERWORLD.md) · [Modulvertrag](docs/MODULE.md) · [Engine-Katalog](engine/KATALOG.md)
 
-## 🔬 Labore
-| Labor | Zeigt |
-|---|---|
-| [Figuren](https://oitow.github.io/pag/labore/figuren/) | Figuren-Editor, 40+ Animationen, Ausrüstung, Kampf (Kombos, Parade), Zauber + Großzauber, Rattenplage/Horden, NPCs |
-| [Natur](https://oitow.github.io/pag/labore/natur/) | Prozedurale Bäume, Felsen, Büsche, Pflanzen, Riesenbaum, Splats |
-| [Welt](https://oitow.github.io/pag/labore/welt/) | Weltgenerator: 13 Presets, Seed, Regler, Ebenen, Chunk-Modus mit Flüssen und Seen |
-| [Handwerk](https://oitow.github.io/pag/labore/handwerk/) | (früher „Testwelt“) Dorf mit Tagesablauf, Wetter, Dinge aufheben, Herstellen, Bäume fällen, Graben, Schuppen mit Tür/Truhe |
-| [Dämmerwald](https://oitow.github.io/pag/labore/daemmerwald/) | Startgebiet in echter Größe: 110 m Riesenbäume (SDF + Gauß-Splats), Lichtstrahlen, Tag/Nacht |
-| [Enklave](https://oitow.github.io/pag/labore/enklave/) | Startgebiet: Tutorial-Tal, Pfad, ummauerte Stadt mit Bürgern; [Bau-Galerie](https://oitow.github.io/pag/labore/enklave/galerie.html) |
-| [Erde](https://oitow.github.io/pag/labore/erde/) | Planet, Geologie und Überleben |
-| [Gigantwelt](https://oitow.github.io/pag/labore/gigantwelt/) | Voxel-Graben, Bäume und Fundstellen |
-| [Naturstimmungen](https://oitow.github.io/pag/labore/naturstimmungen/) | Schilfufer, Waldgrund, Schieferhang und Mondlicht |
+## Lokal prüfen
 
-## 🎮 Weitere Spiele
-| Spiel | Beschreibung |
-|---|---|
-| [🪐 Planet – Tierfänger](https://oitow.github.io/pag/spiele/planet/) | Survival auf einem Kugel-Planeten: Tiere fangen, Fähigkeiten nutzen, Biome freischalten |
-| [🛶 Viniland](https://oitow.github.io/pag/spiele/viniland/) | Insel, fällbare Bäume, 10 Tiere, 2-Spieler-Splitscreen |
-| [🐾 Voxel-Tiere](https://oitow.github.io/pag/spiele/voxel-tiere/) · [Tier-Welt](https://oitow.github.io/pag/spiele/voxel-tiere/welt.html) | 148 Voxel-Tiere einzeln und in einer Welt |
-| [📖 Tier-Sammelspiel](https://oitow.github.io/pag/spiele/sammelspiel/) | Ressourcen sammeln, Lebensräume bauen, Tiere anlocken |
-| [⚔️ Tier-Autobattler](https://oitow.github.io/pag/spiele/autobattler/) | 6er-Teams aus Voxel-Tieren (beiseitegelegt) |
-| [🏘️ Siedlung](https://oitow.github.io/pag/spiele/siedlung/) | Aufbauspiel mit prozeduraler Welt und Trampelpfaden |
-| [🌳 Wurzelwerk](https://oitow.github.io/pag/spiele/wurzelwerk/) | Baum-Roguelite |
-| [🎛 Mix Lab](https://oitow.github.io/pag/spiele/mix-lab/) | Beat-Producer mit synthetischen Klängen |
-
-## Befehle
+```sh
+npm ci
+npm run test:schnell
+npm run build
+npm test
 ```
-npm install            # einmalig
-npm run test:schnell   # Engine-Tests + Katalog-Prüfung
-npm test               # alles inkl. Smoke-Test im Browser (jeder Ort mit spiel.json)
-npm run build          # Einzeldateien nach dist/<name>.html (Doppelklick-Start)
-npm run katalog        # Katalog engine/KATALOG.md neu erzeugen
-```
+
+[Browser-Tests und Screenshots](docs/TESTEN.md)
