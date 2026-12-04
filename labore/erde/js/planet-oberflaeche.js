@@ -154,11 +154,22 @@ export function createPlanetOberflaeche({ lochGlsl, licht }) {
         vec3 sediment = c * vec3(1.22, 1.08, 0.88);
         vec3 gestein = mix(schiefer, sediment, clamp(0.44 + 0.37 * band + massiv - 0.5, 0.0, 1.0));
         gestein *= 1.0 + 0.12 * band + 0.43 * (massiv - 0.5) - 0.11 * riss + 0.18 * schutt;
-        float detailFade = fels * (1.0 - smoothstep(35.0, 145.0, length(vRelW)))
+        float detailDist = length(vRelW);
+        float detailFade = fels * (1.0 - smoothstep(35.0, 140.0, detailDist))
                          * (1.0 - smoothstep(0.10, 0.34, bPix));
+        // Nahdetail und mittlere Klüfte sind disjunkt: pro Pixel höchstens eine Dreifachprojektion.
         if (detailFade > 0.015) {
-          felsRelief = (felsTriplanar(felsP, felsDx, felsDy, nW) - 0.5) * detailFade;
+          felsRelief = (felsTriplanar(felsP, felsDx, felsDy, nW).r - 0.5) * detailFade;
           gestein *= 1.0 + 0.49 * felsRelief;
+        } else if (detailDist > 140.0 && detailDist < 900.0) {
+          float kluftFade = smoothstep(140.0, 205.0, detailDist) * (1.0 - smoothstep(490.0, 900.0, detailDist))
+                          * (1.0 - smoothstep(0.6, 2.4, bPix)) * smoothstep(0.10, 0.46, bSteil)
+                          * (1.0 - 0.7 * gras);
+          if (kluftFade > 0.015) {
+            // 32 m wiederholen sich genau in der Weltperiode, auch beim Verschieben des Rendering-Ursprungs.
+            vec2 kluft = felsTriplanar(felsP * 0.0625, felsDx * 0.0625, felsDy * 0.0625, nW);
+            gestein *= 1.0 + clamp((kluft.g - 0.55) * 1.48, -0.51, 0.19) * kluftFade;
+          }
         }
         c = mix(c, gestein, fels * a128);
       }
@@ -202,6 +213,6 @@ export function createPlanetOberflaeche({ lochGlsl, licht }) {
     totalEmissiveRadiance += spiegelFarbe * fresnel * wT * (1.0 - 0.8 * wSchaum);
   }`);
   };
-  bodenMat.customProgramCacheKey = () => 'erde-boden-ufer-und-felslagen-mit-nahdetail';
+  bodenMat.customProgramCacheKey = () => 'erde-boden-ufer-und-felslagen-mit-klueften';
   return { material: bodenMat, uniforms: wasserU };
 }
