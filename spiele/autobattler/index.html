@@ -43,7 +43,7 @@ td,th{padding:3px 5px;text-align:left;border-bottom:1px solid #eee}
 #simout div{flex:1;overflow:auto}
 #loading{position:absolute;top:45%;width:100%;text-align:center;font-weight:700;z-index:3}
 </style>
-<script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js","three/addons/":"https://unpkg.com/three@0.160.0/examples/jsm/"}}</script>
+<script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.170.0/build/three.module.js","three/addons/":"https://unpkg.com/three@0.170.0/examples/jsm/"}}</script>
 <script src="tiere-daten.js"></script>
 </head><body>
 
@@ -320,22 +320,10 @@ window.__AB={makeSim,step,runSim,randomTeam,RNG,encodeTeam,decodeTeam};
 
 <script type="module">
 import * as THREE from 'three';
-// ---------- Fake-Umgebung wie in welt.html ----------
-class FakeRenderer{constructor(){this.domElement=new EventTarget();this.domElement.style={};this.shadowMap={};}
- setPixelRatio(){}setSize(){}render(){}setAnimationLoop(f){FakeRenderer.loop=f;}}
-class FakeControls{constructor(){this.target=new THREE.Vector3();}update(){}addEventListener(){}}
-const fakeEl=()=>({style:{},textContent:'',innerHTML:'',classList:{add(){},remove(){}},appendChild(){}});
-const fakeDoc={body:{appendChild(){}},getElementById:fakeEl,createElement:fakeEl};
-const created=[];
-const FT={...THREE,WebGLRenderer:FakeRenderer,Scene:class extends THREE.Group{constructor(){super();created.push(this);}}};
-const fnCache={};
-function getFn(id){if(!fnCache[id])fnCache[id]=fetch('../voxel-tiere/'+id+'.html').then(r=>{if(!r.ok)throw 0;return r.text();}).then(html=>{
-  let code=html.split('<script type="module">')[1].split('</'+'script>')[0];code=code.replace(/^import[^;]*;/gm,'');
-  return new Function('THREE','OrbitControls','MapControls','document','addEventListener','window',code);}).catch(()=>null);return fnCache[id];}
-async function makeModel(id){const f=await getFn(id);
- if(f){try{created.length=0;FakeRenderer.loop=null;f(FT,FakeControls,FakeControls,fakeDoc,()=>{},{addEventListener(){}});
-  const sg=created[0];const rm=[];sg.children.forEach(o=>{if(!o.isGroup)rm.push(o);});sg.traverse(o=>{if(o.isLight&&!rm.includes(o))rm.push(o);});rm.forEach(o=>o.parent&&o.parent.remove(o));
-  sg.background=null;sg.fog=null;sg.traverse(o=>{if(o.isMesh)o.castShadow=true;});return{g:sg,loop:FakeRenderer.loop};}catch(e){console.warn('Modell',id,e);}}
+import { ladeRoh } from '../voxel-tiere/tier-laden.js';
+// ---------- Modelle: gemeinsamer Lader spiele/voxel-tiere/tier-laden.js (Originalgröße, mit Idle-Animation) ----------
+async function makeModel(id){const r=await ladeRoh(id);
+ if(r&&r.gruppe.children.length){r.gruppe.traverse(o=>{if(o.isMesh)o.castShadow=true;});return{g:r.gruppe,loop:r.tick};}
  const g=new THREE.Group();const m=new THREE.Mesh(new THREE.BoxGeometry(0.7,0.7,0.7),new THREE.MeshLambertMaterial({color:0xaa88cc}));m.position.y=0.35;g.add(m);return{g,loop:null};}
 
 let renderer,scene,camera,sun,units=[],fx=[],root;

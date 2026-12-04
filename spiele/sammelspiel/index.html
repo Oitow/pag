@@ -30,7 +30,7 @@ button:disabled{opacity:.45}
 @keyframes up{to{transform:translateY(-40px);opacity:0}}
 #loading{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:20px;z-index:9;background:#8fc7e8}
 </style>
-<script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js"}}</script>
+<script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.170.0/build/three.module.js"}}</script>
 <script src="../autobattler/tiere-daten.js"></script>
 </head><body>
 <div id="loading">Lade Welt…</div>
@@ -44,6 +44,7 @@ button:disabled{opacity:.45}
 
 <script type="module">
 import * as THREE from 'three';
+import { ladeModell } from '../voxel-tiere/tier-laden.js';
 const $=id=>document.getElementById(id);
 const TIERE=window.TIERE||{};
 // ---------- Daten ----------
@@ -162,24 +163,9 @@ function habMesh(type){const h=HAB[type],g=new THREE.Group();
  else if(type==='eis'){add(new THREE.BoxGeometry(.6,.15,.5),0xe8f8ff,0,.1,0);add(new THREE.ConeGeometry(.12,.35,5),0xbfe6ff,.2,.3,-.1);}
  return g;}
 function placeHab(h){const t=T(h.x,h.z);if(t.node){scene.remove(t.node.g);t.node=null;}t.hab=h;const hg=habMesh(h.type);Object.defineProperty(h,'g',{value:hg,enumerable:false,writable:true});hg.position.set(h.x,0,h.z);scene.add(hg);if(h.next==null)h.next=S.t+ (S.habs.length<=1?7:15+Math.random()*10);}
-// ---------- Modelle (Loader wie autobattler) ----------
-class FakeRenderer{constructor(){this.domElement=new EventTarget();this.domElement.style={};this.shadowMap={};}setPixelRatio(){}setSize(){}render(){}setAnimationLoop(f){}}
-class FakeControls{constructor(){this.target=new THREE.Vector3();}update(){}addEventListener(){}}
-const fakeEl=()=>({style:{},textContent:'',innerHTML:'',classList:{add(){},remove(){}},appendChild(){}});
-const fakeDoc={body:{appendChild(){}},getElementById:fakeEl,createElement:fakeEl};
-const created=[];
-const FT={...THREE,WebGLRenderer:FakeRenderer,Scene:class extends THREE.Group{constructor(){super();created.push(this);}}};
-const fnCache={},protoCache={};
-function getFn(id){if(!fnCache[id])fnCache[id]=fetch('../voxel-tiere/'+id+'.html').then(r=>{if(!r.ok)throw 0;return r.text();}).then(html=>{
- let code=html.split('<script type="module">')[1].split('</'+'script>')[0];code=code.replace(/^import[^;]*;/gm,'');
- return new Function('THREE','OrbitControls','MapControls','document','addEventListener','window',code);}).catch(()=>null);return fnCache[id];}
-function getProto(id){if(!protoCache[id])protoCache[id]=getFn(id).then(f=>{
- if(f){try{created.length=0;f(FT,FakeControls,FakeControls,fakeDoc,()=>{},{addEventListener(){},innerWidth:400,innerHeight:400,devicePixelRatio:1});
-  const sg=created[0];const g=new THREE.Group();sg.children.slice().forEach(o=>{if(o.isGroup)g.add(o);});
-  const rm=[];g.traverse(o=>{if(o.isLight)rm.push(o);});rm.forEach(o=>o.parent.remove(o));
-  const b=new THREE.Box3().setFromObject(g),sz=b.getSize(new THREE.Vector3());const s=0.55/Math.max(sz.x,sz.y,sz.z,0.01);
-  const w=new THREE.Group();g.scale.setScalar(s);g.position.set(-(b.min.x+b.max.x)/2*s,-b.min.y*s,-(b.min.z+b.max.z)/2*s);w.add(g);if(g.children.length)return w;}catch(e){console.warn('Modell',id,e);}}
- const w=new THREE.Group();const m=new THREE.Mesh(new THREE.BoxGeometry(.35,.35,.45),M(0xaa88cc));m.position.y=.18;w.add(m);return w;});return protoCache[id];}
+// ---------- Modelle: gemeinsamer Lader spiele/voxel-tiere/tier-laden.js (normiert auf 1 → hier 0,55) ----------
+const protoCache={};
+function getProto(id){if(!protoCache[id])protoCache[id]=ladeModell(id).then(p=>{const w=new THREE.Group(),c=p.clone();c.scale.setScalar(0.55);w.add(c);return w;});return protoCache[id];}
 // ---------- Tiere ----------
 const live=[];
 function spawnAnimal(a){const h=S.habs[a.h];if(!h)return;const o={a,g:new THREE.Group(),x:h.x+(Math.random()-.5)*.6,z:h.z+(Math.random()-.5)*.6,tx:h.x,tz:h.z,wait:0,ph:Math.random()*6,pt:a.pt??Math.random()*8};

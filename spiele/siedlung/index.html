@@ -75,7 +75,7 @@ window.addEventListener('unhandledrejection',function(e){showErr(e.reason&&(e.re
 </script>
 <script type="module">
 let THREE=null;
-for(const u of['https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js','https://unpkg.com/three@0.160.0/build/three.module.js','https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.module.min.js']){
+for(const u of['https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js','https://unpkg.com/three@0.170.0/build/three.module.js','https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.module.min.js']){
   try{THREE=await import(u);break;}catch(e){console.warn('three load failed',u,e);}
 }
 if(!THREE)throw new Error('three.js konnte nicht geladen werden (CDN blockiert?)');
