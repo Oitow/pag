@@ -1,4 +1,10 @@
 import { createPlanetMessung } from './planet-messung.js';
+import { createPlanetSpeicher } from './planet-speicher.js';
+import { createKontextWache } from './planet-kontext.js';
+import { createHudTakt } from './planet-hud.js';
+import { createPlanetMenue } from './planet-menue.js';
+import { createPlanetGrafik } from './planet-grafik.js';
+import { createPlanetEingabe } from './planet-eingabe.js';
 // Erde-Labor: erfundener Planet mit Detailstufen, nahtlos vom Orbit bis zum Boden – und zu Fuß begehbar.
 // Würfel-Kugel + Quadtree-Kacheln (planet-baum), Geologie/Klima/Gestein einmal beim Start (geologie),
 // Höhe/Farbe je Punkt (planet-hoehe), Natur aus dem Naturfundus (natur-streu → natur),
@@ -66,9 +72,13 @@ const geo = berechneGeologie({ seed: SEED, radius: R, G: GITTER });
 const geoMs = performance.now() - tGeo;
 ladeText.textContent = 'Erschaffe Planet…';
 // Spielstand (Graben, Gefälltes, Inventar, Uhr) je Seed im Browser – ?neu=1 fängt frisch an
-const SPEICHER = `erde-${SEED}-${R}`;
-let stand = null;
-try { if (!TALDEMO && !P.has('neu') && !P.has('test')) stand = JSON.parse(localStorage.getItem(SPEICHER) || 'null'); } catch { stand = null; }
+// Testflug und automatische Tests sind temporär (aus). Speichern: planet-speicher.js (engine/core/speicher, sofort beim App-Wechsel).
+const spielstand = createPlanetSpeicher({
+  seed: SEED, radius: R, laden: !TALDEMO && !P.has('neu') && !P.has('test'), aus: TALDEMO || !!P.get('test'),
+  hole: () => spielstandDaten(),
+  beiFehler: () => melde('Spielstand nicht gesichert – Browser-Speicher voll oder gesperrt', false),
+});
+const stand = spielstand.stand;
 const eingriffe = createEingriffe({ radius: R, zustand: stand?.eingriffe });
 // Graben = feines Höhenfeld (graben-feld.js, 0,2 m), Tunnel = Stollen (stollen.js) – Voxel-Gruben nur noch zum Ausprobieren mit ?voxel=1
 const VOXEL_MODUS = P.get('voxel') === '1';
@@ -88,6 +98,8 @@ planet = createPlanetHoehe({ seed: SEED, radius: R, geo, G: GITTER, eingriffe, f
 // ---------- Renderer ----------
 const renderer = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: P.get('logtiefe') !== 'aus' });   // ?logtiefe=aus nur zum Messen (Tiefenfehler!)
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+// Kontextverlust (Android beim App-Wechsel): sofort sichern, Hinweis mit „Weiter“/„Neu laden“ statt schwarzem Bild
+createKontextWache({ canvas: renderer.domElement, sichern: () => spielstand.jetzt(), gesichert: !(TALDEMO || P.get('test')) });
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 // Filmische Tonwerte: helle Sonne ohne ausgebrannte Flächen, satte Schatten (Himmel-Hintergrund bleibt unberührt)
@@ -327,14 +339,13 @@ const zw = createZeitWetter({ seed: SEED, zustand: stand?.zeit });
 const inventar = createInventar({ plaetze: 30, stapel: 999 });
 if (stand?.inventar) inventar.lade(stand.inventar);
 else for (const w of ['axt', 'schaufel', 'spitzhacke']) inventar.gib(w, 1);
-let speicherT = null, erw = null;
-function speichern() {
-  if (TALDEMO || P.get('test')) return;   // Testflug und automatische Tests sind temporär
-  clearTimeout(speicherT);
-  speicherT = setTimeout(() => {
-    try { localStorage.setItem(SPEICHER, JSON.stringify({ eingriffe: eingriffe.zustand(), feld: feld.zustand(), voxel: VOXEL_MODUS ? voxel.zustand() : stand?.voxel, stollen: VOXEL_MODUS ? stand?.stollen : stollen.zustand(), inventar: inventar.zustand(), zeit: zw.zustand(), erw: erw?.zustand() })); } catch { /* voll/privat */ }
-  }, 800);
+let erw = null, speicherBereit = false;
+// Daten erst liefern, wenn alle Teile stehen (sonst würde ein früher App-Wechsel halbe Stände sichern)
+function spielstandDaten() {
+  if (!speicherBereit) return null;
+  return { eingriffe: eingriffe.zustand(), feld: feld.zustand(), voxel: VOXEL_MODUS ? voxel.zustand() : stand?.voxel, stollen: VOXEL_MODUS ? stand?.stollen : stollen.zustand(), inventar: inventar.zustand(), zeit: zw.zustand(), erw: erw?.zustand() };
 }
+const speichern = () => spielstand.merke();
 /** Kachel vom Eingriff e betroffen? (Mitte näher als halbe Diagonale + Radius) */
 function betroffen(k, e) {
   const { d, kante } = kachelMitte(k, R);
@@ -692,6 +703,7 @@ const erwWelt = {
   },
 };
 erw = createErweiterungen(erwWelt, stand?.erw);
+speicherBereit = true;
 
 // ---------- Aktionen zu Fuß: Blickstrahl findet Natur-Stück oder Boden ----------
 let invText = '';
@@ -770,86 +782,25 @@ document.getElementById('bZeit').onclick = (e) => {
 document.getElementById('bReset').onclick = () => {
   if (TALDEMO) { location.reload(); return; }
   if (!confirm('Gegrabenes, Gefälltes und Tasche zurücksetzen?')) return;
-  try { localStorage.removeItem(SPEICHER); } catch { /* egal */ }
+  spielstand.loesche();
+  speicherBereit = false;   // beim Neuladen (pagehide) nicht wieder sichern
   location.reload();
 };
 setInterval(speichern, 15000); // Uhr/Wetter ab und zu sichern
 
 // ---------- Menü: auf/zu, Größe, Info-Box (alles gespeichert) ----------
-const MENUE = (() => { try { return JSON.parse(localStorage.getItem('erde-menue') || 'null'); } catch { return null; } })()
-  || { auf: !(navigator.maxTouchPoints > 0 || innerWidth < 700), groesse: 1, info: innerWidth < 640 ? 'kurz' : 'voll' };
-const menueEl = document.getElementById('menue'), hudEl = document.getElementById('hud');
-if (P.get('info')) MENUE.info = P.get('info');
+const { M: MENUE, zeigen: menueZeigen, sichern: menueSichern } = createPlanetMenue({ P });
 const bildzeiten = P.get('messung') === '1' ? createPlanetMessung() : null;
 if (bildzeiten) document.addEventListener('visibilitychange', bildzeiten.pausieren);
 if (P.get('debug') || bildzeiten) window.__erde = { natur, renderer, scene, grasTeppich, schatten, zw, camera, cam, get kacheln() { return info; }, get messwerte() { return bildzeiten?.bericht(); } };
-if (P.get('person')) MENUE.person = +P.get('person') === 1 ? 1 : 3;
-else if (MENUE.person == null) MENUE.person = 3;
-function menueSichern() { try { localStorage.setItem('erde-menue', JSON.stringify(MENUE)); } catch { /* egal */ } }
-function menueZeigen() {
-  menueEl.classList.toggle('auf', MENUE.auf);
-  document.body.classList.toggle('menueAuf', MENUE.auf);
-  document.getElementById('bMenue').classList.toggle('on', MENUE.auf);
-  document.documentElement.style.setProperty('--ui', MENUE.groesse);
-  document.body.classList.toggle('tempoFix', !!MENUE.tempoFix);
-  document.getElementById('bTempoFix').setAttribute('aria-pressed', String(!!MENUE.tempoFix));
-  document.getElementById('bTempoFix').classList.toggle('on', !!MENUE.tempoFix);
-  hudEl.classList.toggle('kurz', MENUE.info === 'kurz');
-  hudEl.classList.toggle('aus', MENUE.info === 'aus');
-  document.getElementById('bInfo').textContent = 'Info: ' + MENUE.info;
-}
-document.getElementById('bMenue').onclick = () => { MENUE.auf = !MENUE.auf; menueZeigen(); menueSichern(); };
-document.getElementById('bTempoFix').onclick = () => {
-  MENUE.tempoFix = !MENUE.tempoFix;
-  menueZeigen(); menueSichern();
-};
-document.getElementById('bKleiner').onclick = () => { MENUE.groesse = Math.max(0.7, +(MENUE.groesse - 0.1).toFixed(2)); menueZeigen(); menueSichern(); };
-document.getElementById('bGroesser').onclick = () => { MENUE.groesse = Math.min(1.5, +(MENUE.groesse + 0.1).toFixed(2)); menueZeigen(); menueSichern(); };
-document.getElementById('bPerson').textContent = MENUE.person === 1 ? '1. Person' : '3. Person';
-document.getElementById('bPerson').onclick = (e) => { MENUE.person = MENUE.person === 1 ? 3 : 1; e.target.textContent = MENUE.person === 1 ? '1. Person' : '3. Person'; menueSichern(); };
-document.getElementById('bInfo').onclick = () => { const s = ['voll', 'kurz', 'aus']; MENUE.info = s[(s.indexOf(MENUE.info) + 1) % 3]; menueZeigen(); menueSichern(); };
-// Auf dem Handy schließt das Menü nach einem Ortssprung (Blick frei)
-menueEl.addEventListener('click', (e) => { if (e.target.closest('.raster') && innerWidth < 700 && /^b(All|Berg|Kueste|Fjord|Boden|Fluss|See|Vulkan|Wald|Orbit)$/.test(e.target.id)) { MENUE.auf = false; menueZeigen(); menueSichern(); } });
-menueZeigen();
 // Hilfe-Text nur am Anfang
 setTimeout(() => { const h = document.getElementById('hilfe'); if (h) h.style.transition = 'opacity 1s', h.style.opacity = 0; }, 12000);
 
-// ---------- Grafik: Stufen + einzelne Regler (Handy: Mittel) ----------
-// Stufe setzt alle Regler; einzelne Regler im Fenster „Grafik ⚙“ ändern → Stufe „Eigen“. Gespeichert im Browser.
-// Testschalter ?grafik=Niedrig|Mittel|Hoch|Ultra (wird nicht gespeichert).
-const REGLER = {
-  pixel:    { name: 'Auflösung',       werte: [1, 1.5, 2, 3], text: (v) => v + '×' },
-  teilung:  { name: 'Gelände-Detail',  werte: [1.25, 1.5, 1.8, 2.2], text: (v) => ['grob', 'mittel', 'fein', 'sehr fein'][[1.25, 1.5, 1.8, 2.2].indexOf(v)] },
-  natur:    { name: 'Natur-Weite',     werte: [0.5, 0.75, 1, 1.25], text: (v) => Math.round(v * 100) + ' %' },
-  schatten: { name: 'Schatten nah',    werte: [0, 1024, 2048, 4096], text: (v) => v ? (v === 4096 ? '4096 weich' : v) : 'aus' },
-  fern:     { name: 'Bergschatten',    werte: [0, 1024, 2048, 4096], text: (v) => v ? v + ' (1,6 km)' : 'aus' },
-  hohl:     { name: 'Gelände-AO',      werte: [0, 0.6, 1], text: (v) => v ? (v < 1 ? 'leicht' : 'voll') : 'aus' },
-  wasser:   { name: 'Wasser',          werte: [0, 1, 2], text: (v) => ['einfach', 'Wellen', 'Wellen + Kräusel'][v] },
-  dunst:    { name: 'Luft/Dunst',      werte: [0.6, 1, 1.4], text: (v) => ['klar', 'normal', 'dicht'][[0.6, 1, 1.4].indexOf(v)] },
-  gras:     { name: 'Gras',            werte: [0, 1, 2, 3, 4], text: (v) => ['aus', 'wenig', 'mittel', 'viel', 'sehr viel'][v] },
-};
-const GRAFIK = {
-  Niedrig: { pixel: 1,   teilung: 1.25, natur: 0.5,  schatten: 0,    fern: 0,    hohl: 0.6, wasser: 0, dunst: 1, gras: 1 },
-  Mittel:  { pixel: 1.5, teilung: 1.5,  natur: 0.75, schatten: 1024, fern: 1024, hohl: 1,   wasser: 1, dunst: 1, gras: 2 },
-  Hoch:    { pixel: 2,   teilung: 1.8,  natur: 1,    schatten: 2048, fern: 2048, hohl: 1,   wasser: 2, dunst: 1, gras: 3 },
-  Ultra:   { pixel: 3,   teilung: 2.2,  natur: 1.25, schatten: 4096, fern: 4096, hohl: 1,   wasser: 2, dunst: 1, gras: 4 },
-};
-let grafik = 'Hoch', G_OPT = null;
-try {
-  const gespeichert = JSON.parse(localStorage.getItem('erde-grafik2') || 'null');
-  if (gespeichert && gespeichert.opt) { grafik = gespeichert.stufe; G_OPT = { ...GRAFIK.Mittel, ...gespeichert.opt }; }
-  else grafik = localStorage.getItem('erde-grafik') || ((navigator.maxTouchPoints > 0 || innerWidth < 700) ? 'Mittel' : 'Hoch');
-} catch { /* egal */ }
-if (P.get('grafik')) { grafik = P.get('grafik'); G_OPT = null; }
-if (grafik !== 'Eigen' && !GRAFIK[grafik]) grafik = 'Hoch';
-if (!G_OPT) G_OPT = { ...GRAFIK[grafik === 'Eigen' ? 'Mittel' : grafik] };
-const gEl = document.getElementById('grafikBox');
+// ---------- Grafik: Stufen + einzelne Regler (Handy: Mittel) → planet-grafik.js ----------
 // Bildrate-Ziel: Auflösung passt sich an (leistung.js); „Auflösung“ im Grafik-Fenster ist die schärfste erlaubte Stufe
 if (MENUE.fps == null) MENUE.fps = true;
 const aufl = createAutoAufloesung({ renderer, ziel: P.get('ziel') ? (isNaN(+P.get('ziel')) ? P.get('ziel') : +P.get('ziel')) : MENUE.ziel ?? 'max' });
-const ZIEL_TEXT = (z) => (z === 'aus' ? 'aus (feste Auflösung)' : z === 'max' ? 'Bildschirm (max)' : z + ' fps');
-function wendeGrafikAn(speichern = true) {
-  const g = G_OPT;
+const grafikWahl = createPlanetGrafik({ P, M: MENUE, menueSichern, aufl, ziele: ZIELE, messfahrt: () => mess.starte(), anwenden(g) {
   aufl.setzeMax(g.pixel);
   natur.setzeWeite(g.natur);
   grasTeppich.setzeStufe(P.get('gras') !== null ? +P.get('gras') : g.gras ?? 2);
@@ -864,116 +815,22 @@ function wendeGrafikAn(speichern = true) {
   fern.setzeGroesse(g.fern);
   wasserU.uHohl.value = g.hohl;
   wasserU.uWasserQ.value = g.wasser;
-  document.getElementById('bGrafik').textContent = 'Grafik: ' + grafik;
-  if (gEl) gEl.innerHTML = '<div class="titel">Grafik-Stufe</div><div class="raster4">' +
-    Object.keys(GRAFIK).map((n) => `<div class="b${n === grafik ? ' on' : ''}" data-stufe="${n}">${n}</div>`).join('') + '</div>' +
-    '<div class="titel">Einzeln (tippen = nächster Wert)</div>' +
-    Object.entries(REGLER).map(([k, r]) => `<div class="zeile" data-regler="${k}"><span>${r.name}</span><b>${r.text(g[k])}</b></div>`).join('') +
-    '<div class="titel">Bildrate</div>' +
-    `<div class="zeile" data-leistung="ziel"><span>Ziel (Auflösung passt sich an)</span><b>${ZIEL_TEXT(aufl.ziel)}</b></div>` +
-    `<div class="zeile" data-leistung="fps"><span>FPS anzeigen</span><b>${MENUE.fps ? 'an' : 'aus'}</b></div>` +
-    '<div class="b" data-leistung="mess" style="margin-top:6px">⏱ Messfahrt starten (30 s)</div>' +
-    '<div class="b" data-zu="1" style="margin-top:6px">Schließen</div>';
-  if (speichern) try { localStorage.setItem('erde-grafik2', JSON.stringify({ stufe: grafik, opt: G_OPT })); } catch { /* egal */ }
-}
-function setzeGrafik(name) { grafik = name; G_OPT = { ...GRAFIK[name] }; wendeGrafikAn(); }
-document.getElementById('bGrafik').onclick = () => { const n = Object.keys(GRAFIK); setzeGrafik(n[(n.indexOf(grafik) + 1) % n.length]); };
-document.getElementById('bGrafikMehr').onclick = () => gEl.classList.toggle('auf');
-gEl.addEventListener('click', (e) => {
-  const st = e.target.closest('[data-stufe]'), rg = e.target.closest('[data-regler]'), le = e.target.closest('[data-leistung]')?.dataset.leistung;
-  if (le === 'ziel') { MENUE.ziel = ZIELE[(ZIELE.indexOf(aufl.ziel) + 1) % ZIELE.length]; aufl.setzeZiel(MENUE.ziel); menueSichern(); wendeGrafikAn(false); }
-  else if (le === 'fps') { MENUE.fps = !MENUE.fps; menueSichern(); wendeGrafikAn(false); }
-  else if (le === 'mess') { gEl.classList.remove('auf'); mess.starte(); }
-  else if (st) setzeGrafik(st.dataset.stufe);
-  else if (rg) { const k = rg.dataset.regler, w = REGLER[k].werte; G_OPT[k] = w[(w.indexOf(G_OPT[k]) + 1) % w.length]; grafik = 'Eigen'; wendeGrafikAn(); }
-  else if (e.target.closest('[data-zu]')) gEl.classList.remove('auf');
-});
-wendeGrafikAn(!P.get('grafik'));
+} });
+const G_OPT = grafikWahl.opt;   // dasselbe Objekt für immer, Werte ändern sich
+grafikWahl.anwenden(!P.get('grafik'));
 
-// ---------- Steuerung ----------
-const tasten = new Set();
-addEventListener('keydown', (e) => tasten.add(e.code));
-addEventListener('keyup', (e) => tasten.delete(e.code));
-const stick = { id: null, x0: 0, y0: 0, x: 0, y: 0 };
-const blickZ = { id: null, x: 0, y: 0 };
-const joyEl = document.getElementById('joy'), knopfEl = document.getElementById('knob');
-const cv = renderer.domElement;
-cv.classList.add('spiel-flaeche');
-
-function stickBewegen(x, y) {
-  const dx = x - stick.x0, dy = y - stick.y0;
-  const radius = 55, m = Math.max(radius, Math.hypot(dx, dy));
-  stick.x = dx / m;
-  stick.y = dy / m;
-  knopfEl.style.transform = `translate(${stick.x * radius}px,${stick.y * radius}px)`;
-}
-function zeigerStart(e) {
-  const amStick = e.currentTarget === joyEl;
-  if (amStick && stick.id !== null) return;
-  const grenzen = cv.getBoundingClientRect();
-  const links = e.clientX < grenzen.left + grenzen.width / 2;
-  if (amStick || (e.pointerType !== 'mouse' && links && stick.id === null)) {
-    const rect = amStick ? joyEl.getBoundingClientRect() : null;
-    stick.id = e.pointerId;
-    stick.x0 = rect ? rect.left + rect.width / 2 : e.clientX;
-    stick.y0 = rect ? rect.top + rect.height / 2 : e.clientY;
-    if (!amStick) {
-      joyEl.style.left = (e.clientX - 55) + 'px';
-      joyEl.style.top = (e.clientY - 55) + 'px';
-    }
-    joyEl.classList.add('aktiv');
-    stickBewegen(e.clientX, e.clientY);
-  } else if (blickZ.id === null) {
-    Object.assign(blickZ, { id: e.pointerId, x: e.clientX, y: e.clientY });
-  } else return;
-  e.preventDefault();
-  // Fenster-Hörer übernehmen, wenn Pointer Capture fehlschlägt.
-  try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* Eingabe läuft weiter. */ }
-}
-function zeigerLos(e) {
-  if (!e || e.pointerId === stick.id) {
-    stick.id = null;
-    stick.x = stick.y = 0;
-    knopfEl.style.transform = '';
-    joyEl.style.left = joyEl.style.top = '';
-    joyEl.classList.remove('aktiv');
-  }
-  if (!e || e.pointerId === blickZ.id) blickZ.id = null;
-}
-for (const flaeche of [cv, joyEl]) {
-  flaeche.addEventListener('pointerdown', zeigerStart);
-  flaeche.addEventListener('lostpointercapture', zeigerLos);
-  flaeche.addEventListener('contextmenu', e => e.preventDefault());
-}
-addEventListener('pointermove', e => {
-  if (e.pointerId === stick.id) stickBewegen(e.clientX, e.clientY);
-  else if (e.pointerId === blickZ.id) {
-    drehe(-(e.clientX - blickZ.x) * 0.004, -(e.clientY - blickZ.y) * 0.004);
-    blickZ.x = e.clientX;
-    blickZ.y = e.clientY;
-    auto = null;
-  }
+// ---------- Steuerung → planet-eingabe.js ----------
+const eingabe = createPlanetEingabe({
+  canvas: renderer.domElement, joyEl: document.getElementById('joy'), knopfEl: document.getElementById('knob'),
+  hochEl: document.getElementById('hoch'), runterEl: document.getElementById('runter'),
+  drehe: (gier, nick) => drehe(gier, nick), beiEingriff: () => { auto = null; },
 });
-addEventListener('pointerup', zeigerLos);
-addEventListener('pointercancel', zeigerLos);
-function eingabenZuruecksetzen() {
-  zeigerLos();
-  tasten.clear();
-  hochRunter = 0;
-}
-addEventListener('blur', eingabenZuruecksetzen);
-document.addEventListener('visibilitychange', () => { if (document.hidden) eingabenZuruecksetzen(); });
+const { tasten, stick } = eingabe;
 function drehe(gier, nick) {
   if (gier || nick) taldemo?.pause();
   oben.copy(cam).normalize();
   vorn.applyAxisAngle(oben, gier);
   neigung = THREE.MathUtils.clamp(neigung + nick, -1.55, 1.55);
-}
-let hochRunter = 0;
-for (const [id, w] of [['hoch', 1], ['runter', -1]]) {
-  const el = document.getElementById(id);
-  el.addEventListener('pointerdown', (e) => { e.preventDefault(); hochRunter = w; auto = null; });
-  for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) el.addEventListener(ev, () => { hochRunter = 0; });
 }
 const tempoEl = document.getElementById('tempo');
 
@@ -1142,13 +999,13 @@ const mess = createMessfahrt({
   abstieg(m) { setzeGehen(false); const d = cam.clone().normalize(); cam.copy(d).multiplyScalar(R + boden(d) + m); auto = { stufen: [2], pause: 0, punkt: d }; },
   info() {
     const gl = renderer.getContext(), dbg = gl.getExtension('WEBGL_debug_renderer_info');
-    return { grafik, pixel: +aufl.pixel.toFixed(2), takt: aufl.takt, breite: renderer.domElement.width, hoehe: renderer.domElement.height,
+    return { grafik: grafikWahl.stufe, pixel: +aufl.pixel.toFixed(2), takt: aufl.takt, breite: renderer.domElement.width, hoehe: renderer.domElement.height,
       gpuName: String(gl.getParameter(dbg ? dbg.UNMASKED_RENDERER_WEBGL : gl.RENDERER)).slice(0, 60) };
   },
 });
 
 // ---------- Schleife ----------
-const hud = document.getElementById('ortInfo');
+const hudTakt = createHudTakt({ el: document.getElementById('ortInfo'), hz: 4 });
 const vital = document.getElementById('vital');
 const vitalMeter = ['vLeben', 'vSatt', 'vWasser'].map(id => document.getElementById(id));
 const nullPunkt = new THREE.Vector3();
@@ -1204,7 +1061,7 @@ function bild() {
   blick.copy(vorn).multiplyScalar(Math.cos(neigung)).addScaledVector(oben, Math.sin(neigung));
   rechts.crossVectors(vorn, oben).normalize();
   const tempo = gehen ? GEH_TEMPO * (schwimmt ? 0.45 : 1) * 2 ** (+tempoEl.value) : Math.max(3, hoeheBoden * 1.2) * 2 ** (+tempoEl.value);
-  let vor = -stick.y, seit = stick.x, hoch = hochRunter;
+  let vor = -stick.y, seit = stick.x, hoch = eingabe.hochRunter;
   if (tasten.has('KeyW') || tasten.has('ArrowUp')) vor += 1;
   if (tasten.has('KeyS') || tasten.has('ArrowDown')) vor -= 1;
   if (tasten.has('KeyD')) seit += 1;
@@ -1504,7 +1361,6 @@ natur.update(cam, naturAn ? [...streuDa.values()] : [], jetzt / 1000, naturAn, h
   const r = renderer.info.render;
   ortT += dt;
   if (ortT > 0.3) { ortT = 0; ortText = ortsInfo(oben); invText = inventarText(); schattenQuote = Math.round(100 * schatten.quote()) + ' %'; }
-  const zeitText = zw.text(oben);
   const kompakt = MENUE.info === 'kurz';
   const leben = erwWelt.dienste.ueberleben;
   vital.classList.toggle('aktiv', kompakt && gehen && !!leben);
@@ -1520,8 +1376,10 @@ natur.update(cam, naturAn ? [...streuDa.values()] : [], jetzt / 1000, naturAn, h
     messwertText = ' · p95 ' + (m.p95Ms?.toFixed(1) ?? '–') + ' ms · Spitzen ' + m.spitzen;
     letzteMessanzeige = jetzt;
   }
+  hudTakt.bild(jetzt, () => {
   const fpsText = MENUE.fps ? ` · ${fps.toFixed(0)} fps` : '';
-  hud.textContent = (mess.laeuft ? `${mess.text()}${fpsText}` : kompakt ?
+  const zeitText = kompakt ? '' : zw.text(oben);
+  return (mess.laeuft ? `${mess.text()}${fpsText}` : kompakt ?
     `${ortText.split(' · ', 1)[0]} · ${zw.tJetzt.toFixed(0)} °C · ${laenge(Math.max(0, hoeheBoden))}${fpsText}` :
     `Hier        ${ortText}\n` +
     `Zeit        ${zeitText} · Tempo ${zw.tempo}×\n` +
@@ -1536,6 +1394,7 @@ natur.update(cam, naturAn ? [...streuDa.values()] : [], jetzt / 1000, naturAn, h
     `Geologie    ${geo.platten.length} Platten · Land ${(geo.stat.land * 100).toFixed(0)} % · ${geo.stat.flussZellen} Fluss- · ${geo.stat.seeZellen} See-Zellen · ${(geoMs / 1000).toFixed(1)} s\n` +
     `Dreiecke    ${r.triangles.toLocaleString('de-DE')} · ${r.calls} Draw-Calls · ${fps.toFixed(0)} fps\n` +
     `Bildrate    ${aufl.text()} · Bildschirm ${aufl.takt} Hz · Schatten neu ${schattenQuote}`) + messwertText;
+  }, mess.laeuft || MENUE.info !== 'aus');   // Text 4×/s statt jedes Bild
   requestAnimationFrame(bild);
 }
 
