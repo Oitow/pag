@@ -45,6 +45,7 @@ import { MARKEN_BLENDE, MARKEN_INDEX, STREU_FERN, waldmarken } from './waldmasss
 import { WALD_UEBERGANG } from './wald-lod.js';
 import { findeKuestenpanorama } from './planet-panoramen.js';
 import { createPlanetLicht } from './planet-licht.js';
+import { kuestenLichtModus, kuestenSonnenvektor, kuestenDunst } from './kuestenlicht.js';
 import { BODEN_PER, createPlanetOberflaeche, SCHICHT_PER } from './planet-oberflaeche.js';
 import { createPlanetMinikarte } from './planet-minikarte.js';
 import { findePlanetSpawn, landepunktVon, leseLandepunkt, planetSpawn } from './planet-spawn.js';
@@ -56,6 +57,8 @@ import { bildPxProMeter } from '../../../engine/render/sichtgroessen-lod.js';
 
 const P = new URLSearchParams(location.search);
 const TALDEMO = P.get('ort') === 'talflug';
+const KUESTEN_LICHT = kuestenLichtModus(P);
+let kuestenSonne = null;
 let taldemo;
 const SEED = +(P.get('seed') || 7);
 const R = (+(P.get('r') || 100)) * 1000;          // Radius in m (Standard 100 km)
@@ -74,7 +77,7 @@ ladeText.textContent = 'Erschaffe Planet…';
 // Spielstand (Graben, Gefälltes, Inventar, Uhr) je Seed im Browser – ?neu=1 fängt frisch an
 // Testflug und automatische Tests sind temporär (aus). Speichern: planet-speicher.js (engine/core/speicher, sofort beim App-Wechsel).
 const spielstand = createPlanetSpeicher({
-  seed: SEED, radius: R, laden: !TALDEMO && !P.has('neu') && !P.has('test'), aus: TALDEMO || !!P.get('test'),
+  seed: SEED, radius: R, laden: !KUESTEN_LICHT && !TALDEMO && !P.has('neu') && !P.has('test'), aus: !!KUESTEN_LICHT || TALDEMO || !!P.get('test'),
   hole: () => spielstandDaten(),
   beiFehler: () => melde('Spielstand nicht gesichert – Browser-Speicher voll oder gesperrt', false),
 });
@@ -99,7 +102,7 @@ planet = createPlanetHoehe({ seed: SEED, radius: R, geo, G: GITTER, eingriffe, f
 const renderer = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: P.get('logtiefe') !== 'aus' });   // ?logtiefe=aus nur zum Messen (Tiefenfehler!)
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 // Kontextverlust (Android beim App-Wechsel): sofort sichern, Hinweis mit „Weiter“/„Neu laden“ statt schwarzem Bild
-createKontextWache({ canvas: renderer.domElement, sichern: () => spielstand.jetzt(), gesichert: !(TALDEMO || P.get('test')) });
+createKontextWache({ canvas: renderer.domElement, sichern: () => spielstand.jetzt(), gesichert: !(KUESTEN_LICHT || TALDEMO || P.get('test')) });
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 // Filmische Tonwerte: helle Sonne ohne ausgebrannte Flächen, satte Schatten (Himmel-Hintergrund bleibt unberührt)
@@ -1276,7 +1279,7 @@ natur.update(cam, naturAn ? [...streuDa.values()] : [], jetzt / 1000, naturAn, h
 
   // Zeit & Wetter (Klima vom Ort, alle 0,3 s erneuert)
   zw.update(dt, oben, klimaHier);
-  SONNE.copy(zw.sonne);
+  SONNE.copy(kuestenSonne ?? zw.sonne);
   schattenZiel(SONNE);
   natur.setzeWind(0.25 + 1.6 * zw.wetter.wind, zw.windWelt);
   // Himmel, Nebel, Licht nach Höhe und Tageszeit
@@ -1291,10 +1294,11 @@ natur.update(cam, naturAn ? [...streuDa.values()] : [], jetzt / 1000, naturAn, h
   aktualisiereDunst({ fog: scene.fog, himmel, hs, tag, raum, hoehe: hoeheBoden, W, R });
   // Auch bei klarem Wetter trennen Aerosole die Bergketten. In der Höhe dünnt die Luft aus.
   const talDunst = 1 / (5300 + Math.max(0, ueberMeer) * 4.0);
-  scene.fog.density = (scene.fog.density + talDunst * (1 - raum)) * G_OPT.dunst;
-  // Sonne: Stand aus der Uhr, abends rötlich, Wolken dämpfen
+  scene.fog.density = (scene.fog.density + (talDunst + (kuestenSonne ? kuestenDunst(ueberMeer) : 0)) * (1 - raum)) * G_OPT.dunst;
+  // Sonne: im Spiel aus der Uhr, im Küstenvergleich aus derselben festen Kamerabasis.
   sonne.intensity = 2.4 * THREE.MathUtils.smoothstep(hs, -0.03, 0.12) * (1 - 0.7 * wolken) + blitz * 2;
   sonne.color.setRGB(1, 0.95, 0.86).lerp(abend, (1 - THREE.MathUtils.smoothstep(hs, 0.02, 0.3)) * 0.8);
+  if (kuestenSonne) sonne.color.lerp(abend, 0.19);
   planetLicht.update({ oben, sonne: SONNE, sonnenFarbe: sonne.color, sonnenStaerke: sonne.intensity, himmel, tag, wolken, raum });
   atmo.visible = ueberMeer > ATMO * 0.6;
   himmelLicht.position.copy(oben);
@@ -1302,7 +1306,8 @@ natur.update(cam, naturAn ? [...streuDa.values()] : [], jetzt / 1000, naturAn, h
   himmelLicht.color.copy(himmel).lerp(hellBlau, 0.35 * tag);
   { const m = Math.max(himmelLicht.color.r, himmelLicht.color.g, himmelLicht.color.b, 1e-3); himmelLicht.color.multiplyScalar(1 / m); }
   himmelLicht.groundColor.setRGB(0.26, 0.24, 0.15);
-  himmelLicht.intensity = 0.12 + (0.5 * tag * (1 - 0.3 * wolken) + blitz) * (1 - raum);
+  const fuellLicht = kuestenSonne ? 0.45 : 0.5;
+  himmelLicht.intensity = 0.12 + (fuellLicht * tag * (1 - 0.3 * wolken) + blitz) * (1 - raum);
   wasserU.uFuell.value = 0.05 + 0.3 * tag * (1 - 0.3 * wolken);
   // Schatten nur nah am Boden und wenn die Sonne scheint; Wolken machen sie weich/blass
   const schattenAn = G_OPT.schatten > 0 && hoeheBoden < 300 && hs > -0.03 && !stufenFarben;
@@ -1525,6 +1530,14 @@ if (P.get('hoehle') && !VOXEL_MODUS) {
   } else melde('Keine Höhle in der Nähe gefunden', false);
 }
 if (P.get('uhr')) zw.stelleOrtszeit([cam.x / cam.length(), cam.y / cam.length(), cam.z / cam.length()], +P.get('uhr'));
+if (KUESTEN_LICHT) {
+  // Beide Varianten starten gleich: klare Luft, Vormittag als Referenz, kein laufender Spielstand.
+  const auf = cam.clone().normalize();
+  sonneZu(auf);
+  zw.wetter.setze('klar', true);
+  zw.tempo = 0;
+  if (KUESTEN_LICHT === 'kueste') kuestenSonne = new THREE.Vector3(...kuestenSonnenvektor(auf, vorn));
+}
 const demoLink = document.getElementById('bTalflug');
 const demoSuche = new URLSearchParams();
 for (const name of ['seed', 'r']) if (P.has(name)) demoSuche.set(name, P.get(name));

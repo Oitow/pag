@@ -6,7 +6,7 @@
 
 | Bereich / Modul | KI | Branch | Seit | Ziel |
 |---|---|---|---|---|
-| Wildgrund: küstennaher Wald | Codi | `codi/wildgrund-kuestenwald` | 04.12. | Freie Strandzone, Bestandsgruppen und Größenakzente ohne zusätzliche Instanzen |
+| Wildgrund: Küstenlicht | Codi | `codi/wildgrund-kuestenlicht` | 04.12. | Reproduzierbares Seitenlicht und Luftperspektive am Fjord |
 | Lebende Welt Nebenprojekt (`labore/lebende-welt/`, Plan `docs/plaene/LEBENDE-WELT.md`) | Claude (+ Agents je Phase) | `claude/lebende-welt-*` | 30.11. | Kern zerlegen, dann parallel Schönheit, Materialien, Partikel, Größe |
 
 ## Geteilte Dateien (nur beim Zusammenführen ändern)
