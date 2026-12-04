@@ -53,7 +53,7 @@ export function createPlanetHoehe({ seed = 1, radius = 100_000, geo, G: gitter, 
     return Math.min(1, sum * (1.1 + 0.3 * scharf));
   }
 
-  const aus = { vulkan: 0, lava: 0, eingriff: 0, feld: 0, h: 0, wasser: -Infinity, ufer: 0, fluss: 0, gebirge: 0, meer: 0, temp: 0, feuchte: 0, fr: 0, fg: 0, fb: 0, gestein: 0 };
+  const aus = { vulkan: 0, lava: 0, eingriff: 0, feld: 0, h: 0, wasser: -Infinity, ufer: 0, kueste: 0, fluss: 0, gebirge: 0, meer: 0, temp: 0, feuchte: 0, fr: 0, fg: 0, fb: 0, gestein: 0 };
 
   /** Füllt `aus`: h = Boden (m über Meer), wasser = Wasserspiegel (−∞ = kein Wasser), ufer 0…1, fluss 0/1,
    *  temp (°C am Ort), feuchte 0…1, fr/fg/fb = Felsfarbe des Gesteins (weich gemischt), gestein = Index der nächsten Zelle. */
@@ -105,7 +105,7 @@ export function createPlanetHoehe({ seed = 1, radius = 100_000, geo, G: gitter, 
     }
     if (Fm < 0.5) wasser = 0;                                                         // Meer
     // Nur an Meeresküsten: gewichtete Stützstellen machen den Übergang über Kachelgrenzen stetig.
-    let kuesteSanft = 0, kuesteFels = 0;
+    let kueste = 0, kuesteSanft = 0, kuesteFels = 0;
     if (Hm > -85 && Hm < 135 && seeEinfluss < 1) {
       let relief2 = 0, meerGewicht = 0;
       for (let i = 0; i < 4; i++) {
@@ -114,7 +114,7 @@ export function createPlanetHoehe({ seed = 1, radius = 100_000, geo, G: gitter, 
         relief2 += w * anstieg * anstieg;
         if (GH[c] < 0 && GF[c] <= 0) meerGewicht += w;
       }
-      const kueste = glatt(0, 0.24, meerGewicht) * glatt(-85, -30, Hm)
+      kueste = glatt(0, 0.24, meerGewicht) * glatt(-85, -30, Hm)
                    * (1 - glatt(95, 135, Hm)) * (1 - seeEinfluss);
       if (kueste > 0) {
         const relief = glatt(38, 178, Math.sqrt(relief2));
@@ -228,7 +228,7 @@ export function createPlanetHoehe({ seed = 1, radius = 100_000, geo, G: gitter, 
     if (h < 0 && wasser < 0) { wasser = 0; meer = 1; }
     let fr = 0, fg = 0, fb = 0;
     for (let i = 0; i < 4; i++) { const fc = GESTEIN_FARBE[GS[gw.z[i]]], w = gw.w[i]; fr += fc[0] * w; fg += fc[1] * w; fb += fc[2] * w; }
-    aus.vulkan = vulkan; aus.lava = lava; aus.eingriff = dE; aus.feld = dF; aus.h = h; aus.wasser = wasser; aus.ufer = ufer; aus.fluss = fluss; aus.gebirge = gb; aus.meer = meer; // Klippen/Terrassen stecken schon in h
+    aus.vulkan = vulkan; aus.lava = lava; aus.eingriff = dE; aus.feld = dF; aus.h = h; aus.wasser = wasser; aus.ufer = ufer; aus.kueste = kueste; aus.fluss = fluss; aus.gebirge = gb; aus.meer = meer; // Klippen/Terrassen stecken schon in h
     aus.temp = tempAm(G.lese(GT, gw), h); aus.feuchte = Math.min(1, G.lese(GFe, gw) + 0.25 * ufer);
     aus.fr = fr; aus.fg = fg; aus.fb = fb; aus.gestein = GS[gw.naechste];
     return aus;
@@ -305,4 +305,4 @@ export function createPlanetHoehe({ seed = 1, radius = 100_000, geo, G: gitter, 
 }
 
 /** Felder von probe(), die der Kachelbau je Punkt für die Farbe aufhebt. */
-export const FELDER = ['vulkan', 'lava', 'h', 'wasser', 'ufer', 'gebirge', 'meer', 'temp', 'feuchte', 'fr', 'fg', 'fb', 'eingriff'];
+export const FELDER = ['vulkan', 'lava', 'h', 'wasser', 'ufer', 'gebirge', 'meer', 'temp', 'feuchte', 'fr', 'fg', 'fb', 'eingriff', 'kueste'];

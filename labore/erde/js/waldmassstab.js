@@ -3,6 +3,7 @@ import { hashSeed, rng } from '../../../engine/core/rng.js';
 import { kachelUV, schluessel, wuerfelZuKugel } from './planet-baum.js';
 import { waldDichte } from './klima.js';
 import { eignung } from './wachstum.js';
+import { kuestenWaldFaktor } from './wald-kueste.js';
 
 export const ZIEL_HOEHE = {
   fichte: 29, tanne: 31, kiefer: 18, birke: 15, buche: 20, eiche: 16, ahorn: 16, weide: 9, olive: 6, pinie: 13,
@@ -49,6 +50,7 @@ export function waldmarken(k, planet) {
     const flecken = planet.flecken(...d);
     if (p.wasser > p.h - 1 || p.ufer > 0.35 || p.vulkan > 0.3) continue;
     if (waldDichte(p.temp, p.feuchte, flecken) < 0.68) continue;
+    if (kuestenWaldFaktor(d[0] * R, d[1] * R, d[2] * R, p.h, p.kueste) < 0.68) continue;
     const insGelaende = 12 / R;
     if (Math.abs(abtasten(u + insGelaende, v).h - p.h) > 5
         || Math.abs(abtasten(u, v + insGelaende).h - p.h) > 5) continue;

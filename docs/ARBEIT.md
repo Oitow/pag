@@ -6,7 +6,7 @@
 
 | Bereich / Modul | KI | Branch | Seit | Ziel |
 |---|---|---|---|---|
-| Wildgrund: Küstenprofile und Felsmaterial | Codi | `codi/wildgrund-kuestenprofile` | 04.12. | Küstenrelief, nahes Felsmaterial und visueller Vergleich |
+| Wildgrund: küstennaher Wald | Codi | `codi/wildgrund-kuestenwald` | 04.12. | Freie Strandzone, Bestandsgruppen und Größenakzente ohne zusätzliche Instanzen |
 | Lebende Welt Nebenprojekt (`labore/lebende-welt/`, Plan `docs/plaene/LEBENDE-WELT.md`) | Claude (+ Agents je Phase) | `claude/lebende-welt-*` | 30.11. | Kern zerlegen, dann parallel Schönheit, Materialien, Partikel, Größe |
 
 ## Geteilte Dateien (nur beim Zusammenführen ändern)
