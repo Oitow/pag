@@ -4,7 +4,7 @@ Wildgrund ist die große prozedurale Survival-Sandbox von PAG. Vom 280 m hohen A
 
 **[Wildgrund spielen](https://oitow.github.io/pag/labore/erde/)** · **[Talflug & Zauberprobe](https://oitow.github.io/pag/labore/erde/?ort=talflug)** · [Projektübersicht](https://oitow.github.io/pag/) · [Labore & Archiv](https://oitow.github.io/pag/projekt/)
 
-## Wildgrund v0.3.0 · 04.12.2026
+## Wildgrund v0.3.1 · 04.12.2026
 
 Die **Zauberwerkstatt** im Weltmenü öffnet sich am aktuellen Standort. Krater bleiben im normalen Spielstand. Im Zauberbuch lassen sich unter anderem Wasserguss, Kettenblitz, Frostnova, Sog und Erdriss gegen dieselbe Horde kombinieren. „Bannstein verteidigen“ startet die fünf Wellen aus der Wichtflut mit dem Gegnerbudget der Planetenwelt. Der vollständige Feldzug ist im [Zauber-Sandbox-Archiv](spiele/zaubersandbox/gesamt/?modus=feldzug) spielbar.
 

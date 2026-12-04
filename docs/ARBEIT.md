@@ -6,10 +6,6 @@
 
 | Bereich / Modul | KI | Branch | Seit | Ziel |
 |---|---|---|---|---|
-| Wildgrund Zauberwerkstatt, Bannstein, Bildzeitmessung (`labore/erde/js/weltmagie.js`, `bannstein.js`, `planet-messung.js`, `talzauber.js`) | Codex | `codex/wildgrund-zauberwerkstatt` (#125) | 04.12. | Wildgrund v0.3.0 |
-| Wildgrund Robustheit (`labore/erde/js/planet.js` + neu `planet-speicher/-kontext/-hud/-menue/-grafik/-eingabe.js`) | Claude | `claude/wildgrund-robust` (#127, baut auf #125) | 04.12. | Spielstand sicher, Kontextverlust, HUD, planet.js aufteilen |
-| Voxel-Tiere-Lader (`spiele/voxel-tiere/tier-laden.js`, Lader in Planet/Sammelspiel/Autobattler) | Claude | `claude/voxel-tiere-daten` (#128) | 04.12. | Ein Lader statt drei Kopien, Three 0.170 |
-| Smoke-Test (`tests/smoke.mjs`, `spiel.json` neuer Spiele) | Claude | `claude/smoke-spiele` (#126) | 04.12. | Zauber-Sandbox & Co. im CI |
 | Lebende Welt Nebenprojekt (`labore/lebende-welt/`, Plan `docs/plaene/LEBENDE-WELT.md`) | Claude (+ Agents je Phase) | `claude/lebende-welt-*` | 30.11. | Kern zerlegen, dann parallel Schönheit, Materialien, Partikel, Größe |
 
 ## Geteilte Dateien (nur beim Zusammenführen ändern)
