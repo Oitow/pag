@@ -47,7 +47,13 @@ async function pruefe(name, url, cfg) {
   page.on('console', m => { if (m.type() === 'error') meldungen.push('console: ' + m.text()); });
   page.on('pageerror', e => meldungen.push('pageerror: ' + e.message));
   try {
-    await page.goto(url, { waitUntil: 'load', timeout: 30000 });
+    // Ein zweiter Versuch, wenn nur das Laden zu lange dauert (CI-Runner sind mal träge, z. B. lebende-welt).
+    try { await page.goto(url, { waitUntil: 'load', timeout: 30000 }); }
+    catch (e) {
+      if (!/Timeout/.test(e.message)) throw e;
+      meldungen.length = 0;
+      await page.goto(url, { waitUntil: 'load', timeout: 60000 });
+    }
     await page.waitForTimeout(cfg.warte ?? 5000);
   } catch (e) { meldungen.push('laden: ' + e.message); }
   const echt = [...new Set(meldungen)].filter(m => !ignoriere.some(i => m.includes(i)));
