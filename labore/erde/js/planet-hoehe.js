@@ -6,6 +6,7 @@ import { createNoise3D } from '../../../engine/core/noise.js';
 import { createGeoGitter } from './geo-gitter.js';
 import { GESTEIN_FARBE } from './geologie.js';
 import { tempAm, bodenFarbe } from './klima.js';
+import { kuestenProfil } from './kuestenprofil.js';
 
 const glatt = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
@@ -103,19 +104,26 @@ export function createPlanetHoehe({ seed = 1, radius = 100_000, geo, G: gitter, 
       detail *= 1 - seeEinfluss * glatt(see - 25, see, Hm);
     }
     if (Fm < 0.5) wasser = 0;                                                         // Meer
-    // Küstenklippen: grenzt hohes Land (Nachbarzellen) ans Meer, springt das Ufer steil hoch statt flach auszulaufen
-    let klippe = 0;
-    if (Hm > -18 && Hm < 105 && seeEinfluss < 1) {
-      // Gewichtete Reliefenergie verhindert einen Höhensprung beim Wechsel der vier Stützstellen.
-      let relief2 = 0;
+    // Nur an Meeresküsten: gewichtete Stützstellen machen den Übergang über Kachelgrenzen stetig.
+    let kuesteSanft = 0, kuesteFels = 0;
+    if (Hm > -85 && Hm < 135 && seeEinfluss < 1) {
+      let relief2 = 0, meerGewicht = 0;
       for (let i = 0; i < 4; i++) {
-        const anstieg = Math.max(0, GH[gw.z[i]] - Hm);
-        relief2 += gw.w[i] * anstieg * anstieg;
+        const c = gw.z[i], w = gw.w[i];
+        const anstieg = Math.max(0, GH[c] - Hm);
+        relief2 += w * anstieg * anstieg;
+        if (GH[c] < 0 && GF[c] <= 0) meerGewicht += w;
       }
-      const relief = Math.sqrt(relief2);
-      const kuestensaum = glatt(-18, -3, Hm) * (1 - glatt(38, 105, Hm));
-      const felsband = glatt(-0.35, 0.35, n(x / 2600 + 12.5, y / 2600, z / 2600 + 3.7));
-      klippe = 48 * glatt(30, 190, relief) * kuestensaum * felsband * (1 - seeEinfluss);
+      const kueste = glatt(0, 0.24, meerGewicht) * glatt(-85, -30, Hm)
+                   * (1 - glatt(95, 135, Hm)) * (1 - seeEinfluss);
+      if (kueste > 0) {
+        const relief = glatt(38, 178, Math.sqrt(relief2));
+        const felsband = n(x / 1900 + 12.5, y / 1900, z / 1900 + 3.7)
+                       + 0.25 * n(x / 530 + 4.7, y / 530 + 12.5, z / 530);
+        const kap = glatt(-0.3, 0.38, felsband) * relief;
+        kuesteFels = kueste * kap;
+        kuesteSanft = kueste * (1 - kap * 0.9);
+      }
     }
     // Dünen in heißen, trockenen Ebenen: scharfe Kämme (gestreckt, Wellenlänge ~250 m), dazu Sandriffeln
     const fe0 = G.lese(GFe, gw), t0 = G.lese(GT, gw);
@@ -134,7 +142,8 @@ export function createPlanetHoehe({ seed = 1, radius = 100_000, geo, G: gitter, 
       const riffel = feinste < 6 ? (1 - Math.abs(n(x / 9, y / 4, z / 9))) * 0.25 : 0;
       detail = detail * (1 - 0.7 * wueste) + (duene + riffel) * wueste;
     }
-    let h = Hm + detail + klippe * glatt(0, 26, Hm + detail) - klippe * 0.4 * glatt(0, -10, Hm);
+    let h = Hm + detail;
+    if (kuesteSanft || kuesteFels) h = kuestenProfil(h, Hm, kuesteSanft, kuesteFels);
     const mfein = mesa * (1 - glatt(120, 500, feinste));                            // Stufenkanten nur, wo die Kachel sie auflöst
     if (mfein > 0.01) {
       // Höhenlinien-Relief, dann in Stufen (~26 m) gequantelt: flacher Absatz, schmale steile Felskante (Härte je Schicht verschieden)
