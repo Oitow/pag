@@ -70,14 +70,27 @@ test('baum: Jahreszeiten und Alter', () => {
   assert.ok(erzeuge('eiche', 3, { alter: 0.2 }).hoehe < erzeuge('eiche', 3, { alter: 1 }).hoehe * 0.7);
 });
 
-test('Nadelbäume behalten beim Detailwechsel Größe und Kronenbreite', () => {
+test('Nadelbäume behalten beim Detailwechsel Größe, Kronenbreite und Wurzelfuß', () => {
+  const fussweite = ({ geometrie }) => {
+    const p = geometrie.attributes.position, boden = geometrie.boundingBox.min.y;
+    let weite = 0;
+    for (let i = 0; i < p.count; i++) {
+      if (p.getY(i) === boden) weite = Math.max(weite, Math.hypot(p.getX(i), p.getZ(i)));
+    }
+    return weite;
+  };
   for (const typ of ['tanne', 'fichte']) {
     for (const seed of [4, 7, 19]) {
       const grob = erzeuge(typ, seed, { detail: 0 });
       const nah = erzeuge(typ, seed, { detail: 1 });
+      const fein = erzeuge(typ, seed, { detail: 2 });
       assert.ok(Math.abs(grob.hoehe - nah.hoehe) < 0.025);
       assert.ok(Math.abs(grob.radius / nah.radius - 1) < 0.06);
+      assert.ok(Math.abs(grob.radius / fein.radius - 1) < 0.06);
       assert.equal(grob.stammRadius, nah.stammRadius);
+      assert.ok(fussweite(grob) > grob.stammRadius * 2.7);
+      assert.equal(fussweite(grob), fussweite(nah));
+      assert.equal(fussweite(grob), fussweite(fein));
       const oberflaeche = nah.geometrie.attributes.naturOberflaeche;
       assert.equal(oberflaeche.count, nah.geometrie.attributes.position.count);
       const typen = new Set();
@@ -91,6 +104,7 @@ test('Nadelbäume behalten beim Detailwechsel Größe und Kronenbreite', () => {
       assert.ok(dreiecke(nah.geometrie) <= 2300);
       grob.geometrie.dispose();
       nah.geometrie.dispose();
+      fein.geometrie.dispose();
     }
   }
 });

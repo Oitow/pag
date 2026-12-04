@@ -25,6 +25,7 @@ export function createPlanetMenue({ P = new URLSearchParams(), doc = document, s
     menueEl.classList.toggle('auf', M.auf);
     doc.body.classList.toggle('menueAuf', M.auf);
     $('bMenue').classList.toggle('on', M.auf);
+    $('bMenue').setAttribute('aria-expanded', String(M.auf));
     doc.documentElement.style.setProperty('--ui', M.groesse);
     doc.body.classList.toggle('tempoFix', !!M.tempoFix);
     $('bTempoFix').setAttribute('aria-pressed', String(!!M.tempoFix));
