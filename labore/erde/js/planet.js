@@ -1,3 +1,4 @@
+import { createPlanetMessung } from './planet-messung.js';
 // Erde-Labor: erfundener Planet mit Detailstufen, nahtlos vom Orbit bis zum Boden – und zu Fuß begehbar.
 // Würfel-Kugel + Quadtree-Kacheln (planet-baum), Geologie/Klima/Gestein einmal beim Start (geologie),
 // Höhe/Farbe je Punkt (planet-hoehe), Natur aus dem Naturfundus (natur-streu → natur),
@@ -236,7 +237,7 @@ const zeige = (m, an) => {
   if (an) grasTeppich?.neu();
 };
 const entsorge = (m) => {
-  bodenNetz.weg(m.userData.netz.key);
+  if (m.visible) zeige(m, false);
   welt.remove(m);
   m.geometry.dispose();
   for (const c of m.children) {
@@ -779,7 +780,9 @@ const MENUE = (() => { try { return JSON.parse(localStorage.getItem('erde-menue'
   || { auf: !(navigator.maxTouchPoints > 0 || innerWidth < 700), groesse: 1, info: innerWidth < 640 ? 'kurz' : 'voll' };
 const menueEl = document.getElementById('menue'), hudEl = document.getElementById('hud');
 if (P.get('info')) MENUE.info = P.get('info');
-if (P.get('debug')) window.__erde = { natur, renderer, scene, grasTeppich, schatten, zw, camera, cam, get kacheln() { return info; } };
+const bildzeiten = P.get('messung') === '1' ? createPlanetMessung() : null;
+if (bildzeiten) document.addEventListener('visibilitychange', bildzeiten.pausieren);
+if (P.get('debug') || bildzeiten) window.__erde = { natur, renderer, scene, grasTeppich, schatten, zw, camera, cam, get kacheln() { return info; }, get messwerte() { return bildzeiten?.bericht(); } };
 if (P.get('person')) MENUE.person = +P.get('person') === 1 ? 1 : 3;
 else if (MENUE.person == null) MENUE.person = 3;
 function menueSichern() { try { localStorage.setItem('erde-menue', JSON.stringify(MENUE)); } catch { /* egal */ } }
@@ -1183,10 +1186,12 @@ function ortsInfo(d) {
   return `${was} · ${GESTEIN_NAME[p.gestein]} · ${p.temp.toFixed(0)} °C · Feuchte ${Math.round(p.feuchte * 100)} %${tiefe}${gehen ? (schwimmt ? ' · schwimmt' : ' · zu Fuß') : ''}`;
 }
 const ladeEl = document.getElementById('load');
+let messwertText = '', letzteMessanzeige = 0;
 
 function bild() {
   const jetzt = performance.now(), dtMs = jetzt - alt, dt = Math.min(0.1, dtMs / 1000);
   alt = jetzt;
+  if (geladen && bildzeiten && !document.hidden) bildzeiten.bild(jetzt);
   aufl.bild(geladen ? dtMs : 0);   // Bildrate-Ziel: Auflösung anpassen (erst, wenn die Welt steht)
   fpsT += dtMs / 1000; fpsN++; if (fpsT > 0.5) { fps = fpsN / fpsT; fpsT = 0; fpsN = 0; }
 
@@ -1331,7 +1336,7 @@ function bild() {
   const tv = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)), diag = Math.atan(Math.hypot(tv, tv * camera.aspect));
   camera.getWorldDirection(naturBlick.dir);
   naturBlick.cos = Math.cos(Math.min(Math.PI * 0.95, diag + 0.52));
-  if (P.get('waldpixel') === '1' || (TALDEMO && P.get('waldpixel') !== '0')) {
+  if (P.get('waldpixel') !== '0') {
     naturBlick.projektion = bildPxProMeter(innerHeight, camera.fov);
     naturBlick.waldBudget = Math.round(300_000 * G_OPT.natur ** 2);
   }
@@ -1493,7 +1498,7 @@ natur.update(cam, naturAn ? [...streuDa.values()] : [], jetzt / 1000, naturAn, h
   aktualisiereMinikarte(jetzt);
   zielAnzeigen();
 
-  if (!geladen && (info.angezeigt > 0 && info.offen < 8 || jetzt > 8000)) { geladen = true; ladeEl.remove(); }
+  if (!geladen && (info.angezeigt > 0 && info.offen < 8 || jetzt > 8000)) { geladen = true; ladeEl.remove(); bildzeiten?.bereit(jetzt); }
   else if (!geladen) ladeEl.querySelector('i').textContent = `${info.angezeigt} Kacheln`;
 
   const r = renderer.info.render;
@@ -1510,8 +1515,13 @@ natur.update(cam, naturAn ? [...streuDa.values()] : [], jetzt / 1000, naturAn, h
       if (vitalMeter[i].value !== wert) vitalMeter[i].value = wert;
     }
   }
+  if (bildzeiten && geladen && jetzt - letzteMessanzeige >= 1000) {
+    const m = bildzeiten.bericht();
+    messwertText = ' · p95 ' + (m.p95Ms?.toFixed(1) ?? '–') + ' ms · Spitzen ' + m.spitzen;
+    letzteMessanzeige = jetzt;
+  }
   const fpsText = MENUE.fps ? ` · ${fps.toFixed(0)} fps` : '';
-  hud.textContent = mess.laeuft ? `${mess.text()}${fpsText}` : kompakt ?
+  hud.textContent = (mess.laeuft ? `${mess.text()}${fpsText}` : kompakt ?
     `${ortText.split(' · ', 1)[0]} · ${zw.tJetzt.toFixed(0)} °C · ${laenge(Math.max(0, hoeheBoden))}${fpsText}` :
     `Hier        ${ortText}\n` +
     `Zeit        ${zeitText} · Tempo ${zw.tempo}×\n` +
@@ -1525,7 +1535,7 @@ natur.update(cam, naturAn ? [...streuDa.values()] : [], jetzt / 1000, naturAn, h
     `Natur       ${natur.info.anzahl.toLocaleString('de-DE')} Stück · ${natur.info.dreiecke.toLocaleString('de-DE')} Dreiecke (${natur.info.top}) · ${streuDa.size} Streu-Kacheln\n` +
     `Geologie    ${geo.platten.length} Platten · Land ${(geo.stat.land * 100).toFixed(0)} % · ${geo.stat.flussZellen} Fluss- · ${geo.stat.seeZellen} See-Zellen · ${(geoMs / 1000).toFixed(1)} s\n` +
     `Dreiecke    ${r.triangles.toLocaleString('de-DE')} · ${r.calls} Draw-Calls · ${fps.toFixed(0)} fps\n` +
-    `Bildrate    ${aufl.text()} · Bildschirm ${aufl.takt} Hz · Schatten neu ${schattenQuote}`;
+    `Bildrate    ${aufl.text()} · Bildschirm ${aufl.takt} Hz · Schatten neu ${schattenQuote}`) + messwertText;
   requestAnimationFrame(bild);
 }
 
@@ -1661,13 +1671,18 @@ const demoSuche = new URLSearchParams();
 for (const name of ['seed', 'r']) if (P.has(name)) demoSuche.set(name, P.get(name));
 demoSuche.set('ort', 'talflug');
 demoLink.href = '?' + demoSuche;
-if (TALDEMO) {
+async function oeffneZauberwerkstatt() {
+  MENUE.auf = false;
+  menueZeigen();
+  if (taldemo) { taldemo.oeffne(); return; }
   document.body.classList.add('taldemo-aktiv');
   const { createTaldemo } = await import('./taldemo.js');
+  if (taldemo) return;
   const normalSuche = new URLSearchParams(demoSuche);
   normalSuche.delete('ort');
   taldemo = createTaldemo({
     planet, geo, gitter: GITTER, seed: SEED, anker, cam, vorn, blick, start: orte.fluss, abfluss: orte.flussAb,
+    testflug: TALDEMO,
     ruecklink: normalSuche.size ? '?' + normalSuche : './',
     setzeFlug() { auto = null; setzeGehen(false); },
     setzeNeigung(winkel) { neigung = winkel; },
@@ -1680,11 +1695,12 @@ if (TALDEMO) {
       for (const w of worker) w.postMessage({ art: 'eingriff', e });
       strom.erneuere((k) => k.L >= 7 && betroffen(k, e));
       grasTeppich.neu();
+      speichern();
     },
   });
-  MENUE.auf = false;
-  menueZeigen();
   if (P.get('station') === '1') taldemo.feuerprobe();
 }
+document.getElementById('bZauber').onclick = oeffneZauberwerkstatt;
+if (TALDEMO || P.get('werkstatt') === '1') await oeffneZauberwerkstatt();
 aktualisiereMinikarte(performance.now());
 requestAnimationFrame(bild);

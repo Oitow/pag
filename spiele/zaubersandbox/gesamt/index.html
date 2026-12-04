@@ -62,6 +62,10 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;touch-action:none
 #bookB{color:#ffe0a0;border-color:#b08a40}
 #map{position:fixed;z-index:3;left:8px;top:calc(40px + env(safe-area-inset-top));width:96px;height:96px;border:1px solid #8a7050;border-radius:6px;background:#000;opacity:.88;touch-action:none;image-rendering:pixelated}
 #map.big{width:min(78vw,78vh);height:min(78vw,78vh);left:50%;top:50%;transform:translate(-50%,-50%);z-index:6;opacity:.96}
+#fz{position:fixed;z-index:3;right:8px;top:calc(92px + env(safe-area-inset-top));max-width:min(60vw,330px);text-align:right;pointer-events:none;display:none;text-shadow:0 1px 3px #000,0 0 6px #000}
+#fz b{display:block;font:10px Georgia,serif;letter-spacing:2px;color:#c8a870;text-transform:uppercase}#fz span{display:block;font-size:14px;color:#ffe8c0;margin-top:2px}
+#fz i{display:inline-block;font:12px monospace;color:#ffd27a;margin-top:3px}#fzA{display:inline-block;vertical-align:-3px;margin-right:2px}
+#ov .kap{font-size:11px;letter-spacing:3px;color:#c8a870;text-transform:uppercase}#ov .story{max-width:340px;font-size:15px;line-height:1.45;color:#e8dcc4}#ov .ziel{font-size:13px;color:#ffd27a}
 #book{position:fixed;inset:0;z-index:8;display:none;overflow-y:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y;background:#0a0610fc;padding:calc(10px + env(safe-area-inset-top)) 10px 40px;font-size:13px}
 #book button{font:12px Georgia,serif;color:#f0dcb0;background:#2a1c18;border:1px solid #8a6a40;border-radius:5px;padding:6px 9px;touch-action:manipulation}
 #book button.no{opacity:.45}#book button.on{background:#5a3a20;border-color:#ffd080}
@@ -100,6 +104,7 @@ setTimeout(function(){if(!window.__zs){var d=document.getElementById('err');if(d
 <canvas id="map" width="128" height="128"></canvas><div id="book"></div>
 <div id="hud2"><div class="bar"><div id="hpB"></div><span id="hpT"></span></div><div class="bar"><div id="campB"></div><span id="campT"></span></div><div id="wv"></div><button id="hoB" title="Horde rufen (H)">&#x2620;&#xFE0E; Horde</button></div>
 <div id="boss"><div id="bossB"></div><span>TROLL</span></div>
+<div id="fz"><b id="fzK"></b><span id="fzZ"></span><i><em id="fzA"><svg viewBox="0 0 10 14" width="11" height="15"><path d="M5 0L10 14L5 10.5L0 14Z" fill="#ffd27a" stroke="#000" stroke-width=".8"/></svg></em> <u id="fzD"></u></i></div>
 <div id="hurt"></div><div id="bars"></div><div id="banner"></div>
 <div id="cross"></div>
 <div id="spells">
@@ -1361,9 +1366,9 @@ const NSLOT=12,KEYN=['Digit1','Digit2','Digit3','Digit4','Digit5','Digit6','Digi
 // Fortschritt (bleibt gespeichert): Essenz ✦, Ränge, gelernte Zauber, Belegung, Taschen, angelegte Gegenstände
 // Start mit nichts: der erste Zauber wird gewählt, jede Stufe bringt eine Wahl (lv Stufe, xp Erfahrung, pend offene Wahlen, bon Gaben)
 const PRG0=()=>({ess:0,rk:{},un:[],slots:[],inv:[],eq:[0,0,0],uid:1,lv:1,xp:0,pend:0,bon:{m:0,r:0,h:0,cd:0}});
-let PRG=PRG0();try{const v=JSON.parse(localStorage.getItem('zs_gesamt_prog2')||'null');if(v&&v.un&&v.slots)PRG=Object.assign(PRG0(),v);}catch(e){}
+let PRGK='zs_gesamt_prog2',PRG=PRG0();try{const v=JSON.parse(localStorage.getItem(PRGK)||'null');if(v&&v.un&&v.slots)PRG=Object.assign(PRG0(),v);}catch(e){}
 while(PRG.slots.length<NSLOT)PRG.slots.push(null);
-let saveT=0;function save(now_){saveT=0;try{localStorage.setItem('zs_gesamt_prog2',JSON.stringify(PRG));}catch(e){}}
+let saveT=0;function save(now_){saveT=0;try{localStorage.setItem(PRGK,JSON.stringify(PRG));}catch(e){}}
 function addEss(n){PRG.ess+=n;saveT=saveT||2;}
 const rkCost=(s,r)=>Math.round(s.t*25*r);
 // === STUFEN: 1–15. Kreis II ab 3, III ab 6, IV ab 10 · Kreis III höchstens 2, Urgewalt (IV) nur 1 · Plätze wachsen 2 → 8 · Rang-Deckel steigt mit der Stufe ===
@@ -1442,7 +1447,7 @@ function updUI(){const mm=manaMax();manaEl.style.width=(mana/mm*100).toFixed(1)+
 for(let i=page*4;i<Math.min(nSlots(),page*4+4);i++){const id=PRG.slots[i];if(!id)continue;const k=slotK[i]||(slotK[i]=kOf(id)),c=cds[i],tf=`scaleY(${clamp(c/cdMax[i],0,1).toFixed(2)})`,tx=c>0?c.toFixed(1):'';
  if(uiC[i]!==tf){uiC[i]=tf;cdEls[i].style.transform=tf;}if(uiT[i]!==tx){uiT[i]=tx;cdTx[i].textContent=tx;}
  btns[i].classList.toggle('lo',mana<k.cost);btns[i].classList.toggle('on',!!charge&&!!SPM[id].ch);}if(mode==='menu')return;
-hpB.style.width=(hp/upg.hpMax*100).toFixed(1)+'%';hpT.textContent='Leben '+Math.ceil(hp);let tb=null;for(const T of trolls)if(T.act&&T.hp>0&&(mode==='siege'||T.agT>0)){tb=T;break;}
+hpB.style.width=(hp/upg.hpMax*100).toFixed(1)+'%';hpT.textContent='Leben '+Math.ceil(hp);let tb=null;for(const T of trolls)if(T.act&&T.hp>0&&(mode==='siege'||T.agT>0||T===FZ.boss)){tb=T;break;}
 bossEl.style.display=tb?'block':'none';if(tb)bossB.style.width=(tb.hp/tb.mhp*100).toFixed(1)+'%';if(mode!=='siege'){wvEl.textContent=regName;return;}
 campB.style.width=(camp/upg.campMax*100).toFixed(1)+'%';campT.textContent='Lager '+Math.ceil(camp);wvEl.textContent=`Welle ${wave}\n${score}`;}
 
@@ -1713,7 +1718,8 @@ else if(e.type===1&&(toP||sg)&&e.rcd<=0&&d>8&&d<20){e.st=2;e.wind=1;e.rcd=6+R()*
 e.ax=toP?P.x+pVel.x*1.4:CAMP.x+(R()-.5)*2;e.az=toP?P.z+pVel.z*1.4:CAMP.z+(R()-.5)*1.5;e.mk=marker(e.ax,e.az,1.7,2.1,e);}}
 if(sp>0){e.yaw=turn(e.yaw,my,dt*6);const ox=e.p.x,oz=e.p.z,h0=sAt(ox,oz);e.p.x+=Math.sin(e.yaw)*sp*dt;e.p.z+=Math.cos(e.yaw)*sp*dt;e.walk+=sp*dt*3.2;
 if(sAt(e.p.x,e.p.z)-h0>Math.max(.08,sp*dt*1.3)){e.p.x=ox;e.p.z=oz;e.slot+=dt*2;if(e.burn<=0)e.yaw+=(e.slot%2<1?1:-1)*dt*4;}
-for(const t of trees){if(t.state===4)continue;const ex=e.p.x-t.x,ez=e.p.z-t.z,rr=t.r+e.r,dd=ex*ex+ez*ez;if(dd<rr*rr&&dd>1e-6){const k=rr/Math.sqrt(dd);e.p.x=t.x+ex*k;e.p.z=t.z+ez*k;}}}}
+for(const t of trees){if(t.state===4)continue;const ex=e.p.x-t.x,ez=e.p.z-t.z,rr=t.r+e.r,dd=ex*ex+ez*ez;if(dd<rr*rr&&dd>1e-6){const k=rr/Math.sqrt(dd);e.p.x=t.x+ex*k;e.p.z=t.z+ez*k;}}
+if(blkN&&blkAt(e.p.x,e.p.z)&&!blkAt(ox,oz)){if(!blkAt(e.p.x,oz))e.p.z=oz;else if(!blkAt(ox,e.p.z))e.p.x=ox;else{e.p.x=ox;e.p.z=oz;e.slot+=dt*2;}}}}
 e.p.x=clamp(e.p.x,-LIM,LIM);e.p.z=clamp(e.p.z,-LIM,LIM);e.p.y=sAt(e.p.x,e.p.z)+e.hh;e.q.setFromAxisAngle(UP,e.yaw);}
 function throwE(e,toP){const P=player.p;
 if(e.type===0){e.spear=false;const sx=e.p.x,sy=e.p.y+.4,sz=e.p.z;let tx,ty,tz,dmg=8;
@@ -1746,7 +1752,7 @@ return{root,hipL,hipR,shL,shR,skin,act:false,st:0,hp:0,mhp:0,x:0,y:0,z:0,yaw:0,t
 const trolls=[mkTroll(),mkTroll()];
 let trollN=0;
 function spawnTroll(T,x,z,quiet){Object.assign(T,{home:null,agT:0,act:true,st:0,t:0,x:clamp(x,-LIM,LIM),z:clamp(z,-LIM,LIM),walk:0,burn:0,flash:0,hit:false,acd:0,tcd:4,stun:0,slow:1,step:0,wt:0,qh:null,mk:null,lift:0,sink:0,kcd:0,wet:0,frz:0,chg:0});
-T.hp=T.mhp=700*(1+.3*trollN++);T.yaw=Math.atan2(CAMP.x-T.x,CAMP.z-T.z);T.y=hAt(T.x,T.z);T.root.visible=true;T.root.rotation.x=0;
+T.hp=T.mhp=700*(1+.3*trollN++);T.yaw=Math.atan2(CAMP.x-T.x,CAMP.z-T.z);T.y=hAt(T.x,T.z);T.root.visible=true;T.root.rotation.x=0;T.root.scale.setScalar(1.08);T.skin.color.setHex(0x5b6650);
 for(const g of [T.hipL,T.hipR,T.shL,T.shR])g.rotation.x=0;if(!quiet){banner('Ein Troll naht!','Meteor wirft ihn um',2.4);shake=Math.max(shake,.6);}}
 function damageTroll(T,d){if(!T.act||T.hp<=0)return;d*=CK.pow;if(T.st===4||T.st===5)d*=1.5;if(T.burn>0)d*=upg.burnD;T.hp-=d;T.agT=12;if(d>3)T.flash=.08;
 if(T.hp<=0){T.hp=0;addKill(250);onKill(T.x,T.z,2);banner('Troll besiegt!',mode==='siege'?'+250 Punkte':'Er hat etwas fallen lassen …',2);knockTroll(T);}}
@@ -1863,7 +1869,7 @@ else hoDijkInit();}
 function hoCostRows(n){for(let r=0;r<n&&hoCR<FW;r++,hoCR++){const cz=hoCR;for(let cx=0;cx<FW;cx++){const x=cx*FS-HALF+2,z=cz*FS-HALF+2,i=cz*FW+cx;
  if(Math.abs(x)>LIM-2||Math.abs(z)>LIM-2){hoFC[i]=Infinity;continue;}
  const a=sAt(x-1.8,z),b=sAt(x+1.8,z),c=sAt(x,z-1.8),d=sAt(x,z+1.8),sl=Math.max(Math.abs(a-b),Math.abs(c-d))/3.6,dp=onIce(x,z)?0:depthAt(x,z);
- let k=sl>1.3||dp>1.2?Infinity:1+sl*sl*5+(dp>.25?3:0);for(let t=hoTH[i];t>=0&&k<Infinity;t=hoTN[t])k+=1.2;hoFC[i]=k;}}
+ let k=sl>1.3||dp>1.2?Infinity:1+sl*sl*5+(dp>.25?3:0);for(let t=hoTH[i];t>=0&&k<Infinity;t=hoTN[t])k+=1.2;if(blkN&&k<Infinity)k+=blkC[i]*.9;hoFC[i]=k;}}
 if(hoCR>=FW)hoDijkInit();}
 function hoDijkInit(){const T=hoTarget();hoWX=T.x;hoWZ=T.z;hoFD2.fill(Infinity);hoHN=0;
 const cx0=clamp(Math.floor((hoWX+HALF)/FS),0,FW-1),cz0=clamp(Math.floor((hoWZ+HALF)/FS),0,FW-1);hoW0=cz0*FW+cx0;hoFD2[hoW0]=0;hoHI[0]=hoW0;hoHK[0]=0;hoHN=1;hoFP=2;}
@@ -1878,7 +1884,7 @@ for(let cz=0;cz<FW;cz++)for(let cx=0;cx<FW;cx++){const i=cz*FW+cx;hoFX[i]=hoFZ[i
  for(let oz=-1;oz<=1;oz++){const nz=cz+oz;if(nz<0||nz>=FW)continue;for(let ox=-1;ox<=1;ox++){const nx=cx+ox;if(nx<0||nx>=FW)continue;const d=D[nz*FW+nx];if(d<b){b=d;bx=ox;bz=oz;}}}
  const l=Math.hypot(bx,bz);if(l){hoFX[i]=bx/l;hoFZ[i]=bz/l;}}
 const t=hoFD;hoFD=hoFD2;hoFD2=t;hoTgX=hoWX;hoTgZ=hoWZ;hoFlowOK=true;hoFP=0;}
-function hoTarget(){return mode==='siege'?CAMP:player.p;}
+function hoTarget(){return mode==='siege'?CAMP:WARD.on?WARD:player.p;}
 function hoFlow(force){hoFlowStart(force);let g=0;while(hoFP&&g++<1e4){if(hoFP===1)hoCostRows(FW);else hoDijkSteps(1e9);}hoFlT=.8;}
 let hoDX=0,hoDZ=0;function hoDir(x,z){const fx=(x+HALF)/FS-.5,fz=(z+HALF)/FS-.5,ix=Math.floor(fx),iz=Math.floor(fz),tx=fx-ix,tz=fz-iz;let sx=0,sz=0;
 for(let k=0;k<4;k++){const cx=ix+(k&1),cz=iz+(k>>1);if(cx<0||cz<0||cx>=FW||cz>=FW)continue;const w=((k&1)?tx:1-tx)*((k>>1)?tz:1-tz),i=cz*FW+cx;sx+=hoFX[i]*w;sz+=hoFZ[i]*w;}
@@ -1944,7 +1950,7 @@ const T=hoTarget();if(hoFP===1)hoCostRows(12);else if(hoFP===2)hoDijkSteps(2500)
 // Nachschub
 let budget=Math.max(12,Math.round(hoCap/120));while(hoQ.length&&budget>0&&hoN<hoCap&&hoFN){const q=hoQ[0];let x=q.x,z=q.z;for(let t=0;t<4;t++){const a=R()*PI2,r=Math.sqrt(R())*7;x=q.x+Math.cos(a)*r;z=q.z+Math.sin(a)*r;if(depthAt(x,z)<.1)break;x=q.x;z=q.z;}
  hoSpawn(R()<q.orc?1:0,x,z);q.n--;budget--;if(q.n<=0)hoQ.shift();}
-const P=player.p,cp=camera.position,host=hostile(),sg=mode==='siege',plOK=hp>0&&downT<=0,fb=Math.min(40,Math.max(6,(Gx.emb||60)*.4));let fireB=fb;
+const P=player.p,cp=camera.position,host=hostile(),sg=mode==='siege'||WARD.on,plOK=hp>0&&downT<=0,fb=Math.min(40,Math.max(6,(Gx.emb||60)*.4));let fireB=fb;
 for(let k=0;k<hoN;k++){const i=hoL[k];if(!hoS[i])continue;const ty=hoTy[i],TT=HT[ty],sc=hoSc[i];
  const cdx=hoX[i]-cp.x,cdz=hoZ[i]-cp.z,cd2=cdx*cdx+cdz*cdz,sl=cd2>7200?3:cd2>1225?2:1;if(sl>1&&(i+hoTick)%sl)continue;const far=sl===3;const h=Math.min(.2,dt*sl);
  if(hoFl[i]>0)hoFl[i]-=h;if(hoWt[i]>0)hoWt[i]-=h;if(hoCg[i]>0)hoCg[i]-=h;if(hoFz[i]>0&&(hoFz[i]-=h)<=0){hoFz[i]=0;hoWt[i]=5;}
@@ -1982,6 +1988,7 @@ for(let k=0;k<hoN;k++){const i=hoL[k];if(!hoS[i])continue;const ty=hoTy[i],TT=HT
   if(!host&&gs!=='free')sp=0;
   if(hoAge[i]>150&&d>30){hoFree(i);continue;}
   let ny=gy,tp=false;if(sp>0){hoYaw[i]=turn(hoYaw[i],my,h*7);const ox=hoX[i],oz=hoZ[i];hoX[i]+=Math.sin(hoYaw[i])*sp*h;hoZ[i]+=Math.cos(hoYaw[i])*sp*h;
+   if(blkN&&blkAt(hoX[i],hoZ[i])&&!blkAt(ox,oz)){if(!blkAt(hoX[i],oz))hoZ[i]=oz;else if(!blkAt(ox,hoZ[i]))hoX[i]=ox;else{hoX[i]=ox;hoZ[i]=oz;hoYaw[i]+=(i&1?1:-1)*h*6;}}
    const ng=sAt(hoX[i],hoZ[i]);if(ng-gy>Math.max(.1,sp*h*1.4)){hoX[i]=ox;hoZ[i]=oz;hoYaw[i]+=(i&1?1:-1)*h*5;}else ny=ng;hoPh[i]+=sp*h*3.4/sc;}
   else hoYaw[i]=turn(hoYaw[i],my,h*7);
   if(hoX[i]<-LIM||hoX[i]>LIM||hoZ[i]<-LIM||hoZ[i]>LIM){hoX[i]=clamp(hoX[i],-LIM,LIM);hoZ[i]=clamp(hoZ[i],-LIM,LIM);tp=true;}
@@ -2003,7 +2010,7 @@ for(let k=0;k<hoN;k++){const i=hoL[k];if(hoS[i]!==1||hoFz[i]>0||hoHP[i]<=0)conti
 for(const b of fastB){const sp=b.v.length(),rr=Math.min(b.r,1.6)+.5;hoEach(b.p.x,b.p.z,rr,(i)=>{if(hoS[i]===2||Math.abs(hoY[i]-b.p.y)>1.6)return;hoDmg(i,sp*Math.min(b.m,4)*1.3);hoFling(i,b.v.x*.6,3+sp*.2,b.v.z*.6,8);b.v.multiplyScalar(.985);});}
 // Schaden sammeln statt tausend Einzeltreffer
 if(hoPD>0&&pInv<=0){const l=Math.hypot(hoPNX,hoPNZ)||1;hurtPlayer(Math.min(hoPD,18),hoPNX/l,hoPNZ/l);hoPD=0;hoPNX=hoPNZ=0;}else if(pInv>0)hoPD=Math.min(hoPD,18);
-if(hoCD>0){hurtCamp(Math.min(hoCD,25*dt+.3));hoCD=0;}
+if(hoCD>0){const d=Math.min(hoCD,25*dt+.3);if(WARD.on)wardHurt(d*.8);else hurtCamp(d);hoCD=0;}
 if(hoXP>=1){const x=Math.floor(hoXP);hoXP-=x;addXP(x);}if(hoEsA>=1){const e=Math.floor(hoEsA);hoEsA-=e;addEss(e);}}
 
 // --- Zeichnen: 2 Modelle × (nah: voll, fern: grob) als InstancedBufferGeometry, Bewegung im Vertex-Shader ---
@@ -2087,7 +2094,7 @@ function freeDown(){downT=2.6;charge=null;banner('Gefallen','Du erwachst im Tal 
 function resetWorldStuff(){for(const c of CHESTS){c.open=false;c.lid.rotation.x=0;c.gl.visible=true;c.g.position.set(c.x,Math.max(hAt(c.x,c.z),WL),c.z);}
 for(const L of loot){L.on=false;L.g.visible=false;}downT=0;if(mode==='free')for(const c of CAMPS)spawnCamp(c);}
 function updWorld(dt){const P=player.p;
-if(downT>0&&(downT-=dt)<=0){hp=upg.hpMax;mana=manaMax();P.set(START.x,hAt(START.x,START.z),START.z);mage.rotation.x=0;player.kv.set(0,0,0);}
+if(downT>0&&(downT-=dt)<=0){hp=upg.hpMax;mana=manaMax();const S0=FZ.on&&FZ.sp||START;P.set(S0.x,hAt(S0.x,S0.z),S0.z);mage.rotation.x=0;player.kv.set(0,0,0);}
 if(mode==='free'&&hp>0&&now-hurtAt>5)hp=Math.min(upg.hpMax,hp+4*dt);
 // Truhen und Beute einsammeln
 for(const c of CHESTS){if(c.open){if(c.lid.rotation.x>-1.9)c.lid.rotation.x-=dt*4;continue;}c.gl.material.opacity=.55+.3*Math.sin(now*3+c.x);
@@ -2125,7 +2132,7 @@ X.fillStyle='#fff';X.fillRect(px(VIL.x)-2*k,px(VIL.z)-2*k,4*k,4*k);
 for(const c of CHESTS)if(!c.open){X.fillStyle='#ffc040';X.fillRect(px(c.x)-1.5*k,px(c.z)-1.5*k,3*k,3*k);}
 if(mode==='free')for(const c of CAMPS)if(!c.cleared){X.fillStyle='#ff4030';X.beginPath();X.arc(px(c.x),px(c.z),2.4*k,0,7);X.fill();}
 for(const L of loot)if(L.on){X.fillStyle=RAR[L.it.rar].c;X.fillRect(px(L.x)-1.2*k,px(L.z)-1.2*k,2.4*k,2.4*k);}
-hoMap(X,px,k);if(k>1){X.font=`${11*k/2}px Georgia`;X.fillStyle='#ffe8c0';X.textAlign='center';X.shadowColor='#000';X.shadowBlur=4;for(const r of REGIONS)X.fillText(r.n,px(r.x),px(r.z));X.shadowBlur=0;}
+if(FZ.on)fzMap(X,px,k);hoMap(X,px,k);if(k>1){X.font=`${11*k/2}px Georgia`;X.fillStyle='#ffe8c0';X.textAlign='center';X.shadowColor='#000';X.shadowBlur=4;for(const r of REGIONS)X.fillText(r.n,px(r.x),px(r.z));X.shadowBlur=0;}
 const x=px(player.p.x),y=px(player.p.z),dx=-Math.sin(camYaw),dz=-Math.cos(camYaw),a=6*Math.sqrt(k);X.fillStyle='#fff';X.strokeStyle='#000';X.lineWidth=1;X.beginPath();
 X.moveTo(x+dx*a,y+dz*a);X.lineTo(x-dx*a*.5-dz*a*.5,y-dz*a*.5+dx*a*.5);X.lineTo(x-dx*a*.5+dz*a*.5,y-dz*a*.5-dx*a*.5);X.closePath();X.fill();X.stroke();}
 function toggleMap(){const b=mapC.classList.toggle('big');mapC.width=mapC.height=b?512:128;drawMap();}
@@ -2172,25 +2179,27 @@ camp=Math.min(upg.campMax,camp+upg.campMax*.4);const r=camp/upg.campMax;campStag
 function gameOver(why){if(gs==='over')return;gs='over';gsT=1.8;overWhy=why;charge=null;if(score>best){best=score;try{localStorage.setItem('zs_gesamt_best',String(best));}catch(e){}}banner(why,'',1.8);}
 function showOver(){showOv(`<h2>${overWhy}</h2><p>Welle ${wave} · ${score} Punkte · ${kills} Gegner besiegt</p><p>Bestwert: ${best}</p><button class="btn" data-k="new">Neu starten</button><button class="btn sm" data-k="menu">Hauptmenü</button>`);}
 const TIPS='<p class="tip">Links ziehen: laufen · Rechts ziehen: Kamera &amp; Zielen <br>Du beginnst mit <b>einem</b> Zauber. Gegner, Lager, Truhen und neue Kombos geben Erfahrung – jede Stufe: 1 aus 3 wählen (neuer Zauber, Rang oder Gabe). Kreis II ab Stufe 3, III ab 6, IV ab 10 – Urgewalt nur eine. &#x2726; im Buch: Ränge kaufen, Plätze belegen.<br>Elemente kombinieren: Nass + Blitz = Kettenblitz · Gefroren + Stoß = zerspringt · Feuer taut Eis.<br>Karte oben links: Pässe führen zu Frostsee, Ascheland, Sumpf und Burgruine – mit Lagern, Truhen und einem Troll.</p>';
-function showMenu(){gs='menu';mode='menu';showOv(`<h2>Zauber-Sandbox</h2><p>Wähle einen Modus</p><button class="btn" data-k="free">Freies Zaubern</button><button class="btn" data-k="siege">Belagerung</button>
+function showMenu(){gs='menu';mode='menu';showOv(`<h2>Zauber-Sandbox</h2><p>Wähle einen Modus</p>${fzMenuBtn()}<button class="btn" data-k="free">Freies Zaubern</button><button class="btn" data-k="siege">Belagerung</button>
 <button class="btn sm" data-k="gfx">Grafik: ${Gx.n}</button><p>Bestwert Belagerung: ${best} · Kombos entdeckt: ${found.size}/${COMBOS.length}</p>${TIPS}`);}
 function togglePause(){if(gs==='pause'){gs=prevGs;hideOv();return;}if(gs!=='free'&&gs!=='fight'&&gs!=='intro'&&gs!=='clear')return;prevGs=gs;gs='pause';
-showOv(mode==='free'?`<h2>Pause</h2><p>Freies Zaubern · Kombos ${found.size}/${COMBOS.length}</p><button class="btn" data-k="go">Weiter</button><button class="btn" data-k="new">Welt zurücksetzen</button><button class="btn sm" data-k="gfx">Grafik: ${Gx.n}</button><button class="btn sm" data-k="menu">Hauptmenü</button>${TIPS}`
+showOv(FZ.on?fzPause():mode==='free'?`<h2>Pause</h2><p>Freies Zaubern · Kombos ${found.size}/${COMBOS.length}</p><button class="btn" data-k="go">Weiter</button><button class="btn" data-k="new">Welt zurücksetzen</button><button class="btn sm" data-k="gfx">Grafik: ${Gx.n}</button><button class="btn sm" data-k="menu">Hauptmenü</button>${TIPS}`
 :`<h2>Pause</h2><p>Welle ${wave} · ${score} Punkte</p><button class="btn" data-k="go">Weiter</button><button class="btn" data-k="new">Neu starten</button><button class="btn sm" data-k="gfx">Grafik: ${Gx.n}</button><button class="btn sm" data-k="menu">Hauptmenü</button>${TIPS}<p class="tip">Rote Kreise: dort schlägt gleich etwas ein – raus da! Meteor wirft den Troll um; liegend nimmt er mehr Schaden.</p>`);}
 function ovAct(k){if(performance.now()-ovAt<450)return;
 if(k[0]==='c'&&gs==='pick'){const c=offer[+k.slice(1)];if(c)takeCard(c);}else if(k[0]==='l'&&gs==='lvl')takeLvl(+k.slice(1));else if(k==='go'&&gs==='pause'){gs=prevGs;hideOv();}
 else if(k==='new'){hideOv();if(mode==='free'){gs='free';resetWorld();hoClear();}else newGame();}
-else if(k==='free')startFree();else if(k==='siege')newGame();else if(k==='menu'){hideOv();clearSiege();mode='menu';setModeUI();resetWorld(true);showMenu();}
+else if(k==='fzn'){try{localStorage.removeItem(PRGK_FZ);}catch(e){}fzSave={ch:0,won:false};fzStore();fzStart(0);}else if(k==='fzw')fzStart(fzSave.ch);
+else if(k==='fzgo'&&gs==='story')fzGo();else if(k==='fzre'&&FZ.on)fzStart(FZ.ch);else if(k==='fzfrei'&&gs==='story'){hideOv();gs='free';}
+else if(k==='free')startFree();else if(k==='siege')newGame();else if(k==='menu'){hideOv();fzLeave();clearSiege();mode='menu';setModeUI();resetWorld(true);showMenu();}
 else if(k==='gfx')applyGfx((gfxI+1)%3);}
 ovEl.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();const el=e.target&&e.target.closest?e.target.closest('[data-k]'):null;if(el)ovAct(el.dataset.k);});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&(gs==='fight'||gs==='free'))togglePause();});
-function setModeUI(){const s=mode==='siege';$('hud2').style.display=mode==='menu'?'none':'flex';campB.parentNode.style.display=s?'':'none';$('reset').style.display=mode==='free'?'':'none';$('hoB').style.display=mode==='free'?'':'none';if(!s){bossEl.style.display='none';for(const o of orcBars)if(o.on){o.on=false;o.i.style.display='none';}}}
+function setModeUI(){const s=mode==='siege';$('hud2').style.display=mode==='menu'?'none':'flex';campB.parentNode.style.display=s?'':'none';$('reset').style.display=mode==='free'&&!FZ.on?'':'none';$('hoB').style.display=mode==='free'&&!FZ.on?'':'none';if(!s){bossEl.style.display='none';for(const o of orcBars)if(o.on){o.on=false;o.i.style.display='none';}}}
 function clearSiege(){hoClear();for(const e of enemies){e.act=false;e.mk=null;}for(const T of trolls){T.act=false;T.root.visible=false;T.mk=null;}
 for(const pj of PJ){pj.act=false;pj.mk=null;}for(const m of markers){m.t=99;m.ring.visible=m.disc.visible=false;}
 Object.assign(upg,UPG0);upg.hpMax+=PRG.bon.h;hp=upg.hpMax;camp=upg.campMax;cdMax.fill(1);wave=0;score=0;kills=0;trollN=0;queue.length=0;comboN=0;comboT=0;campStage=0;pInv=0;hurtV=0;hurtEl.style.opacity=0;
 gobIM.count=orcIM.count=spearIM.count=stoneIM.count=0;for(const c of CAMPS){c.resp=0;c.cleared=false;}}
-function startFree(){hideOv();clearSiege();mode='free';gs='free';setModeUI();resetWorld(true);banner('Freies Zaubern',PRG.un.length?`Stufe ${PRG.lv} · Zauberbuch (B) · Lager im Tal und hinter den Pässen`:'Wähle deinen ersten Zauber',3.2);}
-function newGame(){hideOv();clearSiege();mode='siege';setModeUI();resetWorld(true);gs='intro';gsT=3.2;banner('Die Belagerung','Verteidige das Lager vor den Horden!',3);}
+function startFree(){hideOv();fzLeave();clearSiege();mode='free';gs='free';setModeUI();resetWorld(true);banner('Freies Zaubern',PRG.un.length?`Stufe ${PRG.lv} · Zauberbuch (B) · Lager im Tal und hinter den Pässen`:'Wähle deinen ersten Zauber',3.2);}
+function newGame(){hideOv();fzLeave();clearSiege();mode='siege';setModeUI();resetWorld(true);gs='intro';gsT=3.2;banner('Die Belagerung','Verteidige das Lager vor den Horden!',3);}
 function updGame(dt){if(banT>0&&(banT-=dt)<=0)banEl.style.opacity=0;if(wantLvl()){showLvl();return;}if(pInv>0)pInv-=dt;hurtV=Math.max(0,hurtV-dt*1.8);if(mode!=='siege')return;
 if(comboT>0&&(comboT-=dt)<=0){if(comboN>=3){const b=comboN*comboN*2;score+=b;toast(`${comboN}er-Kombo! +${b}`);}comboN=0;}
 if(gs==='intro'){if((gsT-=dt)<=0)startWave(1);}
@@ -2203,18 +2212,138 @@ _t.set(e.p.x,e.p.y+e.hh+.45,e.p.z).project(camera);if(_t.z>1||Math.abs(_t.x)>1.0
 const o=orcBars[k++];if(!o.on){o.on=true;o.i.style.display='block';}o.i.style.left=((_t.x*.5+.5)*innerWidth|0)+'px';o.i.style.top=((-_t.y*.5+.5)*innerHeight|0)+'px';o.b.style.width=(e.hp/e.mhp*100|0)+'%';}
 for(;k<orcBars.length;k++)if(orcBars[k].on){orcBars[k].on=false;orcBars[k].i.style.display='none';}}
 
+// === HINDERNIS-RASTER (1 m): stehende Bauteile (Hütten, Zäune, Mauern) sperren den Weg für Horde und Gegner – Eingestürztes nicht mehr ===
+const blkG=new Uint8Array(N*N),blkC=new Uint8Array(FN),blkL=[];let blkN=0,blkT=0,blkH=0;
+const blkAt=(x,z)=>blkG[((z+HALF)|0)*N+((x+HALF)|0)]===1;
+function blkUpd(dt){if((blkT-=dt)>0)return;blkT=1.2;let h=0;for(const i of blkL)blkG[i]=0;blkL.length=0;blkC.fill(0);
+for(const b of bodies){if(!b.active||!b.struct||!b.sleep)continue;const gy=hAt(b.p.x,b.p.z);if(b.bmax.y-gy<.55||b.bmin.y-gy>1.3)continue;
+ const x0=Math.max(0,(b.bmin.x+HALF+.08)|0),x1=Math.min(N-1,(b.bmax.x+HALF-.08)|0),z0=Math.max(0,(b.bmin.z+HALF+.08)|0),z1=Math.min(N-1,(b.bmax.z+HALF-.08)|0);
+ for(let z=z0;z<=z1;z++)for(let x=x0;x<=x1;x++){const i=z*N+x;if(blkG[i])continue;blkG[i]=1;blkL.push(i);blkC[(z>>2)*FW+(x>>2)]++;h=(h*31+i)|0;}}
+blkN=blkL.length;if(h!==blkH){blkH=h;hoTerr++;}}
+
+// === FELDZUG „Die Wichtflut“: 7 Kapitel mit Zielen · zwei Bannsteine gegen die Horde halten · Aschetroll · eigener Spielstand ===
+// Läuft im freien Modus (mode 'free' + FZ.on): Lager, Truhen, Stufen und Horde sind dieselben Systeme – der Feldzug setzt nur Ziele und Ereignisse.
+// Speicher: zs_feldzug (Kapitel), zs_feldzug_prog (eigene Figur, getrennt vom freien Modus). URL: ?modus=feldzug&kapitel=1..7&test=1&ort=bannstein
+const FZK='zs_feldzug',PRGK_FZ='zs_feldzug_prog',PRGK_FREI='zs_gesamt_prog2';
+const WARD={x:0,z:0,on:false,hp:0,max:400,hit:0};
+const FZ={on:false,ch:0,st:0,t:0,pi:0,boss:null,sp:null,uiT:0};// st: 0 unterwegs, 1 Bannstein brennt/Boss wach, 2 Bannstein gefallen, 3 Kapitel geschafft
+let fzSave={ch:0,won:false},fzTest=false;try{fzSave=Object.assign(fzSave,JSON.parse(localStorage.getItem(FZK)||'{}'));}catch(e){}
+const fzStore=()=>{try{localStorage.setItem(FZK,JSON.stringify(fzSave));}catch(e){}};
+const fzEl=$('fz'),fzKEl=$('fzK'),fzZEl=$('fzZ'),fzDEl=$('fzD'),fzAEl=$('fzA');
+const BURGW={x:4,z:-189},DORFW={x:12,z:-30},ASCHE={x:VOLC.x-44,z:VOLC.z+4},RN=-Math.PI/2,RO=0,RS=Math.PI/2,RW=Math.PI;
+// P: [Sekunde, Anteil der Horden-Obergrenze, Richtungen, Troll?]
+const FZC=[
+{n:'Der letzte Magier',s:'Die Bannsteine des Tals sind erloschen. Hinter den Pässen sammelt sich die <b>Wichtflut</b> – und du bist der letzte Magier, der noch Zauber wirken kann.<br><br>Kobolde plündern die Senke südöstlich von hier. Fang dort an.',
+ z:'Räume die Koboldsenke',tg:()=>CAMPS[0],done:()=>CAMPS[0].cleared},
+{n:'Spuren am Waldrand',s:'Die Kobolde trugen frische Karten bei sich. Die Spur führt nach Nordwesten zu einem Lager am Waldrand – ein Ork führt es an.',
+ z:'Räume das Waldrandlager',tg:()=>CAMPS[1],done:()=>CAMPS[1].cleared},
+{n:'Das Erbe der Wächter',s:'Der Ork trug einen Schlüssel mit dem Zeichen der alten Wächter. Ihre letzte Truhe steht im Wald hinter dem Dorf.',
+ z:'Öffne die Truhe der Wächter',tg:()=>CHESTS[6],done:()=>CHESTS[6].open},
+{n:'Der Nordpass',s:'In der Truhe liegt eine Karte: Der erste Bannstein steht im Burghof hinter dem Nordpass. Doch dort haust ein Troll.<br><br><i>Meteor wirft Trolle um – liegend nehmen sie mehr Schaden.</i>',
+ z:'Befreie den Burghof',tg:()=>CAMPS[5],go:()=>{for(const T of trolls)if(T.act&&T.home===CAMPS[5])T.hp=T.mhp=650;},done:()=>CAMPS[5].cleared},
+{n:'Der erste Bannstein',s:'Der Bannstein im Burghof ist kalt. Berühre ihn, um ihn zu entzünden. Sein Licht lockt die Flut an – halte stand, bis er hell brennt.<br><br><i>Mauern und Hütten halten die Wichte auf. Nutze das Tor.</i>',
+ z:'Berühre den Bannstein',w:BURGW,sp:{x:4,z:-172},def:{max:350,orc:.05,P:[[0,.07,[RN]],[20,.1,[RN-.8,RN+.8]],[42,.14,[RN,RW,RO]],[66,.16,[RN-.8,RN+.8,RN]]]}},
+{n:'Feuer im Osten',s:'Im Glühen des Bannsteins siehst du, wer die Flut antreibt: ein <b>Aschetroll</b> am Vulkan im Osten. Solange er lebt, finden die Wichte immer neue Wege.',
+ z:'Besiege den Aschetroll',tg:()=>ASCHE,boss:true},
+{n:'Die Wichtflut',s:'Der Aschetroll ist gefallen – doch die Flut ist schon unterwegs. Aus allen vier Pässen strömt sie ins Tal.<br><br>Entzünde den Bannstein auf dem Dorfplatz und halte das Dorf, bis die Flut bricht.',
+ z:'Berühre den Bannstein im Dorf',w:DORFW,sp:START_B,def:{max:600,orc:.07,gate:true,P:[[0,.1,[RN]],[18,.12,[RO,RS]],[40,.16,[RW,RN],1],[66,.2,[RN,RO,RS,RW]],[92,.24,[RN,RO,RS,RW],1]]}}];
+
+// --- Eigene Figur für den Feldzug: Spielstand umschalten ---
+function usePRG(k){if(k===PRGK)return;save();upg.hpMax-=PRG.bon.h;PRGK=k;let v=null;try{v=JSON.parse(localStorage.getItem(k)||'null');}catch(e){}
+PRG=v&&v.un&&v.slots?Object.assign(PRG0(),v):PRG0();while(PRG.slots.length<NSLOT)PRG.slots.push(null);upg.hpMax+=PRG.bon.h;calcIS();buildBtns();}
+
+// --- Bannsteine (Sockel, Monolith, Runenbänder, Glimmen, Bodenring) + Lichtsäule über dem Ziel ---
+const fzW=[];let fzBeam=null;
+function fzWards(){if(fzW.length)return;for(const[ch,p]of[[4,BURGW],[6,DORFW]]){const g=new THREE.Group();
+ const base=new THREE.Mesh(new THREE.CylinderGeometry(1.25,1.5,.6,7),lam(0x6a665e));base.position.y=.1;base.castShadow=base.receiveShadow=true;g.add(base);
+ const mono=new THREE.Mesh(new THREE.CylinderGeometry(.3,.48,3.4,4,1).rotateY(Math.PI/4),lam(0x58554f));mono.scale.set(1.5,1,1);mono.position.y=2.05;mono.castShadow=true;g.add(mono);
+ const rm=new THREE.MeshBasicMaterial({color:0x2c3138});for(let k=0;k<5;k++){const r=new THREE.Mesh(new THREE.BoxGeometry(k&1?.3:.5,.07,.8),rm);r.position.y=.95+k*.5;g.add(r);}
+ const gl=glowSpr(0x80d8ff,11,1);gl.position.y=2.6;g.add(gl);
+ const ring=new THREE.Mesh(new THREE.RingGeometry(2.6,3,40).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:0x80d8ff,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false}));ring.position.y=.15;g.add(ring);
+ g.visible=false;scene.add(g);const w={ch,x:p.x,z:p.z,g,rm,gl,ring,lit:false,op:0};wardLit(w,false);fzW.push(w);}
+const geo=new THREE.CylinderGeometry(.6,.6,90,12,1,true).translate(0,45,0),n=geo.attributes.position.count,c=new Float32Array(n*3);
+for(let k=0;k<n;k++){const f=1-geo.attributes.position.getY(k)/90;c[k*3]=f;c[k*3+1]=f*.82;c[k*3+2]=f*.45;}geo.setAttribute('color',new THREE.BufferAttribute(c,3));
+fzBeam=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({vertexColors:true,transparent:true,opacity:.55,blending:THREE.AdditiveBlending,depthWrite:false,fog:false,side:THREE.DoubleSide}));
+fzBeam.frustumCulled=false;fzBeam.visible=false;fzBeam.renderOrder=5;scene.add(fzBeam);}
+function wardLit(w,on,f){w.lit=on;f=on?(f==null?1:f):0;w.rm.color.setRGB(lerp(.17,.56,f),lerp(.19,.88,f),lerp(.22,1,f));w.op=on?.35+.6*f:0;w.gl.material.opacity=w.op;w.ring.material.opacity=on?.15+.35*f:0;}
+const fzWard=()=>fzW.find(w=>w.ch===FZ.ch);
+function wardHurt(d){if(!WARD.on||WARD.hp<=0)return;WARD.hp=Math.max(0,WARD.hp-d);WARD.hit=.25;}
+
+// --- Ablauf ---
+function fzStart(ch){hideOv();usePRG(PRGK_FZ);clearSiege();fzWards();Object.assign(FZ,{on:true,ch,st:0,t:0,pi:0,boss:null,uiT:0});WARD.on=false;
+CAMPS[5].troll=ch<=3?1:0;mode='free';gs='free';setModeUI();resetWorld(true);for(const w of fzW){w.g.visible=true;wardLit(w,ch>w.ch,1);}
+if(ch>=4){const c=CAMPS[5];for(const e of enemies)if(e.act&&e.home===c){e.act=false;e.mk=null;}c.cleared=true;c.resp=1e9;}// Burghof bleibt frei, sobald er befreit war
+const C=FZC[ch],S=C&&C.sp||(ch>=5?START_B:START);player.p.set(S.x,hAt(S.x,S.z),S.z);fzSave.ch=ch;fzStore();fzCard();}
+function fzLeave(){if(!FZ.on)return;FZ.on=false;WARD.on=false;FZ.boss=null;CAMPS[5].troll=1;fzEl.style.display='none';if(fzBeam)fzBeam.visible=false;for(const w of fzW)w.g.visible=false;usePRG(PRGK_FREI);}
+function fzCard(){const C=FZC[FZ.ch];FZ.sp=C.sp||(FZ.ch>=5?START_B:null);FZ.uiT=0;if(fzTest){fzGo();return;}gs='story';charge=null;
+showOv(`<p class="kap">Kapitel ${FZ.ch+1} von ${FZC.length}</p><h2>${C.n}</h2><p class="story">${C.s}</p><p class="ziel">Ziel: ${C.z}</p><button class="btn" data-k="fzgo">Los</button>`);}
+function fzGo(){hideOv();gs='free';const C=FZC[FZ.ch];if(C&&C.go)C.go();if(fzTest)fzAutoLvl();}
+function fzAutoLvl(){for(let g=0;g<30&&(!PRG.un.length||PRG.pend>0);g++){lvPrev=gs;lvOff=genOffer();if(!lvOff.c.length){PRG.pend=0;break;}takeLvl(0);}}
+function fzDone(t,s){FZ.st=3;FZ.t=0;banner(t,s||'',2.6);const r=50+35*FZ.ch;addXP(r);addEss(20+15*FZ.ch);toast(`Kapitel geschafft · +${r} EP`,true);}
+function fzNext(){FZ.ch++;if(FZ.ch>3)CAMPS[5].troll=0;FZ.st=0;FZ.t=0;FZ.pi=0;WARD.on=false;fzSave.ch=Math.min(FZ.ch,FZC.length-1);if(FZ.ch>=FZC.length){fzSave.won=true;fzSave.ch=0;fzStore();fzWin();return;}fzStore();fzCard();}
+function fzWin(){gs='story';charge=null;showOv(`<p class="kap">Feldzug geschafft</p><h2>Das Tal ist gerettet</h2><p class="story">Die Flut ist gebrochen, die Bannsteine brennen wieder. Was von den Wichten übrig ist, flieht zurück hinter die Pässe.</p><p>Stufe ${PRG.lv} · ${kills} Gegner besiegt</p><button class="btn" data-k="fzfrei">Weiter erkunden</button><button class="btn sm" data-k="menu">Hauptmenü</button>`);}
+function fzRetry(){hoClear();for(const T of trolls)if(T.home===WARD){T.act=false;T.root.visible=false;T.mk=null;}WARD.on=false;FZ.st=0;FZ.t=0;FZ.pi=0;
+hp=upg.hpMax;mana=manaMax();const S=FZ.sp||START;player.p.set(S.x,hAt(S.x,S.z),S.z);player.kv.set(0,0,0);fzCard();}
+function fzPause(){const C=FZC[FZ.ch];return `<h2>Pause</h2><p>Feldzug${C?` · Kapitel ${FZ.ch+1} · ${C.n}`:''}</p>${C?`<p class="ziel">Ziel: ${C.z}</p>`:''}<button class="btn" data-k="go">Weiter</button>${C?'<button class="btn" data-k="fzre">Kapitel neu starten</button>':''}<button class="btn sm" data-k="gfx">Grafik: ${Gx.n}</button><button class="btn sm" data-k="menu">Hauptmenü</button>${TIPS}`;}
+function fzMenuBtn(){return fzSave.ch>0?`<button class="btn" data-k="fzw">Feldzug fortsetzen · Kapitel ${fzSave.ch+1}</button><button class="btn sm" data-k="fzn">Neuer Feldzug</button>`
+:`<button class="btn" data-k="fzn">Feldzug: Die Wichtflut${fzSave.won?' ✓':''}</button>`;}
+// Gegner-Tore rund um einen Bannstein (nur Stellen, von denen die Horde den Stein auch erreicht)
+function fzGate(W,a){for(const r of [52,46,58,40,64,34])for(let j=0;j<5;j++){const s=(R()-.5)*16,x=W.x+Math.cos(a)*r-Math.sin(a)*s,z=W.z+Math.sin(a)*r+Math.cos(a)*s;
+ if(Math.abs(x)>LIM-8||Math.abs(z)>LIM-8||depthAt(x,z)>.05||hoDistAt(x,z)===Infinity)continue;return{x,z};}return{x:W.x+Math.cos(a)*30,z:W.z+Math.sin(a)*30};}
+function fzTroll(W,a){const T=trolls.find(t=>!t.act)||trolls.find(t=>t.home!==WARD&&t!==FZ.boss);if(!T)return;T.act=false;const g=fzGate(W,a);spawnTroll(T,g.x,g.z,true);T.home=WARD;T.hp=T.mhp=700+60*PRG.lv;}
+function fzDef(C,dt){const D=C.def,W=C.w,P=player.p,wd=fzWard();
+if(FZ.st===0){if(hp>0&&Math.hypot(P.x-W.x,P.z-W.z)<3.4){FZ.st=1;FZ.t=0;FZ.pi=0;Object.assign(WARD,{on:true,x:W.x,z:W.z,max:D.max,hp:D.max,hit:0});
+  wardLit(wd,true,.45);hoFlow(true);banner('Der Bannstein brennt!','Sein Licht lockt die Flut an – halte stand',3);shake=Math.max(shake,.4);flashV=Math.max(flashV,.5);}return;}
+if(FZ.st===1){const last=D.P[D.P.length-1][0];
+ while(FZ.pi<D.P.length&&FZ.t>=D.P[FZ.pi][0]){const[,f,dirs,tr]=D.P[FZ.pi++],n=Math.max(30,Math.round(hoCap*f/dirs.length));
+  for(const a of dirs){const g=D.gate?hoGate(a):fzGate(W,a);hoQ.push({x:g.x,z:g.z,n,orc:D.orc});}if(tr)fzTroll(W,dirs[0]);
+  banner(FZ.pi===D.P.length?'Die letzte Welle!':'Die Flut kommt!',`${n*dirs.length} Wichte aus ${[...new Set(dirs.map(dirName))].join(' & ')}`+(tr?' · und ein Troll!':''),2.6);}
+ for(const T of trolls)if(T.act&&T.hp>0&&T.home===WARD&&Math.hypot(T.x-W.x,T.z-W.z)<9)wardHurt(12*dt);
+ wardLit(wd,true,.45+.55*Math.min(1,FZ.t/(last+25)));wd.ring.material.color.setHex(WARD.hit>0?0xff5030:0x80d8ff);
+ if(WARD.hp<=0){FZ.st=2;FZ.t=0;WARD.on=false;wardLit(wd,false);wd.ring.material.color.setHex(0x80d8ff);shake=Math.max(shake,.6);banner('Der Bannstein ist erloschen','Gleich noch einmal …',3.2);return;}
+ const trollUp=trolls.some(T=>T.act&&T.hp>0&&T.home===WARD);
+ if(FZ.pi>=D.P.length&&!hoQ.length&&(hoAlive===0||FZ.t>last+150)&&!trollUp){WARD.on=false;hoClear();wardLit(wd,true,1);wd.ring.material.color.setHex(0x80d8ff);flashV=Math.max(flashV,.7);fzDone('Der Bannstein brennt hell!','Die Flut ist gebrochen');}return;}
+if(FZ.st===2&&FZ.t>3.6)fzRetry();}
+function fzBoss(C,dt){const P=player.p;
+if(FZ.st===0){if(Math.hypot(P.x-ASCHE.x,P.z-ASCHE.z)<95){const T=trolls.find(t=>!t.act)||trolls.find(t=>t.home!==CAMPS[5])||trolls[0];T.act=false;spawnTroll(T,ASCHE.x,ASCHE.z,true);
+  T.home={x:ASCHE.x,z:ASCHE.z};T.hp=T.mhp=1200+40*PRG.lv;T.skin.color.setHex(0x463a34);T.root.scale.setScalar(1.32);FZ.boss=T;FZ.st=1;banner('Der Aschetroll','Er hat dich gewittert',2.6);}return;}
+const T=FZ.boss;if(!T||T.hp<=0||!T.act)fzDone('Der Aschetroll ist gefallen!','Der Vulkan verstummt');}
+function fzUpd(dt){FZ.t+=dt;if(WARD.hit>0)WARD.hit-=dt;
+for(const w of fzW){w.g.position.set(w.x,hAt(w.x,w.z),w.z);if(w.lit)w.gl.material.opacity=w.op*(.85+.15*Math.sin(now*3+w.x));}
+const C=FZC[FZ.ch];if(C){if(FZ.st===3){if(FZ.t>2.8)fzNext();}else if(C.def)fzDef(C,dt);else if(C.boss)fzBoss(C,dt);else if(C.done())fzDone('Ziel erreicht',C.z);}
+fzUI(dt);}
+// Ziel oben rechts (Pfeil zeigt relativ zur Kamera) + Lichtsäule über dem Ziel + Balken „Bannstein“
+function fzTarget(){const C=FZC[FZ.ch];if(!C)return null;if(C.boss&&FZ.st===1&&FZ.boss&&FZ.boss.act)return FZ.boss;return C.w||(C.tg&&C.tg());}
+function fzUI(dt){if((FZ.uiT-=dt)>0)return;FZ.uiT=.12;const C=FZC[FZ.ch],P=player.p;
+if(!C||gs==='story'){fzEl.style.display='none';fzBeam.visible=false;campB.parentNode.style.display='none';return;}
+fzEl.style.display='block';fzKEl.textContent=`Kapitel ${FZ.ch+1} · ${C.n}`;let z=C.z;
+if(C.def&&FZ.st===1){const D=C.def;z=FZ.pi<D.P.length?`Halte den Bannstein · nächste Welle in ${Math.max(0,Math.ceil(D.P[FZ.pi][0]-FZ.t))} s`:`Halte den Bannstein · ${hoAlive+hoQ.reduce((n,q)=>n+q.n,0)} Wichte übrig`;}
+else if(FZ.st===3)z='Geschafft!';fzZEl.textContent=z;
+const tg=fzTarget();if(tg&&FZ.st!==3){const dx=tg.x-P.x,dz=tg.z-P.z,d=Math.hypot(dx,dz),sy=Math.sin(camYaw),cy=Math.cos(camYaw);
+ fzAEl.style.transform=`rotate(${Math.atan2(dx*cy-dz*sy,-dx*sy-dz*cy).toFixed(2)}rad)`;fzDEl.textContent=Math.round(d)+' m';fzAEl.parentNode.style.display=d>5?'':'none';
+ fzBeam.visible=d>14&&!(C.def&&FZ.st===1)&&!(tg===FZ.boss&&d<70);fzBeam.position.set(tg.x,hAt(tg.x,tg.z),tg.z);}else{fzAEl.parentNode.style.display='none';fzBeam.visible=false;}
+const wb=C.def&&FZ.st===1;campB.parentNode.style.display=wb?'':'none';if(wb){campB.style.width=(WARD.hp/WARD.max*100).toFixed(1)+'%';campT.textContent='Bannstein '+Math.ceil(WARD.hp);}}
+function fzMap(X,px,k){for(const w of fzW)if(w.lit){X.fillStyle='#8fe0ff';X.fillRect(px(w.x)-2*k,px(w.z)-2*k,4*k,4*k);}
+const tg=fzTarget();if(!tg||FZ.st===3)return;const x=px(tg.x),y=px(tg.z),r=(4.5+Math.sin(now*5))*k;X.strokeStyle='#ffd27a';X.lineWidth=1.6*k;
+X.beginPath();X.moveTo(x,y-r);X.lineTo(x+r,y);X.lineTo(x,y+r);X.lineTo(x-r,y);X.closePath();X.stroke();}
+// URL: ?modus=feldzug|frei|belagerung · &kapitel=N · &test=1 (ohne Geschichte, erste Wahl automatisch) · &ort=bannstein|ziel
+function fzUrl(){let q;try{q=new URLSearchParams(location.search);}catch(e){return;}const m=q.get('modus');fzTest=q.get('test')==='1';
+if(m==='feldzug'){const k=clamp((+q.get('kapitel')||fzSave.ch+1)-1,0,FZC.length-1);if(fzTest&&k>0)usePRG(PRGK_FZ),addXP([0,60,160,320,560,900,1400][k]);fzStart(k);
+ const o=q.get('ort'),C=FZC[k],tg=C.w||(C.tg&&C.tg());if(tg&&(o==='bannstein'||o==='ziel')){const r=o==='ziel'?14:1.5;player.p.set(tg.x,hAt(tg.x,tg.z+r),tg.z+r);}}
+else if(m==='frei')startFree();else if(m==='belagerung')newGame();}
+
 // === START / HAUPTSCHLEIFE ===
 genTerrain();initWater();{const top=hAt(RE[0]+RD.x*7,RE[1]+RD.z*7)+.2,fh=Math.max(2,top-WL);fallP.set(RE[0]+RD.x*.9,(WL+top)/2,RE[1]+RD.z*.9);
 fall.position.copy(fallP);fall.scale.set(7,fh,1);fall.rotation.y=Math.atan2(-RD.x,-RD.z);fallTex.repeat.set(2,fh/8);}
-mkBoulders();mkShafts();mkMapBg();applyGfx(gfxI,true);buildBtns();setModeUI();resetWorld(true);showMenu();drawMap();let last=performance.now(),acc=0,fc=0,fpsT=0,fpsN=0;
+mkBoulders();mkShafts();mkMapBg();applyGfx(gfxI,true);buildBtns();setModeUI();resetWorld(true);showMenu();fzUrl();drawMap();let last=performance.now(),acc=0,fc=0,fpsT=0,fpsN=0;
 function frame(raw){const dt=Math.min(.05,raw);fc++;
-if(gs==='menu'||gs==='pause'||gs==='book'||gs==='lvl'){if(gs==='menu'){camYaw+=dt*.05;updCam(dt);flushTerrain();updChunks();updGrass(dt);updTreeDraw();sunFollow();sky.position.copy(camera.position);}renderer.render(scene,camera);return;}
+if(gs==='menu'||gs==='pause'||gs==='book'||gs==='lvl'||gs==='story'){if(gs==='menu'){camYaw+=dt*.05;updCam(dt);flushTerrain();updChunks();updGrass(dt);updTreeDraw();sunFollow();sky.position.copy(camera.position);}renderer.render(scene,camera);return;}
 const sdt=hitStop>0?dt*.06:dt;hitStop=Math.max(0,hitStop-dt);now+=sdt;mana=Math.min(manaMax(),mana+upg.regen*(1+IS.regen+PRG.bon.r)*dt);for(let i=0;i<NSLOT;i++)cds[i]=Math.max(0,cds[i]-dt);
 updPlayer(dt);updCam(dt);
 if(charge){charge.t+=dt;orb.getWorldPosition(_t);fire.add(_t.x+(R()-.5)*.6,_t.y+(R()-.5)*.6,_t.z+(R()-.5)*.6,0,.6,0,.35,1,.5,.15,1,0);if(charge.t>=1){const k=charge.k;spawnMeteor(aim,k);if(k.n>1){const{dx,dz}=aimDir();spawnMeteor({x:aim.x-dz*7,z:aim.z+dx*7},k);}charge=null;castAnim=.6;}}
 updAim();
 updMeteors(sdt);updStorms(sdt);updTornados(sdt);updQuakes(sdt);updProjs(sdt);updFlut(sdt);updWell(sdt);updShowers(sdt);updRains(sdt);updWalls(sdt);updBeben(sdt);updEcho(sdt);CK=K0;updTrees(sdt);updBodyFx(sdt);updElements(sdt);updFireLight();cull(sdt);
-updGame(dt);updWorld(dt);if(mode!=='menu'){updEnemies(sdt);updHorde(sdt);updTrolls(sdt);updPJ(sdt);updMarkers(sdt);}if(saveT>0&&(saveT-=dt)<=0)save();
+updGame(dt);updWorld(dt);blkUpd(dt);if(FZ.on)fzUpd(dt);if(mode!=='menu'){updEnemies(sdt);updHorde(sdt);updTrolls(sdt);updPJ(sdt);updMarkers(sdt);}if(saveT>0&&(saveT-=dt)<=0)save();
 acc+=sdt;let st=0;while(acc>=FDT&&st<3){stepBodies(FDT);acc-=FDT;st++;}if(st>=3)acc=0;
 updSand(sdt);updFire(sdt);updSmoke(sdt);updChips(sdt);updEmbers(sdt);updBolts(sdt);updRings(sdt);updFall(sdt);
 // Lichtpool: 2 Punktlichter – Einschläge; das zweite auch Feuerschein der nächsten Feuerquelle
@@ -2233,7 +2362,7 @@ window.__zs={frame,tryCast,ovAct,startFree,newGame,startWave,resetWorld,togglePa
  castId:id=>{const s=SPM[id],k=kOf(id);if(s.ch)spawnMeteor(aim,k);else s.f(k);},hin:(x,z)=>{player.p.set(x,hAt(x,z),z);},
  get gs(){return gs;},get mode(){return mode;},get wave(){return wave;},get hp(){return hp;},set hp(v){hp=v;},get camp(){return camp;},set camp(v){camp=v;},get score(){return score;},get mana(){return mana;},set mana(v){mana=v;},
  kamera:(y,p,d)=>{camYaw=y;if(p!=null)camPitch=p;if(d!=null)camDist=d;},hoSend,hoCall,hoClear,hoFlow,hoSpawn,hoQ,updHorde,syncHorde,get hoN(){return hoN;},get hoAlive(){return hoAlive;},get hoCap(){return hoCap;},hoX,hoY,hoZ,hoS,hoL,hoHP,
- enemies,trolls,bodies,trees,player,cds,found,upg,tornados,fires,get now(){return now;},evalSupport,get graphDirty(){return graphDirty;}};requestAnimationFrame(loop);
+ enemies,trolls,bodies,trees,player,cds,found,upg,tornados,fires,get now(){return now;},evalSupport,get graphDirty(){return graphDirty;},FZ,FZC,WARD,fzStart,fzNext,fzGo,fzAutoLvl,blkAt,get blkN(){return blkN;},get fzBeam(){return fzBeam;}};requestAnimationFrame(loop);
 </script>
 </body>
 </html>

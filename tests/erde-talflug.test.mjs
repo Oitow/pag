@@ -74,3 +74,19 @@ test('Über Wasser spawnt keine Horde und ein Einschlag gräbt keinen Krater', (
   zauber.wirke('explosion');
   assert.equal(planet.eingriffe.anzahl, 0);
 });
+
+test('Zauberbuch, Elementreaktionen und Bannstein laufen auf demselben Planeten', () => {
+  const planet = testplanet(), zauber = zauberprobe(planet);
+  const tick = (sekunden) => { for (let i = 0; i < sekunden * 20; i++) zauber.update(0.05, 480); };
+  assert.match(zauber.wirke('bannstein'), /fünf Wellen/);
+  tick(0.1);
+  assert.match(zauber.belagerung, /Welle 1\/5/);
+  assert.ok(zauber.lebend > 0);
+  for (const art of ['wasserguss', 'blitz', 'eiszeit', 'singular', 'funken', 'splitter', 'stein', 'sog', 'arkan', 'riss', 'hurrikan']) {
+    assert.ok(zauber.wirke(art));
+    tick(2);
+  }
+  zauber.wirke('schauer');
+  tick(4);
+  assert.equal(zauber.krater, 6);
+});

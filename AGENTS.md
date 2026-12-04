@@ -28,7 +28,7 @@ Ablauf **Labor → Testfeld → Spiel** und wann ein Modul aufsteigen darf: [`do
 | Testen, Bilder machen, Cloud ohne Netz | `docs/TESTEN.md` |
 | Baukasten / Engine-Fahrplan / MMO-Plan | `docs/plaene/BAUKASTEN-PLAN.md`, `docs/plaene/ENGINE-FAHRPLAN.md`, `docs/plaene/ERLENWACHT-MMO-PLAN.md` |
 | Baupläne | `docs/plaene/WELT-DAEMMERWALD.md`, `WELT-ENKLAVE.md`, `FIGUREN-SYSTEM.md`, `KAMPF-SYSTEM.md`, `NATUR-ASSETS.md` |
-Ziel: **PAG Superworld**, eine eigenständige spielbare universelle Sandbox. Verbindlicher Fahrplan: `docs/plaene/SUPERWORLD.md`. Erde, Dämmerwald, Erlenwacht und andere Projekte sind gleichwertige Quellen für wiederverwendbare Systeme; kein einzelner Stil ist global vorgeschrieben. Erlenwacht bleibt ein eigenständiges Spiel.
+Ziel: **Wildgrund**, eine eigenständige spielbare universelle Sandbox. Verbindlicher Fahrplan: `docs/plaene/SUPERWORLD.md`. Erde, Dämmerwald, Erlenwacht und andere Projekte sind gleichwertige Quellen für wiederverwendbare Systeme; kein einzelner Stil ist global vorgeschrieben. Erlenwacht bleibt ein eigenständiges Spiel.
 
 ## Mehrere KIs gleichzeitig – so gibt es keinen Salat
 1. **Vor dem Start** in `docs/ARBEIT.md` eintragen: Bereich/Modul, KI, Branch. Steht der Bereich schon drin → nicht anfassen, Goi fragen.
