@@ -1,0 +1,4 @@
+{
+  "eintrag": "js/main.js",
+  "smoke": { "query": "?ort=panorama&test=1", "warte": 5000 }
+}

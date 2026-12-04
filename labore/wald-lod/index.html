@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#141c17">
+  <title>Wald-LOD · PAG</title>
+  <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"}}</script>
+  <style>
+    :root { color-scheme: dark; font: 15px/1.35 system-ui, sans-serif; color: #f2f2e7; background: #141c17; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100dvh; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
+    header, footer { padding-inline: clamp(12px, 3vw, 36px); }
+    header { display: flex; align-items: baseline; gap: 16px; padding-block: 10px; }
+    header a { color: #accaa7; font-weight: 650; }
+    h1 { font-size: 1.15rem; margin: 0; }
+    main { position: relative; min-height: 255px; }
+    canvas { position: absolute; width: 100%; height: 100%; display: block; }
+    #status { position: absolute; inset: auto 12px 12px; width: fit-content; margin: 0; padding: 8px 12px; border-radius: 6px; background: #141c17; }
+    footer { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 18px; padding-block: 12px max(12px, env(safe-area-inset-bottom)); }
+    label { display: grid; gap: 4px; color: #ccd9c5; }
+    select, input { width: 100%; min-width: 0; height: 40px; }
+    select { font: inherit; border: 1px solid #576d58; border-radius: 6px; padding-inline: 8px; background: #202c23; }
+    input { accent-color: #b7db93; margin: 0; }
+    dl { display: flex; flex-wrap: wrap; gap: 4px 20px; margin: 0; grid-column: 1 / -1; font-variant-numeric: tabular-nums; }
+    dl div { display: flex; gap: 6px; }
+    dt { color: #b5c7b1; }
+    dd { margin: 0; font-weight: 650; }
+    @media (max-width: 570px) {
+      footer { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .fahrt { grid-column: 1 / -1; }
+      dl { column-gap: 12px; font-size: .9rem; }
+    }
+  </style>
+</head>
+<body>
+  <header><a href="../../">PAG</a><h1>Wald-LOD</h1></header>
+  <main>
+    <canvas id="wald" aria-label="Prozeduraler Wald mit steuerbarer Kamerafahrt"></canvas>
+    <p id="status" role="status">Baum-Atlas wird aufgebaut …</p>
+  </main>
+  <footer>
+    <label>LOD-Verfahren
+      <select id="verfahren">
+        <option value="bild">Bildgröße + Budget</option>
+        <option value="abstand">Feste Distanz</option>
+      </select>
+    </label>
+    <label>Dreiecksbudget
+      <select id="budget">
+        <option value="30000">30.000</option>
+        <option value="55000" selected>55.000</option>
+        <option value="110000">110.000</option>
+      </select>
+    </label>
+    <label class="fahrt">Kamera · Waldweg bis Panorama
+      <input id="fahrt" type="range" min="0" max="100" step="1" value="0">
+    </label>
+    <dl>
+      <div><dt>Wald-Dreiecke</dt><dd id="dreiecke">–</dd></div>
+      <div><dt>Fein / Mittel / Atlas</dt><dd id="stufen">–</dd></div>
+      <div><dt>Draw Calls</dt><dd id="draws">–</dd></div>
+      <div><dt>FPS</dt><dd id="fps">–</dd></div>
+    </dl>
+  </footer>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
