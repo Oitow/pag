@@ -1,3 +1,8 @@
+import { createBannstein } from './bannstein.js';
+import { rng } from '../../../engine/core/rng.js';
+import { URGEWALTEN, WELTZAUBER, createWeltmagie } from './weltmagie.js';
+import { createRiss } from '../../../engine/gameplay/grosszauber-riss.js';
+import { createRissAnsicht } from '../../../engine/render/grosszauber-riss.js';
 import * as THREE from 'three';
 import { createHorde } from '../../../engine/gameplay/horde.js';
 import { createRatte } from '../../../engine/models/kreaturen/ratte.js';
@@ -16,7 +21,7 @@ const MAX_HORDE = 192;
 const MAX_ENTFERNUNG = 220;
 const MAX_KRATER = 32;
 
-export function createTalzauber({ anker, planet, cam, vorn, blick, seed, verforme, beiMeteor = () => {} }) {
+export function createTalzauber({ anker, planet, cam, vorn, blick, seed, verforme, beiMeteor = () => {}, melde = () => {} }) {
   const R = planet.radius;
   const gruppe = new THREE.Group();
   anker.add(gruppe);
@@ -50,13 +55,40 @@ export function createTalzauber({ anker, planet, cam, vorn, blick, seed, verform
     return flaeche;
   }
   const basis = { bodenHoehe: (x, z) => bodenWasser(x, z).boden, wasserHoehe: (x, z) => bodenWasser(x, z).wasser };
-  const gross = createGrosszauber({ arten: { sturm: createSturm, wand: createWand, welle: createWelle }, welt: basis, seed, max: 4 });
-  const bilder = createGrosszauberMesh({ arten: { sturm: createSturmAnsicht, wand: createWandAnsicht, welle: createWelleAnsicht }, welt: basis });
+  const gross = createGrosszauber({ arten: { riss: createRiss, sturm: createSturm, wand: createWand, welle: createWelle }, welt: basis, seed, max: 4 });
+  const bilder = createGrosszauberMesh({ arten: { riss: createRissAnsicht, sturm: createSturmAnsicht, wand: createWandAnsicht, welle: createWelleAnsicht }, welt: basis });
   const horde = createHorde({ welt: gross.adapter(basis), seed, max: MAX_HORDE });
   const ratte = createRatte({ seed });
   const ratten = createHordeMesh({ modelle: { ratte: ratte.frames }, max: MAX_HORDE, schatten: false });
   const effekte = createZauberEffekte({ seed, maxPartikel: 440 });
   gruppe.add(ratten.gruppe, bilder.gruppe, effekte.gruppe);
+  const zufall = rng(seed);
+  const bannstein = createBannstein({ gruppe, welt: basis, horde, max: MAX_HORDE, zufall, melde });
+  let magie, unwetter;
+  function punktImKreis(p, radius) {
+    const winkel = zufall() * Math.PI * 2, r = Math.sqrt(zufall()) * radius;
+    const x = p.x + Math.cos(winkel) * r, z = p.z + Math.sin(winkel) * r;
+    return { x, y: basis.bodenHoehe(x, z), z };
+  }
+  function wetterTakt() {
+    const { ziel, art } = unwetter;
+    const p = punktImKreis(ziel, 14);
+    if (art === 'schauer') {
+      meteore.push({ ziel: p, rest: 0.8 });
+      effekte.sturz(p, { hoehe: 48, dauer: 0.8, groesse: 2.2 });
+      return;
+    }
+    if (art === 'sintflut') {
+      magie.boden('wasser', p, 5);
+      effekte.funken({ ...p, y: p.y + 9 }, { farbe: 0x9ecfff, anzahl: 45, schwerkraft: 32, tempo: 4, dauer: 1, groesse: 0.4 });
+      if (unwetter.takte % 3) return;
+    }
+    const w = horde.ziele.find(w => !w.tot && Math.hypot(p.x - w.x, p.z - w.z) < 10);
+    const ende = w ?? p;
+    effekte.blitz([{ x: p.x, y: p.y + 25, z: p.z }, ende], { farbe: 0xdff0ff });
+    if (w) magie.treffer({ ziel: w, schaden: 18 }, 'blitz');
+    magie.boden('blitz', ende, 3);
+  }
   function rahmen(d, h) {
     oben.copy(d);
     rechts.crossVectors(oben, vorn).normalize();
@@ -68,6 +100,10 @@ export function createTalzauber({ anker, planet, cam, vorn, blick, seed, verform
     horde.leeren();
     hordenZiel = null;
     gross.leeren();
+    unwetter = null;
+    bannstein.beende();
+    magie?.dispose();
+    magie = createWeltmagie({ welt: basis, gruppe, horde, fx: effekte, melde });
     gesetzt = true;
   }
   function amStrahl(t) {
@@ -110,10 +146,12 @@ export function createTalzauber({ anker, planet, cam, vorn, blick, seed, verform
       const kraft = 1 - d / (radius * 1.7);
       if (kraft > 0) horde.schade(w, kraft * 110, { umwerfen: true, stoss: { x: x / Math.max(1, d) * kraft * 18, y: 7 + kraft * 13, z: z / Math.max(1, d) * kraft * 18 } });
     }
+    magie.boden('feuer', p, radius);
     return graben;
   }
   return {
     get lebend() { return horde.anzahl; },
+    get belagerung() { return bannstein.status; },
     get krater() { return krater; },
     wirke(art) {
       if (art === 'explosion' && explosionRest > 0) return 'Explosion klingt ab.';
@@ -122,9 +160,10 @@ export function createTalzauber({ anker, planet, cam, vorn, blick, seed, verform
       if (meteore.length && (art === 'meteor' || treffer.distanceTo(ursprung) > 300)) return 'Meteor ist unterwegs.';
       const d = treffer.clone().normalize();
       const p = probe(d);
-      if (art === 'horde' && p.h < Math.max(0, p.wasser)) return 'Horde auf trockenem Boden platzieren.';
+      if ((art === 'horde' || art === 'bannstein') && p.h < Math.max(0, p.wasser)) return 'Horde auf trockenem Boden platzieren.';
       if (!gesetzt || treffer.distanceTo(ursprung) > 300) rahmen(d, Math.max(0, p.h, p.wasser));
       const ziel = lokal(treffer);
+      if (art === 'bannstein') return bannstein.ziel ? 'Die Belagerung läuft.' : bannstein.starte(ziel);
       if (art === 'horde') {
         hordenZiel = { ...ziel, radius: 2 };
         let n = 0;
@@ -149,8 +188,38 @@ export function createTalzauber({ anker, planet, cam, vorn, blick, seed, verform
       const von = lokal(cam);
       von.y = basis.bodenHoehe(von.x, von.z);
       const yaw = Math.atan2(ziel.x - von.x, ziel.z - von.z);
+      if (['schauer', 'sintflut', 'blitzsturm'].includes(art)) {
+        if (unwetter) return 'Ein Flächenzauber ist noch aktiv.';
+        unwetter = { art, ziel, rest: 0, takte: art === 'sintflut' ? 18 : 6 };
+        return URGEWALTEN[art];
+      }
+      if (art === 'blink') {
+        const delta = treffer.clone().sub(cam).clampLength(0, 40);
+        cam.add(delta);
+        const dir = cam.clone().normalize(), grund = probe(dir);
+        cam.setLength(Math.max(cam.length(), R + Math.max(grund.h, grund.wasser, 0) + 2));
+        effekte.ring(lokal(cam), { radius: 3, farbe: 0xc98bff });
+        return 'Blinzeln';
+      }
+      if (art === 'beben') {
+        for (let i = 0; i < 4; i++) {
+          const a = yaw + i * Math.PI / 2;
+          const ende = { x: ziel.x + 20 * Math.sin(a), z: ziel.z + 20 * Math.cos(a) };
+          gross.wirke('riss', { von: ziel, punkt: ende, yaw: a, kraft: 1.1 });
+        }
+        if (krater < MAX_KRATER && p.h >= Math.max(0, p.wasser)) {
+          verforme(d.toArray(), 14, -2.5);
+          krater++;
+        }
+        return 'Erdbeben';
+      }
+      if (art === 'hurrikan') {
+        gross.wirke('sturm', { von, punkt: ziel, yaw, kraft: 2.8 });
+        return 'Hurrikan';
+      }
+      if (Object.hasOwn(WELTZAUBER, art)) return magie.wirke(art, ziel, yaw);
       const id = gross.wirke(art, { von, punkt: ziel, yaw, kraft: 1.45 });
-      return id ? { sturm: 'Tornado', wand: 'Erdwall', welle: 'Flutwelle' }[art] : 'Zu viele Zauber aktiv.';
+      return id != null ? { riss: 'Erdriss', sturm: 'Tornado', wand: 'Erdwall', welle: 'Flutwelle' }[art] : 'Zu viele Zauber aktiv.';
     },
     update(dt, hoehePx) {
       if (!gesetzt) return;
@@ -163,12 +232,20 @@ export function createTalzauber({ anker, planet, cam, vorn, blick, seed, verform
           beiMeteor(einschlag(m.ziel, true));
         }
       }
+      if (unwetter && (unwetter.rest -= dt) <= 0) {
+        wetterTakt();
+        unwetter.rest = 0.38;
+        if (--unwetter.takte === 0) unwetter = null;
+      }
+      magie.update(dt);
       for (const e of gross.update(dt, horde.ziele)) {
-        if (e.typ === 'treffer') for (const t of e.treffer) horde.schade(t.ziel, t.schaden, t);
+        for (const t of e.treffer) magie.treffer(t, { welle: 'wasser', riss: 'feuer', wand: 'erde', sturm: 'wind' }[e.art]);
+        if (e.typ === 'blitz') effekte.blitz(e.punkte, { farbe: 0xdff0ff });
         if (e.typ === 'funken') effekte.funken(e.pos, e.opts);
         if (e.typ === 'ring') effekte.ring(e.pos, e.opts);
       }
-      horde.update(dt, hordenZiel);
+      const ereignisse = horde.update(dt, bannstein.ziel ?? hordenZiel);
+      bannstein.update(dt, ereignisse);
       ratten.update(horde.wesen);
       bilder.update(dt, gross.aktive);
       effekte.update(dt, { hoehePx });

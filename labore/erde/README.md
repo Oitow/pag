@@ -1,5 +1,7 @@
 # 🌍 Wildgrund (Erde-Labor)
 
+Im Weltmenü öffnet **Zauberwerkstatt** die Werkzeuge direkt am Standort. Krater im freien Spiel werden gespeichert. Im Zauberbuch startet **Bannstein verteidigen** fünf Wellen. `messung=1` zeigt die p95-Bildzeit und zählt Bilder über 50 ms.
+
 Erfundener Planet (Standard R = 100 km) vom Orbit bis zum Boden, zu Fuß begehbar, mit Geologie, Klima, Wetter, Natur und Graben.
 Ausprobieren: `https://oitow.github.io/pag/labore/erde/` · Baum-Galerie: `labore/erde/baeume.html` (`?art=eiche`, `?zeit=herbst`, `?nah=1`) · Sprungmarken `?ort=turm|orbit|berg|kueste|fjord|strand|boden|himmel|fluss|ufer|see|vulkan|krater|wald|tafel|biom0…9|gestein0…4`
 · Testschalter `?grafik=Niedrig|Mittel|Hoch|Ultra`, `?gras=0…4`, `?nei=-12` (Blick-Neigung °), `?info=kurz|aus`, `?ton=aus`, `?belichtung=1.3`, `?test=1` (kein Spielstand), `?hunger=0.2`, `?tasche=voll`, `?herstellen=offen`, `?bautest=1`, `?tiere=test|aus`, `?ueberleben=aus`, `?schmiedetest=1`, `?gleiter=1&flug=1` (300 m) / `&flug=800`, `?tagebuch=offen|aus`, `?feldtest=1`, `?wetter=regen|schnee|gewitter|nebel|sturm|klar`, `?uhr=19` (Ortszeit), `?seed=`, `?r=` (km), `?neu=1`, `?mess=1` (Messfahrt), `?ziel=60`, `?schattencache=aus`, `?logtiefe=aus` (nur Messen).

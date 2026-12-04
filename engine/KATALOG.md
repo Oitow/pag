@@ -1572,7 +1572,7 @@ const r = er.treffer('ratte-3', 'blitz', { x: 10, z: 4, menge: 20 });   // steht
 schade(id, r.menge); for (const f of r.folgen) zeigeEffekt(f);  // f: { art:'flaeche'|'wolke'|'glanz'|…, element, x, z, radius, faktor, dauer }
 ```
 
-Genutzt von: – · Tags: zauber, element, reaktion, zustand, nass, brennend, gefroren, schock, dampf, boden, kampf, magie · THREE: nein
+Genutzt von: erde · Tags: zauber, element, reaktion, zustand, nass, brennend, gefroren, schock, dampf, boden, kampf, magie · THREE: nein
 Reaktion = { name, text, braucht (Zustand am Ziel oder am Boden), element (eintreffend), faktor (Schaden ×), entfernt [Zustände],
 setzt { zustand: dauer }, folge { art, radius, faktor (Anteil des Treffer-Schadens), element, dauer }, betaeubt (s), farbe }.
 Erst wird das Ziel geprüft, dann der Boden-Fleck unter ihm (Reihenfolge der Tabelle entscheidet). Ohne Reaktion hinterlässt das
@@ -1662,7 +1662,7 @@ const gross = createGrosszauber({ arten: { riss: createRiss }, welt: adapter, se
 gross.wirke('riss', { von: fuss, punkt, yaw, kraft: 1.4, def: ZAUBER.erdriss });
 ```
 
-Genutzt von: figuren · Tags: zauber, magie, großzauber, riss, lava, beben, episch, erdbeben, graben, feuer, flächenschaden, kampf · THREE: nein
+Genutzt von: erde, figuren · Tags: zauber, magie, großzauber, riss, lava, beben, episch, erdbeben, graben, feuer, flächenschaden, kampf · THREE: nein
 daten (für render/grosszauber-riss):
 phase 'aufreissen' | 'lava' | 'abkuehlen' | 'ende', alter (s), glut (0 … 1), zu (0 offen … 1 geschlossen), tempo, kraft
 risse     [{ pkt: [{x,z,t}] (t = Sekunde, in der die Spitze den Punkt erreicht), breite (halbe Breite, m), ast (bool) }]
@@ -2123,7 +2123,7 @@ for (const e of buch.update(dt, gegnerListe))                   // gegnerListe: 
 for (const t of e.treffer) schade(t.ziel, t.schaden, t);      // t: { stoss, umwerfen, verlangsamt, zug }
 ```
 
-Genutzt von: enklave, figuren · Tags: zauber, magie, kampf, mana, abklingzeit, geschoss, flächenschaden, aufladen, horde, fähigkeit, spell · THREE: nein
+Genutzt von: enklave, erde, figuren · Tags: zauber, magie, kampf, mana, abklingzeit, geschoss, flächenschaden, aufladen, horde, fähigkeit, spell · THREE: nein
 Ablauf eines Zaubers: wirke() → Phase 'laden' (mindestens vorlauf s; mit halten bis lasseLos(), dabei wächst die Kraft
 von 1 auf def.ueberladen bzw. LADEN.kraft) → Ereignis 'schlag' (Abklingzeit beginnt) → nach `schlag` s verlässt er die Hand.
 Kraft vergrößert Schaden, Radius und Stoß (und def.mehr: zusätzliche Geschosse/Kettenglieder).
@@ -3700,7 +3700,7 @@ import { createRissAnsicht } from '../../engine/render/grosszauber-riss.js';
 const bilder = createGrosszauberMesh({ arten: { riss: createRissAnsicht }, welt: adapter });
 ```
 
-Genutzt von: figuren · Tags: zauber, großzauber, render, riss, lava, glut, erdbeben, episch, shader, feuer, mobil · THREE: ja
+Genutzt von: erde, figuren · Tags: zauber, großzauber, render, riss, lava, glut, erdbeben, episch, shader, feuer, mobil · THREE: ja
 5 Draw-Calls (Band, Schollen, Säulen, Säulenkern, Funken), ~900 Dreiecke, alles vorab angelegt (Pools), kein Zufall außer festem Hash.
 
 ### grosszauber-sturm-ansicht · `engine/render/grosszauber-sturm.js` · v1.0.0 · entwurf
@@ -4198,7 +4198,7 @@ import { ZAUBER_MODUL } from '../../engine/spiel/modul-zauber.js';
 kern.api('zauber').wirke('feuerball');
 ```
 
-Genutzt von: – · Tags: spiel, modul, zauber, magie, element, reaktion, großzauber, kampf, leiste, handy · THREE: ja
+Genutzt von: erde · Tags: spiel, modul, zauber, magie, element, reaktion, großzauber, kampf, leiste, handy · THREE: ja
 Optionen: { leiste: [8 Namen], mana: 100, manaRegen: 8, partikel: 900, freiesMana: false, leisteUnten (px; Handy 228 = über Stick/Knöpfen) }.
 Ereignisse: sendet 'zauber:wirke' {name}, 'zauber:reaktion' {name,id,pos}; hört auf 'ent:tod' (vergisst Zustände).
 Mit Modul 'gegner': hat es horde(id) -> {horde, wesen}, bekommen Treffer zusätzlich Sog/Umwerfen/Verlangsamen und Einfrieren = benommen.
@@ -4313,7 +4313,7 @@ const an = createZauberAnzeige({ szene, welt, fx });
 an.flecken(reaktionen.flecken); an.wolke(10, 4, 3, 4); an.update(dt);
 ```
 
-Genutzt von: – · Tags: spiel, zauber, effekt, element, reaktion, dampf, eis, boden, fleck, vfx · THREE: ja
+Genutzt von: erde · Tags: spiel, zauber, effekt, element, reaktion, dampf, eis, boden, fleck, vfx · THREE: ja
 
 ### zauber-gross · `engine/spiel/zauber-gross.js` · v1.0.0 · entwurf
 Großzauber fürs Zauber-Modul in der großen Welt: Logik (gameplay/grosszauber + welle/wand/sturm/riss) und Bild (render/grosszauber-*); Erdwall-Pfeiler werden echte Körper in welt.kollision, die Flutwelle macht den Boden nass, Zyklon/Erdriss legen Wind/Feuer auf den Boden (Element-Reaktionen)

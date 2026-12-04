@@ -3,6 +3,7 @@
 > Wird von `/ende` überschrieben und von `/start` gelesen. Höchstens 35 Zeilen. Dauerhafte Festlegungen: `docs/ENTSCHEIDUNGEN.md`.
 
 ## Zuletzt gemacht
+- **Wildgrund v0.3.0 (04.12.)** – Zauberwerkstatt im laufenden Spiel, Elementreaktionen, Urgewalten und fünf Bannstein-Wellen. Bildgrößen-LOD gilt auch im freien Spiel. Die Feuerprobe lässt sich mit laufender p95-Messung öffnen.
 - **Wildgrund v0.2.0 (04.12.)**: Pages priorisiert Wildgrund und Talflug. Katalog mit Datum und Build für die Labore, Archiv für ältere Prototypen und Zauber-Varianten. Pfadübersicht und Integration in [STRUKTUR.md](STRUKTUR.md).
 - **Talflug**: Geführte Route in einem prozedural gewählten Flusstal mit Pause, Freiflug und Feuerprobe. 192 Gegner, Explosion, Meteor, Tornado, Erdwall und Flutwelle. Krater laufen durch das Höhenfeld und den Kachel-Worker. Vier Lichtstimmungen.
 - **Wald im Talflug**: Bildschirmgröße mit Hysterese, Dreiecksbudget nach Grafikprofil. Vergleich über `&waldpixel=0`, freies Erkunden mit dem neuen Modus über `?waldpixel=1`.

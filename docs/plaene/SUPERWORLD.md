@@ -1,4 +1,4 @@
-# PAG Superworld
+# Wildgrund
 ## Ziel
 Eigenständige spielbare Sandbox mit gemeinsamem Editor, nicht Erlenwacht 2 und nicht Dämmerwald als globaler Stil. Alle bestehenden Projekte erhalten. Keine zweite Engine.
 ## Architektur
@@ -15,7 +15,7 @@ WorldQuery: Höhe, Normale, Material, Wasser, Klima, Biom, Kollisionsabfrage. Ge
 ## Abnahme
 Je Schritt spielbarer vertikaler Schnitt statt neuer isolierter Demo. Seed reproduzierbar, keine schwebenden Assets, Figur kollidiert mit sichtbarem Boden, mobile Bedienung frei von dauerhaften Entwickleroverlays. Messbare FPS, Draw Calls, Speicher und Ladezeiten; keine garantierten FPS ohne Messung. Maximal fünf gezielte Tests pro Aufgabe, visuelle Prüfung nach AGENTS.md.
 ## Status
-[Superworld spielen](https://oitow.github.io/pag/labore/erde/) startet auf einem begehbaren, 280 m hohen Aussichtsturm auf dem prozeduralen 3D-Planeten. Die Welt wählt den Standort am selben trockenen, möglichst ebenen Startplatz nahe einem Wald. Das Ortsmenü verbindet die Plattform mit dem Gelände am Turmfuß. Unter „Sichtweite testen“ lassen sich Gelände-Distanzen und Fernwald anhand von FPS, Draw Calls und Kacheln vergleichen. Koordinatenlinks mit `landung` starten weiterhin am Boden.
+[Wildgrund spielen](https://oitow.github.io/pag/labore/erde/) startet auf einem begehbaren, 280 m hohen Aussichtsturm auf dem prozeduralen 3D-Planeten. Die Welt wählt den Standort am selben trockenen, möglichst ebenen Startplatz nahe einem Wald. Das Ortsmenü verbindet die Plattform mit dem Gelände am Turmfuß. Unter „Sichtweite testen“ lassen sich Gelände-Distanzen und Fernwald anhand von FPS, Draw Calls und Kacheln vergleichen. Koordinatenlinks mit `landung` starten weiterhin am Boden.
 
 Die einklappbare Minikarte zeigt Gelände, Wasser, Norden und Blickrichtung um die Spielfigur. Sie fragt dafür den laufenden Planetengenerator in lokalen Metern ab und baut das Kartenbild bei größerer Bewegung oder Geländeänderungen neu auf.
 

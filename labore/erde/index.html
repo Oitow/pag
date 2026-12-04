@@ -156,7 +156,7 @@ body.taldemo-aktiv #tbZeile{display:none}
     <div class="titel">Welt</div>
     <div class="raster">
       <div class="b" id="bSeed">Neuer Seed</div><a class="b" href="kugel.html">Echte Erde</a>
-      <div class="b" id="bReset">↺ Spielstand</div><a class="b" id="bTalflug" href="?ort=talflug">Talflug &amp; Zauber</a>
+      <button class="b" id="bZauber">Zauberwerkstatt</button><div class="b" id="bReset">↺ Spielstand</div><a class="b" id="bTalflug" href="?ort=talflug">Talflug &amp; Zauber</a>
     </div>
   </div>
 </div>
@@ -191,9 +191,9 @@ body.taldemo-aktiv #tbZeile{display:none}
 <div id="unten">Tempo<input id="tempo" type="range" min="-3" max="3" step="0.5" value="0"></div>
 <section id="taldemo" hidden aria-label="Talflug und Zauberprobe">
   <div class="taldemo-kopf">
-    <strong>Talflug</strong>
+    <strong>Zauberwerkstatt</strong>
     <a href="./" id="talwelt">Zur Welt</a>
-    <button type="button" id="talwerkzeuge" aria-expanded="true" aria-controls="talpanel">Testmenü</button>
+    <button type="button" id="talwerkzeuge" aria-expanded="true" aria-controls="talpanel">Werkzeuge</button>
   </div>
   <div id="talpanel">
     <div class="talreihe">
@@ -214,6 +214,7 @@ body.taldemo-aktiv #tbZeile{display:none}
       <button type="button" data-zauber="wand" title="Taste 5">Erdwall</button>
       <button type="button" data-zauber="welle" title="Taste 6">Flutwelle</button>
     </div>
+    <div class="talreihe"><label>Zauberbuch <select id="talbuch"></select></label><button id="talwirken" type="button">Wirken</button></div>
     <p id="talinfo"></p>
     <p id="talmeldung" role="status">Mit dem Fadenkreuz zielen. Zauber per Taste 1–6 oder antippen.</p>
   </div>
@@ -222,6 +223,6 @@ body.taldemo-aktiv #tbZeile{display:none}
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}
 </script>
-<script type="module" src="js/planet.js?v=20261204-talflug"></script>
+<script type="module" src="js/planet.js?v=20261204-werkstatt"></script>
 </body>
 </html>

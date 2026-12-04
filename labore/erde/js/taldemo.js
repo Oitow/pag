@@ -1,3 +1,4 @@
+import { WELTZAUBER, URGEWALTEN } from './weltmagie.js';
 import { createTalflug, findeTalachse } from './talflug.js';
 import { createTalzauber } from './talzauber.js';
 
@@ -9,8 +10,11 @@ const LICHT = {
 };
 
 export function createTaldemo(optionen) {
-  const tal = findeTalachse(optionen.geo, optionen.gitter, optionen);
-  const route = createTalflug({ ...optionen, ...tal });
+  let route;
+  function flugroute() {
+    route ??= createTalflug({ ...optionen, ...findeTalachse(optionen.geo, optionen.gitter, optionen) });
+    return route;
+  }
   // Die Hordenmodelle und Effekte kommen erst beim ersten Zauber in den Speicher.
   let zauber;
   const $ = (id) => document.getElementById(id);
@@ -20,52 +24,70 @@ export function createTaldemo(optionen) {
   const knoepfe = [...panel.querySelectorAll('[data-zauber]')];
   let status = '', infoZeit = 0;
   function beschrifte() {
-    const text = route.aktiv ? 'Flug pausieren' : route.fertig ? 'Flug neu starten' : 'Flug fortsetzen';
+    const text = route?.aktiv ? 'Flug pausieren' : route?.fertig ? 'Flug neu starten' : route ? 'Flug fortsetzen' : 'Talflug starten';
     if (flug.textContent !== text) flug.textContent = text;
-    const fase = route.aktiv ? 'Flug ' + route.fortschritt + ' %' : route.fertig ? 'Feuerprobe' : 'Freiflug';
-    const neu = fase + ' · ' + (zauber?.lebend ?? 0) + ' Gegner · ' + (zauber?.krater ?? 0) + ' Krater';
+    const fase = route?.aktiv ? 'Flug ' + route.fortschritt + ' %' : route?.fertig ? 'Feuerprobe' : 'Freiflug';
+    const neu = fase + ' · ' + (zauber?.lebend ?? 0) + ' Gegner · ' + (zauber?.krater ?? 0) + ' Krater' + (zauber?.belagerung ?? '');
     if (neu !== status) { status = neu; info.textContent = neu; }
   }
   function wechsel() {
-    if (route.aktiv) route.pause();
-    else if (route.fertig) route.start();
+    if (route?.aktiv) route.pause();
+    else if (!route || route.fertig) flugroute().start();
     else route.weiter();
     beschrifte();
   }
-  function feuerprobe() { route.feuerprobe(); beschrifte(); }
+  function feuerprobe() { flugroute().feuerprobe(); beschrifte(); }
   function wirke(art) {
-    route.pause();
+    route?.pause();
     zauber ??= createTalzauber({
       ...optionen,
+      melde(text) { meldung.textContent = text; },
       beiMeteor(krater) { meldung.textContent = krater ? 'Meteor eingeschlagen · Krater entstanden.' : 'Meteor eingeschlagen.'; },
     });
     meldung.textContent = zauber.wirke(art);
     beschrifte();
   }
-  werkzeuge.onclick = () => {
+  function zeige(an) {
     const inhalt = $('talpanel');
-    inhalt.hidden = !inhalt.hidden;
+    panel.hidden = !an && !optionen.testflug;
+    document.body.classList.toggle('taldemo-aktiv', an);
+    inhalt.hidden = !an;
     visier.hidden = inhalt.hidden;
     werkzeuge.setAttribute('aria-expanded', String(!inhalt.hidden));
-  };
+  }
+  werkzeuge.onclick = () => zeige($('talpanel').hidden);
+  $('talwelt').hidden = !optionen.testflug;
   $('talwelt').href = optionen.ruecklink;
   flug.onclick = wechsel;
   station.onclick = feuerprobe;
   $('tallicht').onchange = (e) => optionen.licht(...LICHT[e.target.value]);
+  const buch = $('talbuch');
+  for (const [name, def] of Object.entries(WELTZAUBER)) {
+    buch.add(new Option(def.name, name));
+  }
+  for (const [art, name] of Object.entries(URGEWALTEN)) buch.add(new Option(name, art));
+  buch.add(new Option('Bannstein verteidigen', 'bannstein'));
+  $('talwirken').onclick = () => wirke(buch.value);
   knoepfe.forEach((knopf) => { knopf.onclick = () => wirke(knopf.dataset.zauber); });
   addEventListener('keydown', (e) => {
-    if (e.repeat || e.altKey || e.ctrlKey || e.metaKey || e.target.matches('input,select,button,textarea,[contenteditable]')) return;
+    if ($('talpanel').hidden || panel.hidden || document.body.classList.contains('menueAuf')) return;
+    if (e.repeat || e.altKey || e.ctrlKey || e.metaKey || e.target.matches('input,select,textarea,[contenteditable]')) return;
     if (/^Digit[1-6]$/.test(e.code)) wirke(knoepfe[+e.code.at(-1) - 1].dataset.zauber);
   });
-  route.start();
-  optionen.licht(...LICHT.tag);
+  if (optionen.testflug) {
+    flugroute().start();
+    optionen.licht(...LICHT.tag);
+  } else {
+    $('talmeldung').textContent = 'Auf Gelände in 220 m Reichweite zielen. Krater werden im Spielstand gespeichert.';
+  }
   panel.hidden = false;
   visier.hidden = false;
   beschrifte();
   return {
-    flug: route.update,
+    oeffne() { zeige(true); },
+    flug(dt) { route?.update(dt); },
     feuerprobe,
-    pause() { route.pause(); },
+    pause() { route?.pause(); },
     update(dt, hoehePx) {
       zauber?.update(dt, hoehePx);
       infoZeit += dt;
