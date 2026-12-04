@@ -6,25 +6,10 @@
 
 | Bereich / Modul | KI | Branch | Seit | Ziel |
 |---|---|---|---|---|
-| Figurenlabor | Codex | character-lab-parcours | 23.11.2026 | Bewegung, Parcours und Übungsgegner |
-| Figur organisch (figur-form, figur-haut, figur-koerper, figur-kleidung, figur-haar, Galerie im Figurenlabor) | Claude (+2 Agents) | `claude/figur-organisch` | 23.11. | Figuren aus einem glatten SDF-Körper mit Skinning statt Klötzen |
-| welt, riesenwald-Boden, dorf (neu), tutorial | Claude (Weltgen + 5 Agents) | `claude/welt-startdorf` | 23.11. | Startdorf Erlenwacht, Bäche, Gras, Dorf-Assets, Licht, Dorf-Tutorial – Plan `docs/plaene/WELT-STARTDORF.md` |
-| Wildgrund/Erde: Astbäume (`engine/models/natur/astbaum.js`, `labore/erde/js/natur.js`, Baum-Galerie) | Claude | `claude/erde-baeume-aeste` | 25.11. | Bäume mit echten Ästen, Zweigen, Blättern statt Kugel-Kronen; danach Wasser/Küste, Bodendetail, Licht |
-| Wildgrund A1 Welt-Fundament: Graben/Höhlen (`graben-feld.js`, `eingriffe.js`, `voxel-erde.js`, `aktionen.js`, `engine/world/voxel-kugel.js`), Kacheln/Flug-FPS (`kachel-*.js`, `planet-baum.js`), Höhe/Wasser (`planet-hoehe.js`, `geologie.js`, `boden-netz.js`) | Claude | `claude/erde-leistung` | 03.12. | Plan `docs/plaene/WILDGRUND-SCHLACHTPLAN.md` A1: Leistung nach Stollen/Höhlen (#117) – Grabstellen-LOD, Markierungen, Höhlensuche |
-| Wildgrund A0 Stil & Asset-Technik (`labore/stil/`, `docs/plaene/WILDGRUND-STIL.md`) | Claude (Agent) | `claude/wildgrund-stil` | 27.11. | 3 Looks im Vergleich + Asset-Vertrag |
-| Wildgrund A2 Licht & Atmosphäre (`dunst.js`, `wolken.js`, `gluehen.js`, `fernschatten.js`, `zeit-wetter.js`, neu `licht-*.js`) | Claude (Agent) | `claude/erde-licht` | 27.11. | Dämmerwald-Stimmung, echte Nacht, Fackellicht |
-| Wildgrund A3 Masse & Absturzschutz (neu `labore/erde/js/masse-*.js`) | Claude (Agent) | `claude/erde-masse` | 27.11. | 20 000 Bauteile, Speicherwächter, Stand je Kachel |
-| Riesenjagd (`spiele/riesenjagd`): Seil-Haken, Riesen erklettern, Sternenfall | Claude | `claude/riesenjagd` | 25.11. | Spielbarer Kern: Wald der Riesen, Troll + Zyklop, Haken/Klettern/Runen/Großzauber |
-| Erde-Labor (`labore/erde`) + geteilte Natur-Assets/Mond nach `engine/` | Claude (+ Agents) | `claude/erde-aufraeumen`, danach `claude/erde-*` | 24.11. | Spiel-Module auf dem Planeten: Überleben, Herstellen, Bauen, Tiere, Gleiter, Schmiede, Tagebuch, Figur (fertig auf `claude/erde-nacht`), Felder (läuft) |
-| Tree Lab (`labore/treeclaude/`) – prozedurale Bäume Eiche/Birke/Kiefer, Wald-LOD, Messfahrt | Claude | `claude/treeclaude` | 26.11. | Exemplar + begehbarer Wald, 3 Stile, Benchmark, kleine API |
-
-| PAG Studio (Zusammenführung: Startseite, Studio-Manifest, Architekturplan) | ChatGPT | `chatgpt/studio-integration` | 30.11. | Zentrale Navigation ohne Modulverschiebungen |
-| Vier Prototypen (`spiele/kolossjagd`, `spiele/zaubersandbox` + Varianten, `spiele/nachtwanderung`, `spiele/wetterlabor`) | Claude (+4 Agents) | `claude/spiele-vier-prototypen` | 30.11. | Eigenständige Single-File-Spiele; Zauber-Sandbox in 4 Varianten weiterbauen |
-
-| Unified World Studio (`testfeld/`, Integration) | ChatGPT | `chatgpt/unified-world-studio` | 30.11. | Gemeinsame Welt-Arbeitsoberfläche |
-
-| Superworld Projektstrategie (Integration) | ChatGPT | `chatgpt/superworld-vision` | 30.11. | Vision, Hub und Agentenregeln |
-| Superworld Turbo (`labore/erde/js/leistung.js`, `messfahrt.js`, `schatten-cache.js` + Anbindung in `planet.js`; engine `qualitaet` additiv) | Claude | `claude/superworld-turbo` | 01.12. | Bildrate-Ziel mit Auto-Auflösung, Messfahrt, Schatten-Cache |
+| Wildgrund Zauberwerkstatt, Bannstein, Bildzeitmessung (`labore/erde/js/weltmagie.js`, `bannstein.js`, `planet-messung.js`, `talzauber.js`) | Codex | `codex/wildgrund-zauberwerkstatt` (#125) | 04.12. | Wildgrund v0.3.0 |
+| Wildgrund Robustheit (`labore/erde/js/planet.js` + neu `planet-speicher/-kontext/-hud/-menue/-grafik/-eingabe.js`) | Claude | `claude/wildgrund-robust` (#127, baut auf #125) | 04.12. | Spielstand sicher, Kontextverlust, HUD, planet.js aufteilen |
+| Voxel-Tiere-Lader (`spiele/voxel-tiere/tier-laden.js`, Lader in Planet/Sammelspiel/Autobattler) | Claude | `claude/voxel-tiere-daten` (#128) | 04.12. | Ein Lader statt drei Kopien, Three 0.170 |
+| Smoke-Test (`tests/smoke.mjs`, `spiel.json` neuer Spiele) | Claude | `claude/smoke-spiele` (#126) | 04.12. | Zauber-Sandbox & Co. im CI |
 | Lebende Welt Nebenprojekt (`labore/lebende-welt/`, Plan `docs/plaene/LEBENDE-WELT.md`) | Claude (+ Agents je Phase) | `claude/lebende-welt-*` | 30.11. | Kern zerlegen, dann parallel Schönheit, Materialien, Partikel, Größe |
 
 ## Geteilte Dateien (nur beim Zusammenführen ändern)
@@ -36,6 +21,15 @@ sonst gibt es Konflikte zwischen den KIs:
 Ausnahme: Ein neues Modul darf sich selbst in `module.js` + `module-register.js` mit `stufe: 'labor'` eintragen (nur die eigene Zeile).
 Den Katalog nie von Hand mergen – bei Konflikt `npm run katalog` neu laufen lassen.
 
-## Offene Branches (Stand Aufräumen 23.11.2026)
-Alt und vermutlich überholt (PRs #8, #9, #11 vom 09.11. – Himmel, Wasser, Gelände-LOD; vieles davon ist inzwischen anders in `engine/world/` gelandet).
-Dazu ~25 gemergte Arbeits-Branches (`ccr-*`, `claude/*`, `welt/*` …). Löschen erst, wenn Goi zustimmt.
+## Offene PRs und Branches (Stand 04.12.2026)
+Am 04.12. ausgetragen: alle Einträge, deren Branch schon in `main` gemergt war, dazu Wildgrund A0 Stil und A3 Masse (nie ein Branch hochgeladen).
+
+Offene PRs, die vermutlich überholt sind (vor Mergen gegen die aktuelle Engine prüfen oder schließen):
+#8, #9, #11 (09.11. – Himmel, Wasser, Gelände-LOD; heute anders in `engine/world/`), #52 (Erde-Gelände, 24.11.),
+#70 (Wildgrund A1 Flug-FPS, 26.11.), #77 (Natur-Generator-Studio), #88 (Kachelkontakt, 30.11.), #106 (Handy-Steuerung, 30.11.).
+Ohne PR und nicht gemergt: `codex/wildgrund-stil`, `codex/erde-fichtenwald`, `codex/projektuebersicht`, `claude/wildgrund-schlachtplan`,
+`claude/erde-fundament-2`, `claude/lebende-welt-gross`, `claude/zaubersandbox-gesamt`, `chatgpt/organic-*`, `welt/*`, drei `ccr-*`.
+
+**Gemergte Branches löschen:** Actions → „Branches aufräumen“ → *Run workflow* (erst mit „nein“ = nur anzeigen, dann „ja“).
+Löscht nur Branches, die vollständig in `main` stecken und keinen offenen PR haben. Tipp: In den Repo-Einstellungen
+„Automatically delete head branches“ einschalten, dann verschwinden sie nach jedem Merge von selbst.
