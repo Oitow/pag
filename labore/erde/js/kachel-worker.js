@@ -48,6 +48,8 @@ self.onmessage = (e) => {
   if (m.art === 'streu') { // Natur einer Streu-Kachel (Bäume, Felsen, Schilf …)
     const s = streueKachel(m.k, planet);
     s.typ = 'streu';
-    self.postMessage(s, [s.daten.buffer]);
+    const transfer = [s.daten.buffer];
+    if (s.waldKueste) transfer.push(s.waldKueste.buffer);
+    self.postMessage(s, transfer);
   }
 };

@@ -11,6 +11,7 @@ import { waldDichte, biom, BIOM } from './klima.js';
 import { GESTEIN, GESTEIN_FARBE } from './geologie.js';
 import { waehleBaum } from './wachstum.js';
 import { waldmarken, waldSkala, ZIEL_HOEHE } from './waldmassstab.js';
+import { kuestenBaumSkala, kuestenWaldFaktor } from './wald-kueste.js';
 export { streuStufe } from './waldmassstab.js';
 
 // Reihenfolge = Index im Ergebnis.
@@ -88,12 +89,12 @@ export function streueKachel(k, planet) {
     const l = Math.hypot(dir[0], dir[1], dir[2]);
     D[c * 3] = dir[0] / l; D[c * 3 + 1] = dir[1] / l; D[c * 3 + 2] = dir[2] / l;
     const p = planet.probe(D[c * 3], D[c * 3 + 1], D[c * 3 + 2], 2);
-    P.push({ h: p.h, wasser: p.wasser, ufer: p.ufer, fluss: p.fluss, meer: p.meer, temp: p.temp, feuchte: p.feuchte,
+    P.push({ h: p.h, wasser: p.wasser, ufer: p.ufer, fluss: p.fluss, meer: p.meer, kueste: p.kueste, temp: p.temp, feuchte: p.feuchte,
       gebirge: p.gebirge, gestein: p.gestein, v: planet.flecken(D[c * 3], D[c * 3 + 1], D[c * 3 + 2]) });
   }
   const zelle = (s * R * Math.PI / 4) / M; // ~Abstand zweier Kandidaten (m)
   // 2) entscheiden
-  const raus = [];
+  const raus = [], kuestenMasken = [];
   const ablegen = (dx, dy, dz, hh, art, skala, r, g, b, tiefer = 0) => {
     const rr = R + hh;
     raus.push(art, dx * rr - cx, dy * rr - cy, dz * rr - cz, skala, z() * Math.PI * 2, r, g, b, tiefer);
@@ -102,6 +103,12 @@ export function streueKachel(k, planet) {
     const p = P[c], wasserArt = art === A.forelle || art === A.barsch || art === A.seerose;
     ablegen(D[c * 3], D[c * 3 + 1], D[c * 3 + 2], (wasserArt ? p.wasser : p.h) - tiefer, art, skala, r, g, b, tiefer);
   };
+  function notiereKueste(c, p) {
+    const faktor = kuestenWaldFaktor(D[c * 3] * R, D[c * 3 + 1] * R, D[c * 3 + 2] * R, p.h, p.kueste);
+    const maske = Math.round(255 * (1 - faktor));
+    if (maske) kuestenMasken.push(raus.length / STRIDE - 1, maske); // Datenfolge und Ernte-IDs bleiben gleich.
+    return faktor;
+  }
   const hAt = (i, j) => P[Math.min(M - 1, Math.max(0, j)) * M + Math.min(M - 1, Math.max(0, i))].h;
   for (let j = 0; j < M; j++) for (let i = 0; i < M; i++) {
     const c = j * M + i, p = P[c];
@@ -140,7 +147,11 @@ export function streueKachel(k, planet) {
         setze(c, kiesbank ? A.geroell : halm, kiesbank ? skala * 0.42 : skala);
         continue;
       }
-      if (w > 0.96 && p.temp > 5) { setze(c, kiesbank ? A.busch : A.weide, 0.8 + 0.4 * z(), 1, 1, 1, 0.2); continue; }
+      if (w > 0.96 && p.temp > 5) {
+        setze(c, kiesbank ? A.busch : A.weide, 0.8 + 0.4 * z(), 1, 1, 1, 0.2);
+        if (!kiesbank) notiereKueste(c, p);
+        continue;
+      }
     }
     // Fels: Steilhang, Gebirge, über der Baumgrenze – sonst vereinzelte Findlinge
     const fels = Math.max(glatt(0.5, 1.1, steil), glatt(1, -4, p.temp) * 0.6, p.gebirge * 0.4);
@@ -171,6 +182,10 @@ export function streueKachel(k, planet) {
         const wurf = z();
         const skala = kiesbank || tot ? 0.75 + 0.5 * wurf : waldSkala(art, wald, p.v, wurf);
         setze(c, kiesbank ? A.busch : tot ? A.toterBaum : A[art], skala, g, g, g, kiesbank ? 0.05 : 0.3);
+        if (!kiesbank) {
+          const faktor = notiereKueste(c, p);
+          if (!tot) raus[raus.length - STRIDE + 4] *= kuestenBaumSkala(faktor, p.kueste, p.h, wurf);
+        }
         continue;
       }
     }
@@ -208,5 +223,8 @@ export function streueKachel(k, planet) {
     raus.push(A[marke.art], x * h - cx, y * h - cy, z * h - cz,
       marke.hoehe / ZIEL_HOEHE[marke.art], marke.dreh, 1, 1, 1, 0.3);
   }
-  return { key: k.key, mitte: [cx, cy, cz], daten: new Float32Array(raus), anzahl: raus.length / STRIDE, markePos };
+  const anzahl = raus.length / STRIDE;
+  const waldKueste = kuestenMasken.length ? new Uint8Array(anzahl) : null;
+  for (let i = 0; i < kuestenMasken.length; i += 2) waldKueste[kuestenMasken[i]] = kuestenMasken[i + 1];
+  return { key: k.key, mitte: [cx, cy, cz], daten: new Float32Array(raus), anzahl, markePos, waldKueste };
 }

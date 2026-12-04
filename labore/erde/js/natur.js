@@ -452,11 +452,13 @@ export function createNatur(scene, { istWeg = () => false, renderer = null, bode
           if (dx * dx + dy * dy + dz * dz > grenze * grenze || istWeg(k.key, idIndex)) continue;
           const hash = Math.imul(wald.hash ^ Math.imul(i + 1, 0x9e3779b1), 0x85ebca6b);
           const zuf = (hash >>> 0) / 4294967296;
-          if (st && !marke && art !== 'weide') {
+          if (st && !marke && (art !== 'weide' || k.waldKueste?.[i])) {
             if (!wald.deckung[i]) {
               const wurf = (Math.imul(hash ^ 0x7f4a7c15, 0x27d4eb2d) >>> 0) / 4294967296;
               const f = wald.r / Math.hypot(ax, ay, az);
-              wald.deckung[i] = wurf < waldDeckung(ax * f, ay * f, az * f) ? 1 : 2;
+              const kueste = 1 - (k.waldKueste?.[i] || 0) / 255;
+              const deckung = art === 'weide' ? 1 : waldDeckung(ax * f, ay * f, az * f);
+              wald.deckung[i] = wurf < deckung * kueste ? 1 : 2;
             }
             // Streudaten und damit gespeicherte IDs bleiben stabil. Freie Stellen sind auch für Kollision und Ernte frei.
             if (wald.deckung[i] === 2) continue;

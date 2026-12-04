@@ -4,6 +4,7 @@ import { kachelUV, kachelMitte, wuerfelZuKugel } from './planet-baum.js';
 import { FELDER } from './planet-hoehe.js';
 import { waldDichte, nadelAnteil, biom, BIOM } from './klima.js';
 import { waldDeckung } from './wald-lod.js';
+import { kuestenBaumSkala, kuestenWaldFaktor } from './wald-kueste.js';
 import { rng, hashSeed } from '../../../engine/core/rng.js';
 import { waldmarken, waldSkala, ZIEL_HOEHE } from './waldmassstab.js';
 const NF = FELDER.length, WI = FELDER.indexOf('wasser');
@@ -163,7 +164,7 @@ export function baueKachel(k, planet, N = ZELLEN) {
 // ---------- Fernwald: Bäume als Punkte (ein Eckpunkt je Baum, im Shader als Silhouette) ----------
 // Nur für mittlere/grobe Kacheln (140 m … 2,5 km Kante); nah stehen die echten Bäume (natur.js).
 // Dichte wie bei den echten Bäumen (waldDichte), grobe Zellen bündeln mehrere Bäume in einem größeren Punkt.
-const FW = { temp: FELDER.indexOf('temp'), feuchte: FELDER.indexOf('feuchte'), h: FELDER.indexOf('h'), wasser: FELDER.indexOf('wasser'), vulkan: FELDER.indexOf('vulkan') };
+const FW = { temp: FELDER.indexOf('temp'), feuchte: FELDER.indexOf('feuchte'), h: FELDER.indexOf('h'), wasser: FELDER.indexOf('wasser'), vulkan: FELDER.indexOf('vulkan'), kueste: FELDER.indexOf('kueste') };
 function fernBaeume(k, planet, N, M, P, D, IF, nor, kante, abstand, cx, cy, cz) {
   if (kante < 140 || kante > 2500 || !planet.flecken) return null;   // feinere Kacheln liegen im Bereich der echten Bäume
   const NF = FELDER.length, z = rng(hashSeed(planet.seed, 'fernwald', k.key));
@@ -182,7 +183,9 @@ function fernBaeume(k, planet, N, M, P, D, IF, nor, kante, abstand, cx, cy, cz) 
     const wald = waldDichte(T, F, fl);
     const r = planet.radius;
     const deckung = waldDeckung(D[g * 3] * r, D[g * 3 + 1] * r, D[g * 3 + 2] * r);
-    const dichte = (wald * 0.24 + 0.002) * deckung / 16;
+    const kueste = IF[g * NF + FW.kueste];
+    const kuestenfaktor = kuestenWaldFaktor(D[g * 3] * r, D[g * 3 + 1] * r, D[g * 3 + 2] * r, h, kueste);
+    const dichte = (wald * 0.24 + 0.002) * deckung * kuestenfaktor / 16;
     const erwartet = dichte * flaeche;
     let anzahl = erwartet < 1 ? (z() < erwartet ? 1 : 0) : Math.min(maxJeZelle, Math.round(erwartet));
     if (!anzahl) continue;
@@ -194,7 +197,9 @@ function fernBaeume(k, planet, N, M, P, D, IF, nor, kante, abstand, cx, cy, cz) 
       const g00 = g, g10 = g + 1, g01 = g + M, g11 = g + M + 1;
       const nadel = z() < na;
       const art = nadel ? 'fichte' : warm > 0.5 ? 'tropenbaum' : 'buche';
-      const hoehe = ZIEL_HOEHE[art] * waldSkala(art, wald, fl, z()) * (1 + 0.13 * (buendel - 1));
+      const wurf = z();
+      const hoehe = ZIEL_HOEHE[art] * waldSkala(art, wald, fl, wurf) * (1 + 0.13 * (buendel - 1))
+        * kuestenBaumSkala(kuestenfaktor, kueste, h, wurf);
       const p = [0, 0, 0];
       for (let c = 0; c < 3; c++) {
         p[c] = (P[g00 * 3 + c] * (1 - a) + P[g10 * 3 + c] * a) * (1 - b) + (P[g01 * 3 + c] * (1 - a) + P[g11 * 3 + c] * a) * b;
