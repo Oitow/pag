@@ -104,6 +104,24 @@ body.menueAuf #minikarte{visibility:hidden}
 #sichttest .weiten{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
 #sichtMessung{white-space:pre-line;font:12px/1.5 ui-monospace,monospace;margin:8px 0 0;color:#d9e3e3}
 body.menueAuf #sichttest{visibility:hidden}
+
+#taldemo[hidden],#talpanel[hidden],#talvisier[hidden]{display:none}
+#taldemo{position:fixed;z-index:9;left:8px;top:calc(7.5rem + env(safe-area-inset-top));width:min(21rem,calc(100vw - 130px));padding:.55rem;border:1px solid #bbb38866;border-radius:12px;background:#172422ee;color:#f8eddb;font:13px/1.35 system-ui;box-sizing:border-box;touch-action:manipulation}
+#taldemo button,#taldemo select{min-width:0;min-height:36px;padding:4px 6px;border:1px solid #5b6b60;border-radius:6px;color:inherit;background:#253932;font:inherit;cursor:pointer}
+#taldemo button:hover,#taldemo button:focus-visible,#taldemo select:focus-visible{border-color:#e7bf81}
+#taldemo a{color:#d7e8d0}
+.taldemo-kopf,.talreihe{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.taldemo-kopf strong{margin-right:auto;letter-spacing:.04em}
+.talreihe{margin-top:5px}
+.talzauber{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin-top:5px}
+#talinfo,#talmeldung{margin:5px 0 0;font-size:12px}
+#talmeldung{color:#eace98;min-height:2.7em}
+#talvisier{position:fixed;top:50%;left:50%;width:14px;height:14px;border:1.5px solid #fff3d4;transform:translate(-50%,-50%);border-radius:50%;box-shadow:0 0 1px 1px #18201d;pointer-events:none;z-index:6}
+body.menueAuf #taldemo{visibility:hidden}
+body.taldemo-aktiv #tbZeile{display:none}
+@media(min-width:641px){#taldemo{top:auto;bottom:75px;width:21rem}}
+@media(max-width:640px){#taldemo{top:auto;bottom:calc(10px + env(safe-area-inset-bottom));width:min(20rem,calc(100vw - 68px))}#taldemo button,#taldemo select{min-height:44px}}
+@media(max-height:460px){#taldemo{bottom:42px;width:min(21rem,44vw);max-height:calc(100dvh - 54px);overflow:auto}}
 </style>
 </head>
 <body>
@@ -138,7 +156,7 @@ body.menueAuf #sichttest{visibility:hidden}
     <div class="titel">Welt</div>
     <div class="raster">
       <div class="b" id="bSeed">Neuer Seed</div><a class="b" href="kugel.html">Echte Erde</a>
-      <div class="b" id="bReset">↺ Spielstand</div>
+      <div class="b" id="bReset">↺ Spielstand</div><a class="b" id="bTalflug" href="?ort=talflug">Talflug &amp; Zauber</a>
     </div>
   </div>
 </div>
@@ -171,9 +189,39 @@ body.menueAuf #sichttest{visibility:hidden}
 <div id="joy" role="group" aria-label="Joystick zum Bewegen"><div id="knob"></div></div>
 <div id="hilfe">Links am Stick ziehen: bewegen · rechts ziehen: umsehen · ▲ springt · PC: WASD, Leertaste, F nehmen, G graben, B aufschütten</div>
 <div id="unten">Tempo<input id="tempo" type="range" min="-3" max="3" step="0.5" value="0"></div>
+<section id="taldemo" hidden aria-label="Talflug und Zauberprobe">
+  <div class="taldemo-kopf">
+    <strong>Talflug</strong>
+    <a href="./" id="talwelt">Zur Welt</a>
+    <button type="button" id="talwerkzeuge" aria-expanded="true" aria-controls="talpanel">Testmenü</button>
+  </div>
+  <div id="talpanel">
+    <div class="talreihe">
+      <button type="button" id="talflug">Flug pausieren</button>
+      <button type="button" id="talstation">Zur Feuerprobe</button>
+      <label class="tallicht">Licht <select id="tallicht">
+        <option value="tag">Klarer Tag</option>
+        <option value="morgen">Morgendunst</option>
+        <option value="abend">Goldene Stunde</option>
+        <option value="nacht">Mondnacht</option>
+      </select></label>
+    </div>
+    <div class="talzauber" aria-label="Zauber und Gegner">
+      <button type="button" data-zauber="horde" title="Taste 1">Horde +48</button>
+      <button type="button" data-zauber="explosion" title="Taste 2">Explosion</button>
+      <button type="button" data-zauber="meteor" title="Taste 3">Meteor</button>
+      <button type="button" data-zauber="sturm" title="Taste 4">Tornado</button>
+      <button type="button" data-zauber="wand" title="Taste 5">Erdwall</button>
+      <button type="button" data-zauber="welle" title="Taste 6">Flutwelle</button>
+    </div>
+    <p id="talinfo"></p>
+    <p id="talmeldung" role="status">Mit dem Fadenkreuz zielen. Zauber per Taste 1–6 oder antippen.</p>
+  </div>
+</section>
+<div id="talvisier" hidden aria-hidden="true"></div>
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}
 </script>
-<script type="module" src="js/planet.js?v=20261203-gras"></script>
+<script type="module" src="js/planet.js?v=20261204-talflug"></script>
 </body>
 </html>

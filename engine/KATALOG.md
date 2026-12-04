@@ -1680,7 +1680,7 @@ const gross = createGrosszauber({ arten: { sturm: createSturm }, welt });
 gross.wirke('sturm', { von, punkt, yaw, kraft: 1.4, def: { schaden: 12, stoss: 8 } });
 ```
 
-Genutzt von: figuren · Tags: zauber, magie, großzauber, sturm, tornado, wind, blitz, wirbel, sog, episch, flächenschaden, kampf · THREE: nein
+Genutzt von: erde, figuren · Tags: zauber, magie, großzauber, sturm, tornado, wind, blitz, wirbel, sog, episch, flächenschaden, kampf · THREE: nein
 Phasen: 'formen' (~1 s, Wolken senken sich, Trichter wächst) → 'ziehen' (~10 s × kraft) → 'aufloesen' (~1.5 s, alles fällt).
 daten: { phase, pos {x,y,z}, fuss, oben (Radien), hoehe, drehung (rad), alter, dauer, wachs (0…1 Größe), blitze [{ punkte, alter }] (letzte, ≤ 4) }
 Ereignisse: 'treffer' (Sog: zug; Kern: stoss hoch + tangential, umwerfen; Rand: stoss nach außen), 'beben' (dauernd schwach),
@@ -1699,7 +1699,7 @@ const gross = createGrosszauber({ arten: { wand: createWand }, welt: adapter });
 gross.wirke('wand', { von: fuss, punkt, yaw, kraft: 1.3, def: ZAUBER.erdwall });
 ```
 
-Genutzt von: figuren · Tags: zauber, großzauber, wand, fels, hindernis, episch, boden, ring, festung, beben, kampf, mmo · THREE: nein
+Genutzt von: erde, figuren · Tags: zauber, großzauber, wand, fels, hindernis, episch, boden, ring, festung, beben, kampf, mmo · THREE: nein
 Blick = (sin yaw, cos yaw) in (x,z). Segment-yaw = Blickrichtung seiner Flächennormalen; die Breite liegt quer dazu.
 Phasen: 'steigt' (Welle von der Mitte nach außen, ~0.7 s) → 'steht' (~12 s × kraft) → 'zerfaellt' (~3.5 s).
 Meldet: beben, klang (grollen, bersten, wumms, explosion), funken, stopp, meldung, treffer.
@@ -1715,7 +1715,7 @@ const gross = createGrosszauber({ arten: { welle: createWelle }, welt: adapter }
 gross.wirke('welle', { von: fuss, punkt, yaw, kraft: 1.4, def: ZAUBER.flutwelle.gross });
 ```
 
-Genutzt von: enklave, figuren · Tags: großzauber, welle, wasser, flut, episch, zauber, magie, kampf, flächenschaden, mitreißen, beben, mmo · THREE: nein
+Genutzt von: enklave, erde, figuren · Tags: großzauber, welle, wasser, flut, episch, zauber, magie, kampf, flächenschaden, mitreißen, beben, mmo · THREE: nein
 Phasen: 'aufbau' (Front wächst hinter dem Zaubernden) → 'rollen' → 'brechen' (Kamm stürzt, Ziele werden hochgeworfen) → 'flut' (flaches Wasser blendet aus).
 def (alle optional): { breite 24, laenge 45, tempo 14, hoehe 4 … 7, aufbau 1, brechen 1.2, flut 4, tiefe 1.4, schaden, stoss, umwerfen }
 daten (für render/grosszauber-welle): { phase, alter, mitte {x,y,z}, richtung {x,z}, yaw, breite, hoehe, fortschritt 0…1, kruemmung 0…1, start {x,z}, strecke (m Flutweg), flut 0…1 (Deckkraft Flutfläche), tiefe, mitgerissen }
@@ -1735,7 +1735,7 @@ gross.wirke('welle', { von: fuss, punkt, yaw, kraft: 1.4, def: ZAUBER.flutwelle.
 for (const e of gross.update(dt, ziele)) if (e.typ === 'treffer') for (const t of e.treffer) schade(t);
 ```
 
-Genutzt von: enklave, figuren · Tags: zauber, magie, großzauber, episch, welle, wand, sturm, beben, kollision, welt, kampf, flächenschaden, mmo · THREE: nein
+Genutzt von: enklave, erde, figuren · Tags: zauber, magie, großzauber, episch, welle, wand, sturm, beben, kollision, welt, kampf, flächenschaden, mmo · THREE: nein
 Eine Zauber-Art ist eine Fabrik  fabrik(opts, umgebung) -> instanz.
 opts      { von {x,y,z} (Füße des Zaubernden), punkt {x,y,z} (Zielpunkt am Boden, auf Reichweite begrenzt), yaw (Blick = sin/cos), kraft (1 … ~1.6), def (Daten, z. B. ZAUBER.x.gross), quelle }
 umgebung  { boden(x,z) (Gelände ohne Großzauber), wasser(x,z), zufall () -> [0,1) (geseedet) }
@@ -1788,7 +1788,7 @@ if (e.typ === 'biss') spielerSchaden(e.schaden);
 for (const t of einschlag.treffer) horde.schade(t.ziel, t.schaden, t);   // horde.ziele passt direkt in zauberbuch.update(dt, ziele)
 ```
 
-Genutzt von: enklave, figuren · Tags: gegner, horde, schwarm, monster, ratte, ki, kampf, verfolgen, rückstoß, gameplay · THREE: nein
+Genutzt von: enklave, erde, figuren · Tags: gegner, horde, schwarm, monster, ratte, ki, kampf, verfolgen, rückstoß, gameplay · THREE: nein
 Wesen (lebendes Objekt, vom Renderer gelesen – engine/render/horde-mesh.js): { id, art, def, x, y, z, vx, vy, vz, yaw, skala,
 radius, hoehe, leben, lebenMax, tot, zustand ('lauf' | 'sprung' | 'flug' | 'benommen' | 'tot'), t (s im Zustand), phase (Lauf-Takt),
 hub (m Hüpfer beim Anspringen), dreh (rad Überschlag im Flug), blitz (1 → 0 Treffer-Aufleuchten), langsam (s Rest), verfall (0 → 1
@@ -3132,7 +3132,7 @@ const bilder = ratte.frames.map((g) => new THREE.InstancedMesh(g, standardMateri
 // Nase zeigt nach +Z, Füße auf y = 0, Ursprung unter der Rumpfmitte, Schwanz nach −Z
 ```
 
-Genutzt von: enklave, figuren · Tags: ratte, kreatur, gegner, horde, lowpoly, instancing, modell · THREE: ja
+Genutzt von: enklave, erde, figuren · Tags: ratte, kreatur, gegner, horde, lowpoly, instancing, modell · THREE: ja
 
 ### reh · `engine/models/kreaturen/reh.js` · v1.0.0 · entwurf
 Low-Poly-Reh (Wild, scheu): schlanker Rumpf, langer Hals, große Ohren, weißer Spiegel, Bock mit kleinem Gehörn; zwei Lauf-Bild-Geometrien (Vertexfarben) für InstancedMesh
@@ -3686,7 +3686,7 @@ szene.add(bilder.gruppe);
 bilder.update(dt, gross.aktive);     // jedes Bild
 ```
 
-Genutzt von: enklave, figuren · Tags: zauber, großzauber, episch, effekt, render, welle, wand, sturm, beben · THREE: ja
+Genutzt von: enklave, erde, figuren · Tags: zauber, großzauber, episch, effekt, render, welle, wand, sturm, beben · THREE: ja
 Ansichts-Fabrik:  fabrik(daten, umgebung) -> { objekt (THREE.Object3D), update(dt, daten, zeit), dispose() }
 daten = instanz.daten aus der Logik (wird jedes Bild neu gereicht), umgebung = { welt (bodenHoehe/wasserHoehe des Grund-Geländes) }
 
@@ -3713,7 +3713,7 @@ import { createSturmAnsicht } from '../../engine/render/grosszauber-sturm.js';
 const bilder = createGrosszauberMesh({ arten: { sturm: createSturmAnsicht }, welt });
 ```
 
-Genutzt von: figuren · Tags: zauber, großzauber, sturm, tornado, wind, blitz, wolken, shader, episch, render, handy · THREE: ja
+Genutzt von: erde, figuren · Tags: zauber, großzauber, sturm, tornado, wind, blitz, wolken, shader, episch, render, handy · THREE: ja
 daten (aus gameplay/grosszauber-sturm): { pos, fuss, oben, hoehe, drehung, alter, wachs, blitze [{ punkte, alter }] }
 5 Draw-Calls: 2 Röhren, Wolke, Punkte (Staub + Bodenring), Blitz-Linien. Keine Schatten, alles aus festen Pools.
 
@@ -3728,7 +3728,7 @@ import { createWandAnsicht } from '../../engine/render/grosszauber-wand.js';
 const bilder = createGrosszauberMesh({ arten: { wand: createWandAnsicht }, welt: adapter });
 ```
 
-Genutzt von: figuren · Tags: zauber, großzauber, wand, fels, render, episch, instancing, staub, erdwall, handy · THREE: ja
+Genutzt von: erde, figuren · Tags: zauber, großzauber, wand, fels, render, episch, instancing, staub, erdwall, handy · THREE: ja
 Daten aus gameplay/grosszauber-wand (segmente[{x,z,breite,dicke,hoeheZiel,hoehe,yaw,seed,zerfall}], phase).
 Handy: 3 Draw-Calls (Pfeiler, Trümmer+Wulst, Staub), ≤ ~5500 Dreiecke bei 32 Segmenten, Staub aus festem Pool.
 
@@ -3742,7 +3742,7 @@ import { createWelleAnsicht } from '../../engine/render/grosszauber-welle.js';
 const bilder = createGrosszauberMesh({ arten: { welle: createWelleAnsicht }, welt: adapter });
 ```
 
-Genutzt von: enklave, figuren · Tags: zauber, großzauber, welle, wasser, flut, episch, shader, gischt, render, mobil · THREE: ja
+Genutzt von: enklave, erde, figuren · Tags: zauber, großzauber, welle, wasser, flut, episch, shader, gischt, render, mobil · THREE: ja
 daten stammen aus gameplay/grosszauber-welle (phase, mitte, yaw, breite, hoehe, kruemmung, strecke, flut, tiefe).
 Wurzel steht am Start der Front (y = 0), lokal +z = Laufrichtung; alle Höhen sind absolut (Gelände aus umgebung.welt.bodenHoehe).
 
@@ -3759,7 +3759,7 @@ const hm = createHordeMesh({ modelle: { ratte: ratte.frames }, max: 140 }); szen
 hm.update(horde.wesen);   // jedes Bild nach horde.update()
 ```
 
-Genutzt von: enklave, figuren · Tags: horde, gegner, instancing, instancedmesh, rendern, schwarm, ratte, monster · THREE: ja
+Genutzt von: enklave, erde, figuren · Tags: horde, gegner, instancing, instancedmesh, rendern, schwarm, ratte, monster · THREE: ja
 Erwartet je Wesen (wie gameplay/horde): { def: { modell }, x, y, z, yaw, skala, phase, hub, dreh, zustand, blitz, verfall, ton, hoehe }.
 Modelle: Nase nach +Z, Füße auf y = 0. Die Geometrien gehören dem Aufrufer (dispose() gibt sie nicht frei).
 
@@ -3822,7 +3822,7 @@ const plan = planeLodBudget([{ id: 1, prioritaet: 95, wunsch: 0, kosten: [2400, 
 plan.eintraege[0].stufe; // 1
 ```
 
-Genutzt von: wald-lod · Tags: render, lod, performance, budget, instanzen · THREE: nein
+Genutzt von: erde, wald-lod · Tags: render, lod, performance, budget, instanzen · THREE: nein
 
 ### mesh-builder · `engine/render/mesh-builder.js` · v1.1.0 · entwurf
 Low-Poly-Modelle aus Primitiven (Box, Kugel, Zylinder …) mit Vertexfarben zu EINER Geometrie verschmelzen; Farbvariation pro Dreieck per Seed
@@ -3944,7 +3944,7 @@ const pixel = kronenDurchmesser * bildPxProMeter(800, 54) / kameraTiefe;
 const stufe = sichtgroessenStufe(pixel, [150, 56], letzteStufe);
 ```
 
-Genutzt von: wald-lod · Tags: render, lod, vegetation, performance, projektion · THREE: nein
+Genutzt von: erde, wald-lod · Tags: render, lod, vegetation, performance, projektion · THREE: nein
 
 ### splat-look · `engine/render/splat-look.js` · v1.0.0 · entwurf
 Gaussian-Splat-Look für eine fertige Szene: das Bild wird klein gerendert und als zehntausende weiche, längliche Gauß-Flecken neu gemalt (entlang der Kanten ausgerichtet, nah größer als fern) – Stil-Experiment, keine echten 3D-Splats
@@ -3995,7 +3995,7 @@ fx.blitz([hand, ziel1, ziel2]); fx.aura('schild', () => figur.zustand.pos, { dau
 fx.update(dt, { hoehePx: renderer.domElement.height });
 ```
 
-Genutzt von: enklave, figuren · Tags: zauber, magie, effekt, partikel, funken, blitz, schockwelle, shader, vfx · THREE: ja
+Genutzt von: enklave, erde, figuren · Tags: zauber, magie, effekt, partikel, funken, blitz, schockwelle, shader, vfx · THREE: ja
 
 ### modul-bewohner · `engine/spiel/modul-bewohner.js` · v1.0.0 · entwurf
 Spiel-Modul 'bewohner': 6–10 Siedler an welt.ort('siedlung') mit Tagesablauf (character-brain, Stunde aus himmel.uhr), Namensschildern, Entität je Bewohner (Team freund), Treffer/Tod-Reaktion, LOD (ferne NPCs seltener, ganz ferne eingefroren)

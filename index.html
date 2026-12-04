@@ -1,1 +1,65 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>PAG Superworld</title><style>*{box-sizing:border-box}html{color-scheme:dark}body{margin:auto;max-width:76rem;padding:clamp(1rem,4vw,3rem);font:16px/1.5 system-ui;background:#111b18;color:#e6eee5}header{padding:2rem 0;border-bottom:1px solid #415449}h1{font-size:clamp(2.5rem,8vw,5rem);line-height:1;margin:.3em 0;color:#e2c795}h2{font-size:1.25rem;margin:1.7rem 0 .7rem}a{color:#b8dfc1}nav{display:flex;flex-wrap:wrap;gap:1rem}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr));gap:.7rem}.tile{display:grid;gap:.35rem;padding:1rem;background:#1d2b24;border:1px solid #405749;border-radius:12px;text-decoration:none;color:inherit}.tile:hover,.tile:focus-visible{border-color:#e2c795;background:#283c30}.tile small{color:#d4ba87}.tile span{color:#bdcbbf;font-size:.9rem}.tile strong{font-size:1.15rem}.tile img{width:100%;height:auto;aspect-ratio:16/10;object-fit:cover;border-radius:8px;display:block}input,select{font:inherit;padding:.8rem;border:1px solid #53695a;border-radius:8px;background:#192720;color:inherit}input{flex:1;min-width:0}.filters{display:flex;gap:.5rem;flex-wrap:wrap;margin:1.2rem 0}footer{margin:2rem 0} [hidden]{display:none!important}</style></head><body><header><small>ENTWICKLUNGSZENTRALE · v0.1</small><h1>PAG Superworld</h1><p>Eine Engine · grenzenlose Weltideen · gemeinsame spielbare Sandbox.</p><p><a href="labore/erde/">Superworld spielen</a> · <a href="testfeld/?labor=1&modus=entwickeln">World Studio öffnen</a> · <a href="https://github.com/Oitow/pag/blob/main/docs/plaene/SUPERWORLD.md">Superworld-Fahrplan</a></p><nav><a href="erlenwacht/">Erlenwacht starten</a><a href="testfeld/">Testfeld</a><a href="https://github.com/Oitow/pag/blob/main/engine/KATALOG.md">Engine-Katalog</a><a href="https://github.com/Oitow/pag/blob/main/docs/ART-DIRECTION.md">Stilregeln</a><a href="https://github.com/Oitow/pag/blob/main/docs/ARBEIT.md">Agenten</a><a href="https://github.com/Oitow/pag/pulls">Pull Requests</a><a href="https://github.com/Oitow/pag/blob/main/docs/STAND.md">Projektstand</a></nav></header><main><div class="filters"><input id="suche" type="search" aria-label="Module suchen" placeholder="Module suchen …"><select id="filter" aria-label="Bereich filtern"><option value="">Alle Typen</option><option>Spiel</option><option>Integration</option><option>Labor</option><option>Experiment</option></select></div><p id="anzahl" aria-live="polite"></p><div id="module"><section><h2>Spielen & integrieren</h2><div class="grid"><a class="tile" href="spiele/zaubersandbox/gesamt/" data-status="Spiel"><img src="docs/bilder/zaubersandbox-horde.jpg" alt="Zauber-Sandbox: brennende Horde belagert das Lager" loading="lazy" width="640" height="400"><small>Spiel</small><strong>Zauber-Sandbox</strong><span>Horden aus Tausenden Gegnern über die Pässe, 22 Zauber mit Physik, Zauberbuch, große Welt mit Vulkan, Frostsee und Burgruine</span></a><a class="tile" href="labore/erde/" data-status="Spiel"><small>Spiel</small><strong>Superworld</strong><span>Den prozeduralen Planeten zu Fuß erkunden</span></a><a class="tile" href="erlenwacht/" data-status="Spiel"><small>Spiel</small><strong>Erlenwacht</strong><span>MMO / Survival-RPG</span></a><a class="tile" href="testfeld/" data-status="Integration"><small>Integration</small><strong>World Studio / Testfeld</strong><span>Aktuelle Integrationsbasis für Superworld</span></a></div></section><section><h2>Natur & Stil</h2><div class="grid"><a class="tile" href="labore/daemmerwald/" data-status="Labor"><small>Labor</small><strong>Dämmerwald</strong><span>Monumentales Waldprofil</span></a><a class="tile" href="labore/organic-mythic/" data-status="Labor"><small>Labor</small><strong>Organic Mythic</strong><span>Stil und Naturgeneratoren</span></a><a class="tile" href="labore/natur/" data-status="Labor"><small>Labor</small><strong>Natur</strong><span>Asset-Bibliothek</span></a><a class="tile" href="labore/treeclaude/" data-status="Labor"><small>Labor</small><strong>Tree Lab</strong><span>Baumvarianten und LOD</span></a><a class="tile" href="labore/naturstimmungen/" data-status="Labor"><small>Labor</small><strong>Naturstimmungen</strong><span>Licht und Vegetation</span></a></div></section><section><h2>Welt & Landschaft</h2><div class="grid"><a class="tile" href="labore/welt/" data-status="Labor"><small>Labor</small><strong>Welt</strong><span>Chunks, Flüsse und Seeds</span></a><a class="tile" href="labore/erde/?ort=orbit" data-status="Labor"><small>Labor</small><strong>Erde</strong><span>Planet und Ökosystem</span></a><a class="tile" href="labore/gigantwelt/" data-status="Labor"><small>Labor</small><strong>Gigantwelt</strong><span>Große Welt und Graben</span></a><a class="tile" href="labore/organic-terrain/" data-status="Labor"><small>Labor</small><strong>Organic Terrain</strong><span>Geländeformen und Eingriffe</span></a></div></section><section><h2>Figuren, Bau & Gameplay</h2><div class="grid"><a class="tile" href="labore/figuren/" data-status="Labor"><small>Labor</small><strong>Figuren</strong><span>Animationen und Kampf</span></a><a class="tile" href="labore/handwerk/" data-status="Labor"><small>Labor</small><strong>Handwerk</strong><span>Crafting und Interaktion</span></a><a class="tile" href="labore/enklave/" data-status="Labor"><small>Labor</small><strong>Enklave</strong><span>Stadt und Umgebung</span></a><a class="tile" href="labore/enklave/galerie.html" data-status="Labor"><small>Labor</small><strong>Bau-Galerie</strong><span>Gebäude</span></a></div></section><section><h2>Eigenständige Experimente</h2><div class="grid"><a class="tile" href="spiele/planet/" data-status="Experiment"><small>Experiment</small><strong>planet</strong><span>Eigenständiger Prototyp</span></a><a class="tile" href="spiele/viniland/" data-status="Experiment"><small>Experiment</small><strong>viniland</strong><span>Eigenständiger Prototyp</span></a><a class="tile" href="spiele/voxel-tiere/" data-status="Experiment"><small>Experiment</small><strong>voxel-tiere</strong><span>Eigenständiger Prototyp</span></a><a class="tile" href="spiele/sammelspiel/" data-status="Experiment"><small>Experiment</small><strong>sammelspiel</strong><span>Eigenständiger Prototyp</span></a><a class="tile" href="spiele/autobattler/" data-status="Experiment"><small>Experiment</small><strong>autobattler</strong><span>Eigenständiger Prototyp</span></a><a class="tile" href="spiele/siedlung/" data-status="Experiment"><small>Experiment</small><strong>siedlung</strong><span>Eigenständiger Prototyp</span></a><a class="tile" href="spiele/wurzelwerk/" data-status="Experiment"><small>Experiment</small><strong>wurzelwerk</strong><span>Eigenständiger Prototyp</span></a><a class="tile" href="spiele/mix-lab/" data-status="Experiment"><small>Experiment</small><strong>mix-lab</strong><span>Eigenständiger Prototyp</span></a><a class="tile" href="spiele/riesenjagd/" data-status="Experiment"><small>Experiment</small><strong>riesenjagd</strong><span>Eigenständiger Prototyp</span></a><a class="tile" href="spiele/voxel-tiere/welt.html" data-status="Experiment"><small>Experiment</small><strong>Tier-Welt</strong><span>Voxel-Tiere</span></a></div></section></div><section><h2>Letzte Änderungen</h2><div id="verlauf"><a href="https://github.com/Oitow/pag/commits/main/">Commit-Verlauf öffnen</a></div></section></main><footer><a href="https://github.com/Oitow/pag">Repository</a> · Kategorien sind keine Freigabe- oder Testnachweise.</footer><script>const suche=document.querySelector('#suche'),filter=document.querySelector('#filter');function aktualisiere(){let n=0;for(const s of document.querySelectorAll('#module section')){let sichtbar=0;for(const a of s.querySelectorAll('.tile')){a.hidden=!(a.textContent.toLowerCase().includes(suche.value.trim().toLowerCase())&&(!filter.value||a.dataset.status===filter.value));if(!a.hidden){sichtbar++;n++}}s.hidden=!sichtbar}document.querySelector('#anzahl').textContent=n+' Einträge'}suche.addEventListener('input',aktualisiere);filter.addEventListener('change',aktualisiere);aktualisiere();fetch('https://api.github.com/repos/Oitow/pag/commits?sha=main&per_page=5').then(r=>{if(!r.ok)throw Error();return r.json()}).then(items=>{const ul=document.createElement('ul');for(const x of items){const li=document.createElement('li'),a=document.createElement('a');a.href='https://github.com/Oitow/pag/commit/'+encodeURIComponent(x.sha);a.textContent=new Date(x.commit.committer.date).toLocaleDateString('de-DE')+' · '+x.commit.message.split('\n')[0];li.append(a);ul.append(li)}document.querySelector('#verlauf').append(ul)}).catch(()=>{});</script></body></html>
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PAG – Wildgrund und Projektübersicht</title>
+  <meta name="description" content="Wildgrund spielen, den Talflug starten und die Entwicklungsstände von PAG nachschlagen.">
+  <link rel="stylesheet" href="projekt/pag.css">
+</head>
+<body>
+  <header>
+    <nav class="wrap" aria-label="PAG">
+      <a href="./" aria-current="page">PAG</a>
+      <a href="projekt/">Labore &amp; Archiv</a>
+      <a href="https://github.com/Oitow/pag/commits/main/">Änderungen</a>
+      <a href="https://github.com/Oitow/pag">GitHub</a>
+    </nav>
+  </header>
+  <main class="wrap">
+    <article class="hero">
+      <div class="hero-text">
+        <p class="meta">Superworld v0.2.0 · <time datetime="2026-12-04">04.12.2026</time></p>
+        <h1>Wildgrund</h1>
+        <p>Erkunde den prozeduralen Planeten vom Aussichtsturm aus. Im Talflug testest du Fernsicht, Horden und Großzauber direkt im verformbaren Gelände.</p>
+        <div class="actions">
+          <a class="button primary" href="labore/erde/">Welt starten</a>
+          <a class="button" href="labore/erde/?ort=talflug">Talflug starten</a>
+        </div>
+      </div>
+      <img src="docs/bilder/wildgrund-kuestenpanorama.jpg" alt="Blick über die Landschaft von Wildgrund" width="900" height="560">
+    </article>
+    <section aria-labelledby="neu">
+      <h2 id="neu">Neu in dieser Version</h2>
+      <div class="cards">
+        <article class="card">
+          <h3>Talflug &amp; Fernsicht</h3>
+          <p>Folge der Talroute, halte unterwegs an oder steige direkt an der Feuerprobe ein. Sichtweite und Grafik liegen weiter im Weltmenü.</p>
+          <a href="labore/erde/?ort=talflug&amp;station=1">Direkt zur Feuerprobe</a>
+        </article>
+        <article class="card">
+          <h3>Horden &amp; Großzauber</h3>
+          <p>Rufe bis zu 192 Gegner. Explosion und Meteor schlagen Krater, Tornados ziehen Gegner hoch. Dazu Erdwall und Flutwelle.</p>
+        </article>
+        <article class="card">
+          <h3>Licht &amp; Wald</h3>
+          <p>Wechsle im Talflug zwischen vier Lichtstimmungen. Wildgrund nutzt die vorhandene Fernwald- und Grasoptimierung.</p>
+          <a href="projekt/#rendering">Render-Labore öffnen</a>
+        </article>
+      </div>
+    </section>
+    <section aria-labelledby="projekte">
+      <h2 id="projekte">Weitere Einstiege</h2>
+      <ul class="list">
+        <li><a href="testfeld/">Engine-Testfeld</a><span class="meta">Build d6803fd · <time datetime="2026-11-30">30.11.2026</time></span><p>Gemeinsamer Funktionstest für Engine-Module.</p></li>
+        <li><a href="erlenwacht/">Erlenwacht</a><span class="meta">Build dfbd5ed · <time datetime="2026-11-30">30.11.2026</time></span><p>Eigenständiges RPG mit Quests, Klassen und Kämpfen.</p></li>
+      </ul>
+    </section>
+  </main>
+  <footer class="wrap">
+    <a href="projekt/">Projektkatalog</a>
+    <a href="https://github.com/Oitow/pag/blob/main/docs/STRUKTUR.md">Repo-Struktur</a>
+    <a href="https://github.com/Oitow/pag/blob/main/engine/KATALOG.md">Engine-Katalog</a>
+  </footer>
+</body>
+</html>
