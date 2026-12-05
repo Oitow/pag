@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { kuestenProfil } from '../labore/erde/js/kuestenprofil.js';
-import { createFelsdetail } from '../labore/erde/js/felsdetail.js';
+import { createFelsdetail, felsKluft } from '../labore/erde/js/felsdetail.js';
 
 test('Bucht bleibt flach, Kap bleibt markant und die Meereslinie bleibt an Ort und Stelle', () => {
   for (const fels of [0, 0.5, 1]) for (const h of [-42, -12, -0.01, 0, 0.01, 12, 42]) {
@@ -18,11 +18,25 @@ test('Bucht bleibt flach, Kap bleibt markant und die Meereslinie bleibt an Ort u
 
 test('Felsdetail bleibt deterministisch, klein und mipmapfähig', () => {
   const links = createFelsdetail(), rechts = createFelsdetail();
-  assert.equal(links.image.data.byteLength, 4096);
+  assert.equal(links.image.data.byteLength, 8192);
   assert.deepEqual(links.image.data, rechts.image.data);
   assert.equal(links.wrapS, links.wrapT);
   assert.ok(links.generateMipmaps);
   const a = links.image.data;
-  assert.ok(Math.min(...a) < 100 && Math.max(...a) > 170);
+  for (const kanal of [0, 1]) {
+    const werte = a.filter((_, i) => i % 2 === kanal);
+    assert.ok(Math.min(...werte) < 100 && Math.max(...werte) > 170);
+  }
+  assert.notDeepEqual(a.filter((_, i) => i % 2 === 0), a.filter((_, i) => i % 2 === 1));
   links.dispose(); rechts.dispose();
+});
+
+test('Felsklüfte sind in beiden Projektionsebenen nahtlos wiederholbar', () => {
+  const tau = 2 * Math.PI;
+  for (const u of [0, 0.19, 0.93, 2.7, 5.2]) for (const v of [0, 0.54, 2.3, 5.7]) {
+    const a = felsKluft(u, v);
+    assert(a >= 0 && a <= 1);
+    assert(Math.abs(a - felsKluft(u + tau, v)) < 1e-12);
+    assert(Math.abs(a - felsKluft(u, v + tau)) < 1e-12);
+  }
 });
