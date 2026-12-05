@@ -26,3 +26,11 @@ export function waldStufe(abstand, hoehe, zufall, grenzen, bisher, detail) {
 // Gleiches Fenster wie beim Einblenden der Fernwald-Punkte, mit leicht versetzten Baumgrenzen.
 export const WALD_UEBERGANG = 270;
 export const waldAusblendMitte = (zufall) => WALD_UEBERGANG + 12 + zufall * 25;
+
+// Ferne Silhouetten sind repräsentativ, nicht die Standorte der Nahbäume. Palmen
+// nur unter passenden Bedingungen und nicht als Platzhalter für ganze Wälder.
+export function fernwaldTyp(nadel, palmenEignung, wald, buendel, wurf) {
+  if (nadel) return 0;
+  const anteil = 0.30 * palmenEignung * (1 - 0.65 * clamp(wald, 0, 1));
+  return buendel <= 1.65 && wurf < anteil ? 2 : 1;
+}

@@ -3,7 +3,8 @@
 import { kachelUV, kachelMitte, wuerfelZuKugel } from './planet-baum.js';
 import { FELDER } from './planet-hoehe.js';
 import { waldDichte, nadelAnteil, biom, BIOM } from './klima.js';
-import { waldDeckung } from './wald-lod.js';
+import { fernwaldTyp, waldDeckung } from './wald-lod.js';
+import { eignung } from './wachstum.js';
 import { kuestenBaumSkala, kuestenWaldFaktor } from './wald-kueste.js';
 import { rng, hashSeed } from '../../../engine/core/rng.js';
 import { waldmarken, waldSkala, ZIEL_HOEHE } from './waldmassstab.js';
@@ -190,13 +191,15 @@ function fernBaeume(k, planet, N, M, P, D, IF, nor, kante, abstand, cx, cy, cz) 
     let anzahl = erwartet < 1 ? (z() < erwartet ? 1 : 0) : Math.min(maxJeZelle, Math.round(erwartet));
     if (!anzahl) continue;
     const buendel = Math.min(3, Math.sqrt(Math.max(1, erwartet / anzahl)));
+    const palme = eignung('palme', T, F);
     const na = nadelAnteil(T), warm = Math.min(1, Math.max(0, (T - 18) / 8));
     for (let q = 0; q < anzahl; q++) {
       // Lage: zufällig in der Zelle, bilinear zwischen den vier Eckpunkten (liegt auf dem gezeichneten Boden)
       const a = z(), b = z();
       const g00 = g, g10 = g + 1, g01 = g + M, g11 = g + M + 1;
       const nadel = z() < na;
-      const art = nadel ? 'fichte' : warm > 0.5 ? 'tropenbaum' : 'buche';
+      const typ = fernwaldTyp(nadel, palme, wald, buendel, (a * 17.63 + b * 11.19) % 1);
+      const art = typ === 2 ? 'palme' : nadel ? 'fichte' : warm > 0.5 ? 'tropenbaum' : 'buche';
       const wurf = z();
       const hoehe = ZIEL_HOEHE[art] * waldSkala(art, wald, fl, wurf) * (1 + 0.13 * (buendel - 1))
         * kuestenBaumSkala(kuestenfaktor, kueste, h, wurf);
@@ -207,9 +210,10 @@ function fernBaeume(k, planet, N, M, P, D, IF, nor, kante, abstand, cx, cy, cz) 
       const l = Math.hypot(p[0], p[1], p[2]);
       const mitteH = hoehe * 0.45;                              // Punkt sitzt in halber Baumhöhe
       pos.push(p[0] + p[0] / l * mitteH - cx, p[1] + p[1] / l * mitteH - cy, p[2] + p[2] / l * mitteH - cz);
-      gr.push(hoehe, nadel ? 0 : 1);
+      gr.push(hoehe, typ);
       const t = 0.85 + 0.3 * z() + (fl - 0.5) * 0.2;
       if (nadel) col.push(0.14 * t, 0.24 * t, 0.18 * t);
+      else if (typ === 2) col.push(0.19 * t, 0.30 * t, 0.125 * t);
       else col.push((0.21 - 0.05 * warm) * t, (0.31 - 0.03 * warm) * t, (0.16 - 0.02 * warm) * t);
     }
   }

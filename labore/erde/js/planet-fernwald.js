@@ -83,6 +83,14 @@ float kronenLappen(vec2 p, vec2 mitte, vec2 radius) {
   return dot(q, q);
 }
 
+// Gefächerte, überhängende Wedel in der Punkt-Silhouette; keine zusätzlichen Vertices.
+float palmWedel(vec2 p, float seite, float laenge, float bogen, float fall) {
+  float t = p.x * seite / laenge;
+  float mitte = t * (bogen - fall * t);
+  float breite = (0.008 + 0.035 * sin(3.14159 * clamp(t, 0.0, 1.0))) * (1.0 - 0.7 * t);
+  return step(0.0, t) * (1.0 - step(1.0, t)) * (1.0 - step(breite, abs(p.y - mitte)));
+}
+
 void main() {
   #ifdef WALDMARKEN
   if (ueberRaster() >= vProfil.z) discard;
@@ -107,18 +115,27 @@ void main() {
     float rand = abs(x - stammX) / max(0.015, breite);
     laub = step(0.15 + 0.12 * variante, y) * (1.0 - step(0.98, y)) * (1.0 - step(1.0, rand));
     relief = 0.12 * etage + 0.1 * (1.0 - min(rand, 1.0));
-  } else {
-    // Überlappende, verschieden hohe Kronenlappen mit freiem Raum am Stamm.
-    vec2 p = vec2((x - stammX) * (0.93 + 0.26 * variante), y);
-    float kopf = kronenLappen(p, vec2(-0.025, 0.66 + 0.10 * variante), vec2(0.24, 0.22 + 0.02 * variante));
-    float links = kronenLappen(p, vec2(-0.18 + 0.05 * variante, 0.52 + 0.14 * variante), vec2(0.20, 0.19 + 0.02 * variante));
-    float rechtsA = kronenLappen(p, vec2(0.18, 0.65 - 0.15 * variante), vec2(0.16 + 0.06 * variante, 0.22));
+  } else if (vProfil.y < 1.5) {
+    // Gestaffelte, asymmetrische Lappen statt einer annähernd runden Krone.
+    vec2 p = vec2((x - stammX) * (0.90 + 0.25 * variante), y);
+    float kopf = kronenLappen(p, vec2(-0.075 + 0.12 * variante, 0.74), vec2(0.20, 0.23));
+    float links = kronenLappen(p, vec2(-0.22 + 0.07 * variante, 0.53 + 0.17 * variante), vec2(0.17, 0.12 + 0.06 * variante));
+    float rechtsA = kronenLappen(p, vec2(0.20, 0.66 - 0.18 * variante), vec2(0.18, 0.18));
     float rand = min(kopf, min(links, rechtsA));
     laub = 1.0 - step(1.0, rand);
     relief = 0.18 * (1.0 - min(rand, 1.0));
+  } else {
+    vec2 p = vec2(x - neigung * 0.82, y - 0.80);
+    laub = max(palmWedel(p, -1.0, 0.39, 0.31, 0.48), palmWedel(p, 1.0, 0.44, 0.23, 0.37));
+    laub = max(laub, max(palmWedel(p, -1.0, 0.28, 0.52, 0.31), palmWedel(p, 1.0, 0.26, 0.62, 0.43)));
+    laub = max(laub, 1.0 - step(1.0, kronenLappen(p, vec2(0.0, 0.025), vec2(0.08, 0.065))));
+    relief = max(0.0, p.y) * 0.5;
   }
 
-  bool stamm = y >= 0.0 && y < 0.51 && abs(x - stammX) < mix(0.036, 0.021, y) && vOben.z > 0.45;
+  bool palme = vProfil.y > 1.5;
+  float stammHoehe = palme ? 0.81 : 0.51;
+  float stammBreite = palme ? 0.59 : 1.0;
+  bool stamm = y >= 0.0 && y < stammHoehe && abs(x - stammX) < mix(0.036, 0.021, y) * stammBreite && vOben.z > 0.45;
   if (laub < 0.5 && !stamm) discard;
   #include <logdepthbuf_fragment>
 
@@ -126,7 +143,7 @@ void main() {
   float licht = 0.73 + 0.23 * y + relief + 0.35 * x * sonnenSeite;
   vec3 nadeln = vFarbe * vec3(0.89, 0.98, 1.05);
   vec3 blaetter = vFarbe * mix(vec3(0.85, 0.95, 1.06), vec3(1.08, 0.93, 0.82), variante);
-  vec3 farbe = laub > 0.5 ? mix(nadeln, blaetter, vProfil.y) * licht : vec3(0.17, 0.153, 0.126);
+  vec3 farbe = laub > 0.5 ? mix(nadeln, blaetter, min(1.0, vProfil.y)) * licht : vec3(0.17, 0.153, 0.126);
   float nebel = (1.0 - exp(uNebelDichte * vRicht.z)) * mix(0.42, 1.0, smoothstep(6e-5, 6e-4, uNebelDichte));
   vec3 luft = uNebelFarbe + dunstGlanz(vRicht, uSonneV, uSonneFarbe, nebel);
   gl_FragColor = vec4(mix(farbe * uLicht, luft, nebel), 1.0);
