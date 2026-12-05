@@ -80,6 +80,7 @@
 | bau-licht | `engine/models/bau/licht.js` | Lichtquellen als Low-Poly-Asset mit Leucht-Geometrie (unbeleuchtet zeichnen): Laterne auf Pfahl, Wandfackel, Lagerfeuer mit Steinring | entwurf |
 | bau-markt | `engine/models/bau/markt.js` | Marktplatz-Kleinkram als Low-Poly-Asset: Marktstand mit Stoffdach (4 Farben), Brunnen mit Holzdach, Sitzbank | entwurf |
 | mauer | `engine/models/bau/mauer.js` | Stadtmauer als Low-Poly-Assets: Segment (in x streckbar), achteckiger Mauerturm, Torhaus mit freiem Durchgang, Torflügel (zentriert, für gameplay/tueren) | entwurf |
+| modul-teile | `engine/models/bau/modul-teile.js` | Raster-Bauteile für begehbare Gebäude: Geometrie, lokale Kollision, Öffnungsanker und Teilgeometrien | entwurf |
 | schmiede | `engine/models/bau/schmiede.js` | Schmiede als Low-Poly-Asset: Steinhaus mit Satteldach, offener Pultdach-Anbau mit Esse (leuchtende Glut), Wasserbottich und Amboss-Station | entwurf |
 | taverne | `engine/models/bau/taverne.js` | Taverne als Low-Poly-Asset: 2 Geschosse mit Fachwerk, Erker, Vordach mit Bänken, Ausleger-Schild (Krug) | entwurf |
 | tempel | `engine/models/bau/tempel.js` | Tempel/Zauberturm als Low-Poly-Asset: Säulenhalle mit Schieferdach + runder Turm mit blauem Kegeldach und schwebendem Kristall (leuchtet) | entwurf |
@@ -300,7 +301,7 @@
 | ao | boden-anpassung |
 | arbeit | character-clips-mehr |
 | art | baum-arten |
-| asset | bau-basis, bau-pruefung, bau-dorf-teile, gebaeude-pruefen, haus, bau-licht, bau-markt, mauer, schmiede, taverne, tempel, bau-uebung, bau-vorrat, wachturm, bau-wegbau, fundmodelle, landschaftsgruppen, naturfundus |
+| asset | bau-basis, bau-pruefung, bau-dorf-teile, gebaeude-pruefen, haus, bau-licht, bau-markt, mauer, modul-teile, schmiede, taverne, tempel, bau-uebung, bau-vorrat, wachturm, bau-wegbau, fundmodelle, landschaftsgruppen, naturfundus |
 | ast | totholz-form, totholz, riesenwald-teile |
 | astar | worldgen-path |
 | atlas | baum-impostor |
@@ -331,7 +332,7 @@
 | bank | bau-markt |
 | banner | bau-vorrat, aufgaben-anzeige |
 | bart | character-parts-haar, character-parts-kopf, figur-haar |
-| bau | bau-basis, bau-pruefung, bau-teile, bau-dorf-teile, gebaeude-pruefen, haus, bau-licht, bau-markt, mauer, schmiede, taverne, tempel, bau-uebung, bau-vorrat, wachturm, bau-wegbau, bau-instanzen |
+| bau | bau-basis, bau-pruefung, bau-teile, bau-dorf-teile, gebaeude-pruefen, haus, bau-licht, bau-markt, mauer, modul-teile, schmiede, taverne, tempel, bau-uebung, bau-vorrat, wachturm, bau-wegbau, bau-instanzen |
 | bauen | welt-aenderung |
 | baukasten | modul-kern, spiel |
 | baum | klettern, astbaum, baum-arten, baum-skelett, baum, laub-klumpen, nadelbaum, natur-assets, natur-basis, naturfundus, riesenbaum-form, riesenbaum-krone, riesenbaum-netz, riesenbaum, baum-impostor, natur-oberflaeche |
@@ -467,7 +468,7 @@
 | gauss | riesenbaum-krone, riesenbaum, gauss-saat, gauss-sortierung, gauss-wolke, splat-look |
 | gaussian | gauss-saat, gauss-sortierung, gauss-wolke, splat-look |
 | gcd | faehigkeiten, kampf-leiste |
-| gebaeude | bau-basis, bau-teile, haus, mauer, schmiede, taverne, tempel, wachturm, modul-dorf |
+| gebaeude | bau-basis, bau-teile, haus, mauer, modul-teile, schmiede, taverne, tempel, wachturm, modul-dorf |
 | gebirge | worldgen-height |
 | gedaechtnis | character-sinne |
 | gefaelle | welt-plan-formen |
@@ -581,7 +582,7 @@
 | klima | wetter, worldgen-biomes, worldgen-climate |
 | knoepfe | touch-stick |
 | koerper | koerper, kollision |
-| kollision | follow-camera, raum-gitter, sdf-netz, grosszauber, tueren, bau-basis, bau-instanzen, modul-riesenwald, zauber-gross, kollision, worldgen-adapter |
+| kollision | follow-camera, raum-gitter, sdf-netz, grosszauber, tueren, bau-basis, modul-teile, bau-instanzen, modul-riesenwald, zauber-gross, kollision, worldgen-adapter |
 | kombo | nahkampf-daten, nahkampf |
 | kommando | befehle |
 | koordinaten | kugel-region |
@@ -651,6 +652,7 @@
 | mobil | grosszauber-riss-ansicht, grosszauber-welle-ansicht |
 | modell | sdf-netz, sdf, character-model, hase, irrlicht, keiler, ratte, reh, wolf, mesh-builder |
 | modul | modul-kern, modul-bewohner, modul-dorf, modul-entitaeten, modul-fortschritt, modul-gegner, modul-himmel, modul-kampf, modul-oberflaeche, modul-riesenwald, modul-spieler, modul-tutorial, modul-welt, modul-zauber, module-register, module, spiel |
+| modular | modul-teile |
 | mond | mond, modul-himmel, himmel-stand, himmel |
 | monokel | character-parts-zubehoer |
 | monster | horde, horde-mesh |
@@ -1187,7 +1189,7 @@ const r = rng(hashSeed('insel', 42));
 const baum = pick(r, ['eiche', 'tanne']);
 ```
 
-Genutzt von: atmosphaerenlicht, daemmerwald, enklave, erde, figuren, gigantwelt, handwerk, natur, naturstimmungen, organic-mythic, riesenjagd, wald-lod · Tags: zufall, seed, hash, welt · THREE: nein
+Genutzt von: atmosphaerenlicht, bauwerk, daemmerwald, enklave, erde, figuren, gigantwelt, handwerk, natur, naturstimmungen, organic-mythic, riesenjagd, wald-lod · Tags: zufall, seed, hash, welt · THREE: nein
 
 ### schleife · `engine/core/schleife.js` · v1.0.0 · entwurf
 Spielschleife mit variablem oder festem Zeitschritt, dt-Begrenzung, FPS-Anzeige und Tab-Pause
@@ -2271,7 +2273,7 @@ import { createBruecke } from '../../engine/models/bau/dorf-teile.js';
 const br = createBruecke({ seed: 3, laenge: 10 });   // br.kollision enthält begehbare Stufen entlang z; br.anker.enden = Auf-/Abgang
 ```
 
-Genutzt von: – · Tags: bau, dorf, bruecke, steg, beet, palisade, schrein, anschlagbrett, asset, lowpoly, mittelalter · THREE: ja
+Genutzt von: bauwerk · Tags: bau, dorf, bruecke, steg, beet, palisade, schrein, anschlagbrett, asset, lowpoly, mittelalter · THREE: ja
 
 ### gebaeude-pruefen · `engine/models/bau/gebaeude-pruefen.mjs` · v1.0.0 · entwurf
 Testhelfer: gemeinsame Abnahme für Gebäude-Assets (Budget, Maße, Kollision, Anker, Seed-Determinismus) – nur in Tests
@@ -2324,7 +2326,7 @@ import { createMarktstand } from '../../engine/models/bau/markt.js';
 const stand = createMarktstand({ seed: 3, variante: 1 });   // stand.geometrie in Mesh/InstancedMesh
 ```
 
-Genutzt von: enklave · Tags: bau, markt, brunnen, bank, asset, lowpoly, mittelalter · THREE: ja
+Genutzt von: bauwerk, enklave · Tags: bau, markt, brunnen, bank, asset, lowpoly, mittelalter · THREE: ja
 
 ### mauer · `engine/models/bau/mauer.js` · v1.0.0 · entwurf
 Stadtmauer als Low-Poly-Assets: Segment (in x streckbar), achteckiger Mauerturm, Torhaus mit freiem Durchgang, Torflügel (zentriert, für gameplay/tueren)
@@ -2340,6 +2342,25 @@ const stueck = createMauer({ sx: 1.5 });   // 9 m langes Segment, Front (außen)
 ```
 
 Genutzt von: enklave · Tags: bau, gebaeude, mauer, tor, zinnen, asset, lowpoly · THREE: ja
+
+### modul-teile · `engine/models/bau/modul-teile.js` · v1.0.0 · entwurf
+Raster-Bauteile für begehbare Gebäude: Geometrie, lokale Kollision, Öffnungsanker und Teilgeometrien
+
+- `RASTER`
+- `createWand(opts)`
+- `createBoden(opts)`
+- `createDach(opts)`
+- `createTreppe(opts)`
+- `createStuetze(opts)`
+- `createGelaender(opts)`
+- `createFundament(opts)`
+
+```js
+import { createWand } from '../../engine/models/bau/modul-teile.js';
+const wand = createWand({ seed: 7, stil: 'fachwerk', oeffnung: 'tuer' });
+```
+
+Genutzt von: bauwerk · Tags: bau, gebaeude, asset, modular, kollision · THREE: ja
 
 ### schmiede · `engine/models/bau/schmiede.js` · v1.0.0 · entwurf
 Schmiede als Low-Poly-Asset: Steinhaus mit Satteldach, offener Pultdach-Anbau mit Esse (leuchtende Glut), Wasserbottich und Amboss-Station
@@ -2404,7 +2425,7 @@ import { createFass, createBanner } from '../../engine/models/bau/vorrat.js';
 const fass = createFass({ seed: 2 });
 ```
 
-Genutzt von: enklave · Tags: bau, fass, kiste, banner, asset, lowpoly, mittelalter · THREE: ja
+Genutzt von: bauwerk, enklave · Tags: bau, fass, kiste, banner, asset, lowpoly, mittelalter · THREE: ja
 
 ### wachturm · `engine/models/bau/wachturm.js` · v1.0.0 · entwurf
 Wachturm als Low-Poly-Asset: Steinschaft, auskragendes Holz-Obergeschoss mit Zinnen und Flagge
@@ -3190,7 +3211,7 @@ import { art } from '../../engine/models/natur/baum-arten.js';
 const birke = art('birke');   // { stamm, ordnungen, aeste, winkel, laub, rinde, … }
 ```
 
-Genutzt von: – · Tags: natur, baum, daten, parameter, art · THREE: nein
+Genutzt von: erde · Tags: natur, baum, daten, parameter, art · THREE: nein
 
 ### baum-skelett · `engine/models/natur/baum-skelett.js` · v1.0.0 · entwurf
 Ast-Skelett eines Baums aus Art-Parametern + Seed: rekursive Verzweigung mit Tropismus, Krümmung, Verjüngung, Laub-Knoten und Nadel-Etagen (reine Logik)
@@ -3205,7 +3226,7 @@ const sk = baueSkelett(art('eiche'), 42, { detail: 1, alter: 1 });
 sk.aeste.length; sk.laub.length;
 ```
 
-Genutzt von: – · Tags: natur, baum, skelett, verzweigung, prozedural, l-system · THREE: nein
+Genutzt von: erde · Tags: natur, baum, skelett, verzweigung, prozedural, l-system · THREE: nein
 
 ### baum · `engine/models/natur/baum.js` · v1.1.0 · entwurf
 Prozedurale Low-Poly-Bäume (14 Arten) als EINE Geometrie mit Vertexfarben + Wind-Attribut; Jahreszeit, Alter, Detailstufe
@@ -3364,7 +3385,7 @@ blob(t, [0, 2.6, 0], 1, { farbe: farbe('#4f8a3a'), wind: 0.8 });
 const geo = t.geometrie();   // BufferGeometry mit position, normal, color, wind
 ```
 
-Genutzt von: – · Tags: natur, baum, geometrie, lowpoly, vertexfarben, wind, merge, prozedural · THREE: ja
+Genutzt von: erde · Tags: natur, baum, geometrie, lowpoly, vertexfarben, wind, merge, prozedural · THREE: ja
 
 ### naturfundus · `engine/models/natur/naturfundus.js` · v1.0.0 · entwurf
 Kleiner Naturfundus: Fichte, Birke, Felsblöcke, Uferpflanzen, Steinpilz, Fische – je ein Mesh mit Vertexfarben, Fußpunkt im Ursprung, Meter
@@ -3838,7 +3859,7 @@ b.box(0.6, 0.4, 1.0, '#d9772b', { y: 0.5 }).sphere(0.25, 0xffffff, { y: 0.8, z: 
 szene.add(b.mesh());   // THREE.Mesh mit standardMaterial()
 ```
 
-Genutzt von: enklave, erde, figuren · Tags: mesh, geometrie, lowpoly, vertexfarben, modell, primitive, merge · THREE: ja
+Genutzt von: bauwerk, enklave, erde, figuren · Tags: mesh, geometrie, lowpoly, vertexfarben, modell, primitive, merge · THREE: ja
 
 ### mond · `engine/render/mond.js` · v1.1.0 · entwurf
 Mond mit Kratertextur, Phase aus dem Sonnenwinkel und Mondlicht mit Schatten (für Szenen mit Floating Origin)
