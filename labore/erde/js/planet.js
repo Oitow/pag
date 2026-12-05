@@ -57,6 +57,8 @@ import { bildPxProMeter } from '../../../engine/render/sichtgroessen-lod.js';
 
 const P = new URLSearchParams(location.search);
 const TALDEMO = P.get('ort') === 'talflug';
+const HOFTEST = P.get('ort') === 'hofprobe';
+let hofprobe = null, hoflauf = null;
 const KUESTEN_LICHT = kuestenLichtModus(P);
 let kuestenSonne = null;
 let taldemo;
@@ -77,7 +79,7 @@ ladeText.textContent = 'Erschaffe Planet…';
 // Spielstand (Graben, Gefälltes, Inventar, Uhr) je Seed im Browser – ?neu=1 fängt frisch an
 // Testflug und automatische Tests sind temporär (aus). Speichern: planet-speicher.js (engine/core/speicher, sofort beim App-Wechsel).
 const spielstand = createPlanetSpeicher({
-  seed: SEED, radius: R, laden: !KUESTEN_LICHT && !TALDEMO && !P.has('neu') && !P.has('test'), aus: !!KUESTEN_LICHT || TALDEMO || !!P.get('test'),
+  seed: SEED, radius: R, laden: !HOFTEST && !KUESTEN_LICHT && !TALDEMO && !P.has('neu') && !P.has('test'), aus: HOFTEST || !!KUESTEN_LICHT || TALDEMO || !!P.get('test'),
   hole: () => spielstandDaten(),
   beiFehler: () => melde('Spielstand nicht gesichert – Browser-Speicher voll oder gesperrt', false),
 });
@@ -102,7 +104,7 @@ planet = createPlanetHoehe({ seed: SEED, radius: R, geo, G: GITTER, eingriffe, f
 const renderer = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: P.get('logtiefe') !== 'aus' });   // ?logtiefe=aus nur zum Messen (Tiefenfehler!)
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 // Kontextverlust (Android beim App-Wechsel): sofort sichern, Hinweis mit „Weiter“/„Neu laden“ statt schwarzem Bild
-createKontextWache({ canvas: renderer.domElement, sichern: () => spielstand.jetzt(), gesichert: !(KUESTEN_LICHT || TALDEMO || P.get('test')) });
+createKontextWache({ canvas: renderer.domElement, sichern: () => spielstand.jetzt(), gesichert: !(HOFTEST || KUESTEN_LICHT || TALDEMO || P.get('test')) });
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 // Filmische Tonwerte: helle Sonne ohne ausgebrannte Flächen, satte Schatten (Himmel-Hintergrund bleibt unberührt)
@@ -334,6 +336,7 @@ function streuen(wunsch) {
 }
 const natur = createNatur(scene, {
   istWeg: eingriffe.istWeg, renderer, bodenNetz,
+  freihalten: HOFTEST ? (x,y,z) => hofprobe?.frei(x,y,z) : null,
   kleinerAtlas: navigator.maxTouchPoints > 0 || innerWidth < 700 || P.get('grafik') === 'Niedrig',
 });
 
@@ -614,6 +617,7 @@ document.getElementById('bBiom').onclick = (e) => {
 let heimat = orte.kueste.clone().normalize();   // Aufwach-Platz nach dem Tod (letzter Sprung zu Fuß)
 let kuestenpanorama;
 function setzeOrt(name) {
+  hoflauf = null;
   taldemo?.pause();
   if (name === 'fjord') {
     if (kuestenpanorama === undefined) kuestenpanorama = findeKuestenpanorama({ planet, geo, gitter: GITTER });
@@ -653,7 +657,7 @@ let gehen = false, fallV = 0, amBoden = false, schwimmt = false;
 const AUGE = 1.7, GEH_TEMPO = 4.2, SPRUNG = 5.2, G_ERDE = 9.81;
 const bGehen = document.getElementById('bGehen');
 function setzeGehen(an) {
-  if (an) taldemo?.pause();
+  if (an) { taldemo?.pause(); hoflauf = null; }
   gehen = an; fallV = 0;
   document.getElementById('aktionen').style.display = an ? 'flex' : 'none';
   bGehen.textContent = an ? '🕊 Fliegen' : '🚶 Gehen';
@@ -795,7 +799,9 @@ setInterval(speichern, 15000); // Uhr/Wetter ab und zu sichern
 const { M: MENUE, zeigen: menueZeigen, sichern: menueSichern } = createPlanetMenue({ P });
 const bildzeiten = P.get('messung') === '1' ? createPlanetMessung() : null;
 if (bildzeiten) document.addEventListener('visibilitychange', bildzeiten.pausieren);
-if (P.get('debug') || bildzeiten) window.__erde = { natur, renderer, scene, grasTeppich, schatten, zw, camera, cam, get kacheln() { return info; }, get messwerte() { return bildzeiten?.bericht(); } };
+if (P.get('debug') || bildzeiten) window.__erde = { natur, renderer, scene, grasTeppich, schatten, zw, camera, cam, get kacheln() { return info; }, get hofprobe() { return hofprobe; },
+  hofBlick: wert => { if (Number.isFinite(wert)) { hoflauf = null; hofBlick(wert); } },
+  get messwerte() { return bildzeiten?.bericht(); } };
 // Hilfe-Text nur am Anfang
 setTimeout(() => { const h = document.getElementById('hilfe'); if (h) h.style.transition = 'opacity 1s', h.style.opacity = 0; }, 12000);
 
@@ -830,7 +836,7 @@ const eingabe = createPlanetEingabe({
 });
 const { tasten, stick } = eingabe;
 function drehe(gier, nick) {
-  if (gier || nick) taldemo?.pause();
+  if (gier || nick) { taldemo?.pause(); hoflauf = null; }
   oben.copy(cam).normalize();
   vorn.applyAxisAngle(oben, gier);
   neigung = THREE.MathUtils.clamp(neigung + nick, -1.55, 1.55);
@@ -1075,7 +1081,7 @@ function bild() {
   if (tasten.has('ShiftLeft') || tasten.has('KeyQ')) hoch -= 1;
   const me = mess.eingabe(dt);   // Messfahrt fährt eine feste Strecke (Eingaben vom Spieler zählen dann nicht)
   if (me) { vor = me.vor; seit = me.seit; hoch = me.hoch; if (me.dreh) drehe(me.dreh * dt, 0); }
-  if (vor || seit || hoch) { auto = null; taldemo?.pause(); }
+  if (vor || seit || hoch) { auto = null; taldemo?.pause(); hoflauf = null; }
   const altPos = cam.clone();
   const fallVAnfang = fallV, warAmBoden = amBoden;
   let kleben = 0;   // Bergab-Klebedistanz (m): >0 nur, wenn man zu Fuß am Boden lief und nicht springt
@@ -1106,6 +1112,7 @@ function bild() {
       const d = tmp.length(), r = h.r + 0.3;
       if (d < r && d > 1e-4) cam.addScaledVector(tmp, (r - d) / d);
     }
+    hofprobe?.schiebe(cam, AUGE);
     // Grabstellen: Tunnelwände schieben, Decke stoppt den Sprung
     if (loch.schiebe(cam, oben, AUGE).decke && fallV > 0) fallV = 0;
   } else {
@@ -1122,11 +1129,18 @@ function bild() {
   }
   // Nie unter den Boden (Augenhöhe 1,7 m), nie zu weit weg. Zu Fuß: im tiefen Wasser schwimmen (Kopf über Wasser).
   if (geladen) taldemo?.flug(dt);
+  if (hoflauf !== null && info.angezeigt > 0 && !info.offen && !info.laufend) {
+    hoflauf = Math.min(1, hoflauf + dt / 27);
+    hofBlick(hoflauf);
+    if (hoflauf === 1) hoflauf = null;
+  }
   oben.copy(cam).normalize();
   const turmDeck = gehen ? turm?.aufDeck(cam, AUGE, altPos) ?? null : null;
   if (turmDeck !== null) oben.copy(cam).normalize();
   const pr = planet.probe(oben.x, oben.y, oben.z, 0.5);
-  const fertigBau = gehen ? erwWelt.dienste.bau?.bodenUnter?.(cam) ?? null : null;
+  const gebauteHoehe = gehen ? erwWelt.dienste.bau?.bodenUnter?.(cam) ?? null : null;
+  const hofHoehe = gehen ? hofprobe?.bodenUnter(cam, AUGE) ?? null : null;
+  const fertigBau = hofHoehe === null ? gebauteHoehe : Math.max(hofHoehe, gebauteHoehe ?? -Infinity);
   const bau = turmDeck ?? fertigBau;   // Fundament, Boden, Treppe
   const vb = loch.boden(cam, AUGE);   // im Stollen (bzw. ?voxel=1 in einer Grabstelle): dessen Boden, sonst null
   const hG = vb ?? (gehen && !VOXEL_MODUS ? fussHoehe(oben.x, oben.y, oben.z, pr) : pr.h);
@@ -1220,6 +1234,7 @@ natur.update(cam, naturAn ? [...streuDa.values()] : [], jetzt / 1000, naturAn, h
   }
   atmo.position.set(-cam.x, -cam.y, -cam.z);
   anker.position.set(-cam.x, -cam.y, -cam.z);
+  hofprobe?.aktualisieren(cam);
   const lochZahl = VOXEL_MODUS ? voxel.uniforms.uLochN.value : stollen.mundVersion;
   if (lochZahl !== lochAlt) { lochAlt = lochZahl; grasTeppich.neu(); }   // neue Grabstelle → Gras dort weg
   grasTeppich.update(dt, cam, { an: naturAn, aus: THREE.MathUtils.smoothstep(hoeheBoden, 45, 90), zeit: jetzt / 1000, wind: 0.25 + 1.1 * zw.wetter.wind, windRicht: zw.windWelt });
@@ -1311,7 +1326,7 @@ natur.update(cam, naturAn ? [...streuDa.values()] : [], jetzt / 1000, naturAn, h
   wasserU.uFuell.value = 0.05 + 0.3 * tag * (1 - 0.3 * wolken);
   // Schatten nur nah am Boden und wenn die Sonne scheint; Wolken machen sie weich/blass
   const schattenAn = G_OPT.schatten > 0 && hoeheBoden < 300 && hs > -0.03 && !stufenFarben;
-  schatten.update(cam, SONNE, schattenAn, `${feld.version}/${eingriffe.version}/${nahZeichen}:${nahN}/${natur.info.anzahl}/${natur.info.dreiecke}/${erwWelt.dienste.bau?.version ?? 0}`,
+  schatten.update(cam, SONNE, schattenAn, `${feld.version}/${eingriffe.version}/${nahZeichen}:${nahN}/${natur.info.anzahl}/${natur.info.dreiecke}/${erwWelt.dienste.bau?.version ?? 0}/${hofprobe?.signatur ?? 0}`,
     0.85 * (1 - 0.75 * wolken));
   // Bergschatten (bis 1,6 km): solange die Sonne über dem Horizont steht und man nicht hoch im Himmel ist
   fern.update(dt, cam, SONNE, G_OPT.fern > 0 && hs > 0 && hoeheBoden < 4000 && !stufenFarben,
@@ -1410,7 +1425,27 @@ addEventListener('resize', () => {
 const startOrt = P.get('ort');
 const landepunkt = leseLandepunkt(P.get('landung'));
 const gespeicherterSpawn = landepunkt && planetSpawn(planet, landepunkt);
-if (gespeicherterSpawn || !startOrt || startOrt === 'start' || startOrt === 'turm') {
+function hofBlick(t) {
+  hofprobe?.frame(t, cam, vorn, n => { neigung = n; });
+}
+if (HOFTEST) {
+  const { createHofprobe } = await import('./hofprobe.js');
+  hofprobe = createHofprobe(scene, planet, [orte.kueste, orte.fluss, orte.wald], { seed: SEED, details: P.get('clutter') !== '0' });
+  if (hofprobe) {
+    const t = Number(P.get('hofblick')) || 0;
+    hofBlick(t);
+    setzeGehen(false);
+    zw.stelleOrtszeit(cam.clone().normalize().toArray(), 10.5);
+    zw.wetter.setze('klar', true);
+    zw.tempo = 0;
+    if (P.get('hofflug') === '1') hoflauf = Math.max(0, Math.min(1, t));
+    MENUE.auf = false;
+    menueZeigen();
+  } else {
+    setzeOrt('kueste');
+    melde('Kein geeigneter Hofplatz in diesem Seed', false);
+  }
+} else if (gespeicherterSpawn || !startOrt || startOrt === 'start' || startOrt === 'turm') {
   if (gespeicherterSpawn) landeAufPlanet(gespeicherterSpawn);
   else if (!sprungZumTurm()) setzeOrt('strand');
   MENUE.auf = false;

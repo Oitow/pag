@@ -166,7 +166,7 @@ function streuGrenzen(daten) {
 // (sonst stecken Pflanzen an Klippen/Böschungen im Boden oder schweben, weil das Netz gröber ist als die echte Höhe).
 // bodenNetz (boden-netz.js) statt bodenRadius: Würfellage je Stück wird einmal gemerkt, Höhe nur neu, wenn sich das Netz ändert
 // (vorher: bei jedem Neuaufbau für ALLE Stücke Newton + Text-Schlüssel → 10 fps beim Hinunterfliegen).
-export function createNatur(scene, { istWeg = () => false, renderer = null, bodenRadius = null, bodenNetz = null, kleinerAtlas = false } = {}) {
+export function createNatur(scene, { istWeg = () => false, renderer = null, bodenRadius = null, bodenNetz = null, kleinerAtlas = false, freihalten = null } = {}) {
   const gruppe = new THREE.Group();
   scene.add(gruppe);
   const wind = { kwZeit: { value: 0 }, kwStaerke: { value: 1 }, kwRicht: { value: new THREE.Vector3(1, 0.3, 0.6).normalize() }, kwCam: { value: new THREE.Vector3() } };
@@ -481,6 +481,7 @@ export function createNatur(scene, { istWeg = () => false, renderer = null, bode
             else { dr = bodenRadius(ax / r, ay / r, az / r) - d[o + 9] - r; if (!(dr > -8 && dr < 8)) dr = 0; }
             if (dr) { const f = (r + dr) / r; ax *= f; ay *= f; az *= f; }
           }
+          if (freihalten?.(ax, ay, az)) continue;
           const abW = Math.hypot(ax - cam.x, ay - cam.y, az - cam.z), ab = abW / weiteF;
           const v = Math.floor(zuf * 977) % cfg.varianten;
           const kolli = cfg.radien?.[v] ?? cfg.kolli;

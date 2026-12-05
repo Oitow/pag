@@ -34,3 +34,12 @@ mit `licht=kueste` stattdessen tiefes Seitenlicht und etwas mehr Luftperspektive
 Beide Links starten mit derselben Kamera, klarem Wetter und angehaltener Spieluhr. Sie laden oder speichern
 keinen Spielstand. Ohne `licht` läuft Wildgrund unverändert. Im Hochformat vergleichen und erst beurteilen,
 wenn die Kacheln vollständig geladen sind.
+
+## Wildgrund: Hofprobe mit und ohne Clutter
+- `labore/erde/?ort=hofprobe&seed=7&grafik=Mittel&sicht=1.5` setzt sechs Rasterhöfe an einen geprüften, trockenen Ort.
+- Für den gleichen Flug `&hofflug=1&ziel=max&messung=1` ergänzen. `&clutter=0` blendet Fässer, Kisten, Holzstapel,
+  Bank, Heu und kleine Bodendetails aus. Gebäude, Weg, Seed, Tageszeit und Kamerastrecke bleiben identisch.
+- `hofblick=0.36` ist derselbe Haltepunkt auf beiden Varianten. Die Flugroute startet, sobald die ersten Kacheln bereit sind;
+  manuelle Eingaben stoppen sie. Die Nahdetails wechseln entfernungsabhängig, nicht nach der Bildrate.
+- Es wird kein Spielstand geladen oder gespeichert. Türen und Treppen sind geometrisch offen bzw. begehbar;
+  lose Hofdeko ist statisch, ohne Interaktionen oder Zerstörung. Clutter-FPS auf Android separat prüfen.
