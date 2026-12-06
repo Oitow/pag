@@ -51,7 +51,7 @@ import { createPlanetLicht } from './planet-licht.js';
 import { lichtProbe, wildgrundLicht } from './planet-lichtstil.js';
 import { findeWaldrand, WALDRAND_METER, waldrandSchalter } from './waldrand.js';
 import { kuestenLichtModus, kuestenSonnenvektor, kuestenDunst } from './kuestenlicht.js';
-import { BODEN_PER, createPlanetOberflaeche, SCHICHT_PER } from './planet-oberflaeche.js?v=20261206-weltkern';
+import { BODEN_PER, createPlanetOberflaeche, SCHICHT_PER } from './planet-oberflaeche.js?v=20261206-hangbild';
 import { createPlanetMinikarte } from './planet-minikarte.js';
 import { findePlanetSpawn, landepunktVon, leseLandepunkt, planetSpawn } from './planet-spawn.js';
 import { createAutoAufloesung, ZIELE } from './leistung.js';
@@ -78,6 +78,8 @@ const DAEMMER_AN = P.get('daemmer') !== '0';
 let daemmerwald = null, daemmerLaden = false;
 const HOFFLUG = HOFTEST && P.get('hofflug') === '1';
 let hofprobe = null, hoflauf = null, hofFliegt = false;
+const HANGAUSSCHNITT = GEBIRGSPILOT && P.get('panorama') === '1' && P.get('hangausschnitt') === '1';
+const HANGBILD = HANGAUSSCHNITT && P.get('hangbild') === 'neu';
 const KUESTEN_LICHT = kuestenLichtModus(P);
 const LICHTPROBE = lichtProbe(P);
 const WALDRAND = waldrandSchalter(P);
@@ -183,7 +185,7 @@ bool imLoch(vec3 p) {
 }
 `;
 const planetLicht = createPlanetLicht(scene, camera);
-const { material: bodenMat, uniforms: wasserU } = createPlanetOberflaeche({ lochGlsl: LOCH_GLSL, licht: planetLicht.uniforms, walderde: WALDERDE, walderdeStil: WALDSTIL });
+const { material: bodenMat, uniforms: wasserU } = createPlanetOberflaeche({ lochGlsl: LOCH_GLSL, licht: planetLicht.uniforms, walderde: WALDERDE, walderdeStil: WALDSTIL, hangbild: HANGAUSSCHNITT ? HANGBILD : null, planetRadius: R });
 // Schattenbild der Kacheln: dieselbe Loch-Maske (sonst wirft der unsichtbare alte Boden Schatten in die Grube)
 const bodenTiefe = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
 bodenTiefe.onBeforeCompile = (sh) => {
@@ -898,7 +900,11 @@ const bildzeiten = P.get('messung') === '1' ? createPlanetMessung() : null;
 if (bildzeiten) document.addEventListener('visibilitychange', bildzeiten.pausieren);
 if (P.get('debug') || bildzeiten) window.__erde = { natur, renderer, scene, grasTeppich, schatten, zw, camera, cam, get kacheln() { return info; }, get dispatch() { return { ...dispatch.bericht(), aktiv: worker.reduce((n,w)=>n+w.offen.size,0), worker:worker.length }; }, get hofprobe() { return hofprobe; }, get daemmerwald() { return daemmerwald?.info ?? null; },
   hofBlick: wert => { if (Number.isFinite(wert)) { hoflauf = null; hofBlick(wert); } },
-  get gebirgspilot() { return gebirgspilot; }, get berghoehle() { return berghoehle && { ...berghoehle, marke: hoehlenpfad.ziel, amEingang: hoehlenpfad.erreicht, aktiv: stollen.mundAktivBei(berghoehle.hoehle.eingang), betreten: hoehleBetreten }; }, get bergauf() { return bergauf && { ...bergauf, marken: bergpfad.ziel, erreicht: bergpfad.erreicht }; }, get flusskehre() { return flusskehre; }, get ersteNacht() { return nachtProbe ? { status: nachtProbe.status, wartet: nachtProbe.wartet, lage: nachtLage() } : null; }, get wildstart() { return WILDSTART ? { funde: wildstartFunde, inventar: inventar.zustand() } : null; },
+  get hangbild() { return wasserU.uHangBild?.value === 1; }, schalteHangbild(neu,bedeckt) {
+    if (!HANGAUSSCHNITT) return;
+    wasserU.uHangBild.value = neu ? 1 : 0;
+    zw.wetter.setze(bedeckt ? 'bewoelkt' : 'klar',true);
+  }, get gebirgspilot() { return gebirgspilot; }, get berghoehle() { return berghoehle && { ...berghoehle, marke: hoehlenpfad.ziel, amEingang: hoehlenpfad.erreicht, aktiv: stollen.mundAktivBei(berghoehle.hoehle.eingang), betreten: hoehleBetreten }; }, get bergauf() { return bergauf && { ...bergauf, marken: bergpfad.ziel, erreicht: bergpfad.erreicht }; }, get flusskehre() { return flusskehre; }, get ersteNacht() { return nachtProbe ? { status: nachtProbe.status, wartet: nachtProbe.wartet, lage: nachtLage() } : null; }, get wildstart() { return WILDSTART ? { funde: wildstartFunde, inventar: inventar.zustand() } : null; },
   get messwerte() { return bildzeiten?.bericht(); }, schalteWalderde(an) { if (WALDERDE) wasserU.uWalderde.value = an ? 1 : 0; }, get waldrand() { return { meter: waldrandMeter, gefunden: !!waldrandRoute, aktiv: waldrandLaeuft, neu: WALDRAND.neu }; }, get lichtwerte() { return { neu: LICHTSTIL, sonne: sonne.intensity, himmel: himmelLicht.intensity, schatten: sonne.shadow.intensity }; } };
 // Hilfe-Text nur am Anfang
 setTimeout(() => { const h = document.getElementById('hilfe'); if (h) h.style.transition = 'opacity 1s', h.style.opacity = 0; }, 12000);
@@ -1620,9 +1626,17 @@ if (GEBIRGSPILOT) {
   if (gebirgspilot) {
     stellePilot(gebirgspilot);
     if (P.get('panorama') === '1') {
-      cam.setLength(cam.length() + 100);
+      if (HANGAUSSCHNITT) {
+        const ziel=new THREE.Vector3(...gebirgspilot.ziel);
+        oben.lerp(ziel,0.59).normalize();
+        cam.copy(oben).multiplyScalar(R + boden(oben) + 155);
+        vorn.copy(ziel).projectOnPlane(oben).normalize();
+        neigung = -0.04;
+      } else {
+        cam.setLength(cam.length() + 100);
+        neigung = Math.max(-0.15, gebirgspilot.neigung - 0.1);
+      }
       setzeGehen(false);
-      neigung = Math.max(-0.15, gebirgspilot.neigung - 0.1);
     } else if (BERGAUF) {
       const [{ findeBergaufstieg, aufstiegFreihalten }, { markiereBergpfad }] = await Promise.all([
         import('./bergaufstieg.js'), import('./bergpfad-marken.js'),
@@ -1867,6 +1881,11 @@ if (P.get('uhr')) zw.stelleOrtszeit([cam.x / cam.length(), cam.y / cam.length(),
 if (WALDRAND.probe) {
   zw.stelleOrtszeit(cam.clone().normalize().toArray(), 13.8);
   zw.wetter.setze('heiter', true);
+  zw.tempo = 0;
+}
+if (HANGAUSSCHNITT) {
+  zw.stelleOrtszeit(cam.clone().normalize().toArray(), 15.3);
+  zw.wetter.setze(P.get('hangwetter') === 'bedeckt' ? 'bewoelkt' : 'klar', true);
   zw.tempo = 0;
 }
 if (LICHTPROBE) {
