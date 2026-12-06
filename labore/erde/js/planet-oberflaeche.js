@@ -24,12 +24,13 @@ float relativeBodenHoehe() {
 }
 `;
 
-export function createPlanetOberflaeche({ lochGlsl, licht, walderde = false }) {
+export function createPlanetOberflaeche({ lochGlsl, licht, walderde = false, walderdeStil = false }) {
   const bodenMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0 });
   const wasserU = { ...licht, uHohl: { value: 1 }, uWasserQ: { value: 1 }, wZeit: { value: 0 }, wasserCam: { value: new THREE.Vector3() }, wWind: { value: 0 }, bodenVers: { value: new THREE.Vector4() }, uFuell: { value: 0 }, uFelsdetail: { value: createFelsdetail() } };
   if (walderde) {
     bodenMat.defines = { ...bodenMat.defines, WALDERDE: 1 };
-    const t = new THREE.DataTexture(walderdeKachel(), 128, 128, THREE.RGBAFormat);
+    if (walderdeStil) bodenMat.defines.WALDERDE_STIL = 1;
+    const t = new THREE.DataTexture(walderdeStil ? walderdeKachel(5209, 128, true) : walderdeKachel(), 128, 128, THREE.RGBAFormat);
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
     t.generateMipmaps = true;
     t.minFilter = THREE.LinearMipmapLinearFilter;
@@ -122,6 +123,9 @@ export function createPlanetOberflaeche({ lochGlsl, licht, walderde = false }) {
     #ifdef WALDERDE
     vec2 uvB = vec2(bP.x + bP.y, bP.z - bP.y) * 0.5;
     vec2 erdeDx = dFdx(uvB), erdeDy = dFdy(uvB);
+    #ifdef WALDERDE_STIL
+    float waldFeinrelief = 0.0;
+    #endif
     #endif
     vec3 felsP = bP * 0.5; // Wiederholung alle 2 m, teilt die 4096-m-Weltperiode.
     vec3 felsDx = dFdx(felsP), felsDy = dFdy(felsP);
@@ -195,6 +199,37 @@ export function createPlanetOberflaeche({ lochGlsl, licht, walderde = false }) {
       vec3 gF = mix(vec3(0.07, 0.17, 0.03), vec3(0.33, 0.28, 0.1), clamp(vGras.y + 0.3 * (m1 - 0.5), 0.0, 1.0));
       c = mix(c, mix(c, gF, 0.55) * 0.8, clamp(gM, 0.0, 1.0) * 0.7);
       #ifdef WALDERDE
+      #ifdef WALDERDE_STIL
+      // Rauschwerte aus dem Bodenpass wiederverwenden: unter gleichen Bäumen darf es feucht, braun oder grün liegen.
+      float wald = vWalderde * uWalderde * (1.0 - fels * 0.86) * (1.0 - smoothstep(25.0, 60.0, distanz));
+      if (wald > 0.015) {
+        float feucht = 1.0 - vGras.y;
+        float bodennass = smoothstep(0.34, 0.72, 0.50*m2 + 0.27*e1 + 0.23*feucht);
+        float streubank = smoothstep(0.33, 0.64, 0.45*m1 + 0.27*m2 + 0.28*e1);
+        float moos = smoothstep(0.49, 0.69, 0.28*(1.0-m2) + 0.40*e1 + 0.18*g1 + 0.14*feucht);
+        moos *= (0.54 + 0.46*feucht) * (1.0 - 0.58*streubank);
+        // Bodenpalette: feuchter kühler Humus, rostige Blattmatten, strohige Nadeln und grüne Moosflächen.
+        vec3 humus = mix(vec3(0.237,0.155,0.094), vec3(0.107,0.075,0.052), bodennass);
+        vec3 matte = mix(vec3(0.252,0.160,0.088), vec3(0.365,0.230,0.108), streubank);
+        vec3 mooston = mix(vec3(0.089,0.148,0.043), vec3(0.155,0.224,0.072), g1);
+        float klein = (1.0 - smoothstep(9.0, 27.0, distanz)) * (1.0 - smoothstep(0.037, 0.13, bPix));
+        if (klein > 0.015) {
+          vec4 streu = textureGrad(uWalderdeBild, uvB, erdeDx, erdeDy);
+          humus *= 1.0 + (streu.g - 0.50) * 0.44 * klein;
+          float blaetter = streu.r * klein * (0.35 + 0.65*streubank);
+          float nadeln = streu.b * klein * (1.0 - smoothstep(0.05, 0.35, streu.r));
+          matte = mix(matte, vec3(0.39,0.242,0.116) + 0.12*streu.b, blaetter);
+          matte = mix(matte, vec3(0.43,0.298,0.133), nadeln * (0.62 - 0.30*bodennass));
+          mooston *= 1.0 + (streu.a - 0.5) * 0.69 * klein;
+          waldFeinrelief = wald * klein * (0.19*streu.g + 0.10*streu.r + 0.13*moos*streu.a);
+        }
+        vec3 grund = mix(humus, matte, 0.18 + 0.77*streubank);
+        grund = mix(grund, mooston, 0.92*moos);
+        // Sichtbarer Grasbestand bleibt grün unter den Halmen; der Waldhumus füllt seine tatsächlichen Lücken.
+        float bewuchs = clamp(vGras.x * (0.70 + 0.35*m2),0.0,1.0);
+        c = mix(c, grund, clamp(wald * (1.13 - 0.77*bewuchs),0.0,0.96));
+      }
+      #else
       // Makroflecken aus denselben Rauschwerten; nur im Nahbereich genau eine zusätzliche Texturabfrage.
       float wald = vWalderde * uWalderde * (1.0 - fels * 0.86) * (1.0 - smoothstep(25.0, 60.0, distanz));
       if (wald > 0.015) {
@@ -214,9 +249,13 @@ export function createPlanetOberflaeche({ lochGlsl, licht, walderde = false }) {
         c = mix(c, grund, clamp(wald * (1.05 - 0.48*vGras.x),0.0,0.94));
       }
       #endif
+      #endif
       diffuseColor.rgb = mix(diffuseColor.rgb, c, bLand);
       // Dieselben Rauschen liefern das Relief. Der Nullpunkt liegt auf der Wasserfläche.
       bodenRelief = (m2 - 0.5) * 0.6 + (e1 - 0.5) * 0.5 + (g1 - 0.5) * 0.35 + (g2 - 0.5) * 0.2 + fels * band * 0.6 + felsRelief * 0.55 - erde * 0.25;
+      #ifdef WALDERDE_STIL
+      bodenRelief += waldFeinrelief;
+      #endif
       reliefStaerke = (0.05 + 0.1 * fels) * bLand * (1.0 - smoothstep(30.0, 90.0, distanz));
     }
     // Ableitungen im gemeinsamen Kontrollfluss halten das Ufer auf Mobil-GPUs stabil.
@@ -250,6 +289,6 @@ export function createPlanetOberflaeche({ lochGlsl, licht, walderde = false }) {
     totalEmissiveRadiance += spiegelFarbe * fresnel * wT * (1.0 - 0.8 * wSchaum);
   }`);
   };
-  bodenMat.customProgramCacheKey = () => 'erde-boden-ufer-und-felslagen-mit-klueften' + (walderde ? '-walderde' : '');
+  bodenMat.customProgramCacheKey = () => 'erde-boden-ufer-und-felslagen-mit-klueften' + (walderde ? (walderdeStil ? '-walderde-matten' : '-walderde') : '');
   return { material: bodenMat, uniforms: wasserU };
 }
