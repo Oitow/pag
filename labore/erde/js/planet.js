@@ -69,6 +69,7 @@ const GEBIRGSPILOT = P.get('ort') === 'gebirgspilot';
 const BERGAUF = GEBIRGSPILOT && P.get('aufstieg') === '1' && P.get('panorama') !== '1';
 const BERGHOEHLE = BERGAUF && P.get('hoehlenweg') === '1' && P.get('hoehlen') !== 'aus' && P.get('voxel') !== '1';
 const FLUSSKEHRE = P.get('ort') === 'flusskehre';
+const FLUSSRAST = FLUSSKEHRE && P.get('fundort') === 'rastplatz' && P.get('panorama') !== '1';
 const WILDSTART = P.get('ort') === 'wildstart';
 const ERSTNACHT = WILDSTART && P.get('abend') === '1';
 const CLUTTER = WILDSTART && !ERSTNACHT && P.get('clutter') === '1';
@@ -846,7 +847,7 @@ function handle(was) {
   if (z?.art === 'fundtasche') {
     if (was !== 'nehmen') { melde('Fundtasche: mit „Nehmen“ aufnehmen.',false); return; }
     const ok=clutterTasche.nehmen();
-    melde(ok ? 'Fundtasche gefunden · Seil +1' : 'Kein Platz für das Seil.',ok);
+    melde(ok ? clutterTasche.info.meldung : 'Kein Platz in der Tasche.',ok);
     invText=inventarText();
     return;
   }
@@ -1703,7 +1704,7 @@ if (GEBIRGSPILOT) {
 } else if (FLUSSKEHRE) {
   const { findeFlusskehre } = await import('./flusskehre.js');
   flusskehre = findeFlusskehre({ planet, geo, gitter: GITTER });
-  const halt = P.get('halt') === '3' ? 2 : P.get('halt') === '2' ? 1 : 0;
+  const halt = FLUSSRAST || P.get('halt') === '3' ? 2 : P.get('halt') === '2' ? 1 : 0;
   if (flusskehre) {
     const station = flusskehre.stationen[halt];
     stellePilot(station);
@@ -1718,7 +1719,22 @@ if (GEBIRGSPILOT) {
       const [x,y,z] = flusskehre.weg[i].richtung, nah = x*d[0]+y*d[1]+z*d[2];
       if (nah > beste) { beste = nah; flussZiel = i; }
     }
-    melde(station.name + ' · Flusskehre · ' + Math.round(flusskehre.laenge) + ' m bis zum Ufer entlang des Hangs');
+    if (FLUSSRAST) {
+      const [{findeFlussrast,createFlussrast},{createFundtasche}]=await Promise.all([
+        import('./wildgrund-flussrast.js?v=20261206-flussrast'),import('./wildgrund-fundtasche.js?v=20261206-flussrast'),
+      ]);
+      const ufernadel=flusskehre.landmarke.richtung, platz=findeFlussrast(planet,station,ufernadel);
+      if(platz) {
+        wildgrundClutter=createFlussrast({THREE,scene,planet,seed:SEED,platz,fluss:ufernadel});
+        clutterTasche=createFundtasche({THREE,scene,anker:wildgrundClutter.trefferAnker,inventar,gegenstand:'holzkohle',
+          meldung:'In der alten Tasche · Holzkohle +1',bodenHoehe:d=>R+fussHoehe(d.x,d.y,d.z,planet.probe(d.x,d.y,d.z,.5))});
+        vorn.fromArray(platz.richtung).projectOnPlane(oben).normalize();
+        neigung=-0.26;
+        zw.stelleOrtszeit(station.richtung,14.2);
+        zw.wetter.setze('heiter',true);
+        melde('Verlassener Rastplatz. Nimm die Tasche neben der Feuerstelle.');
+      } else melde('Kein trockener Rastplatz für diesen Seed gefunden.',false);
+    } else melde(station.name + ' · Flusskehre · ' + Math.round(flusskehre.laenge) + ' m bis zum Ufer entlang des Hangs');
   } else { setzeOrt('fluss'); melde('Keine begehbare Flusskehre in diesem Seed', false); }
   MENUE.auf = false;
   menueZeigen();

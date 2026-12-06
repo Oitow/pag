@@ -6,7 +6,6 @@
 
 | Bereich / Modul | KI | Branch | Seit | Ziel |
 |---|---|---|---|
-| Wildgrund: verlassener Flussrastplatz | Codi | `codi/wildgrund-flussrast` | 06.12. | Zweite kontextbezogene Fundprobe, ohne den laufenden Wildstart-Test zu ändern |
 | Wildgrund: Dämmerwald-Region | Codi | `codi/wildgrund-daemmerwald` | 06.12. | Dämmerwald als Teil der großen Welt mit lokalem LOD und Dunst |
 | Wildgrund: Waldsilhouetten | Codi | `codi/wildgrund-waldsilhouetten` | 05.12. | Palmen und Laubkronen über Detailstufen erkennbar halten |
 | Asset-Baukasten P2: Bauplan-Generator (`engine/world/bauplan.js`) | Claude | `claude/bau-bauplan` | 06.12. | Plan `docs/plaene/ASSET-BAUKASTEN.md` P2 |

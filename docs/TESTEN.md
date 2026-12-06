@@ -119,3 +119,12 @@ Kein zusätzlicher Textursample oder Renderpass; die tatsächliche Bildzeit auf 
   bleiben erreichbar. Das Menü zeigt zuerst Anzeige/Leistung und Sichtweite; Orte, Welt/Werkstatt und erweiterte
   Funktionen sind aufklappbar. Grafikprofile, FPS-Ziel und einzelne Regler steuern weiterhin die echten Einstellungen.
   `&ui=alt` zeigt die bisherige Oberfläche zum Vergleich; die Zauberwerkstatt im Talflug bleibt wie zuvor.
+
+### Zweite Fundprobe: verlassener Rastplatz am Fluss
+
+[Den Rastplatz an der Flusskehre ansehen](https://oitow.github.io/pag/labore/erde/?ort=flusskehre&fundort=rastplatz&seed=7&grafik=Mittel).
+Der Platz liegt auf einer trockenen Uferterrasse in Fußdistanz zur dritten Flusskehren-Station. Feuerreste, Sitzholz,
+Tonschale und zurückgelassene Vorräte ergeben eine Gruppe. Die Deko ist ein Mesh, die separate Tasche enthält ein
+Stück Holzkohle und verschwindet nach „Nehmen“. Keine Physik oder zusätzliche Weltgeräte für die Deko. Findet die
+Probe in einem anderen Seed keine trockene, ausreichend flache Stelle, bleibt der normale Uferstart. Der bisherige
+Fundgruppen-Link mit Seil, normale Flusskehre und reguläre Spielstände bleiben unverändert.
