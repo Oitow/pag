@@ -135,7 +135,7 @@ export function createUeberleben(welt) {
 
     const W = welt.zw.wetter, d = welt.dienste;
     const dach = !!d.bau?.unterDach?.(welt.cam);
-    const feuer = d.bau?.waermeBei?.(welt.cam) ?? 0;
+    const feuer = Math.max(d.bau?.waermeBei?.(welt.cam) ?? 0, d.handfeuer?.waermeBei(welt.cam) ?? 0);
     const tGefuehlt = gefuehlteTemp({
       luft: welt.zw.tJetzt, wind: W.wind, regen: W.regen, schnee: W.schnee, nass: z.nass, dach, feuer,
       kleidung: d.herstellen?.kleidungWaerme?.() ?? 0,

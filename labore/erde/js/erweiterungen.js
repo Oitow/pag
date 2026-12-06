@@ -27,7 +27,7 @@
 //   melde(text, gut), knopf(id, text, onklick) → Element in der Aktionsleiste, speichern()
 //   dienste      {} – gemeinsames Brett der Module
 
-import { createUeberleben } from './ueberleben.js';
+import { createUeberleben } from './ueberleben.js?v=20261206-handfeuer';
 import { createBauen } from './bauen.js';
 import { createTiere } from './tiere.js';
 import { createHerstellen } from './herstellen.js';

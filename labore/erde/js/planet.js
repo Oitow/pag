@@ -33,7 +33,7 @@ import { baueKachel, ZELLEN } from './kachel-bau.js';
 import { createKachelStrom } from './kachel-strom.js';
 import { createKachelDispatch } from './kachel-dispatch.js';
 import { laenge } from './mass.js';
-import { createErweiterungen } from './erweiterungen.js';
+import { createErweiterungen } from './erweiterungen.js?v=20261206-handfeuer';
 import { createVulkanRauch } from './vulkan-rauch.js';
 import { createWolken } from './wolken.js';
 import { WERKZEUGE } from './herstellen-daten.js';
@@ -72,6 +72,9 @@ const FLUSSKEHRE = P.get('ort') === 'flusskehre';
 const FLUSSRAST = FLUSSKEHRE && P.get('fundort') === 'rastplatz' && P.get('panorama') !== '1';
 const WILDSTART = P.get('ort') === 'wildstart';
 const ERSTNACHT = WILDSTART && P.get('abend') === '1';
+const FEUERHAND = WILDSTART && !ERSTNACHT && P.get('feuer') === 'hand';
+document.documentElement.classList.toggle('wildgrund-handfeuer',FEUERHAND);
+let handfeuer=null;
 const CLUTTER = WILDSTART && !ERSTNACHT && P.get('clutter') === '1';
 let wildgrundClutter=null, clutterTasche=null;
 const nachtProbe = ERSTNACHT ? createErsteNacht() : null;
@@ -880,7 +883,7 @@ function zielAnzeigen() {
   // Ziel-Text: zeigt vorab, ob ⛏ hier einen Stollen gräbt (waagerecht auf eine Wand mit Fels darüber) oder eine Grube
   let bodenText = 'Boden';
   if (z?.art === 'boden' && !VOXEL_MODUS) { const plan = stollen.plane(z.p, blick); if (plan) bodenText = plan.zuWeit ? 'Stollen – näher ran' : 'Stollen'; }
-  zielEl.dataset.text = z ? (z.art === 'natur' ? z.o.art : z.art === 'fundtasche' ? 'Fundtasche' : bodenText) : '';
+  zielEl.dataset.text = handfeuer?.zielt() ? 'Feuerstelle' : z ? (z.art === 'natur' ? z.o.art : z.art === 'fundtasche' ? 'Fundtasche' : bodenText) : '';
 }
 document.getElementById('aBenutzen').onclick = () => handle('nehmen');
 document.getElementById('aNehmen').onclick = () => handle('nehmen');
@@ -917,7 +920,7 @@ if (P.get('debug') || bildzeiten) window.__erde = { natur, renderer, scene, gras
     if (!HANGAUSSCHNITT) return;
     wasserU.uHangBild.value = neu ? 1 : 0;
     zw.wetter.setze(bedeckt ? 'bewoelkt' : 'klar',true);
-  }, get clutter() { return wildgrundClutter && { ...wildgrundClutter.info, tasche: clutterTasche?.info }; }, get gebirgspilot() { return gebirgspilot; }, get berghoehle() { return berghoehle && { ...berghoehle, marke: hoehlenpfad.ziel, amEingang: hoehlenpfad.erreicht, aktiv: stollen.mundAktivBei(berghoehle.hoehle.eingang), betreten: hoehleBetreten }; }, get bergauf() { return bergauf && { ...bergauf, marken: bergpfad.ziel, erreicht: bergpfad.erreicht }; }, get flusskehre() { return flusskehre; }, get ersteNacht() { return nachtProbe ? { status: nachtProbe.status, wartet: nachtProbe.wartet, lage: nachtLage() } : null; }, get wildstart() { return WILDSTART ? { funde: wildstartFunde, inventar: inventar.zustand() } : null; },
+  }, get handfeuer() { return handfeuer?.info; }, get clutter() { return wildgrundClutter && { ...wildgrundClutter.info, tasche: clutterTasche?.info }; }, get gebirgspilot() { return gebirgspilot; }, get berghoehle() { return berghoehle && { ...berghoehle, marke: hoehlenpfad.ziel, amEingang: hoehlenpfad.erreicht, aktiv: stollen.mundAktivBei(berghoehle.hoehle.eingang), betreten: hoehleBetreten }; }, get bergauf() { return bergauf && { ...bergauf, marken: bergpfad.ziel, erreicht: bergpfad.erreicht }; }, get flusskehre() { return flusskehre; }, get ersteNacht() { return nachtProbe ? { status: nachtProbe.status, wartet: nachtProbe.wartet, lage: nachtLage() } : null; }, get wildstart() { return WILDSTART ? { funde: wildstartFunde, inventar: inventar.zustand() } : null; },
   get messwerte() { return bildzeiten?.bericht(); }, schalteWalderde(an) { if (WALDERDE) wasserU.uWalderde.value = an ? 1 : 0; }, get waldrand() { return { meter: waldrandMeter, gefunden: !!waldrandRoute, aktiv: waldrandLaeuft, neu: WALDRAND.neu }; }, get lichtwerte() { return { neu: LICHTSTIL, sonne: sonne.intensity, himmel: himmelLicht.intensity, schatten: sonne.shadow.intensity }; } };
 // Hilfe-Text nur am Anfang
 setTimeout(() => { const h = document.getElementById('hilfe'); if (h) h.style.transition = 'opacity 1s', h.style.opacity = 0; }, 12000);
@@ -1410,6 +1413,7 @@ clutterTasche?.update(cam,naturAn,jetzt / 1000);
   const lochZahl = VOXEL_MODUS ? voxel.uniforms.uLochN.value : stollen.mundVersion;
   if (lochZahl !== lochAlt) { lochAlt = lochZahl; grasTeppich.neu(); }   // neue Grabstelle → Gras dort weg
   grasTeppich.update(dt, cam, { an: naturAn, aus: THREE.MathUtils.smoothstep(hoeheBoden, 45, 90), zeit: jetzt / 1000, wind: 0.25 + 1.1 * zw.wetter.wind, windRicht: zw.windWelt });
+  handfeuer?.update(dt);
   erw.update(dt);
   taldemo?.update(dt, renderer.domElement.height);
   camera.position.set(0, 0, 0);
@@ -1750,6 +1754,15 @@ if (GEBIRGSPILOT) {
       zw.stelleOrtszeit(station.richtung, 15.5);
       zw.wetter.setze('klar', true);
       melde('Die erste Nacht: Steinaxt, Holz und ein Lagerfeuer.');
+    } else if (FEUERHAND) {
+      const {richteHandfeuerEin}=await import('./handfeuer.js?v=20261206-handfeuer');
+      handfeuer=richteHandfeuerEin({THREE,scene,planet,seed:SEED,cam,blick,inv:inventar,knopf:document.getElementById('bHandfeuer'),
+        spieler:()=>({gehen,schwimmt,tot:erwWelt.dienste.ueberleben?.tot,menue:MENUE.auf||document.getElementById('grafikBox').classList.contains('auf')}),
+        regen:()=>zw.wetter.regen,tempo:()=>zw.tempo,bodenTreffer:()=>loch.strahl(cam,blick,4.4)?.p,melden:melde});
+      erwWelt.dienste.handfeuer=handfeuer;
+      zw.stelleOrtszeit(station.richtung,17.1);
+      zw.wetter.setze('klar',true);
+      melde('Sammle zwei Steine und zwei Stöcke. Dann Boden anvisieren und Steinring legen.');
     } else if (CLUTTER) {
       const [{createWildgrundClutter},{createFundtasche}]=await Promise.all([
         import('./wildgrund-clutter.js?v=20261206-clutter'), import('./wildgrund-fundtasche.js?v=20261206-clutter'),

@@ -128,3 +128,13 @@ Tonschale und zurückgelassene Vorräte ergeben eine Gruppe. Die Deko ist ein Me
 Stück Holzkohle und verschwindet nach „Nehmen“. Keine Physik oder zusätzliche Weltgeräte für die Deko. Findet die
 Probe in einem anderen Seed keine trockene, ausreichend flache Stelle, bleibt der normale Uferstart. Der bisherige
 Fundgruppen-Link mit Seil, normale Flusskehre und reguläre Spielstände bleiben unverändert.
+
+## Wildgrund: Lagerfeuer von Hand
+
+[Menüfreie Feuerprobe](https://oitow.github.io/pag/labore/erde/?ort=wildstart&feuer=hand&seed=7&grafik=Mittel).
+Zwei Steine und zwei Stöcke aus der echten Umgebung sammeln. Trockenen, halbwegs ebenen Boden in der Nähe
+anvisieren und **Steinring legen** antippen (PC: R). Ring anvisieren, **Stöcke ablegen**, dann **Entzünden** gedrückt
+halten. Blick abwenden oder loslassen bricht ab. Ein brennendes Feuer wärmt auch das normale Überlebenssystem.
+Holz oder einen Stock nachlegen; solange Glut da ist, fängt der Brennstoff ohne erneutes Zünden Feuer. Ist alles
+kalt, müssen wieder Stöcke hinein. `&wetter=regen` prüft die längere Zündung und kürzere Brenndauer.
+Nur diese speicherfreie Probe nutzt die Weltaktion. Die bisherigen Baumenüs und der Link „Erste Nacht“ bleiben unverändert.
