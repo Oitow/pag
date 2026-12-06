@@ -15,7 +15,7 @@ import { baueGruppe } from '../../../engine/models/natur/landschaftsgruppen.js';
 import { baueFundmodell } from '../../../engine/models/natur/fundmodelle.js';
 import { createAssetCache } from '../../../engine/models/natur/natur-assets.js';
 import { baueAstbaum, baueAstbaumFern, kannAstbaum } from '../../../engine/models/natur/astbaum.js';
-import { createBaumImpostor } from '../../../engine/render/baum-impostor.js';
+import { createBaumImpostor } from '../../../engine/render/baum-impostor.js?v=20261206-kronenfilter';
 import { UEBER_ZONE_VERT_KOPF, UEBER_FRAG_KOPF, UEBER_FRAG, ueberZone } from '../../../engine/render/ueberblenden.js';
 import { STREU_ARTEN, STRIDE } from './natur-streu.js';
 import { kugelZuWuerfel } from './boden-netz.js';
@@ -169,7 +169,7 @@ function streuGrenzen(daten) {
 // (sonst stecken Pflanzen an Klippen/Böschungen im Boden oder schweben, weil das Netz gröber ist als die echte Höhe).
 // bodenNetz (boden-netz.js) statt bodenRadius: Würfellage je Stück wird einmal gemerkt, Höhe nur neu, wenn sich das Netz ändert
 // (vorher: bei jedem Neuaufbau für ALLE Stücke Newton + Text-Schlüssel → 10 fps beim Hinunterfliegen).
-export function createNatur(scene, { istWeg = () => false, renderer = null, bodenRadius = null, bodenNetz = null, kleinerAtlas = false, freihalten = null, waldboden = false, kronenprobe = false } = {}) {
+export function createNatur(scene, { istWeg = () => false, renderer = null, bodenRadius = null, bodenNetz = null, kleinerAtlas = false, freihalten = null, waldboden = false, kronenprobe = false, kronenfilter = true } = {}) {
   const gruppe = new THREE.Group();
   scene.add(gruppe);
   const wind = { kwZeit: { value: 0 }, kwStaerke: { value: 1 }, kwRicht: { value: new THREE.Vector3(1, 0.3, 0.6).normalize() }, kwCam: { value: new THREE.Vector3() } };
@@ -346,7 +346,7 @@ export function createNatur(scene, { istWeg = () => false, renderer = null, bode
     try {
       impostor ??= createBaumImpostor({
         renderer, baeume: atlasBaeume, spalten: 3, px: kleinerAtlas ? 64 : 128, richtungen: kleinerAtlas ? 6 : 8,
-        zone: true, saum: 0.85, mipAlpha: 0.18, normalStaerke: 0.48, streulicht: 0.32, schrittweise: true,
+        zone: true, saum: 0.85, mipAlpha: 0.18, normalStaerke: 0.48, kantenfarbe: kronenfilter, streulicht: 0.32, schrittweise: true,
       });
       if (!impostor.weiter(kleinerAtlas ? 4 : 8) || renderer.getContext().isContextLost()) return;
       for (const art of Object.keys(fernErsatz)) {
