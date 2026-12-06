@@ -199,18 +199,18 @@ export function createPlanetOberflaeche({ lochGlsl, licht, walderde = false }) {
       float wald = vWalderde * uWalderde * (1.0 - fels * 0.86) * (1.0 - smoothstep(25.0, 60.0, distanz));
       if (wald > 0.015) {
         float feucht = 1.0 - vGras.y;
-        float mulch = smoothstep(0.31, 0.65, 0.59*m2 + 0.28*e1 + 0.13*m1);
-        float moos = smoothstep(0.51, 0.78, m2 * 0.58 + e1 * 0.23 + feucht * 0.19);
+        float mulch = smoothstep(0.31, 0.65, 0.22*m2 + 0.49*e1 + 0.29*g1);
+        float moos = smoothstep(0.45, 0.66, m2 * 0.40 + e1 * 0.15 + g1 * 0.34 + feucht * 0.11);
         vec3 erdTon = mix(vec3(0.27,0.203,0.141), vec3(0.15,0.117,0.082), feucht);
-        vec3 litter = mix(erdTon * 1.31, vec3(0.39,0.243,0.115), mulch);
-        float klein = (1.0 - smoothstep(8.0, 26.0, distanz)) * (1.0 - smoothstep(0.030, 0.108, bPix));
+        vec3 litter = mix(erdTon * 1.31, vec3(0.36,0.217,0.103), mulch);
+        float klein = (1.0 - smoothstep(8.0, 26.0, distanz)) * (1.0 - smoothstep(0.039, 0.125, bPix));
         if (klein > 0.015) {
           vec3 streu = textureGrad(uWalderdeBild, uvB, erdeDx, erdeDy).rgb;
-          litter = mix(litter * (0.81 + 0.42*streu.g), vec3(0.385,0.226,0.102) + 0.07*streu.b, streu.r * klein * 0.66);
+          litter = mix(litter * (0.71 + 0.55*streu.g), mix(vec3(0.25,0.132,0.062),vec3(0.46,0.28,0.123),mulch) + 0.10*streu.b, streu.r * klein * 0.91);
         }
         // In offenen Flecken wird Erde lesbar, unter grünem Bewuchs bleibt die Grundfarbe stärker erhalten.
-        vec3 grund = mix(erdTon, litter, 0.43 + 0.52*mulch);
-        grund = mix(grund, mix(vec3(0.105,0.152,0.076),c,0.40), moos*0.79);
+        vec3 grund = mix(erdTon, litter, 0.60 + 0.38*mulch);
+        grund = mix(grund, mix(vec3(0.085,0.142,0.063),c,0.37), moos*0.88);
         c = mix(c, grund, clamp(wald * (1.05 - 0.48*vGras.x),0.0,0.94));
       }
       #endif
