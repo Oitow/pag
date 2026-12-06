@@ -23,7 +23,7 @@ function rahmen(m,R,winkel) {
   return { punkt };
 }
 const SETZUNG = [
-  [-12.6,8,1.09], [13.5,13,1.15], [-45,61,1.01], [39,86,0.93], [6,126,1.10],
+  [-12.6,-1,1.09], [13.5,3,1.15], [-45,61,1.01], [39,86,0.93], [6,126,1.10],
   [-83,122,1.14],[74,160,1.02],[-44,192,1.16],[17,218,0.96],[-76,-41,0.92],[65,-41,0.94],
 ];
 export function findeDaemmerHain(planet,start) {
@@ -71,5 +71,5 @@ export function findeDaemmerHain(planet,start) {
 
 export function daemmerLod(abstand,nahBisher) {
   if (abstand > DAEMMER_FERN) return 0;
-  return abstand < (nahBisher ? 57 : 43) ? 2 : 1;
+  return abstand < (nahBisher ? 60 : 48) ? 2 : 1;
 }

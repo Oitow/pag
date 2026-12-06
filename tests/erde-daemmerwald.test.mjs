@@ -21,7 +21,7 @@ test('Atmosphäre läuft horizontal und zur Höhe hin weich aus, ohne den restli
   assert.equal(f(0,0),1); assert.equal(f(660,0),0); assert.equal(f(0,300),0);
   assert.ok(f(200,40)>f(430,70) && f(430,70)>0);
   assert.equal(daemmerFaktor(null,...start,radius,10),0);
-  assert.equal(daemmerLod(49,false),1); assert.equal(daemmerLod(49,true),2);
+  assert.equal(daemmerLod(52,false),1); assert.equal(daemmerLod(52,true),2);
   assert.equal(daemmerLod(1090,false),0);
 });
 
@@ -31,7 +31,7 @@ test('Günstiges Waldmodell bleibt ohne Worker nutzbar und außerhalb der Region
   const c=new THREE.Vector3(...r.stand).multiplyScalar(radius+41.8);
   a.update(c);
   assert.equal(a.info.grob,r.baum.length);
-  assert.ok(a.info.dreiecke>0 && a.info.dreiecke<15_000);
+  assert.ok(a.info.dreiecke>0 && a.info.dreiecke<17_000);
   const b=a.hindernisse[0]; assert.ok(a.frei(b.x,b.y,b.z) && b.r>4);
   a.update(new THREE.Vector3(0,4000,radius));
   assert.equal(a.info.dreiecke,0);

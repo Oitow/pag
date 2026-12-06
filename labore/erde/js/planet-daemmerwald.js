@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { createLaterne } from '../../../engine/models/bau/licht.js';
 import { hashSeed } from '../../../engine/core/rng.js';
 import { baueForm } from '../../../engine/models/natur/riesenbaum-form.js';
 import { createTeile, roehre, blob, farbe } from '../../../engine/models/natur/natur-basis.js';
@@ -44,27 +46,50 @@ export function createPlanetDaemmerwald(scene, region, planet, seed) {
   const vor=new THREE.Vector3(...region.ziel).projectOnPlane(Y.clone().fromArray(region.mitte)).normalize();
   const quer=vor.clone().cross(anker).normalize(), n=new THREE.Vector3();
   // Ein schmaler, erdiger Weg für die Silhouette und Staffelung. Null Gras auf dem Weg über den bestehenden Kartenpass.
-  const pos=[], farben=[], d=new THREE.Color('#514839');
+  const pos=[], farben=[], licht=[], d=new THREE.Color('#77634b'), lampen=[[-2.15,-35],[2.25,-8],[-2.15,27]];
   const wegpunkt=(x,z) => {
     n.copy(anker).addScaledVector(vor,z).addScaledVector(quer,x+0.58*Math.sin(z*0.08)).normalize();
     const h=planet.oberflaeche(n.x,n.y,n.z,1);
     return n.clone().multiplyScalar(radius+h+0.085).sub(anker);
   };
+  const warm=(x,z)=>Math.max(0,...lampen.map(([a,b])=>1-((x-a)**2+(z-b)**2)/24)) ** 1.65;
   for(let i=0;i<64;i++){
-    const z=-55+i*1.65,w=1.42+0.18*Math.sin(i*0.39),a=wegpunkt(-w,z),b=wegpunkt(w,z),
-      c=wegpunkt(-w,z+1.65),e=wegpunkt(w,z+1.65);
-    const ton=0.91+0.11*Math.sin(i*0.68)*Math.cos(i*0.24);
-    for(const v of [a,b,c,b,e,c]) {pos.push(v.x,v.y,v.z);farben.push(d.r*ton,d.g*ton,d.b*ton);}
+    const z=-55+i*1.65,w=1.42+0.18*Math.sin(i*0.39);
+    const ton=0.93+0.065*Math.sin(i*0.68)*Math.cos(i*0.24);
+    for(let j=0;j<4;j++) {
+      const x=-w+j*w/2, x2=x+w/2;
+      for(const [a,b] of [[x,z],[x2,z],[x,z+1.65],[x2,z],[x2,z+1.65],[x,z+1.65]]) {
+        const v=wegpunkt(a,b); pos.push(v.x,v.y,v.z);
+        farben.push(d.r*ton,d.g*ton,d.b*ton); licht.push(warm(a,b));
+      }
+    }
   }
   const pfadGeo=new THREE.BufferGeometry().setAttribute('position',new THREE.Float32BufferAttribute(pos,3))
-    .setAttribute('color',new THREE.Float32BufferAttribute(farben,3));
+    .setAttribute('color',new THREE.Float32BufferAttribute(farben,3))
+    .setAttribute('lampenLicht',new THREE.Float32BufferAttribute(licht,1));
   pfadGeo.computeVertexNormals();
   const e=pfadGeo.attributes.position.count;
   pfadGeo.setAttribute('gras',new THREE.BufferAttribute(new Float32Array(e*2),2));
   pfadGeo.setAttribute('nass',new THREE.BufferAttribute(new Float32Array(e),1));
   const pfadMaterial=new THREE.MeshStandardMaterial({vertexColors:true,roughness:1,side:THREE.DoubleSide});
+  pfadMaterial.onBeforeCompile=shader=>{
+    shader.vertexShader='attribute float lampenLicht; varying float vLampenLicht;\n'+shader.vertexShader
+      .replace('#include <begin_vertex>','#include <begin_vertex>\nvLampenLicht = lampenLicht;');
+    shader.fragmentShader='varying float vLampenLicht;\n'+shader.fragmentShader
+      .replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\ntotalEmissiveRadiance += vec3(0.25, 0.121, 0.043) * vLampenLicht;');
+  };
+  pfadMaterial.customProgramCacheKey=()=> 'wildgrund-daemmerwald-pfadlicht';
   const pfad=new THREE.Mesh(pfadGeo,pfadMaterial); pfad.layers.enable(GRAS_EBENE); pfad.receiveShadow=true;
-  gruppe.add(pfad);
+  const leuchten=[], fassungen=[];
+  for(const [i,[x,z]] of lampen.entries()) {
+    const lampe=createLaterne({seed:seed+i}), p=wegpunkt(x,z); n.copy(p).add(anker).normalize();
+    const m=new THREE.Matrix4().compose(p,new THREE.Quaternion().setFromUnitVectors(Y,n),new THREE.Vector3(.82,.82,.82));
+    fassungen.push(lampe.geometrie.clone().applyMatrix4(m)); leuchten.push(lampe.leucht.clone().applyMatrix4(m)); lampe.dispose();
+  }
+  const lampenMetall=mergeGeometries(fassungen), lampenGlut=mergeGeometries(leuchten);
+  for(const f of [...fassungen,...leuchten]) f.dispose();
+  const glutMat=new THREE.MeshBasicMaterial({vertexColors:true,toneMapped:false});
+  gruppe.add(pfad,new THREE.Mesh(lampenMetall,material),new THREE.Mesh(lampenGlut,glutMat));
   const abs=region.baum.map(p=>new THREE.Vector3(...p.richtung).multiplyScalar(radius+p.boden-0.64));
   let nahWar=new Set();
   const abstandZumGebiet=(cam)=>cam.distanceTo(anker);
@@ -128,8 +153,8 @@ export function createPlanetDaemmerwald(scene, region, planet, seed) {
     const lokal=pflanzenOrt.set(x,y,z).sub(anker);
     if(lokal.lengthSq()>345**2)return false;
     const zPfad=lokal.dot(vor), xPfad=lokal.dot(quer)-0.58*Math.sin(zPfad*0.08);
-    if(zPfad > -57 && zPfad < 53 &&
-      (Math.abs(xPfad)<1.9 || (/fichte|birke|kiefer|tanne|eiche|buche|ahorn|weide|baum|akazie|olive/i.test(art??'') && Math.abs(xPfad)<9.5))) return true;
+    if(zPfad > -55 && zPfad < 53 &&
+      (Math.abs(xPfad)<1.9 || (/fichte|birke|kiefer|tanne|eiche|buche|ahorn|weide|baum|akazie|olive|pinie|palme/i.test(art??'') && Math.abs(xPfad)<11.6+Math.max(0,zPfad+25)*0.065))) return true;
     return abs.some((m,i)=>(x-m.x)**2+(y-m.y)**2+(z-m.z)**2<(RADIUS*region.baum[i].skala+2.2)**2);
   }
   const hindernisse=abs.map((p,i)=>({x:p.x,y:p.y,z:p.z,r:RADIUS*region.baum[i].skala}));
@@ -138,8 +163,9 @@ export function createPlanetDaemmerwald(scene, region, planet, seed) {
     get info(){return {baeume:abs.length,visible:gruppe.visible,nah:gruppe.visible ? detail?.count??0 : 0,
       grob:gruppe.visible ? grob.count : 0,
       dreiecke:gruppe.visible ? (grob.count*holz.attributes.position.count+laub.count*krone.attributes.position.count)/3
-        +(detail?.count??0)*(detail?.geometry.index.count??0)/3 : 0};},
+        +(detail?.count??0)*(detail?.geometry.index.count??0)/3
+        +(pfadGeo.attributes.position.count+lampenMetall.attributes.position.count+lampenGlut.attributes.position.count)/3 : 0};},
     dispose(){ worker?.terminate(); scene.remove(gruppe); grob.dispose(); laub.dispose();
-      detail?.geometry.dispose(); detail?.dispose(); pfadGeo.dispose(); pfadMaterial.dispose(); holz.dispose(); krone.dispose(); material.dispose(); laubmaterial.dispose(); }
+      detail?.geometry.dispose(); detail?.dispose(); pfadGeo.dispose(); pfadMaterial.dispose(); lampenMetall.dispose(); lampenGlut.dispose(); glutMat.dispose(); holz.dispose(); krone.dispose(); material.dispose(); laubmaterial.dispose(); }
   };
 }

@@ -51,6 +51,6 @@ im echten Wildgrund. Ohne den Test-Link liegt die Region für denselben Seed in 
 für den Vergleich fest und lädt oder speichert keinen Spielstand. `&daemmer=0` zeigt denselben Standort ohne die Region.
 - Der vorhandene Gelände-Nebel wird lokal gemischt und verschwindet mit Abstand und Flughöhe.
 - Stämme und Kronen werden gebündelt. Die feine SDF-Wurzelgeometrie wird einmal in einem Worker erzeugt und für höchstens
-  zwei nahe Stämme verwendet; ohne Worker bleibt die günstige Variante sichtbar. Keine Splat-Wolke im Wildgrund.
+  zwei nahe Stämme verwendet; ohne Worker bleibt die günstige Variante sichtbar. Keine Splat-Wolke im Wildgrund; Laternenlicht ist in den Wegfarben statt in dynamischen Lichtquellen.
 - Stämme haben eine einfache Kollision. Einzelne Wurzeln sind noch keine begehbaren Kollisionsflächen.
   Handy-FPS, längerer Anflug und weitere Seeds sind separat zu prüfen.
