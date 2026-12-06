@@ -24,9 +24,14 @@ float relativeBodenHoehe() {
 }
 `;
 
-export function createPlanetOberflaeche({ lochGlsl, licht, walderde = false, walderdeStil = false }) {
+export function createPlanetOberflaeche({ lochGlsl, licht, walderde = false, walderdeStil = false, hangbild = null, planetRadius = 100000 }) {
   const bodenMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0 });
   const wasserU = { ...licht, uHohl: { value: 1 }, uWasserQ: { value: 1 }, wZeit: { value: 0 }, wasserCam: { value: new THREE.Vector3() }, wWind: { value: 0 }, bodenVers: { value: new THREE.Vector4() }, uFuell: { value: 0 }, uFelsdetail: { value: createFelsdetail() } };
+  if (hangbild !== null) {
+    bodenMat.defines = { ...bodenMat.defines, HANGBILD: 1 };
+    wasserU.uHangRadius = { value: planetRadius };
+    wasserU.uHangBild = { value: hangbild ? 1 : 0 };
+  }
   if (walderde) {
     bodenMat.defines = { ...bodenMat.defines, WALDERDE: 1 };
     if (walderdeStil) bodenMat.defines.WALDERDE_STIL = 1;
@@ -44,7 +49,7 @@ export function createPlanetOberflaeche({ lochGlsl, licht, walderde = false, wal
     Object.assign(sh.uniforms, wasserU);
     sh.vertexShader = '#ifdef WALDERDE\nattribute float walderde;\nvarying float vWalderde;\n#endif\nattribute vec2 gras;\nvarying vec2 vGras;\nattribute float nass;\nattribute float hohl;\nvarying float vHohl;\nattribute vec3 land;\nvarying vec3 vLand;\nuniform vec3 wasserCam;\nvarying float vNass;\nvarying vec2 vWasserRand;\nvarying vec3 vWelt;\nvarying vec3 vObenW;\nvarying vec3 vRelW;\n' + sh.vertexShader
       .replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef VOXEL\nvHohl = 1.0;\nvGras = vec2(0.0);\n#else\nvHohl = hohl;\nvGras = gras;\n#ifdef WALDERDE\nvWalderde = walderde;\n#endif\n#endif\nvNass = nass;\nvLand = land;\nvRelW = (modelMatrix * vec4(position, 1.0)).xyz;\nvWelt = vRelW + wasserCam;\nvObenW = normalize(vWelt);\nfloat nassEcke = step(0.5, nass);\nvWasserRand = vec2((length(vWelt) - length(wasserCam)) * nassEcke, nassEcke);');
-    sh.fragmentShader = '#ifdef WALDERDE\nuniform sampler2D uWalderdeBild;\nuniform float uWalderde;\nvarying float vWalderde;\n#endif\nvarying vec2 vGras;\nuniform float wZeit;\nuniform float uHohl;\nuniform float uWasserQ;\nvarying float vHohl;\nuniform float wWind;\nvarying vec3 vLand;\nvarying float vNass;\nvarying vec2 vWasserRand;\nfloat wT;\nfloat wSchaum;\nvarying vec3 vWelt;\nvarying vec3 vObenW;\nuniform vec3 wasserCam;\nuniform vec4 bodenVers;\nuniform float uFuell;\n' + lochGlsl + BODEN_RAUSCHEN + BODEN_HOEHE + FELSDETAIL_GLSL + PLANET_HIMMEL_GLSL + sh.fragmentShader
+    sh.fragmentShader = '#ifdef HANGBILD\nuniform float uHangRadius;\nuniform float uHangBild;\n#endif\n#ifdef WALDERDE\nuniform sampler2D uWalderdeBild;\nuniform float uWalderde;\nvarying float vWalderde;\n#endif\nvarying vec2 vGras;\nuniform float wZeit;\nuniform float uHohl;\nuniform float uWasserQ;\nvarying float vHohl;\nuniform float wWind;\nvarying vec3 vLand;\nvarying float vNass;\nvarying vec2 vWasserRand;\nfloat wT;\nfloat wSchaum;\nvarying vec3 vWelt;\nvarying vec3 vObenW;\nuniform vec3 wasserCam;\nuniform vec4 bodenVers;\nuniform float uFuell;\n' + lochGlsl + BODEN_RAUSCHEN + BODEN_HOEHE + FELSDETAIL_GLSL + PLANET_HIMMEL_GLSL + sh.fragmentShader
       // vNass = Wassertiefe (0.5 = Uferlinie, ±3.2 m): flaches Wasser klar (Grund scheint durch), Schaumsaum, nasser Sand
       .replace('#include <color_fragment>', `#include <color_fragment>
   vec3 dpx = dFdx(-vViewPosition), dpy = dFdy(-vViewPosition);
@@ -224,6 +229,29 @@ export function createPlanetOberflaeche({ lochGlsl, licht, walderde = false, wal
       float gM = vGras.x * (0.6 + 0.8 * m2) * (1.0 - fels);
       vec3 gF = mix(vec3(0.07, 0.17, 0.03), vec3(0.33, 0.28, 0.1), clamp(vGras.y + 0.3 * (m1 - 0.5), 0.0, 1.0));
       c = mix(c, mix(c, gF, 0.55) * 0.8, clamp(gM, 0.0, 1.0) * 0.7);
+      #if defined(HANGBILD) && !defined(VOXEL)
+      // Glatte Hangpartien behalten Grün, freiliegende Rippen und mittlere Böschungen bekommen je eine eigene Gesteinsmischung.
+      // Kein zusätzlicher Textursample: dieselben metergebundenen Rauschbänder wie im Grundmaterial.
+      if (uHangBild > 0.5) {
+        float hangHoehe = length(wasserCam) + relativeBodenHoehe() - uHangRadius;
+        float hangAktiv = bergPal * smoothstep(300.0, 620.0, hangHoehe) * (1.0 - smoothstep(2900.0, 3400.0, hangHoehe))
+                         * (1.0 - smoothstep(12.0, 26.0, bPix));
+        float rippe = smoothstep(0.13, 0.36, bSteil + 0.17 * (massiv - 0.5) + 0.08 * band);
+        float rinne = smoothstep(0.36, 0.65, 0.70 * (1.0 - massiv) + 0.30 * m1) * a128;
+        float schuttFaecher = smoothstep(0.022, 0.11, bSteil)
+                             * (1.0 - smoothstep(0.23, 0.42, bSteil)) * rinne;
+        vec3 felsTon = mix(vec3(0.22, 0.235, 0.245), vec3(0.43, 0.423, 0.389),
+                           smoothstep(0.12, 0.88, 0.65 * massiv + 0.25 * m1 + 0.30 * band));
+        felsTon *= 0.84 + 0.34 * m2 + 0.22 * band;
+        vec3 gerollTon = mix(vec3(0.27, 0.205, 0.145), vec3(0.52, 0.433, 0.322), 0.45 * e1 + 0.55 * m2);
+        gerollTon *= 0.83 + 0.31 * (0.50 * g1 + 0.50 * g2);
+        vec3 wiesenTon = c * mix(vec3(0.76, 0.85, 0.76), vec3(1.05, 0.98, 0.85), m1);
+        vec3 hangFarbe = mix(c, wiesenTon, gras * (1.0 - rippe));
+        hangFarbe = mix(hangFarbe, gerollTon, schuttFaecher * (1.0 - 0.68 * rippe));
+        hangFarbe = mix(hangFarbe, felsTon, rippe * 0.88);
+        c = mix(c, hangFarbe, hangAktiv);
+      }
+      #endif
       #ifdef WALDERDE
       #ifdef WALDERDE_STIL
       // Rauschwerte aus dem Bodenpass wiederverwenden: unter gleichen Bäumen darf es feucht, braun oder grün liegen.
@@ -315,6 +343,6 @@ export function createPlanetOberflaeche({ lochGlsl, licht, walderde = false, wal
     totalEmissiveRadiance += spiegelFarbe * fresnel * wT * (1.0 - 0.8 * wSchaum);
   }`);
   };
-  bodenMat.customProgramCacheKey = () => 'erde-boden-bergpal-und-kluefte' + (walderde ? (walderdeStil ? '-walderde-matten' : '-walderde') : '');
+  bodenMat.customProgramCacheKey = () => 'erde-boden-bergpal-und-kluefte' + (hangbild !== null ? '-hangbild' : '') + (walderde ? (walderdeStil ? '-walderde-matten' : '-walderde') : '');
   return { material: bodenMat, uniforms: wasserU };
 }

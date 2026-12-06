@@ -6,7 +6,6 @@
 
 | Bereich / Modul | KI | Branch | Seit | Ziel |
 |---|---|---|---|
-| Wildgrund: Hangmaterial | Codi | `codi/wildgrund-hangbild` | 06.12. | Fels, Schutt und Wiese in einer Vergleichsansicht unter zwei Lichtlagen |
 | Wildgrund: Dämmerwald-Region | Codi | `codi/wildgrund-daemmerwald` | 06.12. | Dämmerwald als Teil der großen Welt mit lokalem LOD und Dunst |
 | Wildgrund: Waldsilhouetten | Codi | `codi/wildgrund-waldsilhouetten` | 05.12. | Palmen und Laubkronen über Detailstufen erkennbar halten |
 | Asset-Baukasten P2: Bauplan-Generator (`engine/world/bauplan.js`) | Claude | `claude/bau-bauplan` | 06.12. | Plan `docs/plaene/ASSET-BAUKASTEN.md` P2 |

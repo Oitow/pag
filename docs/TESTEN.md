@@ -98,3 +98,12 @@ Nahmodelle und Schatten sind von diesem Schalter nicht betroffen.
 - [Massiv aus dem bestehenden Gebirgspilot](https://oitow.github.io/pag/labore/erde/?ort=gebirgspilot&panorama=1&seed=7&grafik=Mittel&sicht=1.5). Es gibt keine neue Strecke: Die Änderung läuft im normalen Wildgrund. Die Hochgrat-Korrektur senkt nur trockene Kämme oberhalb von 2050 m. Geologie-Grobraster, Flussbetten, Ufermasken, Wasserpegel, Vulkankerne und Grab-Deltas werden nicht durch die neue Korrektur neu berechnet.
 - Hangfarben nutzen die vorhandenen Weltmaßstab-Muster und Felslagen für kühlere Wände, erdigen Schutt und Graslücken. Kein zusätzlicher Textursample oder Renderpass. Schnee, warme Wüstenfarben und nasse Säume werden vom neuen Effekt ausgenommen.
 - Wald-LOD speichert Mesh und Kosten je Variante, statt temporäre Arrays je Kandidat zu bauen. Cache wird beim Baum-Atlaswechsel aktualisiert; die Streukachel-Map wird nicht mehr pro Bild kopiert. In vier reproduzierten Blickrichtungen: 2452 Baumkandidaten, 4904 temporäre Arrays weniger, gleiche Instanzpuffer/Kollisionen. Das ist keine FPS-Messung am Handy.
+
+### Hangbild-Probe: Fels, Schutt und Wiese
+
+[Hang mit neuem Material bei Sonne](https://oitow.github.io/pag/labore/erde/?ort=gebirgspilot&panorama=1&hangausschnitt=1&hangbild=neu&seed=7&grafik=Mittel&sicht=1.2).
+`&hangwetter=bedeckt` hält Standort und Ortszeit (15:18) und ändert nur die Wolkendecke. `&hangbild=alt`
+verwendet das bisherige Material bei derselben Kameraposition. Keine Spielerroute; der Ausschnitt liegt am vorhandenen
+Gebirgspilot und speichert nicht. Der Probe-Shader nutzt die vorhandenen Hangnormalen und Meter-Muster für Felsrippen,
+Schuttfächer und Wiese. Die Formen modelliert er nicht neu. Normales Spiel, Vegetationsobjekte und Kollision bleiben unverändert.
+Kein zusätzlicher Textursample oder Renderpass; die tatsächliche Bildzeit auf dem Xiaomi separat messen.
