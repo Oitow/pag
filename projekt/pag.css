@@ -30,6 +30,12 @@ p { color: var(--muted) }
 .button:hover { border-color: var(--accent) }
 .button.primary { color: #18251d; background: var(--accent); border-color: var(--accent) }
 section { margin-top: 2.25rem }
+.section-lead { max-width: 62ch; margin: 0 0 1rem }
+.world-comparisons > .meta { margin-bottom: .45rem }
+#weltvergleiche { scroll-margin-top: 1rem }
+.comparison { grid-template-rows: auto auto 1fr auto; align-content: stretch }
+.compare-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr)); gap: .45rem; margin-top: .35rem }
+.compare-actions .button { padding-inline: .65rem; font-size: .88rem; line-height: 1.2; justify-content: center; text-align: center }
 .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: .75rem }
 .card { display: grid; gap: .45rem; align-content: start; padding: 1rem; border: 1px solid var(--line); border-radius: 10px; background: var(--surface) }
 .card h3 { font-size: 1.12rem }

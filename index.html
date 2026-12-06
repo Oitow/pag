@@ -4,60 +4,77 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>PAG – Wildgrund und Projektübersicht</title>
-  <meta name="description" content="Wildgrund spielen, den Talflug starten und die Entwicklungsstände von PAG nachschlagen.">
+  <meta name="description" content="Wildgrund spielen und Licht, Gelände und Wald direkt in der prozeduralen Welt vergleichen.">
   <link rel="stylesheet" href="projekt/pag.css">
 </head>
 <body>
   <header>
     <nav class="wrap" aria-label="PAG">
       <a href="./" aria-current="page">PAG</a>
+      <a href="#weltvergleiche">Weltvergleiche</a>
       <a href="projekt/">Labore &amp; Archiv</a>
       <a href="https://github.com/Oitow/pag/commits/main/">Änderungen</a>
-      <a href="https://github.com/Oitow/pag">GitHub</a>
     </nav>
   </header>
   <main class="wrap">
     <article class="hero">
       <div class="hero-text">
-        <p class="meta">Wildgrund v0.3.1 · <time datetime="2026-12-04">04.12.2026</time></p>
+        <p class="meta">Letztes Spielrelease: v0.3.1 · <time datetime="2026-12-04">04.12.2026</time></p>
         <h1>Wildgrund</h1>
-        <p>Erkunde den prozeduralen Planeten vom Aussichtsturm aus. Im Talflug testest du Fernsicht, Horden und Großzauber direkt im verformbaren Gelände.</p>
+        <p>Erkunde eine prozedurale Welt mit Flusstälern, steilen Küsten und Wäldern. Zum Spielen startest du am Aussichtsturm. Für einen direkten Vergleich springst du in eine vorbereitete Szene derselben Welt.</p>
         <div class="actions">
-          <a class="button primary" href="labore/erde/">Welt starten</a>
-          <a class="button" href="labore/erde/?ort=talflug">Talflug starten</a>
+          <a class="button primary" href="labore/erde/">Wildgrund spielen</a>
+          <a class="button" href="#weltvergleiche">Szenen vergleichen</a>
         </div>
       </div>
-      <img src="docs/bilder/wildgrund-kuestenpanorama.jpg" alt="Blick über die Landschaft von Wildgrund" width="900" height="560">
+      <img src="docs/bilder/wildgrund-kuestenpanorama.jpg" alt="Wildgrund-Panorama mit bewaldeter Bucht und hohen Bergen" width="900" height="560">
     </article>
-    <section aria-labelledby="neu">
-      <h2 id="neu">Neu in dieser Version</h2>
+    <section class="world-comparisons" aria-labelledby="weltvergleiche">
+      <p class="meta">Direkt in Wildgrund · Übersicht aktualisiert <time datetime="2026-12-06">06.12.2026</time></p>
+      <h2 id="weltvergleiche">Weltvergleiche</h2>
+      <p class="section-lead">Öffne beide Ansichten einer Karte. Für den Vergleich stehen Ort, Seed und Grafikeinstellung fest. Die Testeinstiege verändern deinen normalen Spielstand nicht.</p>
       <div class="cards">
-        <article class="card">
-          <h3>Talflug &amp; Fernsicht</h3>
-          <p>Folge der Talroute, halte unterwegs an oder steige direkt an der Feuerprobe ein. Sichtweite und Grafik liegen weiter im Weltmenü.</p>
-          <a href="labore/erde/?ort=talflug&amp;station=1">Direkt zur Feuerprobe</a>
+        <article class="card comparison" aria-labelledby="fjord">
+          <p class="meta">01 · Licht und Tiefe</p>
+          <h3 id="fjord">Fjordpanorama</h3>
+          <p>Vergleiche, wie seitliches Licht und Luftperspektive Klippen und Bergkämme voneinander absetzen.</p>
+          <div class="compare-actions">
+            <a class="button" href="labore/erde/?ort=fjord&amp;seed=7&amp;grafik=Mittel&amp;sicht=1.5&amp;licht=alt">A · Referenzlicht</a>
+            <a class="button" href="labore/erde/?ort=fjord&amp;seed=7&amp;grafik=Mittel&amp;sicht=1.5&amp;licht=kueste">B · Küstenlicht</a>
+          </div>
         </article>
-        <article class="card">
-          <h3>Zauberwerkstatt</h3>
-          <p>Öffne im Weltmenü die Zauberwerkstatt am aktuellen Standort. Verteidige einen Bannstein gegen fünf Wellen oder teste Wasserguss und Kettenblitz an einer Horde. Krater im freien Spiel werden gespeichert.</p>
+        <article class="card comparison" aria-labelledby="hain">
+          <p class="meta">02 · Vegetation und Maßstab</p>
+          <h3 id="hain">Dämmerhain</h3>
+          <p>Steh am selben Waldrand einmal ohne und einmal mit den regionalen Riesenbäumen und dem lokalen Dunst. Das ist ein laufender Versuch, keine Stilvorgabe.</p>
+          <div class="compare-actions">
+            <a class="button" href="labore/erde/?ort=daemmerwald&amp;seed=7&amp;grafik=Mittel&amp;sicht=1.5&amp;daemmer=0">A · Ohne Hain</a>
+            <a class="button" href="labore/erde/?ort=daemmerwald&amp;seed=7&amp;grafik=Mittel&amp;sicht=1.5">B · Mit Hain</a>
+          </div>
         </article>
-        <article class="card">
-          <h3>Licht &amp; Wald</h3>
-          <p>Wechsle zwischen vier Lichtstimmungen. Achte auf den Dämmerungshorizont, nasse Ufer und die Silhouetten der Fichten. Der Wald passt seine Detailstufe an die sichtbare Größe an.</p>
-          <a href="labore/erde/?ort=talflug&amp;station=1&amp;messung=1">Feuerprobe mit Bildzeitmessung</a>
+        <article class="card comparison" aria-labelledby="talflug">
+          <p class="meta">03 · Strecke und Bildzeit</p>
+          <h3 id="talflug">Talflug</h3>
+          <p>Folge der Route durch das Flusstal oder starte sie mit Anzeige der Bildzeitspitzen. So kannst du Ruckler auf deinem Gerät besser erkennen.</p>
+          <div class="compare-actions">
+            <a class="button" href="labore/erde/?ort=talflug&amp;seed=7&amp;grafik=Mittel&amp;sicht=1.5">Talflug starten</a>
+            <a class="button" href="labore/erde/?ort=talflug&amp;seed=7&amp;grafik=Mittel&amp;sicht=1.5&amp;messung=1">Mit Bildzeitmessung</a>
+          </div>
         </article>
       </div>
     </section>
     <section aria-labelledby="projekte">
       <h2 id="projekte">Weitere Einstiege</h2>
       <ul class="list">
+        <li><a href="https://github.com/Oitow/pag/blob/main/docs/WILDGRUND-KURZBRIEF.md">Spielvision und Bildkompass</a><p>Was Wildgrund werden soll. Skizzen und Ziele, kein aktueller Spielfunktionsstand.</p></li>
         <li><a href="testfeld/">Engine-Testfeld</a><span class="meta">Build d6803fd · <time datetime="2026-11-30">30.11.2026</time></span><p>Gemeinsamer Funktionstest für Engine-Module.</p></li>
         <li><a href="erlenwacht/">Erlenwacht</a><span class="meta">Build dfbd5ed · <time datetime="2026-11-30">30.11.2026</time></span><p>Eigenständiges RPG mit Quests, Klassen und Kämpfen.</p></li>
       </ul>
     </section>
   </main>
   <footer class="wrap">
-    <a href="projekt/">Projektkatalog</a>
+    <a href="projekt/">Labore &amp; Archiv</a>
+    <a href="https://github.com/Oitow/pag">GitHub</a>
     <a href="https://github.com/Oitow/pag/blob/main/docs/STRUKTUR.md">Repo-Struktur</a>
     <a href="https://github.com/Oitow/pag/blob/main/engine/KATALOG.md">Engine-Katalog</a>
   </footer>
