@@ -4,6 +4,7 @@
 // 'ereignis' (was = Schlüssel aus EREIGNISSE, tagebuch.js prüft ihn alle 0,5 s nach).
 // dienst (eigenes Feld): Ziel gilt erst, wenn welt.dienste[dienst] da ist – sonst „kommt noch“ und das nächste Ziel ist dran.
 // Reihenfolge = Reihenfolge im Spiel; anpassen erwünscht.
+import { REZEPTE } from './herstellen-daten.js';
 
 /** Ereignisse, die tagebuch.js erkennt (Schlüssel → kurze Erklärung, wie). */
 export const EREIGNISSE = {
@@ -18,10 +19,15 @@ export const EREIGNISSE = {
 /** Gegenstände, die parallel entstehende Module einführen (noch nicht in herstellen-daten NAMEN). Ziel bleibt bis dahin „kommt noch“. */
 export const SPAETER = ['gleiter', 'eisenbarren'];
 
+const AXT_KOSTEN = REZEPTE.axt.zutaten;
+
 export const ZIELE = [
   { id: 'sammeln', name: 'Erste Vorräte', schritte: [
-    { id: 'stoecke', art: 'sammle', ding: 'stoecke', anzahl: 4, text: 'Sammle Stöcke', hinweis: 'Büsche mit „Nehmen“ abernten' },
-    { id: 'steine', art: 'sammle', ding: 'steine', anzahl: 6, text: 'Sammle Steine', hinweis: 'Geröll aufheben oder in steinigem Boden graben' },
+    { id: 'stoecke', art: 'sammle', ding: 'stoecke', anzahl: AXT_KOSTEN.stoecke, text: 'Sammle Stöcke', hinweis: 'Auf einen Busch zielen und „Nehmen“ drücken' },
+    { id: 'steine', art: 'sammle', ding: 'steine', anzahl: AXT_KOSTEN.steine, text: 'Sammle Steine', hinweis: 'Loses Geröll an Kiesbänken oder auf steinigem Boden mit „Nehmen“ aufheben' },
+  ] },
+  { id: 'axt', name: 'Erste Steinaxt', schritte: [
+    { id: 'axt', art: 'sammle', ding: 'axt', text: 'Stelle eine Steinaxt her', hinweis: '🧰 Herstellen → Steinaxt. Du brauchst keine Werkbank.' },
   ] },
   { id: 'holz', name: 'Erster Baum', schritte: [
     { id: 'holz', art: 'sammle', ding: 'holz', anzahl: 3, text: 'Fälle einen Baum', hinweis: 'Mit der Axt: auf einen Baum zielen, „Nehmen“' },
