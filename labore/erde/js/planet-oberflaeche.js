@@ -1,5 +1,6 @@
 // Gemeinsames Planetenmaterial für die Gelände-Kacheln und den Voxel-Modus.
 import * as THREE from 'three';
+import { walderdeKachel } from './walderde.js';
 import { PLANET_HIMMEL_GLSL } from './planet-licht.js';
 import { createFelsdetail, FELSDETAIL_GLSL } from './felsdetail.js';
 
@@ -23,14 +24,26 @@ float relativeBodenHoehe() {
 }
 `;
 
-export function createPlanetOberflaeche({ lochGlsl, licht }) {
+export function createPlanetOberflaeche({ lochGlsl, licht, walderde = false }) {
   const bodenMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0 });
   const wasserU = { ...licht, uHohl: { value: 1 }, uWasserQ: { value: 1 }, wZeit: { value: 0 }, wasserCam: { value: new THREE.Vector3() }, wWind: { value: 0 }, bodenVers: { value: new THREE.Vector4() }, uFuell: { value: 0 }, uFelsdetail: { value: createFelsdetail() } };
+  if (walderde) {
+    bodenMat.defines = { ...bodenMat.defines, WALDERDE: 1 };
+    const t = new THREE.DataTexture(walderdeKachel(), 128, 128, THREE.RGBAFormat);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.generateMipmaps = true;
+    t.minFilter = THREE.LinearMipmapLinearFilter;
+    t.magFilter = THREE.LinearFilter;
+    t.needsUpdate = true;
+    wasserU.uWalderdeBild = { value: t };
+    wasserU.uWalderde = { value: 1 };
+    bodenMat.addEventListener('dispose', () => t.dispose());
+  }
   bodenMat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, wasserU);
-    sh.vertexShader = 'attribute vec2 gras;\nvarying vec2 vGras;\nattribute float nass;\nattribute float hohl;\nvarying float vHohl;\nattribute vec3 land;\nvarying vec3 vLand;\nuniform vec3 wasserCam;\nvarying float vNass;\nvarying vec2 vWasserRand;\nvarying vec3 vWelt;\nvarying vec3 vObenW;\nvarying vec3 vRelW;\n' + sh.vertexShader
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef VOXEL\nvHohl = 1.0;\nvGras = vec2(0.0);\n#else\nvHohl = hohl;\nvGras = gras;\n#endif\nvNass = nass;\nvLand = land;\nvRelW = (modelMatrix * vec4(position, 1.0)).xyz;\nvWelt = vRelW + wasserCam;\nvObenW = normalize(vWelt);\nfloat nassEcke = step(0.5, nass);\nvWasserRand = vec2((length(vWelt) - length(wasserCam)) * nassEcke, nassEcke);');
-    sh.fragmentShader = 'varying vec2 vGras;\nuniform float wZeit;\nuniform float uHohl;\nuniform float uWasserQ;\nvarying float vHohl;\nuniform float wWind;\nvarying vec3 vLand;\nvarying float vNass;\nvarying vec2 vWasserRand;\nfloat wT;\nfloat wSchaum;\nvarying vec3 vWelt;\nvarying vec3 vObenW;\nuniform vec3 wasserCam;\nuniform vec4 bodenVers;\nuniform float uFuell;\n' + lochGlsl + BODEN_RAUSCHEN + BODEN_HOEHE + FELSDETAIL_GLSL + PLANET_HIMMEL_GLSL + sh.fragmentShader
+    sh.vertexShader = '#ifdef WALDERDE\nattribute float walderde;\nvarying float vWalderde;\n#endif\nattribute vec2 gras;\nvarying vec2 vGras;\nattribute float nass;\nattribute float hohl;\nvarying float vHohl;\nattribute vec3 land;\nvarying vec3 vLand;\nuniform vec3 wasserCam;\nvarying float vNass;\nvarying vec2 vWasserRand;\nvarying vec3 vWelt;\nvarying vec3 vObenW;\nvarying vec3 vRelW;\n' + sh.vertexShader
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef VOXEL\nvHohl = 1.0;\nvGras = vec2(0.0);\n#else\nvHohl = hohl;\nvGras = gras;\n#ifdef WALDERDE\nvWalderde = walderde;\n#endif\n#endif\nvNass = nass;\nvLand = land;\nvRelW = (modelMatrix * vec4(position, 1.0)).xyz;\nvWelt = vRelW + wasserCam;\nvObenW = normalize(vWelt);\nfloat nassEcke = step(0.5, nass);\nvWasserRand = vec2((length(vWelt) - length(wasserCam)) * nassEcke, nassEcke);');
+    sh.fragmentShader = '#ifdef WALDERDE\nuniform sampler2D uWalderdeBild;\nuniform float uWalderde;\nvarying float vWalderde;\n#endif\nvarying vec2 vGras;\nuniform float wZeit;\nuniform float uHohl;\nuniform float uWasserQ;\nvarying float vHohl;\nuniform float wWind;\nvarying vec3 vLand;\nvarying float vNass;\nvarying vec2 vWasserRand;\nfloat wT;\nfloat wSchaum;\nvarying vec3 vWelt;\nvarying vec3 vObenW;\nuniform vec3 wasserCam;\nuniform vec4 bodenVers;\nuniform float uFuell;\n' + lochGlsl + BODEN_RAUSCHEN + BODEN_HOEHE + FELSDETAIL_GLSL + PLANET_HIMMEL_GLSL + sh.fragmentShader
       // vNass = Wassertiefe (0.5 = Uferlinie, ±3.2 m): flaches Wasser klar (Grund scheint durch), Schaumsaum, nasser Sand
       .replace('#include <color_fragment>', `#include <color_fragment>
   vec3 dpx = dFdx(-vViewPosition), dpy = dFdy(-vViewPosition);
@@ -106,6 +119,10 @@ export function createPlanetOberflaeche({ lochGlsl, licht }) {
     // An die WELT geheftet: vRelW (Lage relativ zum Spieler) + Versatz aus JS – nicht an die Kamera (sonst rutscht das Muster
     // mit Kopfwippen/3.-Person-Kamera mit). Jede Wellenlänge blendet aus, sobald sie kleiner als ~3 Pixel wird (kein Flimmern).
     vec3 bP = vRelW + bodenVers.xyz;
+    #ifdef WALDERDE
+    vec2 uvB = vec2(bP.x + bP.y, bP.z - bP.y) * 0.5;
+    vec2 erdeDx = dFdx(uvB), erdeDy = dFdy(uvB);
+    #endif
     vec3 felsP = bP * 0.5; // Wiederholung alle 2 m, teilt die 4096-m-Weltperiode.
     vec3 felsDx = dFdx(felsP), felsDy = dFdy(felsP);
     float felsRelief = 0.0;
@@ -177,6 +194,26 @@ export function createPlanetOberflaeche({ lochGlsl, licht }) {
       float gM = vGras.x * (0.6 + 0.8 * m2) * (1.0 - fels);
       vec3 gF = mix(vec3(0.07, 0.17, 0.03), vec3(0.33, 0.28, 0.1), clamp(vGras.y + 0.3 * (m1 - 0.5), 0.0, 1.0));
       c = mix(c, mix(c, gF, 0.55) * 0.8, clamp(gM, 0.0, 1.0) * 0.7);
+      #ifdef WALDERDE
+      // Makroflecken aus denselben Rauschwerten; nur im Nahbereich genau eine zusätzliche Texturabfrage.
+      float wald = vWalderde * uWalderde * (1.0 - fels * 0.86) * (1.0 - smoothstep(25.0, 60.0, distanz));
+      if (wald > 0.015) {
+        float feucht = 1.0 - vGras.y;
+        float mulch = smoothstep(0.31, 0.65, 0.59*m2 + 0.28*e1 + 0.13*m1);
+        float moos = smoothstep(0.51, 0.78, m2 * 0.58 + e1 * 0.23 + feucht * 0.19);
+        vec3 erdTon = mix(vec3(0.27,0.203,0.141), vec3(0.15,0.117,0.082), feucht);
+        vec3 litter = mix(erdTon * 1.31, vec3(0.39,0.243,0.115), mulch);
+        float klein = (1.0 - smoothstep(8.0, 26.0, distanz)) * (1.0 - smoothstep(0.030, 0.108, bPix));
+        if (klein > 0.015) {
+          vec3 streu = textureGrad(uWalderdeBild, uvB, erdeDx, erdeDy).rgb;
+          litter = mix(litter * (0.81 + 0.42*streu.g), vec3(0.385,0.226,0.102) + 0.07*streu.b, streu.r * klein * 0.66);
+        }
+        // In offenen Flecken wird Erde lesbar, unter grünem Bewuchs bleibt die Grundfarbe stärker erhalten.
+        vec3 grund = mix(erdTon, litter, 0.43 + 0.52*mulch);
+        grund = mix(grund, mix(vec3(0.105,0.152,0.076),c,0.40), moos*0.79);
+        c = mix(c, grund, clamp(wald * (1.05 - 0.48*vGras.x),0.0,0.94));
+      }
+      #endif
       diffuseColor.rgb = mix(diffuseColor.rgb, c, bLand);
       // Dieselben Rauschen liefern das Relief. Der Nullpunkt liegt auf der Wasserfläche.
       bodenRelief = (m2 - 0.5) * 0.6 + (e1 - 0.5) * 0.5 + (g1 - 0.5) * 0.35 + (g2 - 0.5) * 0.2 + fels * band * 0.6 + felsRelief * 0.55 - erde * 0.25;
@@ -213,6 +250,6 @@ export function createPlanetOberflaeche({ lochGlsl, licht }) {
     totalEmissiveRadiance += spiegelFarbe * fresnel * wT * (1.0 - 0.8 * wSchaum);
   }`);
   };
-  bodenMat.customProgramCacheKey = () => 'erde-boden-ufer-und-felslagen-mit-klueften';
+  bodenMat.customProgramCacheKey = () => 'erde-boden-ufer-und-felslagen-mit-klueften' + (walderde ? '-walderde' : '');
   return { material: bodenMat, uniforms: wasserU };
 }
