@@ -6,6 +6,7 @@
 
 | Bereich / Modul | KI | Branch | Seit | Ziel |
 |---|---|---|---|
+| Wildgrund: Clutter und Handy-Oberfläche | Codi + 3 Agents | `codi/wildgrund-clutter-oberflaeche` | 06.12. | Fundgruppen in Wildstart, kompaktes HUD, verständliche Optionen |
 | Wildgrund: Dämmerwald-Region | Codi | `codi/wildgrund-daemmerwald` | 06.12. | Dämmerwald als Teil der großen Welt mit lokalem LOD und Dunst |
 | Wildgrund: Waldsilhouetten | Codi | `codi/wildgrund-waldsilhouetten` | 05.12. | Palmen und Laubkronen über Detailstufen erkennbar halten |
 | Asset-Baukasten P2: Bauplan-Generator (`engine/world/bauplan.js`) | Claude | `claude/bau-bauplan` | 06.12. | Plan `docs/plaene/ASSET-BAUKASTEN.md` P2 |
@@ -32,6 +33,7 @@ Ohne PR und nicht gemergt: `codex/wildgrund-stil`, `codex/erde-fichtenwald`, `co
 **Gemergte Branches löschen:** Actions → „Branches aufräumen“ → *Run workflow* (erst mit „nein“ = nur anzeigen, dann „ja“).
 Löscht nur Branches, die vollständig in `main` stecken und keinen offenen PR haben. Tipp: In den Repo-Einstellungen
 „Automatically delete head branches“ einschalten, dann verschwinden sie nach jedem Merge von selbst.
+
 
 
 
