@@ -15,3 +15,7 @@
 @media(min-width:641px){#menue.wildgrund-optionen #bTempoFix{display:none}}
 #grafikBox.wildgrund-grafik{padding-top:0;background:#182726}
 .wg-grafik-kopf{position:sticky;top:0;z-index:1;padding:8px 0 6px;background:#182726;border-bottom:1px solid #d6e5d42b}
+
+/* Das Grafikfenster hat Vorrang: nicht zwei Bedienflächen übereinander anzeigen. */
+body:has(#grafikBox.wildgrund-grafik.auf) #menue.wildgrund-optionen,
+body:has(#grafikBox.wildgrund-grafik.auf) #unten{visibility:hidden}
