@@ -69,6 +69,7 @@ let hofprobe = null, hoflauf = null, hofFliegt = false;
 const KUESTEN_LICHT = kuestenLichtModus(P);
 const LICHTPROBE = lichtProbe(P);
 const WALDRAND = waldrandSchalter(P);
+if (WALDRAND.probe && !P.has('person')) P.set('person', '1');
 let waldrandRoute = null, waldrandMeter = null, waldrandLaeuft = false;
 // Alte Küstenprobe behält ihre eigene Referenz. Für Wildgrund ist die gemeinsame Lichtkurve der Standard.
 const LICHTSTIL = P.get('lichtstil') !== 'alt' && !KUESTEN_LICHT;
@@ -827,7 +828,7 @@ document.getElementById('bReset').onclick = () => {
 setInterval(speichern, 15000); // Uhr/Wetter ab und zu sichern
 
 // ---------- Menü: auf/zu, Größe, Info-Box (alles gespeichert) ----------
-const { M: MENUE, zeigen: menueZeigen, sichern: menueSichern } = createPlanetMenue({ P });
+const { M: MENUE, zeigen: menueZeigen, sichern: menueSichern } = createPlanetMenue({ P, storage: WALDRAND.probe ? null : undefined });
 const bildzeiten = P.get('messung') === '1' ? createPlanetMessung() : null;
 if (bildzeiten) document.addEventListener('visibilitychange', bildzeiten.pausieren);
 if (P.get('debug') || bildzeiten) window.__erde = { natur, renderer, scene, grasTeppich, schatten, zw, camera, cam, get kacheln() { return info; }, get hofprobe() { return hofprobe; }, get daemmerwald() { return daemmerwald?.info ?? null; },
