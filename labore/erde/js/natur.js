@@ -481,7 +481,7 @@ export function createNatur(scene, { istWeg = () => false, renderer = null, bode
             else { dr = bodenRadius(ax / r, ay / r, az / r) - d[o + 9] - r; if (!(dr > -8 && dr < 8)) dr = 0; }
             if (dr) { const f = (r + dr) / r; ax *= f; ay *= f; az *= f; }
           }
-          if (freihalten?.(ax, ay, az)) continue;
+          if (freihalten?.(ax, ay, az, art)) continue;
           const abW = Math.hypot(ax - cam.x, ay - cam.y, az - cam.z), ab = abW / weiteF;
           const v = Math.floor(zuf * 977) % cfg.varianten;
           const kolli = cfg.radien?.[v] ?? cfg.kolli;
