@@ -6,7 +6,6 @@
 
 | Bereich / Modul | KI | Branch | Seit | Ziel |
 |---|---|---|---|---|
-| Wildgrund: Nahschatten-Raster | Codi | `codi/wildgrund-schattenraster` | 06.12. | Sichtbare Schattenkästchen im Handyvergleich isolieren und reduzieren |
 | Wildgrund: Dämmerwald-Region | Codi | `codi/wildgrund-daemmerwald` | 06.12. | Dämmerwald als Teil der großen Welt mit lokalem LOD und Dunst |
 | Wildgrund: Waldsilhouetten | Codi | `codi/wildgrund-waldsilhouetten` | 05.12. | Palmen und Laubkronen über Detailstufen erkennbar halten |
 | Lebende Welt Nebenprojekt (`labore/lebende-welt/`, Plan `docs/plaene/LEBENDE-WELT.md`) | Claude (+ Agents je Phase) | `claude/lebende-welt-*` | 30.11. | Kern zerlegen, dann parallel Schönheit, Materialien, Partikel, Größe |

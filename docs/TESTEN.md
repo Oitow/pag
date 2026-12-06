@@ -81,3 +81,8 @@ Die Fernkarten und niedrigeren Baum-Detailstufen bleiben bisherig; normale Spiel
 
 ### Erste Nacht
 `labore/erde/?ort=wildstart&abend=1&seed=7&grafik=Mittel`: Der normale Wildstart bleibt erhalten; diese Probe beginnt ohne Ausrüstung am Nachmittag. Vier erreichbare Geröllstellen reichen für 2 Steine für die Axt und 5 für das Feuer. Nach dem Fällen mit 3 Holz und 5 Steinen über Werkzeuge → Bauen → Feuer ein Lagerfeuer setzen. Dann zu Fuß in Wärmereichweite unter Werkzeuge **Am Feuer warten**. Das beschleunigt nur die Spieluhr; Kälte, Wetter und Überleben laufen weiter. Beim Weggehen, Fliegen oder Tod hält der Zeitraffer an. Die Aufgabe erkennt echtes Morgenlicht an diesem Ort; keine Änderung am normalen Spielstand.
+
+### Schattenfilter am Waldhang
+`labore/erde/?ort=waldrand&waldpunkt=2&nei=-21&seed=7&grafik=Mittel&sicht=.85&ziel=aus`
+zeigt weicher gefilterte Schattentexel an der gleichen Stelle. Für den bisherigen Filter
+`&schattenfilter=alt` anhängen. Schattenkarte, Sichtweite und Geometriegröße bleiben bei beiden gleich.
