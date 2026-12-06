@@ -55,16 +55,19 @@ export function createFlussrast({THREE,scene,planet,seed,platz,fluss}) {
     q.copy(oben).addScaledVector(rechts,x/R).addScaledVector(vor,z/R).normalize();
     return q.clone().multiplyScalar(R+(probe(planet,q.toArray())??platz.boden));
   }
-  function teil(g,x,y,z,ton,ry=0,rz=0){
+  function teil(g,x,y,z,ton,ry=0,rz=0,stirnton=null){
+    const c=new Float32Array(g.attributes.position.count*3), normal=g.attributes.normal;
+    const streu=.88+.21*zufall();
+    for(let i=0;i<normal.count;i++){
+      const farbwert=stirnton !== null && Math.abs(normal.getY(i))>.94 ? stirnton : ton;
+      farbe.setHex(farbwert).multiplyScalar(streu).toArray(c,i*3);
+    }
+    g.setAttribute('color',new THREE.BufferAttribute(c,3));
     if(rz)g.rotateZ(rz);
     if(ry)g.rotateY(ry);
     const abs=grund(x,z), n=abs.clone().normalize();
     g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(up,n));
     g.translate(abs.x-wurzel.x+n.x*y,abs.y-wurzel.y+n.y*y,abs.z-wurzel.z+n.z*y);
-    const c=new Float32Array(g.attributes.position.count*3);
-    farbe.setHex(ton).multiplyScalar(.88+.21*zufall());
-    for(let i=0;i<c.length;i+=3)farbe.toArray(c,i);
-    g.setAttribute('color',new THREE.BufferAttribute(c,3));
     teile.push(g.index?g.toNonIndexed():g);
     if(g.index)g.dispose();
   }
@@ -79,10 +82,7 @@ export function createFlussrast({THREE,scene,planet,seed,platz,fluss}) {
     teil(new THREE.CylinderGeometry(.055,.067,.65,7),x,.052,z,0x382820,r,Math.PI/2);
   }
   // Sitzholz etwas abseits, mit sichtbaren Stirnenden und einer kleinen Schale.
-  teil(new THREE.CylinderGeometry(.17,.22,1.41,8),-.94,.18,-.5,0x56402a,.28,Math.PI/2);
-  for(const sign of [-1,1]) {
-    teil(new THREE.CylinderGeometry(.142,.153,.015,8),-.94+sign*.68,.18,-.5-sign*.196,0xa58a60,.28,Math.PI/2);
-  }
+  teil(new THREE.CylinderGeometry(.17,.22,1.41,8),-.94,.18,-.5,0x684d34,.28,Math.PI/2,0xa58a60);
   const profil=[[.03,0],[.11,0],[.18,.065],[.18,.074],[.165,.074],[.13,.052],[.035,.012]].map(([r,h])=>new THREE.Vector2(r,h));
   teil(new THREE.LatheGeometry(profil,10),1.01,.003,.48,0xb06844,.35);
   teil(new THREE.IcosahedronGeometry(.2,1).scale(1,.78,.85),1.14,.14,-.27,0x95764e,.72);
@@ -92,7 +92,7 @@ export function createFlussrast({THREE,scene,planet,seed,platz,fluss}) {
   mesh.name='Verlassener Rastplatz am Fluss';mesh.receiveShadow=true;
   gruppe.add(mesh);scene.add(gruppe);
   const trefferAnker=grund(.93,-.68);
-  return {gruppe,trefferAnker,info:{profil:'Flussrast',objekte:18,dreiecke:geo.attributes.position.count/3,platz},update(cam,zeigen){
+  return {gruppe,trefferAnker,info:{profil:'Flussrast',objekte:16,dreiecke:geo.attributes.position.count/3,platz},update(cam,zeigen){
     gruppe.visible=zeigen && cam.distanceToSquared(wurzel)<85**2;
     if(gruppe.visible)gruppe.position.copy(wurzel).sub(cam);
   },dispose(){scene.remove(gruppe);geo.dispose();mat.dispose();}};
