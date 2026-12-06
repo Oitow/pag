@@ -2,6 +2,12 @@
 
 **Eine prozedurale, erdähnliche Welt in einem Sonnensystem.** Wildgrund ist ein Survival-Fantasy-RPG im Browser: Du liest die Landschaft, entscheidest, wie du sie durchquerst, und veränderst sie mit deinen Handlungen. PAG ist das Projekt und unser eigener modularer Engine-Baukasten; Wildgrund ist das Spiel. Labore liefern Bausteine für die Hauptwelt, keine Ersatzspiele.
 
+## Spielkern · hart im Ergebnis, einfach in den Regeln
+
+- **Einstieg:** Du wirst in die Welt geworfen, musst dich selbst orientieren und überleben. Wie und wo du startest, ist offen. Der Aussichtsturm im aktuellen Build legt den späteren Spielstart nicht fest.
+- **Hardcore ohne Regelballast:** Das Spiel erklärt sich durch lesbare Zusammenhänge, nicht durch viele Statusleisten. Einzelne Handlungen sind leicht zu verstehen; Tiefe entsteht, wenn Wetter, Gelände, Ausrüstung und Entscheidungen zusammenspielen. Hart heißt nicht willkürlich. Konkrete Strafen, etwa beim Tod, sind noch offen.
+- **Langfristig mehr Möglichkeiten als in Valheim:** Fortschritt soll neue Handlungsoptionen eröffnen, nicht nur höhere Werte. Dieselben Grundregeln bleiben nützlich, auch wenn sie später viel mehr Kombinationen erlauben. Welche späteren Systeme das tragen, ist offen.
+
 ## Was zuerst zählt
 
 - **Eine zusammenhängende Welt.** Ein Seed erzeugt eine Kugel mit Kontinenten, Klima, Wasserläufen und Biomen. Der Sonnenstand folgt Planetendrehung und Standort: Am selben Spielzeitpunkt kann es auf einer Seite Morgen und auf der anderen Nacht sein. Licht, Schatten, Wetter und Orientierung müssen zusammenpassen. Mond und weitere Himmelskörper gehören zum Zielbild; spielbare Raumfahrt, Maßstab und Umlaufbahnen sind noch nicht festgelegt.
@@ -25,7 +31,7 @@
 
 **Vergleich im aktuellen Stand:** [Talblick](https://oitow.github.io/pag/labore/erde/?ort=talflug) und [Dämmerhain](https://oitow.github.io/pag/labore/erde/?ort=daemmerwald&seed=7&grafik=Mittel&sicht=1.5) sind Testorte, keine optischen Sollbilder. Der erste Dämmerhain hat die gewünschte Bildsprache noch nicht getroffen.
 
-**Beispiel für einen ersten spielbaren Abschnitt, noch kein Feature-Versprechen:** Am Hang siehst du einen trockenen Rücken und eine Abkürzung durch die Furt. Nach Regen kann der Rücken trotz Umweg die bessere Route sein. Bei Abendlicht bleiben beide Wege lesbar. Im Vergleich auf Handy und PC sind Weg, Ziel und Hindernisse gleich; nur die Darstellung ist anders.
+**Spielbeispiel, noch kein Feature-Versprechen:** Du hast wenig bei dir. Die Furt spart Zeit, aber der Regen lässt den Fluss steigen. Also nimmst du den Umweg über den trockenen Rücken oder suchst Unterschlupf. Später könnte dir ein einfaches Seil eine dritte Route eröffnen. Die Tiefe kommt aus denselben Grundregeln, nicht aus einer eigenen Mechanik für jede Furt.
 
 **Für KI-Aufgaben:** Erst benennen, welche Erfahrung für den Spieler besser wird. Bestehende Module nutzen. Dieselbe Szene vorher/nachher mit Seed und Kamera vergleichen; bei sichtbaren Änderungen ein Bild aufnehmen und ansehen. Bei Technikänderungen Messwerte und ungetestete Zielgeräte nennen. Keine offenen Designentscheidungen stillschweigend als beschlossen behandeln.
 
