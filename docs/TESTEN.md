@@ -92,3 +92,9 @@ Am selben Waldrand-Blick stellt `&kronenfilter=alt` ausschließlich die alte Fil
 Sobald der Baum-Atlas geladen ist, ziehen die Kronenränder ihre Farbe und Normale nur aus
 bedeckten Texeln. Deckkraft für den Alphatest, Atlasgröße, Auflösung und Geometrie bleiben unverändert.
 Nahmodelle und Schatten sind von diesem Schalter nicht betroffen.
+
+## Wildgrund-Weltkern: Hochgrate, Bodenbild und Wald-LOD
+
+- [Massiv aus dem bestehenden Gebirgspilot](https://oitow.github.io/pag/labore/erde/?ort=gebirgspilot&panorama=1&seed=7&grafik=Mittel&sicht=1.5). Es gibt keine neue Strecke: Die Änderung läuft im normalen Wildgrund. Die Hochgrat-Korrektur senkt nur trockene Kämme oberhalb von 2050 m. Geologie-Grobraster, Flussbetten, Ufermasken, Wasserpegel, Vulkankerne und Grab-Deltas werden nicht durch die neue Korrektur neu berechnet.
+- Hangfarben nutzen die vorhandenen Weltmaßstab-Muster und Felslagen für kühlere Wände, erdigen Schutt und Graslücken. Kein zusätzlicher Textursample oder Renderpass. Schnee, warme Wüstenfarben und nasse Säume werden vom neuen Effekt ausgenommen.
+- Wald-LOD speichert Mesh und Kosten je Variante, statt temporäre Arrays je Kandidat zu bauen. Cache wird beim Baum-Atlaswechsel aktualisiert; die Streukachel-Map wird nicht mehr pro Bild kopiert. In vier reproduzierten Blickrichtungen: 2452 Baumkandidaten, 4904 temporäre Arrays weniger, gleiche Instanzpuffer/Kollisionen. Das ist keine FPS-Messung am Handy.

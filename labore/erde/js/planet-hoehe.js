@@ -39,18 +39,29 @@ export function createPlanetHoehe({ seed = 1, radius = 100_000, geo, G: gitter, 
     }
     return norm ? sum / norm : 0;
   }
-  function gratBis(x, y, z, welle, feinste, maxOkt, scharf = 0) {
-    let sum = 0, amp = 0.5, prev = 1, w = welle;
+  let gratKorrektur = 0;
+  function gratBis(x, y, z, welle, feinste, maxOkt, scharf = 0, kappe = 0) {
+    let sum = 0, abtrag = 0, amp = 0.5, prev = 1, w = welle;
     for (let o = 0; o < maxOkt; o++) {
       const g = glatt(feinste, feinste * 2, w);
       if (g <= 0) break;
       const f = 1 / w;
-      let v = 1 - Math.abs(n(x * f + 91.7, y * f + 3.1, z * f - 47.9 + o * 5.1));
+      const a = Math.abs(n(x * f + 91.7, y * f + 3.1, z * f - 47.9 + o * 5.1));
+      let v = 1 - a;
       v *= v;
       if (scharf > 0) v *= 1 - scharf + scharf * v;                               // Hochgebirge: spitzere Gipfel, schmalere Grate
-      sum += v * amp * prev * g; prev = v; amp *= 0.5; w /= 2.1;
+      sum += v * amp * prev * g;
+      // Eine Parabel schließt auf beiden Seiten tangential an die scharfe Gratspitze an.
+      const breite = kappe * (o === 0 ? 0.23 : o === 1 ? 0.18 : o === 2 ? 0.11 : 0);
+      if (a < breite) {
+        const rund = 1 - 0.5 * (breite + a * a / breite), q = rund * rund;
+        abtrag += (v - q * (1 - scharf + scharf * q)) * amp * prev * g;
+      }
+      prev = v; amp *= 0.5; w /= 2.1;
     }
-    return Math.min(1, sum * (1.1 + 0.3 * scharf));
+    const faktor = 1.1 + 0.3 * scharf, spitz = Math.min(1, sum * faktor);
+    gratKorrektur = abtrag ? Math.min(1, (sum - abtrag) * faktor) - spitz : 0;
+    return spitz;
   }
 
   const aus = { vulkan: 0, lava: 0, eingriff: 0, feld: 0, h: 0, wasser: -Infinity, ufer: 0, kueste: 0, fluss: 0, gebirge: 0, meer: 0, temp: 0, feuchte: 0, fr: 0, fg: 0, fb: 0, gestein: 0 };
@@ -70,13 +81,16 @@ export function createPlanetHoehe({ seed = 1, radius = 100_000, geo, G: gitter, 
 
     // feines Gelände: Grate im Gebirge, Hügel und Bodenwellen sonst
     const land = glatt(-30, 15, Hm);
-    let detail = 0;
+    let detail = 0, gratAbtrag = 0, gratFrei = 1;
     if (gb > 0.01) {
       // Hochgebirge: Domain-Warp bricht die Grate auf, höhenabhängige Schärfe macht Gipfel markanter, Kare höhlen Talmulden aus
       const sch = glatt(500, 2400, Hm) * gb;
       let gx = x, gz = z;
       if (sch > 0.05 && feinste < 1500) { gx += 420 * n(x / 4300 + 7.7, y / 4300, z / 4300); gz += 420 * n(x / 4300, y / 4300 - 5.2, z / 4300 + 1.3); }
-      detail += (gratBis(gx, y, gz, 2600, feinste, 7, sch) - 0.3) * 700 * gb;
+      const kappe = glatt(1650, 2850, Hm) * glatt(0.35, 0.85, gb);
+      detail += (gratBis(gx, y, gz, 2600, feinste, 7, sch, kappe) - 0.3) * 700 * gb;
+      const roh = -gratKorrektur * 700 * gb;
+      gratAbtrag = roh > 0 ? roh / (1 + roh / 100) : 0;
       if (feinste < 1500) {
         const kar = glatt(0.3, 0.62, 0.5 + 0.5 * n(x / 1500 + 63, y / 1500, z / 1500 - 21)) * glatt(600, 1400, Hm) * (1 - glatt(2600, 3600, Hm));
         detail -= kar * 120 * gb;                                                  // Mulde mit flachem Boden und steilen Wänden
@@ -103,6 +117,7 @@ export function createPlanetHoehe({ seed = 1, radius = 100_000, geo, G: gitter, 
       wasser = see;
       detail *= 1 - seeEinfluss * glatt(see - 25, see, Hm);
     }
+    if (gratAbtrag > 0 && seeGewicht > 0) gratFrei *= 1 - seeEinfluss * (1 - glatt(90, 150, Hm - see));
     if (Fm < 0.5) wasser = 0;                                                         // Meer
     // Nur an Meeresküsten: gewichtete Stützstellen machen den Übergang über Kachelgrenzen stetig.
     let kueste = 0, kuesteSanft = 0, kuesteFels = 0;
@@ -160,6 +175,7 @@ export function createPlanetHoehe({ seed = 1, radius = 100_000, geo, G: gitter, 
       const cs = dx * v.d[0] + dy * v.d[1] + dz * v.d[2];
       if (cs < v.cosMax) continue;
       const w = Math.acos(Math.min(1, cs)) / v.rad, kr = 0.16;
+      if (gratAbtrag > 0) gratFrei *= glatt(0.9, 1.35, w);
       const spitze = v.hoch * 0.3 * Math.max(0, 1 - w / 0.55) ** 2;              // Gipfel nachschärfen
       const rand = v.hoch * 0.05 * Math.exp(-(((w - kr) / 0.06) ** 2));            // Kraterrand
       const krater = w < kr ? v.hoch * 0.2 * (1 - (w / kr) ** 2) ** 0.6 : 0;        // Schüssel
@@ -202,6 +218,7 @@ export function createPlanetHoehe({ seed = 1, radius = 100_000, geo, G: gitter, 
       if (best < Infinity) {
         const halb = bBreite / 2, tal = (30 + bBreite * 2.5) * (1 - 0.5 * canyon / 24) * (1 - 0.32 * bBank);
         const dist = best + halb;
+        if (gratAbtrag > 0) gratFrei *= glatt(halb + tal, halb + tal + 60, dist);
         if (dist < halb + tal) {
           // Talsohle/Ufer: Gelände senkt sich sanft zum Fluss, nie unter den Wasserspiegel
           let k = glatt(halb, halb + tal, dist);
@@ -220,6 +237,8 @@ export function createPlanetHoehe({ seed = 1, radius = 100_000, geo, G: gitter, 
         }
       }
     }
+    // Nur trockene Hochlagen abtragen; Wasserspiegel, Talsohlen und gespeicherte Bearbeitungen bleiben unverändert.
+    if (gratAbtrag > 0 && gratFrei > 0) h -= gratAbtrag * gratFrei * glatt(2050, 2700, h) * (wasser > 0 ? glatt(75, 135, h - wasser) : 1);
     // Eingriffe (Graben/Aufschütten): ändern den Boden, nicht den Wasserspiegel – wer am Ufer gräbt, gräbt ins Wasser
     const dF = feld ? feld.delta(dx, dy, dz) : 0;
     const dE = (eingriffe ? eingriffe.delta(dx, dy, dz) : 0) + dF;

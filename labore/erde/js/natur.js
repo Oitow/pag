@@ -337,7 +337,10 @@ export function createNatur(scene, { istWeg = () => false, renderer = null, bode
       toepfe.splice(toepfe.indexOf(alt), 1);
     }
     FERN[art] = neue;
-    if (STUFEN[art]) STUFEN[art].at(-1).pot = neue;
+    if (STUFEN[art]) {
+      STUFEN[art].at(-1).pot = neue;
+      budgetVariantenNeu(art);
+    }
     toepfe.push(...neue);
     schmutzig = true;
   }
@@ -369,7 +372,15 @@ export function createNatur(scene, { istWeg = () => false, renderer = null, bode
   }
 
   // Stufen je Baumart (nah → mittel → weit → fern) mit Grenzen in m; nah steht für alle Varianten
-  const STUFEN = {};
+  const STUFEN = {}, BUDGET_VARIANTEN = {};
+  // Mesh und Dreieckskosten pro Art/Variante sind bis zum nächsten Atlaswechsel konstant.
+  function budgetVariantenNeu(art) {
+    const st = STUFEN[art];
+    BUDGET_VARIANTEN[art] = Array.from({ length: CFG[art].varianten }, (_, v) => {
+      const toepfe = st.map(({ pot }) => pot[v % pot.length]);
+      return { toepfe, kosten: toepfe.map(dreieckeVon) };
+    });
+  }
   for (const art of STREU_ARTEN) {
     if (!BAUM.has(art)) continue;
     const c = CFG[art], st = [];
@@ -379,6 +390,7 @@ export function createNatur(scene, { istWeg = () => false, renderer = null, bode
     if (c.fern && FERN[art]) st.push({ pot: FERN[art], bis: c.fern });
     if (st.length > 1) {
       STUFEN[art] = st;
+      budgetVariantenNeu(art);
       c.grenzen = st.slice(0, -1).map((s) => s.bis);
       c.pixelGrenzen = c.grenzen.map((meter) => 18 * REFERENZ_PROJEKTION / meter);
     }
@@ -439,7 +451,7 @@ export function createNatur(scene, { istWeg = () => false, renderer = null, bode
   const lodEinstellung = kleinerAtlas ? 0.80 : 1;
   let bauNr = 0, bauZeit = -1e9;
 
-  /** Neu aufbauen, wenn neue Streu-Kacheln da sind oder die Kamera > NEU_AB m weiter ist. kacheln = [{mitte, daten, anzahl}].
+  /** Neu aufbauen, wenn neue Streu-Kacheln da sind oder die Kamera > NEU_AB m weiter ist. kacheln = Array/Map mit {mitte, daten, anzahl}.
    *  hoehe = Kamera über Boden (m): hoch oben reicht seltener Neuaufbau (nichts ist nah).
    *  blick = { dir: Blickrichtung (Einheitsvektor), cos: Kegel-Grenze } → Mittel-/Fern-Stufen hinter/neben der Kamera weglassen
    *  (InstancedMesh zeichnet sonst ALLE Stücke, auch die im Rücken). Nahe Bäume bleiben (Schatten). Neuaufbau bei Drehung > ~20°. */
@@ -462,7 +474,7 @@ export function createNatur(scene, { istWeg = () => false, renderer = null, bode
       fische = []; hindernisse = []; nahe = [];
       const detail = lodEinstellung * Math.min(1, weiteF);
       const reichweite = STREU_FERN * weiteF + 10;
-      for (const k of kacheln) {
+      for (const k of kacheln.values()) {
         if (!k.anzahl) continue;
         const d = k.daten, [mx, my, mz] = k.mitte;
         let wald = waldSpeicher.get(k);
@@ -539,9 +551,9 @@ export function createNatur(scene, { istWeg = () => false, renderer = null, bode
             const fernZone = ab + neuAb / weiteF >= mitte - breite
               ? ueberZone(mitte * weiteF, breite * weiteF, 'aus') : KEINE;
             if (blick?.waldBudget) {
-              const toepfe = st.map(({ pot }) => pot[v % pot.length]);
+              const { toepfe, kosten } = BUDGET_VARIANTEN[art][v];
               waldKandidaten.push({
-                id: hash >>> 0, prioritaet: kronenPixel, wunsch: s, kosten: toepfe.map(dreieckeVon),
+                id: hash >>> 0, prioritaet: kronenPixel, wunsch: s, kosten,
                 toepfe, ax, ay, az, o, d, fernZone,
               });
             } else {
@@ -572,7 +584,7 @@ export function createNatur(scene, { istWeg = () => false, renderer = null, bode
           wahl.push(t, ax, ay, az, o, d, stufe === toepfe.length - 1 ? fernZone : KEINE);
         }
       }
-      if (netzSpeicher.size > kacheln.length + 16) for (const [key, c] of netzSpeicher) if (c.benutzt !== bauNr) netzSpeicher.delete(key);
+      if (netzSpeicher.size > (kacheln.size ?? kacheln.length) + 16) for (const [key, c] of netzSpeicher) if (c.benutzt !== bauNr) netzSpeicher.delete(key);
       for (const t of toepfe) {
         if (t.n) kapazitaet(t, t.n);
         if (t.mesh) { t.mesh.count = 0; t.mesh.visible = t.n > 0; }
