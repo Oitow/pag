@@ -1,13 +1,13 @@
 /**
  * @modul    pflanze-unterwuchs
  * @zweck    Prozeduraler Urwald-Unterwuchs: wedelfarn (gekrümmte Wedel-Karten mit gesägter Silhouette), busch_unterholz (Laubklumpen mit Blatt-Rand), moospolster (flache Kuppeln), wurzelschoessling (Wurzelknie mit Jungtrieb), laubstreu (flacher Laubfleck)
- * @api      TYPEN ; erzeuge(typ, seed, { detail = 1, jahreszeit = 'sommer', groesse = 1 }) -> { geometrie, hoehe, radius, stammRadius } ; wedelBreite(t) -> 0..1
+ * @api      TYPEN ; erzeuge(typ, seed, { detail = 1, jahreszeit = 'sommer', groesse = 1, waldboden = false }) -> { geometrie, hoehe, radius, stammRadius } ; wedelBreite(t) -> 0..1
  * @beispiel
  *   import { erzeuge } from '../../engine/models/natur/pflanze-unterwuchs.js';
  *   const farn = erzeuge('wedelfarn', 3, { detail: 1 });   // ~0,6–1,1 m hoch, Wind in den Wedelspitzen
  *   szene.add(new THREE.InstancedMesh(farn.geometrie, createNaturMaterial({ wind: true }), 500));
  * @tags     natur, pflanze, farn, busch, moos, wurzel, laub, unterholz, urwald, bodendecker, lowpoly, wind
- * @version  1.0.0
+ * @version  1.1.0
  * @status   entwurf
  * @three    ja
  */
@@ -119,6 +119,14 @@ function moospolster(s, r, o) {
   for (let i = 0; i < n; i++) {
     const w = r() * Math.PI * 2, d = R * range(r, 0.55, 1.0), rr = R * range(r, 0.3, 0.5);
     kuppel(s, r, [Math.cos(w) * d, -0.02, Math.sin(w) * d], [rr, H * range(r, 0.6, 1.1), rr], Math.max(5, seg[0] - 2), Math.max(2, seg[1] - 1), ton(range(r, 0.85, 1.1)), () => 0, 0.25);
+  }
+  // Kleine dichte Spitzen sind im Träger-Mesh verwurzelt, ohne neue Streu-Instanz.
+  if (o.waldboden && o.detail > 0) for (let i = 0; i < (o.detail === 2 ? 18 : 10); i++) {
+    const w = i * 2.39996 + range(r, -0.28, 0.28), d = R * range(r, 0.16, 0.51);
+    const x = Math.cos(w) * d, z = Math.sin(w) * d * 0.79, b = R * range(r, 0.022, 0.038);
+    const y = H * range(r, 0.33, 0.42) - 0.02;
+    s.rohr([[x, y, z], [x + Math.cos(w) * b, H * range(r, 0.94, 1.13) - 0.02, z + Math.sin(w) * b]],
+      [b, 0], hell(f, range(r, 1.05, 1.31)), undefined, { seiten: 3, drehung: w });
   }
 }
 

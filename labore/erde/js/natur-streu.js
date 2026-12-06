@@ -12,6 +12,7 @@ import { GESTEIN, GESTEIN_FARBE } from './geologie.js';
 import { waehleBaum } from './wachstum.js';
 import { waldmarken, waldSkala, ZIEL_HOEHE } from './waldmassstab.js';
 import { kuestenBaumSkala, kuestenWaldFaktor } from './wald-kueste.js';
+import { waldbodenProfil, waldbodenWurf } from './waldboden-streuung.js';
 export { streuStufe } from './waldmassstab.js';
 
 // Reihenfolge = Index im Ergebnis.
@@ -72,7 +73,7 @@ export function streuKacheln(p, R, L, radius) {
 }
 
 /** Natur einer Streu-Kachel: { key, mitte:[x,y,z], daten: Float32Array (STRIDE je Stück), anzahl }. */
-export function streueKachel(k, planet) {
+export function streueKachel(k, planet, { waldboden = false } = {}) {
   const R = planet.radius;
   const { u0, v0, s } = kachelUV(k);
   const { d: cd } = kachelMitte(k, R);
@@ -94,7 +95,13 @@ export function streueKachel(k, planet) {
   }
   const zelle = (s * R * Math.PI / 4) / M; // ~Abstand zweier Kandidaten (m)
   // 2) entscheiden
-  const raus = [], kuestenMasken = [];
+  const raus = [], kuestenMasken = [], bodenMasken = waldboden ? [] : null;
+  const bodenProfil = waldboden ? { farn: 1, gras: 1 } : null;
+  const bodenSaat = waldboden ? hashSeed(planet.seed, 'waldboden') : 0;
+  function maskiereBoden(deckung) {
+    const i = raus.length / STRIDE - 1;
+    if (waldbodenWurf(i, bodenSaat, k.f, k.ix, k.iy) >= deckung) bodenMasken.push(i);
+  }
   const ablegen = (dx, dy, dz, hh, art, skala, r, g, b, tiefer = 0) => {
     const rr = R + hh;
     raus.push(art, dx * rr - cx, dy * rr - cy, dz * rr - cz, skala, z() * Math.PI * 2, r, g, b, tiefer);
@@ -189,13 +196,21 @@ export function streueKachel(k, planet) {
         continue;
       }
     }
+    // Nur sichtbare Bestandsstruktur ändern; keine Zufallsziehung, neue Probe oder Änderung der Ernte-ID.
+    const waldBiom = waldboden && (bi === BIOM.NADELWALD || bi === BIOM.MISCHWALD || bi === BIOM.LAUBWALD || bi === BIOM.REGENWALD);
+    const profil = waldBiom && wald > 0.4 && !amUfer && steil < 0.5
+      ? waldbodenProfil(D[c * 3] * R, D[c * 3 + 1] * R, D[c * 3 + 2] * R, p.feuchte, bodenSaat, bodenProfil) : null;
     // Boden: Büsche, Farne, Blumen, Pilze, Totholz …
     const im = wald > 0.4 ? bi : (bi === BIOM.MISCHWALD || bi === BIOM.LAUBWALD || bi === BIOM.NADELWALD ? BIOM.GRASLAND : bi);
     const boden = BODEN[im];
     if (boden) {
       let x = z();
       for (const [art, pw, sk] of boden) {
-        if (x < pw) { setze(c, A[art], sk * (0.7 + 0.6 * z()), 1, 1, 1, 0.05); break; }
+        if (x < pw) {
+          setze(c, A[art], sk * (0.7 + 0.6 * z()), 1, 1, 1, 0.05);
+          if (profil && (art === 'farn' || art === 'wedelfarn')) maskiereBoden(profil.farn);
+          break; // Pilze, Beeren, Totholz, Moose und Blattstreu bleiben unangetastet.
+        }
         x -= pw;
       }
     }
@@ -211,6 +226,7 @@ export function streueKachel(k, planet) {
       const l = Math.hypot(dir[0], dir[1], dir[2]);
       const t = 0.85 + 0.3 * z();
       ablegen(dir[0] / l, dir[1] / l, dir[2] / l, hh - 0.08, A.grasbueschel, 0.8 + 0.7 * z(), gr * t, t, gb * t, 0.08);
+      if (profil) maskiereBoden(profil.gras);
     }
   }
   // Die Landmarke kommt nach den bisherigen Stücken. Deren gespeicherte Indizes bleiben stabil.
@@ -226,5 +242,7 @@ export function streueKachel(k, planet) {
   const anzahl = raus.length / STRIDE;
   const waldKueste = kuestenMasken.length ? new Uint8Array(anzahl) : null;
   for (let i = 0; i < kuestenMasken.length; i += 2) waldKueste[kuestenMasken[i]] = kuestenMasken[i + 1];
-  return { key: k.key, mitte: [cx, cy, cz], daten: new Float32Array(raus), anzahl, markePos, waldKueste };
+  const waldbodenMaske = bodenMasken?.length ? new Uint8Array(anzahl) : null;
+  if (waldbodenMaske) for (const i of bodenMasken) waldbodenMaske[i] = 1;
+  return { key: k.key, mitte: [cx, cy, cz], daten: new Float32Array(raus), anzahl, markePos, waldKueste, waldbodenMaske };
 }

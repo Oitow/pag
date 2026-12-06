@@ -37,6 +37,8 @@ const BAUM = new Set(['fichte', 'birke', 'kiefer', 'tanne', 'eiche', 'buche', 'a
 const NADEL = new Set(['fichte', 'tanne']);
 const KLEIN = new Set(['ammonit', 'wollgras', 'pilzholz', 'farn', 'wedelfarn', 'zwergstrauch', 'moospolster', 'laubstreu', 'blume', 'pilz', 'steinpilz', 'seerose', 'rohrkolben']);
 const MITTEL = new Set(['erzbrocken', 'quarzdruse', 'flechtenbank', 'busch', 'beerenbusch', 'ginster', 'busch_unterholz', 'kaktus', 'saeulenkaktus', 'agave', 'baumstumpf', 'liegenderStamm', 'geroell']);
+// Pro Variante höchstens diese vielen nahen Detailmodelle. Weiter weg bleibt das bisherige Modell.
+const WALDBODEN_NAH = { farn: [16, 8], moospolster: [12, 6], liegenderStamm: [22, 3] };
 const FISCH = new Set(['forelle', 'barsch']);
 // Zielhöhe (m) je Art: jedes Asset wird beim Laden darauf gebracht – egal, wie groß es gebaut ist
 // (Naturfundus und Engine dürfen ihre Modelle frei ändern). Ohne Eintrag: Größe des Assets bleibt.
@@ -166,7 +168,7 @@ function streuGrenzen(daten) {
 // (sonst stecken Pflanzen an Klippen/Böschungen im Boden oder schweben, weil das Netz gröber ist als die echte Höhe).
 // bodenNetz (boden-netz.js) statt bodenRadius: Würfellage je Stück wird einmal gemerkt, Höhe nur neu, wenn sich das Netz ändert
 // (vorher: bei jedem Neuaufbau für ALLE Stücke Newton + Text-Schlüssel → 10 fps beim Hinunterfliegen).
-export function createNatur(scene, { istWeg = () => false, renderer = null, bodenRadius = null, bodenNetz = null, kleinerAtlas = false, freihalten = null } = {}) {
+export function createNatur(scene, { istWeg = () => false, renderer = null, bodenRadius = null, bodenNetz = null, kleinerAtlas = false, freihalten = null, waldboden = false } = {}) {
   const gruppe = new THREE.Group();
   scene.add(gruppe);
   const wind = { kwZeit: { value: 0 }, kwStaerke: { value: 1 }, kwRicht: { value: new THREE.Vector3(1, 0.3, 0.6).normalize() }, kwCam: { value: new THREE.Vector3() } };
@@ -206,6 +208,8 @@ export function createNatur(scene, { istWeg = () => false, renderer = null, bode
   };
 
   const engine = createAssetCache({ varianten: 3, detail: 1, seed: 17 });
+  const bodenDetail = waldboden ? createAssetCache({ varianten: 3, detail: 1, seed: 17, opts: { waldboden: true } }) : null;
+  const bodennaheToepfe = {};
   const engineGrob = createAssetCache({ varianten: 3, detail: 0, seed: 17 });   // gleiche Varianten wie nah → gleiche Form in jeder Stufe
   const nadelNah = createAssetCache({ varianten: 3, detail: 2, seed: 17 });
   const aufZiel = (art, geo) => { // auf Zielhöhe bringen (einmal, an der Geometrie) → Faktor
@@ -257,6 +261,14 @@ export function createNatur(scene, { istWeg = () => false, renderer = null, bode
       NAH[art].push({ art, geo, mat: material(weite, ast, nadel, palme), mesh: null, n: 0, kap: 0, stufe: 'nah' });
     }
     toepfe.push(...NAH[art]);
+    if (bodenDetail && WALDBODEN_NAH[art]) {
+      bodennaheToepfe[art] = NAH[art].map((t, v) => {
+        const g = bodenDetail.holen(art, v).geometrie;
+        aufZiel(art, g);
+        return { art, geo: g, mat: t.mat, mesh: null, n: 0, kap: 0, stufe: 'waldboden' };
+      });
+      toepfe.push(...bodennaheToepfe[art]);
+    }
     // Jede Stufe hat dieselben Varianten (gleicher Seed, gleiche Fülle) → ein Baum behält beim Näherkommen seine Form
     const V = cfg.varianten;
     if (cfg.mittel) {
@@ -455,6 +467,7 @@ export function createNatur(scene, { istWeg = () => false, renderer = null, bode
         const bx = Math.max(0, min[0] - x, x - max[0]), by = Math.max(0, min[1] - y, y - max[1]), bz = Math.max(0, min[2] - z, z - max[2]);
         if (bx * bx + by * by + bz * bz > reichweite * reichweite) continue;
         for (let i = 0; i < k.anzahl; i++) {
+          if (k.waldbodenMaske?.[i]) continue;
           const marke = i === k.markePos, idIndex = marke ? MARKEN_INDEX : i;
           const o = i * STRIDE, art = STREU_ARTEN[d[o]], cfg = CFG[art], st = STUFEN[art];
           let ax = mx + d[o + 1], ay = my + d[o + 2], az = mz + d[o + 3];
@@ -532,7 +545,9 @@ export function createNatur(scene, { istWeg = () => false, renderer = null, bode
             continue;
           }
           if (ab >= cfg.nah || (aussen && abW > 25)) continue;
-          const t = NAH[art][v];
+          const boden = bodennaheToepfe[art]?.[v];
+          const lim = boden && WALDBODEN_NAH[art];
+          const t = lim && abW < lim[0] * Math.min(1, weiteF) && boden.n < lim[1] ? boden : NAH[art][v];
           t.n++;
           wahl.push(t, ax, ay, az, o, d, KEINE);
           if (kolli && ab < 60) hindernisse.push({ x: ax, y: ay, z: az, r: kolli * d[o + 4] });
@@ -632,7 +647,7 @@ export function createNatur(scene, { istWeg = () => false, renderer = null, bode
       if (t.mesh) { gruppe.remove(t.mesh); t.mesh.dispose(); }
       if (FUNDUS.has(t.art) || GRUPPEN.has(t.art) || FUNDE.has(t.art) || kannAstbaum(t.art) || t.art === 'palme' || t.stufe === 'fern') t.geo.dispose();
     }
-    engine.dispose(); engineGrob.dispose(); nadelNah.dispose();
+    engine.dispose(); engineGrob.dispose(); nadelNah.dispose(); bodenDetail?.dispose();
     for (const m of materialien.values()) { m.tiefe.dispose(); m.dispose(); }
     scene.remove(gruppe);
   }
