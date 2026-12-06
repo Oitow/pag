@@ -6,7 +6,7 @@ import { createNoise3D } from '../../../engine/core/noise.js';
 import { createGeoGitter } from './geo-gitter.js';
 import { GESTEIN_FARBE } from './geologie.js';
 import { tempAm, bodenFarbe } from './klima.js';
-import { kuestenProfil } from './kuestenprofil.js';
+import { kuestenProfil, kuestenRelief } from './kuestenprofil.js';
 
 const glatt = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
@@ -144,6 +144,8 @@ export function createPlanetHoehe({ seed = 1, radius = 100_000, geo, G: gitter, 
     }
     let h = Hm + detail;
     if (kuesteSanft || kuesteFels) h = kuestenProfil(h, Hm, kuesteSanft, kuesteFels);
+    // Vor Flussbett und Grab-Deltas: Kacheln und Kollision sehen dieselbe Küstenform.
+    if (kuesteFels > 0.02) h += kuestenRelief(h, kuesteFels, feinste, x, y, z, seed);
     const mfein = mesa * (1 - glatt(120, 500, feinste));                            // Stufenkanten nur, wo die Kachel sie auflöst
     if (mfein > 0.01) {
       // Höhenlinien-Relief, dann in Stufen (~26 m) gequantelt: flacher Absatz, schmale steile Felskante (Härte je Schicht verschieden)
