@@ -63,13 +63,14 @@ import { bildPxProMeter } from '../../../engine/render/sichtgroessen-lod.js';
 const P = new URLSearchParams(location.search);
 const TALDEMO = P.get('ort') === 'talflug';
 const HOFTEST = P.get('ort') === 'hofprobe';
+const GEBIRGSPILOT = P.get('ort') === 'gebirgspilot';
 const FLUSSKEHRE = P.get('ort') === 'flusskehre';
 const WILDSTART = P.get('ort') === 'wildstart';
 const ERSTNACHT = WILDSTART && P.get('abend') === '1';
 const nachtProbe = ERSTNACHT ? createErsteNacht() : null;
 let nachtTempoVorher = null, nachtHerkunft = null, nachtKnopf = null, nachtStatus = '';
-const PILOT = FLUSSKEHRE || WILDSTART;
-let flusskehre = null, flussZiel = 0, flussHinweis = '', wildstartFunde = null;
+const PILOT = FLUSSKEHRE || WILDSTART || GEBIRGSPILOT;
+let gebirgspilot = null, flusskehre = null, flussZiel = 0, flussHinweis = '', wildstartFunde = null;
 const DAEMMERTEST = P.get('ort') === 'daemmerwald';
 const DAEMMER_AN = P.get('daemmer') !== '0';
 let daemmerwald = null, daemmerLaden = false;
@@ -895,7 +896,7 @@ const bildzeiten = P.get('messung') === '1' ? createPlanetMessung() : null;
 if (bildzeiten) document.addEventListener('visibilitychange', bildzeiten.pausieren);
 if (P.get('debug') || bildzeiten) window.__erde = { natur, renderer, scene, grasTeppich, schatten, zw, camera, cam, get kacheln() { return info; }, get dispatch() { return { ...dispatch.bericht(), aktiv: worker.reduce((n,w)=>n+w.offen.size,0), worker:worker.length }; }, get hofprobe() { return hofprobe; }, get daemmerwald() { return daemmerwald?.info ?? null; },
   hofBlick: wert => { if (Number.isFinite(wert)) { hoflauf = null; hofBlick(wert); } },
-  get flusskehre() { return flusskehre; }, get ersteNacht() { return nachtProbe ? { status: nachtProbe.status, wartet: nachtProbe.wartet, lage: nachtLage() } : null; }, get wildstart() { return WILDSTART ? { funde: wildstartFunde, inventar: inventar.zustand() } : null; },
+  get gebirgspilot() { return gebirgspilot; }, get flusskehre() { return flusskehre; }, get ersteNacht() { return nachtProbe ? { status: nachtProbe.status, wartet: nachtProbe.wartet, lage: nachtLage() } : null; }, get wildstart() { return WILDSTART ? { funde: wildstartFunde, inventar: inventar.zustand() } : null; },
   get messwerte() { return bildzeiten?.bericht(); }, schalteWalderde(an) { if (WALDERDE) wasserU.uWalderde.value = an ? 1 : 0; }, get waldrand() { return { meter: waldrandMeter, gefunden: !!waldrandRoute, aktiv: waldrandLaeuft, neu: WALDRAND.neu }; }, get lichtwerte() { return { neu: LICHTSTIL, sonne: sonne.intensity, himmel: himmelLicht.intensity, schatten: sonne.shadow.intensity }; } };
 // Hilfe-Text nur am Anfang
 setTimeout(() => { const h = document.getElementById('hilfe'); if (h) h.style.transition = 'opacity 1s', h.style.opacity = 0; }, 12000);
@@ -1596,7 +1597,24 @@ function stellePilot(station) {
   amBoden = true;
   sonneZu(d);
 }
-if (FLUSSKEHRE) {
+if (GEBIRGSPILOT) {
+  ladeText.textContent = 'Suche den Bergfuß…';
+  const { findeGebirgspilot } = await import('./gebirgspilot.js');
+  gebirgspilot = findeGebirgspilot({planet, geo, gitter: GITTER});
+  if (gebirgspilot) {
+    stellePilot(gebirgspilot);
+    if (P.get('panorama') === '1') {
+      cam.setLength(cam.length() + 100);
+      setzeGehen(false);
+      neigung = Math.max(-0.15, gebirgspilot.neigung - 0.1);
+    }
+    zw.stelleOrtszeit(gebirgspilot.richtung, 15.15);
+    zw.wetter.setze('klar', true);
+    melde('Bergfuß · ' + Math.round(gebirgspilot.relief) + ' m bis zum sichtbaren Grat (Höhenunterschied)');
+  } else { setzeOrt('berg'); melde('Kein geeigneter Bergfuß im geprüften Bereich gefunden.', false); }
+  MENUE.auf = false;
+  menueZeigen();
+} else if (FLUSSKEHRE) {
   const { findeFlusskehre } = await import('./flusskehre.js');
   flusskehre = findeFlusskehre({ planet, geo, gitter: GITTER });
   const halt = P.get('halt') === '3' ? 2 : P.get('halt') === '2' ? 1 : 0;

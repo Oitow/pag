@@ -2,6 +2,7 @@
 
 [Zuerst: Spielvision und Bildkompass](../WILDGRUND-KURZBRIEF.md). Hier stehen die Architektur und der Integrationsstand, nicht die offenen Spielentscheidungen.
 
+[Gebirgspilot: Gelände, Klettern, Höhlen und Renderbudget](WILDGRUND-GEBIRGE.md)
 ## Ziel
 Eigenständige spielbare Sandbox mit gemeinsamem Editor, nicht Erlenwacht 2 und nicht Dämmerwald als globaler Stil. Alle bestehenden Projekte erhalten. Keine zweite Engine.
 ## Architektur
