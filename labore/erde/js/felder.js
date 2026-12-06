@@ -259,7 +259,7 @@ export function createFelder(welt) {
   }
   function update(dt) {
     zeit += dt;
-    if (!startGegeben && zeit > 2) startSaat();
+    if (!welt.ohneStartgeschenke && !startGegeben && zeit > 2) startSaat();
     if (performance.now() > testAb) { testAb = Infinity; testBeete(); }
     const uhr = welt.zw.uhr, jetzt = uhr.tag * 24 + uhr.stunde;
     const dh = uhrVorher == null ? 0 : jetzt - uhrVorher;
