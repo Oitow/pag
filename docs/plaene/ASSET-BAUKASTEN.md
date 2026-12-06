@@ -41,13 +41,13 @@ teilZustand = { lp: 100, kaputt: false, stuetztAuf: [ids], getragenVon: [ids] }
 
 ## 3 · Phasen (je Phase ein Branch/PR, in `docs/ARBEIT.md` eintragen)
 
-### P1 – Modulteile `engine/models/bau/modul-teile.js` (+ Test)
+### P1 – Modulteile `engine/models/bau/modul-teile.js` (+ Test) ✅
 Fabriken: `createWand({ seed, stil, variante, oeffnung })`, `createBoden`, `createDach({ form: 'sattel'|'pult'|'zelt' })`,
 `createTreppe`, `createStuetze`, `createGelaender`, `createFundament`. Rückgabe = bestehender `asset`-Vertrag
 + neu `anker.tuer`, `anker.fenster[]`, `bruchstuecke` (2–4 vorgeschnittene Teilgeometrien für Zerstörung, s. P4).
 **Abnahme:** Tests: baut je Stil/Variante, Budget, `masse` ±20 %, deterministisch; Türöffnung ≥ 1.1 × 2.2 m frei.
 
-### P2 – Bauplan-Generator `engine/world/bauplan.js` (reine Logik + Test)
+### P2 – Bauplan-Generator `engine/world/bauplan.js` (reine Logik + Test) ✅ 06.12.
 `erzeugeBauplan({ seed, art: 'hütte'|'haus'|'taverne'|'turm'|'ruine', breite, tiefe, geschosse })` → Bauplan (s. §2).
 Regeln: immer genau 1 Eingang zur Wegseite, Innenraum frei begehbar (Flutfüllung vom Eingang erreicht ≥ 90 % Bodenfläche),
 Treppe bei > 1 Geschoss, Fenster auf mindestens 2 Seiten. `stuetzGraph(bauplan)` liefert Trag-Kanten.
@@ -93,3 +93,10 @@ Jeder PR: „Was / Geprüft / Nicht geprüft“ + Pages-Link `https://oitow.gith
 ## 5 · Bewusst später (nicht jetzt bauen)
 Voxel-feine Zerstörung, echte Bruchsimulation, Spieler-Bausystem (Teile frei setzen à la Valheim – das Datenmodell §2
 ist aber schon dafür gedacht), Innenausstattung prozedural pro Raum, Gebäude-LOD-Impostor.
+
+## 6 · Hinweise für P3 (aus P2)
+- `erzeugeBauplan` liefert Positionen in Metern (Mitte unten des Gebäudes, Tür bei `eingang`), plus Rasterindex `i, j, g` je Teil.
+  Wände des Geschosses `g` beginnen bei `SOCKEL + 3·g` (SOCKEL = 0.5 = Fundament-Oberkante); Boden oben 0.2 m dick.
+- `dreh` 0–3 → Winkel `dreh·π/2`; Wand-Vorderseite zeigt nach außen. Dach je Zelle (`dreh` 1 = First entlang x).
+- Ruinen: `plan.kaputt` enthält vorab kaputte + nachgestürzte ids → diese Teile in P3 einfach nicht bauen.
+- `einsturz(plan, kaputt)` ist schon die Kaskaden-Logik für P4 (Wellen/Versatz macht P4 selbst).

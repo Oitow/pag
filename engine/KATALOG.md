@@ -218,6 +218,7 @@
 | treffer-zahlen | `engine/ui/treffer-zahlen.js` | Schadens-Zahlen als DOM-Overlay: ploppen über Treffern auf, schweben nach oben und blenden aus (fester Pool, handytauglich) | entwurf |
 | zauber-leiste | `engine/ui/zauber-leiste.js` | Handy-taugliche Zauber-Leiste als DOM-Overlay: große Knöpfe (≥ 44 px) mit Symbol, Taste, Abklingzeit-Schleier und Lade-Ring; Halten = Aufladen/Überladen, Loslassen = Wirken (Zeiger UND Tasten 1–8); Mana-Balken darüber | entwurf |
 | ziel-rahmen | `engine/ui/ziel-rahmen.js` | MMO-Ziel-/Spieler-Rahmen als DOM-Overlay: Name, Lebensbalken mit Schild und Schaden-Rest, Haltung, Ressource, Zustands-Symbole | entwurf |
+| bauplan | `engine/world/bauplan.js` | Gebäude-Baupläne aus Rasterteilen (3 m) per Seed: Wände, Böden, Treppen, Stützen, Dach, Requisiten + Stützgraph | entwurf |
 | boden-anpassung | `engine/world/boden-anpassung.js` | Gelände schmiegt sich an große Objekte (Wurzeln, Felsen, Ruinen): weicher Erdwulst aus lokalen Höhenkarten, Verdeckung (AO) am Fuß | entwurf |
 | chunk-strom | `engine/world/chunk-strom.js` | Gelände-Kacheln um einen Fokus streamen (reine Logik): Quadtree-Detailstufen (nah fein, fern grob) bis zur Sichtweite, Bau-Budget je Bild, alte Kacheln bleiben, bis die neuen fertig sind (keine Löcher); dazu ein einfacher Kachel-Ring für Nahbereichs-Daten (Streu, Kollision) | entwurf |
 | dorf-plan-kern | `engine/world/dorf-plan-kern.js` | Handgesetzter Kern des Dorfes Erlenwacht (Platz, Taverne, Tempel, Schmiede …) relativ zur Dorfmitte + Standard-Maße (ohne THREE) | entwurf |
@@ -332,11 +333,12 @@
 | bank | bau-markt |
 | banner | bau-vorrat, aufgaben-anzeige |
 | bart | character-parts-haar, character-parts-kopf, figur-haar |
-| bau | bau-basis, bau-pruefung, bau-teile, bau-dorf-teile, gebaeude-pruefen, haus, bau-licht, bau-markt, mauer, modul-teile, schmiede, taverne, tempel, bau-uebung, bau-vorrat, wachturm, bau-wegbau, bau-instanzen |
+| bau | bau-basis, bau-pruefung, bau-teile, bau-dorf-teile, gebaeude-pruefen, haus, bau-licht, bau-markt, mauer, modul-teile, schmiede, taverne, tempel, bau-uebung, bau-vorrat, wachturm, bau-wegbau, bau-instanzen, bauplan |
 | bauen | welt-aenderung |
 | baukasten | modul-kern, spiel |
 | baum | klettern, astbaum, baum-arten, baum-skelett, baum, laub-klumpen, nadelbaum, natur-assets, natur-basis, naturfundus, riesenbaum-form, riesenbaum-krone, riesenbaum-netz, riesenbaum, baum-impostor, natur-oberflaeche |
 | baumstumpf | totholz |
+| bauplan | bauplan |
 | beben | grosszauber-riss, grosszauber-wand, grosszauber-welle, grosszauber, grosszauber-mesh |
 | bedrohung | bedrohung |
 | beeren | pflanze-busch |
@@ -468,7 +470,7 @@
 | gauss | riesenbaum-krone, riesenbaum, gauss-saat, gauss-sortierung, gauss-wolke, splat-look |
 | gaussian | gauss-saat, gauss-sortierung, gauss-wolke, splat-look |
 | gcd | faehigkeiten, kampf-leiste |
-| gebaeude | bau-basis, bau-teile, haus, mauer, modul-teile, schmiede, taverne, tempel, wachturm, modul-dorf |
+| gebaeude | bau-basis, bau-teile, haus, mauer, modul-teile, schmiede, taverne, tempel, wachturm, modul-dorf, bauplan |
 | gebirge | worldgen-height |
 | gedaechtnis | character-sinne |
 | gefaelle | welt-plan-formen |
@@ -618,7 +620,7 @@
 | lock-on | follow-camera, ziel-wahl, modul-spieler |
 | locken | character-parts-haar, figur-haar |
 | lod | character-lod, astbaum, laub-klumpen, nadelbaum, baum-impostor, lod-budget, sichtgroessen-lod, ueberblenden, modul-bewohner, modul-riesenwald, modul-welt, riesenwald-teile, chunk-strom, fern-wald |
-| logik | pflanze-formen |
+| logik | pflanze-formen, bauplan |
 | look | character-look, figur-material, psx, splat-look, figur-editor |
 | loop | schleife |
 | loot | beute |
@@ -976,6 +978,7 @@
 | zeit | schnappschuss-puffer, zeit |
 | zeitschritt | schleife |
 | zelt | bau-uebung |
+| zerstoerung | bauplan |
 | ziel | ziel-wahl, aufgaben-anzeige, ziel-rahmen |
 | zielen | ziel-wahl |
 | zielscheibe | bau-uebung |
@@ -4551,6 +4554,24 @@ ziel.zeige(null);  // verstecken
 ```
 
 Genutzt von: figuren · Tags: ui, overlay, kampf, mmo, ziel, lebensbalken, buff, debuff, haltung, schild · THREE: nein
+
+### bauplan · `engine/world/bauplan.js` · v1.0.0 · entwurf
+Gebäude-Baupläne aus Rasterteilen (3 m) per Seed: Wände, Böden, Treppen, Stützen, Dach, Requisiten + Stützgraph
+
+- `SOCKEL`
+- `erzeugeBauplan({ seed, art, breite, tiefe, geschosse, stil })`
+- `stuetzGraph(plan)`
+- `getragen(plan, kaputt)`
+- `einsturz(plan, kaputt)`
+- `begehbar(plan)`
+
+```js
+import { erzeugeBauplan, einsturz } from '../../engine/world/bauplan.js';
+const plan = erzeugeBauplan({ seed: 7, art: 'haus' });
+const faellt = einsturz(plan, [3, 4]);   // ids der Teile, die ohne Halt mit einstürzen
+```
+
+Genutzt von: – · Tags: bau, gebaeude, bauplan, zerstoerung, logik · THREE: nein
 
 ### boden-anpassung · `engine/world/boden-anpassung.js` · v1.0.0 · entwurf
 Gelände schmiegt sich an große Objekte (Wurzeln, Felsen, Ruinen): weicher Erdwulst aus lokalen Höhenkarten, Verdeckung (AO) am Fuß
