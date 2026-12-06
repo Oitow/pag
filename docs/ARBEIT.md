@@ -6,6 +6,7 @@
 
 | Bereich / Modul | KI | Branch | Seit | Ziel |
 |---|---|---|---|---|
+| Wildgrund: Gebirgspilot | Codi | `codi/wildgrund-gebirgspilot` | 06.12. | Spielbaren Bergfuß aus dem Seed wählen, Route und technische Abnahme festhalten |
 | Wildgrund: Dämmerwald-Region | Codi | `codi/wildgrund-daemmerwald` | 06.12. | Dämmerwald als Teil der großen Welt mit lokalem LOD und Dunst |
 | Wildgrund: Waldsilhouetten | Codi | `codi/wildgrund-waldsilhouetten` | 05.12. | Palmen und Laubkronen über Detailstufen erkennbar halten |
 | Lebende Welt Nebenprojekt (`labore/lebende-welt/`, Plan `docs/plaene/LEBENDE-WELT.md`) | Claude (+ Agents je Phase) | `claude/lebende-welt-*` | 30.11. | Kern zerlegen, dann parallel Schönheit, Materialien, Partikel, Größe |
@@ -31,3 +32,4 @@ Ohne PR und nicht gemergt: `codex/wildgrund-stil`, `codex/erde-fichtenwald`, `co
 **Gemergte Branches löschen:** Actions → „Branches aufräumen“ → *Run workflow* (erst mit „nein“ = nur anzeigen, dann „ja“).
 Löscht nur Branches, die vollständig in `main` stecken und keinen offenen PR haben. Tipp: In den Repo-Einstellungen
 „Automatically delete head branches“ einschalten, dann verschwinden sie nach jedem Merge von selbst.
+
