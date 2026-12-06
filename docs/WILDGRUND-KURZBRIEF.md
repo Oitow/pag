@@ -6,7 +6,7 @@
 
 - **Einstieg:** Du wirst in die Welt geworfen und musst dich selbst orientieren. Beim Spielstart sind **Startregion und Jahreszeit frei wählbar**. Ein gemäßigter Sommer ist ein leichterer Einstieg; alternativ lässt du den Start für einen Hardcore-Einstieg auslosen. Das ändert die Ausgangslage, nicht die Regeln der Welt. Die genaue Einstiegsszene ist offen; der Aussichtsturm im aktuellen Build legt sie nicht fest.
 - **Hardcore ohne Regelballast:** Natur und knappe Vorräte, Nacht und Gegner sowie spürbare Folgen von Fehlern und Tod greifen zusammen. Das Spiel erklärt sich durch lesbare Zusammenhänge, nicht durch viele Statusleisten. Einzelne Handlungen sind leicht zu verstehen; Tiefe entsteht, wenn Wetter, Gelände, Ausrüstung und Entscheidungen zusammenspielen. Hart heißt nicht willkürlich. Konkrete Strafen, etwa beim Tod, sind noch offen.
-- **Langfristig mehr Möglichkeiten als in Valheim:** Fortschritt soll neue Handlungsoptionen eröffnen, nicht nur höhere Werte. Dieselben Grundregeln bleiben nützlich, auch wenn sie später viel mehr Kombinationen erlauben. Welche späteren Systeme das tragen, ist offen.
+- **Fortschritt:** Auf das erste Überleben folgen Werkzeuge und Handwerk. Magie kommt bewusst später und eröffnet zusätzliche Möglichkeiten, die über bessere Ausrüstung hinausgehen. Der Sieg über den zweiten Boss ist ein möglicher Wendepunkt, aber noch keine feste Freischaltbedingung. Ziel ist mehr Handlungsfreiheit als in Valheim: Die Grundregeln und Werkzeuge bleiben nützlich; Magie ergänzt sie, statt sie zu ersetzen.
 
 ## Was zuerst zählt
 
@@ -22,6 +22,14 @@
 | Minecraft · Vintage Story · Enshrouded | Eine Welt, mit der man etwas tun kann; spürbarer Fortschritt von einfachen Werkzeugen zu Fähigkeiten, die neue Wege eröffnen. Bauen ist jetzt kein Schwerpunkt. |
 | Dragon’s Dogma | Große Begegnungen und gefährliche Nächte, die Vorbereitung und Routenwahl verändern. |
 | Death Stranding · Star Citizen | Gelände und Wegwahl als Gameplay; Maßstab und Übergang vom Boden zum Planeten. Kein Versprechen nahtloser Raumfahrt. |
+
+## Bildsprache · dieselbe Handschrift, verschiedene Regionen
+
+Die Bildsprache entsteht zusammen mit Weltgenerator und Assets, nicht durch Nachbau einer Referenzszene. Gelände, Wasser und Vegetation zeigen, warum etwas dort wächst oder liegt. Größe und Materialien stimmen vom Bodendetail bis zur Fernsilhouette. Wald, Küste und Gebirge dürfen unterschiedliche Farben und Stimmungen haben.
+
+**Licht und Schatten haben Vorrang.** Sonnenstand, Lichtfarbe und Schattenrichtung erzählen dieselbe Tageszeit. Schatten geben Bäumen, Felsen und Bodendetails Halt; an Hängen zeigen sie die Geländeform. Nebel darf Tiefe zeigen, aber fehlende Formen nicht kaschieren. Auch auf niedriger Grafikstufe müssen Gelände, Wege und Silhouetten lesbar bleiben; feine Schatten dürfen günstiger sein.
+
+**Erste Bildprüfung:** In Wildgrund zwei erzeugte Regionen bei tiefem Sonnenstand und bei bedecktem Himmel vergleichen. Je Standort Kamera und Seed festhalten, damit Änderungen an Licht, Gelände oder Assets einzeln erkennbar bleiben. Ziel ist eine wiedererkennbare Handschrift über mehrere Seeds und Grafikstufen, kein einziges schönes Standbild.
 
 ## Bildkompass und ein spielbares Beispiel
 
