@@ -22,3 +22,9 @@
 ### Erster Aufstieg: zu Fuß zur Schulter
 
 [Gebirgsaufstieg auf Pages](https://oitow.github.io/pag/labore/erde/?ort=gebirgspilot&aufstieg=1&seed=7&grafik=Mittel&sicht=1.5). Folge den Pfosten; der helle ist die nächste Station. Der Weg wird aus dem Seed berechnet und auf Wasser und abrupte Steigungen geprüft. Ein schmaler Korridor hält nur in dieser Probe größere natürliche Hindernisse aus der Fußroute; der übrige Wald sowie Höhenfeld und Spielstände bleiben unverändert. Seed 7: rund 132 m Strecke und 27 m Anstieg. Fliegen zählt nicht als Etappe. Die Felsabkürzung und die Integration einer konkreten Höhle sind getrennte nächste Schritte.
+
+### Höhlenanschluss
+
+[Gesamter Weg vom Bergfuß](https://oitow.github.io/pag/labore/erde/?ort=gebirgspilot&aufstieg=1&hoehlenweg=1&seed=7&grafik=Mittel)
+oder [nur die Etappe ab der Schulter](https://oitow.github.io/pag/labore/erde/?ort=gebirgspilot&aufstieg=1&hoehlenweg=1&etappe=hoehle&seed=7&grafik=Mittel).
+Nach der Schulter zeigen weitere Pfosten den Zugang. Seed 7: rund 60 m ab der Schulter. Am letzten Pfosten geht es ohne Sprungmarke in den Hang. Die Höhle wird mit dem vorhandenen Stollensystem als echter Hohlraum gerendert und kollidiert mit der Figur. Die Pilot-Höhle wird nur in dieser speicherfreien Probe erzeugt. Wenn kein brauchbarer Anschluss gefunden wird, bleibt der Bergaufstieg allein spielbar. Die anderen generierten Höhlen sowie die Kletterabkürzung ändern sich nicht.

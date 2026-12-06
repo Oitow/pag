@@ -76,18 +76,19 @@ export function findeBergaufstieg(planet, start) {
 const HINDERNIS = new Set(['fichte','birke','kiefer','tanne','eiche','buche','ahorn','weide','tropenbaum','palme',
   'akazie','olive','pinie','toterBaum','granitblock','schiefer','felsnadel','liegenderStamm','busch_unterholz','busch']);
 export function aufstiegFreihalten(route,R,breite=2.4) {
-  const {oben,quer,vorn,punkte}=route, d=punkte.at(-1).z;
+  const {oben,quer,vorn,punkte}=route;
+  const minZ=Math.min(...punkte.map(p=>p.z)), maxZ=Math.max(...punkte.map(p=>p.z));
+  const minX=Math.min(...punkte.map(p=>p.x)), maxX=Math.max(...punkte.map(p=>p.x));
   return (X,Y,Z,art) => {
     if(!HINDERNIS.has(art))return false;
     const n=X*oben[0]+Y*oben[1]+Z*oben[2];
     if(n<=R*0.9)return false;
     const x=(X*quer[0]+Y*quer[1]+Z*quer[2])*R/n;
     const z=(X*vorn[0]+Y*vorn[1]+Z*vorn[2])*R/n;
-    if(z< -breite||z>d+breite||Math.abs(x)>MITTE*QUER+breite)return false;
+    if(z<minZ-breite||z>maxZ+breite||x<minX-breite||x>maxX+breite)return false;
     for(let i=1;i<punkte.length;i++) {
       const a=punkte[i-1], b=punkte[i];
-      if(b.z+breite<z)continue;
-      if(a.z-breite>z)break;
+      if(Math.max(a.z,b.z)+breite<z || Math.min(a.z,b.z)-breite>z)continue;
       const dx=b.x-a.x, dz=b.z-a.z;
       const t=Math.max(0,Math.min(1,((x-a.x)*dx+(z-a.z)*dz)/(dx*dx+dz*dz)));
       if((x-a.x-t*dx)**2+(z-a.z-t*dz)**2<breite**2)return true;

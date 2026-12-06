@@ -40,24 +40,38 @@ export function hoehleInZelle(planet, seed, f, i, j) {
   const R = planet.radius, zufall = rng(hashSeed(seed, f, i, j, 7177));
   if (zufall() > ANTEIL) return null;
   const n = 1 << HOEHLE_STUFE, s = 2 / n, u0 = -1 + i * s, v0 = -1 + j * s;
-  // Gelände OHNE Gruben/Stollen des Spielers: sonst läge die Höhle nach dem nächsten Laden anders
-  const H = (p) => { const l = len(p), q = planet.probe(p[0] / l, p[1] / l, p[2] / l, 1); return q.h - q.eingriff; };
-  // 1) Eingang: steiler Hang (Steigung 0,5 … 2,2), Land, dahinter mindestens 10 m höher
   let best = null;
   for (let t = 0; t < 60; t++) {
     const d = wuerfelZuKugel(f, u0 + zufall() * s, v0 + zufall() * s);
-    const pr = planet.probe(d[0], d[1], d[2], 1), h = pr.h - pr.eingriff;
-    if (h < 6 || pr.wasser > h - 2) continue;
-    const e1 = waagerecht(Math.abs(d[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0], d), e2 = kreuz(d, e1), p0 = d.map((x) => x * (R + h));
-    const g1 = (H(add(p0, e1, 3)) - h) / 3, g2 = (H(add(p0, e2, 3)) - h) / 3, steil = Math.hypot(g1, g2);
-    if (steil < 0.5 || steil > 2.2) continue;
-    const hoch = norm(add(e1.map((x) => x * g1), e2, g2));        // bergauf (waagerecht)
-    const nah = H(add(p0, hoch, 8)) - h, ueber = H(add(p0, hoch, 30)) - h;
-    if (nah < 3.5 || ueber < 9) continue;                              // gleich dahinter eine Wand, weiter hinten ein Berg
-    const wert = Math.min(steil, 1.2) + nah / 8 + ueber / 30 + zufall() * 0.2;
-    if (!best || wert > best.wert) best = { wert, p0, d, h, hoch };
+    const hang = pruefeHoehlenhang(planet, d);
+    if (!hang) continue;
+    const wert = hang.wert + zufall() * 0.2;
+    if (!best || wert > best.wert) best = { ...hang, wert };
   }
-  if (!best) return null;
+  return best && baueHoehleImHang(planet, best, zufall);
+}
+
+function grundHoehe(planet, p) {
+  const d = norm(p), q = planet.probe(...d, 1);
+  return q.h - (q.eingriff ?? 0);
+}
+
+// Der gleiche Felstest für freie Welt und eine gezielte, begehbare Pilotroute.
+export function pruefeHoehlenhang(planet, d) {
+  const R = planet.radius, pr = planet.probe(...d, 1), h = pr.h - (pr.eingriff ?? 0);
+  if (!Number.isFinite(h) || h < 6 || pr.wasser > h - 2) return null;
+  const e1 = waagerecht(Math.abs(d[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0], d), e2 = kreuz(d, e1), p0 = d.map(x => x * (R+h));
+  const H = p => grundHoehe(planet,p);
+  const g1=(H(add(p0,e1,3))-h)/3, g2=(H(add(p0,e2,3))-h)/3, steil=Math.hypot(g1,g2);
+  if(steil<0.5 || steil>2.2)return null;
+  const hoch=norm(add(e1.map(x=>x*g1),e2,g2));
+  const nah=H(add(p0,hoch,8))-h, ueber=H(add(p0,hoch,30))-h;
+  if(nah<3.5 || ueber<9)return null;
+  return {wert:Math.min(steil,1.2)+nah/8+ueber/30,p0,d,h,hoch};
+}
+
+export function baueHoehleImHang(planet, best, zufall, { gerade = false } = {}) {
+  const R = planet.radius, H = p => grundHoehe(planet,p);
   // 2) Gang in den Berg
   const r0 = 2.0 + zufall() * 1.3, boden = 0.62 * r0, kapseln = [];
   let up = best.d, hd = best.hoch;
@@ -65,7 +79,8 @@ export function hoehleInZelle(planet, seed, f, i, j) {
   const gang = (anzahl, rFaktor, schritt0) => {
     for (let k = 0; k < anzahl; k++) {
       up = norm(A);
-      hd = drehe(waagerecht(hd, up), up, (zufall() - 0.5) * 0.8);
+      const biegung = (zufall() - 0.5) * 0.8;
+      hd = drehe(waagerecht(hd, up), up, gerade && k === 0 && schritt0 === 0 ? 0 : biegung);
       const lang = 5 + zufall() * 4, frueh = schritt0 + k < 1;
       const r = r0 * rFaktor * (frueh ? 1 : (zufall() < 0.12 ? 1.6 : 0.85 + zufall() * 0.3));   // ab und zu eine Kammer
       let B = add(add(A, hd, lang), up, -(frueh ? 0.08 : 0.03 + zufall() * 0.16) * lang);

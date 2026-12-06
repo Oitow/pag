@@ -1,5 +1,5 @@
 // Kleine Orientierungshilfe der Spielprobe, kein Terrain-Overlay und keine Kollision.
-export function markiereBergpfad({ THREE, scene, route, R, boden, melde }) {
+export function markiereBergpfad({ THREE, scene, route, R, boden, melde, erledigt=false, fertigText=null, genau=3.2 }) {
   const geo=new THREE.CylinderGeometry(0.095,0.12,1,6);
   const mat=new THREE.MeshBasicMaterial();
   const punkte=route.punkte.slice(1).map(p=>new THREE.Vector3(...p.richtung));
@@ -7,7 +7,7 @@ export function markiereBergpfad({ THREE, scene, route, R, boden, melde }) {
   const wurzel=new THREE.Vector3(...route.oben).multiplyScalar(R+route.punkte[0].boden);
   const pos=new THREE.Vector3(), oben=new THREE.Vector3(0,1,0), attr=new THREE.Object3D();
   const farbe=new THREE.Color();
-  let ziel=0, erreicht=false, t=1;
+  let ziel=erledigt ? punkte.length-1 : 0, erreicht=erledigt, t=1;
   mesh.frustumCulled=false;
   scene.add(mesh);
   function markieren() {
@@ -25,15 +25,15 @@ export function markiereBergpfad({ THREE, scene, route, R, boden, melde }) {
     mesh.instanceColor.needsUpdate=true;
   }
   markieren();
-  function update(cam,dt,zuFuss) {
+  function update(cam,dt,zuFuss,zeigen=true) {
     mesh.position.copy(wurzel).sub(cam);
-    mesh.visible = mesh.position.lengthSq()<360*360;
+    mesh.visible = zeigen && mesh.position.lengthSq()<360*360;
     if(!mesh.visible)return;
     const d=punkte[ziel];
-    if(zuFuss && !erreicht && pos.copy(cam).normalize().distanceToSquared(d)*R*R < 3.2**2) {
+    if(zuFuss && !erreicht && pos.copy(cam).normalize().distanceToSquared(d)*R*R < genau**2) {
       if(ziel===punkte.length-1) {
         erreicht=true;
-        melde('Bergschulter erreicht · +' + Math.round(route.hoehenmeter) + ' Höhenmeter');
+        melde(fertigText ?? ('Bergschulter erreicht · +' + Math.round(route.hoehenmeter) + ' Höhenmeter'));
       } else ziel++;
       t=1;
     }
