@@ -12,10 +12,28 @@ export function walderdeGewicht(p, flach, x, y, z) {
     (0.50 + 0.48 * glatt(0.12, 0.70, waldDeckung(x,y,z)));
 }
 
-// RGBA: Blattsilhouette, Erdkrümel, Blattader, neutral. Format bewusst unabhängig von Three.
-export function walderdeKachel(seed=5209, size=128) {
+// RGBA: Blattsilhouette, Erdkrümel, Nadel/Blattader, Moos. Format unabhängig von Three.
+export function walderdeKachel(seed=5209, size=128, stil=false) {
   const d = new Uint8Array(size*size*4), rand=rng(seed);
-  for (let i=0;i<d.length;i+=4) { d[i+1] = Math.floor(52+rand()*152); d[i+3]=255; }
+  if (!stil) {
+    for (let i=0;i<d.length;i+=4) { d[i+1] = Math.floor(52+rand()*152); d[i+3]=255; }
+  } else {
+    const korn = rng(seed ^ 0x2d764483), grid = 16, feld = Float32Array.from({ length: grid*grid }, korn);
+    const an = (x,y) => feld[(y%grid)*grid + (x%grid)];
+    const mix = (a,b,t) => a+(b-a)*t;
+    function fleck(x,y,f) {
+      const sx=(x+0.5)*f/size, sy=(y+0.5)*f/size, a=Math.floor(sx), b=Math.floor(sy);
+      const u=glatt(0,1,sx-a), v=glatt(0,1,sy-b);
+      // Nur Frequenzen verwenden, die sich über den Rand mit derselben Feldgröße wiederholen.
+      const wrap = (i) => i % f;
+      return mix(mix(an(a,b),an(wrap(a+1),b),u),mix(an(a,wrap(b+1)),an(wrap(a+1),wrap(b+1)),u),v);
+    }
+    for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+      const i=(y*size+x)*4, klumpen=fleck(x,y,16), weich=fleck(x,y,8), punkt=korn();
+      d[i+1]=Math.round(34+145*klumpen+49*punkt);
+      d[i+3]=Math.round(255*glatt(0.31,0.73,0.63*weich+0.25*klumpen+0.12*punkt));
+    }
+  }
   // Blattstempel über den Texturrand hinweg, keine Sonderkante in der Kachel.
   for (let j=0;j<124;j++) {
     const x0=rand()*size,y0=rand()*size,t=rand()*Math.PI*2,c=Math.cos(t),s=Math.sin(t);
@@ -31,6 +49,20 @@ export function walderdeKachel(seed=5209, size=128) {
         d[i]=Math.round(randAlpha*ton);
         d[i+2]=Math.round(randAlpha*255*(1-glatt(0.06,0.28,Math.abs(v))) * (1-Math.abs(u)));
       }
+    }
+  }
+  if (!stil) return d;
+  // Locker gestreute, leicht gebogene Nadeln. Die Blattader im selben Kanal verbleibt unter Blättern.
+  const nadeln = rng(seed ^ 0x56b846d1);
+  for (let j=0;j<196;j++) {
+    const x0=nadeln()*size,y0=nadeln()*size,t=nadeln()*Math.PI*2,c=Math.cos(t),s=Math.sin(t);
+    const l=2.2+nadeln()*4.4,bogen=(nadeln()-0.5)*1.8,ton=98+nadeln()*137;
+    for(let y=Math.floor(y0-l-2);y<=Math.ceil(y0+l+2);y++)for(let x=Math.floor(x0-l-2);x<=Math.ceil(x0+l+2);x++){
+      const dx=x+0.5-x0,dy=y+0.5-y0,u=(dx*c+dy*s)/l;
+      if(Math.abs(u)>=1)continue;
+      const v=-dx*s+dy*c-bogen*(1-u*u), k=1-glatt(0.21,0.93,Math.abs(v));
+      const i=(((y%size+size)%size)*size+(x%size+size)%size)*4;
+      if(d[i]<32)d[i+2]=Math.max(d[i+2],Math.round(k*ton*(1-glatt(0.71,1,Math.abs(u)))));
     }
   }
   return d;
