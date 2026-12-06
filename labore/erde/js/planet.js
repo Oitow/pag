@@ -741,7 +741,7 @@ let turm, turmBasis, turmHeimat = false;
 const rauch = createVulkanRauch(anker, { vulkane: geo.vulkane, planet, R });
 const wolkenDecke = P.get('wolken') === 'aus' ? null : createWolken(scene, { R });
 const erwWelt = {
-  THREE, scene, R, seed: SEED, anker, cam, oben, vorn, blick, planet, inventar, zw, natur, eingriffe, dienste: {},
+  THREE, scene, R, seed: SEED, anker, cam, oben, vorn, blick, planet, inventar, zw, natur, eingriffe, dienste: {}, ohneStartgeschenke: WILDSTART,
   bodenHoehe: (d) => boden(d),
   bodenPunkt(d, out = new THREE.Vector3()) {
     out.copy(d).normalize();
@@ -1567,6 +1567,11 @@ if (FLUSSKEHRE) {
   if (flusskehre) {
     const station = flusskehre.stationen[halt];
     stellePilot(station);
+    if (P.get('panorama') === '1') {   // sichtbarer Maßstab, ohne den begehbaren Einstieg zu ändern
+      cam.setLength(cam.length() + 105);
+      setzeGehen(false);
+      neigung = -0.31;
+    }
     const d = station.richtung;
     let beste = -Infinity;
     for (let i=0;i<flusskehre.weg.length;i++) {
