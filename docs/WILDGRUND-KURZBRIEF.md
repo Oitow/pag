@@ -4,8 +4,8 @@
 
 ## Spielkern · hart im Ergebnis, einfach in den Regeln
 
-- **Einstieg:** Du wirst in die Welt geworfen, musst dich selbst orientieren und überleben. Wie und wo du startest, ist offen. Der Aussichtsturm im aktuellen Build legt den späteren Spielstart nicht fest.
-- **Hardcore ohne Regelballast:** Das Spiel erklärt sich durch lesbare Zusammenhänge, nicht durch viele Statusleisten. Einzelne Handlungen sind leicht zu verstehen; Tiefe entsteht, wenn Wetter, Gelände, Ausrüstung und Entscheidungen zusammenspielen. Hart heißt nicht willkürlich. Konkrete Strafen, etwa beim Tod, sind noch offen.
+- **Einstieg:** Du wirst in die Welt geworfen und musst dich selbst orientieren. Beim Spielstart sind **Startregion und Jahreszeit frei wählbar**. Ein gemäßigter Sommer ist ein leichterer Einstieg; alternativ lässt du den Start für einen Hardcore-Einstieg auslosen. Das ändert die Ausgangslage, nicht die Regeln der Welt. Die genaue Einstiegsszene ist offen; der Aussichtsturm im aktuellen Build legt sie nicht fest.
+- **Hardcore ohne Regelballast:** Natur und knappe Vorräte, Nacht und Gegner sowie spürbare Folgen von Fehlern und Tod greifen zusammen. Das Spiel erklärt sich durch lesbare Zusammenhänge, nicht durch viele Statusleisten. Einzelne Handlungen sind leicht zu verstehen; Tiefe entsteht, wenn Wetter, Gelände, Ausrüstung und Entscheidungen zusammenspielen. Hart heißt nicht willkürlich. Konkrete Strafen, etwa beim Tod, sind noch offen.
 - **Langfristig mehr Möglichkeiten als in Valheim:** Fortschritt soll neue Handlungsoptionen eröffnen, nicht nur höhere Werte. Dieselben Grundregeln bleiben nützlich, auch wenn sie später viel mehr Kombinationen erlauben. Welche späteren Systeme das tragen, ist offen.
 
 ## Was zuerst zählt
