@@ -107,3 +107,15 @@ verwendet das bisherige Material bei derselben Kameraposition. Keine Spielerrout
 Gebirgspilot und speichert nicht. Der Probe-Shader nutzt die vorhandenen Hangnormalen und Meter-Muster für Felsrippen,
 Schuttfächer und Wiese. Die Formen modelliert er nicht neu. Normales Spiel, Vegetationsobjekte und Kollision bleiben unverändert.
 Kein zusätzlicher Textursample oder Renderpass; die tatsächliche Bildzeit auf dem Xiaomi separat messen.
+
+## Wildgrund: Fundgruppen, HUD und Optionen
+
+- [Fundgruppen im Wildstart](https://oitow.github.io/pag/labore/erde/?ort=wildstart&seed=7&clutter=1).
+  In Seed 7 bilden Kiste, Töpfe, Scherben und Reisegepäck drei Gruppen auf trockenem, lokal flachem Boden.
+  Das neue Modul hält die Deko in einem Mesh; die abnehmbare Tasche ist getrennt. Gehe nahe heran, ziele auf die
+  Ledertasche und tippe „Nehmen“ (am PC F). Sie gibt genau ein Seil und verschwindet. Ein volles Inventar lässt
+  sie liegen; die Probe verändert den normalen Spielstand nicht. Die Deko ist kein Kollisions- oder Physikobjekt.
+- Kompakt-HUD auf schmalen Touch-Displays: Karte beginnt eingeklappt. Karte, Werkzeuge, Ziel und Bewegung
+  bleiben erreichbar. Das Menü zeigt zuerst Anzeige/Leistung und Sichtweite; Orte, Welt/Werkstatt und erweiterte
+  Funktionen sind aufklappbar. Grafikprofile, FPS-Ziel und einzelne Regler steuern weiterhin die echten Einstellungen.
+  `&ui=alt` zeigt die bisherige Oberfläche zum Vergleich; die Zauberwerkstatt im Talflug bleibt wie zuvor.

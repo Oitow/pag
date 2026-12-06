@@ -61,6 +61,8 @@ import { createAussichtsturm, TURM_HOEHE } from './aussichtsturm.js';
 import { bildPxProMeter } from '../../../engine/render/sichtgroessen-lod.js';
 
 const P = new URLSearchParams(location.search);
+const UI_NEU = P.get('ui') !== 'alt' && P.get('ort') !== 'talflug';
+document.documentElement.classList.toggle('wildgrund-hud-kompakt',UI_NEU || P.get('hud') === 'kompakt');
 const TALDEMO = P.get('ort') === 'talflug';
 const HOFTEST = P.get('ort') === 'hofprobe';
 const GEBIRGSPILOT = P.get('ort') === 'gebirgspilot';
@@ -69,6 +71,8 @@ const BERGHOEHLE = BERGAUF && P.get('hoehlenweg') === '1' && P.get('hoehlen') !=
 const FLUSSKEHRE = P.get('ort') === 'flusskehre';
 const WILDSTART = P.get('ort') === 'wildstart';
 const ERSTNACHT = WILDSTART && P.get('abend') === '1';
+const CLUTTER = WILDSTART && !ERSTNACHT && P.get('clutter') === '1';
+let wildgrundClutter=null, clutterTasche=null;
 const nachtProbe = ERSTNACHT ? createErsteNacht() : null;
 let nachtTempoVorher = null, nachtHerkunft = null, nachtKnopf = null, nachtStatus = '';
 const PILOT = FLUSSKEHRE || WILDSTART || GEBIRGSPILOT;
@@ -824,6 +828,7 @@ function zielSuchen() {
   const bis = treffer ? treffer.p.distanceTo(cam) : 7;
   for (let t = 0.4; t <= bis; t += 0.15) {
     zielP.copy(cam).addScaledVector(blick, t);
+    if (t <= 4.5 && clutterTasche?.finde(zielP)) return { art: 'fundtasche' };
     const o = natur.finde(zielP, 0.05);
     if (o) return { art: 'natur', o, p: zielP.clone() };
   }
@@ -838,6 +843,13 @@ function melde(text, gut = true) {
 function handle(was) {
   if (!gehen) { melde('Erst „Gehen“ – dann graben, fällen, bauen', false); return; }
   const z = zielSuchen();
+  if (z?.art === 'fundtasche') {
+    if (was !== 'nehmen') { melde('Fundtasche: mit „Nehmen“ aufnehmen.',false); return; }
+    const ok=clutterTasche.nehmen();
+    melde(ok ? 'Fundtasche gefunden · Seil +1' : 'Kein Platz für das Seil.',ok);
+    invText=inventarText();
+    return;
+  }
   const re = erw.aktion(was, z);
   if (re) { melde(re.text, re.ok); invText = inventarText(); speichern(); return; }
   if (!z) { melde('Nichts in Reichweite', false); return; }
@@ -862,12 +874,12 @@ function zielAnzeigen() {
   zielEl.style.display = gehen ? 'block' : 'none';
   if (!gehen || (zielT += 1) % 6) return; // nicht jedes Bild
   const z = zielSuchen();
-  nehmenEl.classList.toggle('zielbar', z?.art === 'natur' || schwimmt);
+  nehmenEl.classList.toggle('zielbar', z?.art === 'natur' || z?.art === 'fundtasche' || schwimmt);
   zielEl.classList.toggle('treffer', !!z);
   // Ziel-Text: zeigt vorab, ob ⛏ hier einen Stollen gräbt (waagerecht auf eine Wand mit Fels darüber) oder eine Grube
   let bodenText = 'Boden';
   if (z?.art === 'boden' && !VOXEL_MODUS) { const plan = stollen.plane(z.p, blick); if (plan) bodenText = plan.zuWeit ? 'Stollen – näher ran' : 'Stollen'; }
-  zielEl.dataset.text = z ? (z.art === 'natur' ? z.o.art : bodenText) : '';
+  zielEl.dataset.text = z ? (z.art === 'natur' ? z.o.art : z.art === 'fundtasche' ? 'Fundtasche' : bodenText) : '';
 }
 document.getElementById('aBenutzen').onclick = () => handle('nehmen');
 document.getElementById('aNehmen').onclick = () => handle('nehmen');
@@ -904,7 +916,7 @@ if (P.get('debug') || bildzeiten) window.__erde = { natur, renderer, scene, gras
     if (!HANGAUSSCHNITT) return;
     wasserU.uHangBild.value = neu ? 1 : 0;
     zw.wetter.setze(bedeckt ? 'bewoelkt' : 'klar',true);
-  }, get gebirgspilot() { return gebirgspilot; }, get berghoehle() { return berghoehle && { ...berghoehle, marke: hoehlenpfad.ziel, amEingang: hoehlenpfad.erreicht, aktiv: stollen.mundAktivBei(berghoehle.hoehle.eingang), betreten: hoehleBetreten }; }, get bergauf() { return bergauf && { ...bergauf, marken: bergpfad.ziel, erreicht: bergpfad.erreicht }; }, get flusskehre() { return flusskehre; }, get ersteNacht() { return nachtProbe ? { status: nachtProbe.status, wartet: nachtProbe.wartet, lage: nachtLage() } : null; }, get wildstart() { return WILDSTART ? { funde: wildstartFunde, inventar: inventar.zustand() } : null; },
+  }, get clutter() { return wildgrundClutter && { ...wildgrundClutter.info, tasche: clutterTasche?.info }; }, get gebirgspilot() { return gebirgspilot; }, get berghoehle() { return berghoehle && { ...berghoehle, marke: hoehlenpfad.ziel, amEingang: hoehlenpfad.erreicht, aktiv: stollen.mundAktivBei(berghoehle.hoehle.eingang), betreten: hoehleBetreten }; }, get bergauf() { return bergauf && { ...bergauf, marken: bergpfad.ziel, erreicht: bergpfad.erreicht }; }, get flusskehre() { return flusskehre; }, get ersteNacht() { return nachtProbe ? { status: nachtProbe.status, wartet: nachtProbe.wartet, lage: nachtLage() } : null; }, get wildstart() { return WILDSTART ? { funde: wildstartFunde, inventar: inventar.zustand() } : null; },
   get messwerte() { return bildzeiten?.bericht(); }, schalteWalderde(an) { if (WALDERDE) wasserU.uWalderde.value = an ? 1 : 0; }, get waldrand() { return { meter: waldrandMeter, gefunden: !!waldrandRoute, aktiv: waldrandLaeuft, neu: WALDRAND.neu }; }, get lichtwerte() { return { neu: LICHTSTIL, sonne: sonne.intensity, himmel: himmelLicht.intensity, schatten: sonne.shadow.intensity }; } };
 // Hilfe-Text nur am Anfang
 setTimeout(() => { const h = document.getElementById('hilfe'); if (h) h.style.transition = 'opacity 1s', h.style.opacity = 0; }, 12000);
@@ -934,6 +946,14 @@ const grafikWahl = createPlanetGrafik({ P, M: MENUE, menueSichern, aufl, ziele: 
 } });
 const G_OPT = grafikWahl.opt;   // dasselbe Objekt für immer, Werte ändern sich
 grafikWahl.anwenden(!P.get('grafik'));
+if (UI_NEU) {
+  try {
+    const {richteWildgrundOptionenEin}=await import('./wildgrund-optionen.js?v=20261206-clutter');
+    richteWildgrundOptionenEin();
+  } catch (fehler) {
+    console.warn('Wildgrund verwendet das bisherige Menü:',fehler);
+  }
+}
 
 // ---------- Steuerung → planet-eingabe.js ----------
 const eingabe = createPlanetEingabe({
@@ -1090,6 +1110,9 @@ function sprungZumTurmfuss() {
 }
 
 const minikarte = createPlanetMinikarte({ container: document.getElementById('minikarte'), planet });
+if (!TALDEMO && document.documentElement.classList.contains('wildgrund-hud-kompakt') && matchMedia('(max-width:640px) and (any-pointer:coarse)').matches) {
+  document.querySelector('#minikarte button[aria-expanded="true"]')?.click();
+}
 function aktualisiereMinikarte(jetzt) {
   minikarte.update({ sichtbar: gehen, oben, vorn, jetzt, version: feld.version + eingriffe.version });
 }
@@ -1348,6 +1371,8 @@ function bild() {
 // Bei gemischtem Browser-Cache darf ein fehlender Atlas-Schritt die Bewegungsschleife nicht beenden.
 if (geladen && info.angezeigt > 0 && naturAn) natur.fernAtlasSchritt?.();
 natur.update(cam, naturAn ? streuDa : [], jetzt / 1000, naturAn, hoeheBoden, naturBlick);
+wildgrundClutter?.update(cam,naturAn);
+clutterTasche?.update(cam,naturAn,jetzt / 1000);
   voxel.update(cam);
   stollen.update(cam, !info.offen && !info.laufend);   // Höhlen erst suchen, wenn die Kacheln fertig sind (gleiche Worker)
   if (!VOXEL_MODUS && (naturRaeumT += dt) > 1.5 && hoeheBoden < 400) { naturRaeumT = 0; hoehleNaturRaeumen(); }
@@ -1709,6 +1734,19 @@ if (GEBIRGSPILOT) {
       zw.stelleOrtszeit(station.richtung, 15.5);
       zw.wetter.setze('klar', true);
       melde('Die erste Nacht: Steinaxt, Holz und ein Lagerfeuer.');
+    } else if (CLUTTER) {
+      const [{createWildgrundClutter},{createFundtasche}]=await Promise.all([
+        import('./wildgrund-clutter.js?v=20261206-clutter'), import('./wildgrund-fundtasche.js?v=20261206-clutter'),
+      ]);
+      wildgrundClutter=createWildgrundClutter({THREE,scene,seed:SEED,richtung:oben.clone(),vorn:vorn.clone(),radius:R,planet});
+      if(wildgrundClutter.trefferAnker) {
+        clutterTasche=createFundtasche({THREE,scene,anker:wildgrundClutter.trefferAnker,inventar,
+          bodenHoehe:d=>R+fussHoehe(d.x,d.y,d.z,planet.probe(d.x,d.y,d.z,.5))});
+        const objekt=wildgrundClutter.trefferAnker;
+        vorn.copy(objekt).projectOnPlane(oben).normalize();
+        neigung=-0.29;
+        melde('Fundgruppen: Geh näher und ziele auf die Ledertasche.');
+      } else melde('Kein geeigneter Ort für eine Fundgruppe in diesem Seed.',false);
     } else melde('Leere Tasche. Such Stöcke im Gebüsch und Steine im Geröll.');
   } else {
     setzeOrt('ufer');

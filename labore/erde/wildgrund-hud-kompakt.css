@@ -1,0 +1,55 @@
+/* Kompaktes Touch-HUD. Desktop, Talflug und die Menü-/Grafik-Panels bleiben unverändert. */
+@media (max-width:640px) and (any-pointer:coarse) {
+  html.wildgrund-hud-kompakt body:not(.taldemo-aktiv) {
+    --wg-safe-l:max(8px,env(safe-area-inset-left));
+    --wg-safe-r:max(8px,env(safe-area-inset-right));
+    --wg-safe-t:max(8px,env(safe-area-inset-top));
+    --wg-safe-b:max(8px,env(safe-area-inset-bottom));
+    --wg-touch:44px;
+    --wg-stick:110px;
+    --wg-offset:max(50px,calc(44px * var(--ui,1) + 6px));
+  }
+  .wildgrund-hud-kompakt body:not(.taldemo-aktiv) #hud.kurz:not(.aus) {
+    zoom:1; top:var(--wg-safe-t); left:var(--wg-safe-l);
+    max-width:min(215px,calc(100vw - var(--wg-safe-l) - var(--wg-safe-r) - 126px * max(1,var(--ui,1))));
+    padding:4px 7px; border-radius:9px; background:#0b141be8;
+    font:600 clamp(11px,calc(11px * var(--ui,1)),15px)/1.24 system-ui;
+  }
+  .wildgrund-hud-kompakt body:not(.taldemo-aktiv) #hud.kurz #ortInfo {
+    display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  }
+  .wildgrund-hud-kompakt body:not(.taldemo-aktiv) #hud.kurz #vital.aktiv {
+    display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:5px; margin-top:3px;
+  }
+  .wildgrund-hud-kompakt body:not(.taldemo-aktiv) #hud.kurz #vital label {gap:0; font:10px/1.1 system-ui;}
+  .wildgrund-hud-kompakt body:not(.taldemo-aktiv) #hud.kurz #vital meter {display:block; width:100%; min-width:0; height:7px;}
+  .wildgrund-hud-kompakt body:not(.taldemo-aktiv) #rechts {
+    right:calc(var(--wg-safe-r) / var(--ui,1)); top:calc(var(--wg-safe-t) / var(--ui,1));
+  }
+  .wildgrund-hud-kompakt body:not(.taldemo-aktiv) #rechts .kopf .b {min-height:max(40px,calc(var(--wg-touch) / var(--ui,1))); align-content:center;}
+  .wildgrund-hud-kompakt body:not(.taldemo-aktiv) #rechts .kopf #bGehen {min-width:0;padding-inline:8px;}
+  .wildgrund-hud-kompakt body:not(.taldemo-aktiv) #minikarte {
+    top:calc(var(--wg-safe-t) + var(--wg-offset)); right:var(--wg-safe-r); width:92px;
+  }
+  .wildgrund-hud-kompakt body:not(.taldemo-aktiv) #minikarte button[aria-expanded="false"] {display:block;margin-left:auto;width:64px;}
+  .wildgrund-hud-kompakt body:not(.taldemo-aktiv) #tbZeile {
+    zoom:1; transform:none; top:calc(var(--wg-safe-t) + var(--wg-offset)); left:var(--wg-safe-l);
+    max-width:min(270px,calc(100vw - var(--wg-safe-l) - var(--wg-safe-r) - 100px));
+  }
+  .wildgrund-hud-kompakt body:not(.taldemo-aktiv) #joy {
+    width:var(--wg-stick);height:var(--wg-stick);left:var(--wg-safe-l);bottom:var(--wg-safe-b);
+    background:#08131c48;
+  }
+  .wildgrund-hud-kompakt body:not(.taldemo-aktiv) :is(#hochrunter,#aktionen) {zoom:1;bottom:var(--wg-safe-b);}
+  .wildgrund-hud-kompakt body:not(.taldemo-aktiv) #hochrunter {right:var(--wg-safe-r);gap:5px;}
+  .wildgrund-hud-kompakt body:not(.taldemo-aktiv) #hochrunter .b {width:var(--wg-touch);min-width:var(--wg-touch);min-height:var(--wg-touch);}
+  .wildgrund-hud-kompakt body:not(.taldemo-aktiv) #aktionen {
+    right:calc(var(--wg-safe-r) + var(--wg-touch) + 5px); gap:4px;
+    max-width:calc(100vw - var(--wg-safe-l) - var(--wg-safe-r) - var(--wg-stick) - var(--wg-touch) - 12px);
+  }
+  .wildgrund-hud-kompakt body:not(.taldemo-aktiv) #aktionen .b {min-height:var(--wg-touch); font-size:clamp(12px,calc(12px * var(--ui,1)),16px);}
+  .wildgrund-hud-kompakt body:not(.taldemo-aktiv):is(.menueAuf,.tempoFix) :is(#hochrunter,#aktionen,#joy) {bottom:calc(var(--wg-safe-b) + 44px);}
+  .wildgrund-hud-kompakt body:not(.taldemo-aktiv) #werkzeuge {max-width:calc(100vw - var(--wg-safe-l) - var(--wg-safe-r) - var(--wg-touch) - 16px);}
+  .wildgrund-hud-kompakt body:not(.taldemo-aktiv) #hilfe {bottom:calc(var(--wg-safe-b) + var(--wg-stick) + 5px);}
+  .wildgrund-hud-kompakt body:not(.taldemo-aktiv) #meldung {max-width:calc(100vw - 28px);white-space:normal;text-align:center;}
+}
