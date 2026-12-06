@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="750" viewBox="0 0 1080 750" role="img" aria-labelledby="titel beschreibung">
+<title id="titel">Wildgrund: Bildkompass</title>
+<desc id="beschreibung">Ein Fluss schlängelt sich zwischen mehreren Hügelzügen; ein Mensch steht im Maßstab neben Fichten und einem Riesenstamm; ein Sonnenvektor beleuchtet die Taghälfte einer Erdkugel.</desc>
+<defs>
+<linearGradient id="tal" x2="0" y2="1"><stop stop-color="#b9c9b9"/><stop offset="1" stop-color="#e0b685"/></linearGradient>
+<linearGradient id="wald" x2="0" y2="1"><stop stop-color="#78948a"/><stop offset="1" stop-color="#304638"/></linearGradient>
+<linearGradient id="erde"><stop stop-color="#b5d3b1"/><stop offset=".54" stop-color="#4f817a"/><stop offset=".58" stop-color="#263e4d"/><stop offset="1" stop-color="#122235"/></linearGradient>
+<radialGradient id="licht"><stop stop-color="#f8c074" stop-opacity=".85"/><stop offset="1" stop-color="#f8c074" stop-opacity="0"/></radialGradient>
+<clipPath id="a"><rect x="28" y="106" width="500" height="292" rx="12"/></clipPath>
+<clipPath id="b"><rect x="552" y="106" width="500" height="292" rx="12"/></clipPath>
+<clipPath id="k"><circle cx="788" cy="588" r="95"/></clipPath>
+<path id="tanne" d="M0 0 8 19 4 18 12 32 7 30 16 45 2 41 2 50H-2V41L-14 45-7 30-11 32-4 18-7 19Z"/>
+</defs>
+<rect width="1080" height="750" fill="#192523"/>
+<g fill="#e9e9d8" font-family="system-ui, sans-serif">
+<text x="28" y="53" font-size="33" font-weight="700">WILDGRUND / BILDKOMPASS</text>
+<text x="29" y="82" font-size="18" fill="#b9c7bc">Konzeptskizzen · keine Screenshots</text>
+<g clip-path="url(#a)">
+<rect x="28" y="106" width="500" height="292" fill="url(#tal)"/>
+<path fill="#8fa99e" d="M25 218l40-35 45 6 62-48 54 28 24-12 38 38 62-22 27 15 71-55 82 57v209H25Z"/>
+<path fill="#688f81" d="M25 238l51-35 30 12 69-11 55 35 38-1 75 37 78-59 46 12 65-38v211H25Z"/>
+<path fill="#416752" d="M24 276l42-4 29-19 53 5 84 53 80-24 67-8 71-28 79-2v151H24Z"/>
+<path fill="#7e9263" d="M24 330q87-26 159-9t133-4q53-41 213-41v127H23Z"/>
+<path fill="#c6ad80" d="M365 274C343 303 290 304 294 328S444 361 433 402h-88c41-24-96-38-101-63s76-35 121-65z"/>
+<path fill="#749e9d" d="M365 274c-24 30-90 42-82 56s139 29 136 72h-54c48-29-102-43-103-66s63-36 103-62z"/>
+<g fill="#294b42"><use href="#tanne" transform="translate(49 283) scale(.8)"/><use href="#tanne" transform="translate(72 299) scale(.64)"/><use href="#tanne" transform="translate(99 269) scale(1.05)"/><use href="#tanne" transform="translate(132 298) scale(.76)"/><use href="#tanne" transform="translate(467 282) scale(.52)"/><use href="#tanne" transform="translate(484 267) scale(.74)"/><use href="#tanne" transform="translate(505 275) scale(.53)"/></g>
+<path d="M62 388q73-6 108-36t63-27" fill="none" stroke="#ad9c72" stroke-width="5"/>
+<path d="M30 398l34-21 29 7 11 14m57 0 14-14 23 3 19 11" fill="#364b3c"/>
+</g>
+<g clip-path="url(#b)">
+<rect x="552" y="106" width="500" height="292" fill="url(#wald)"/>
+<path fill="#6d8b7b" d="M622 106h11l-5 232-12 1zM715 106h26l-15 232-16-3zM855 106h12l-2 245-14 2zM964 106h18l-9 239-17 1z"/>
+<path fill="#557263" d="M682 106h32l-11 64 7 171-32 6 6-145-12-47zm208 0h38l-15 91 5 151-37-4 13-118z"/>
+<path fill="#374c3f" d="M552 324q106-32 251 15 123-27 252-27v86H552Z"/>
+<path fill="#86785b" d="M826 335q-48 18-16 29l61 34H725q-2-26 50-38 16-14 51-25z"/>
+<g fill="#2c4537"><use href="#tanne" transform="translate(728 267) scale(1.8)"/><use href="#tanne" transform="translate(917 288) scale(1.35)"/><use href="#tanne" transform="translate(690 306) scale(.95)"/></g>
+<path fill="#23382f" d="M563 100h100q-32 126-7 195 12 38 55 64-35-6-53-16 9 21 24 33-49-9-66-34l-66 37 21-40q23-52 7-117zM987 100h70v297l-57-33-46 6 25-32q25-52 8-238z"/>
+<path fill="#4a6251" d="M592 106h14q-1 109 13 171 10 54 37 78-30-10-47-39-22-75-17-210z"/>
+<circle cx="833" cy="343" r="28" fill="url(#licht)"/><path stroke="#e9b46b" stroke-width="3" d="M833 339v7"/>
+<g fill="#dfbe89"><circle cx="790" cy="350" r="3.1"/><path d="M787 354h6l1 9-3 2 1 7h-3l-1-8-1 8h-2l1-8z"/></g>
+</g>
+<text x="29" y="430" font-size="22" font-weight="700">A · Landschaft führt dich</text>
+<text x="29" y="455" font-size="16" fill="#b9c7bc">Furt, trockener Rücken, Waldinseln, Ferne.</text>
+<text x="553" y="430" font-size="22" font-weight="700">B · Größe braucht Vergleich</text>
+<text x="553" y="455" font-size="16" fill="#b9c7bc">Mensch, normale Fichte, Riesenbaum im selben Bild.</text>
+<rect x="28" y="485" width="1024" height="236" rx="12" fill="#223331"/>
+<text x="53" y="540" font-size="24" font-weight="700">C · Eine Sonne, verschiedene Ortszeiten</text>
+<text x="53" y="576" font-size="17" fill="#b9c7bc">Die Rotation bewegt einen Ort in den Tag und wieder hinaus.</text>
+<text x="53" y="603" font-size="17" fill="#b9c7bc">Nicht die Kamera entscheidet, wo die Sonne steht.</text>
+<circle cx="788" cy="588" r="97" fill="none" stroke="#7ea3a0" stroke-width="3"/>
+<circle cx="788" cy="588" r="95" fill="url(#erde)"/>
+<g clip-path="url(#k)">
+<path d="M704 542l36-19 45 10-7 23-25 16-8 27-26-16zM738 609l32-9 24 26-18 25-24 31-10-29z" fill="#7c986b"/>
+<path d="M852 525l-36 17 10 28-23 23 20 24 7 42 21 6 41-53v-68z" fill="#273c41"/>
+<path d="M788 494q32 94 0 188" fill="none" stroke="#e9b875" stroke-dasharray="4 7" opacity=".8"/>
+</g>
+<path d="M615 572h57m-15-6 15 6-15 6m-42 28h57m-15-6 15 6-15 6" fill="none" stroke="#e9b875" stroke-width="2"/>
+<text x="613" y="552" font-size="15" fill="#e9b875">Sonne</text>
+<text x="712" y="706" font-size="16">Tag</text><text x="768" y="706" font-size="16" fill="#e9b875">Dämmerung</text><text x="864" y="706" font-size="16">Nacht</text>
+</g></svg>

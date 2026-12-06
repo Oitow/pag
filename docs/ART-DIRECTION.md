@@ -1,6 +1,6 @@
 # 🎨 Art-Direction – wie unsere Welten aussehen sollen
 
-> Superworld unterstützt mehrere gleichwertige Stilprofile: Erde/natürlich, Dämmerwald/monumental, fremde Welten und bewusst stilisierte Regionen. Die folgenden Licht-, Farb- und Formregeln beschreiben das Profil Dämmerwald, nicht einen globalen Zwang. Maßstab, Lesbarkeit, konsistente Materialien und Performance gelten profilübergreifend. Mesh, SDF und Splats werden nach Eignung gewählt.
+> [Wildgrund-Kurzbrief mit Bildkompass](WILDGRUND-KURZBRIEF.md) zuerst. Superworld unterstützt mehrere gleichwertige Stilprofile: Erde/natürlich, Dämmerwald/monumental, fremde Welten und bewusst stilisierte Regionen. Die folgenden Licht-, Farb- und Formregeln beschreiben das Profil Dämmerwald, nicht einen globalen Zwang. Maßstab, Lesbarkeit, konsistente Materialien und Performance gelten profilübergreifend. Mesh, SDF und Splats werden nach Eignung gewählt.
 
 ## 1 · Größe (wichtigste Regel)
 - Der Mensch ist **1.8 m**. Jede Größe wird in Metern festgelegt und daran gemessen. Nichts „nach Gefühl“ skalieren.
@@ -12,7 +12,7 @@
 - Bewegung: Großes bewegt sich langsam. Fernes bewegt sich winzig (Vögel als Punkte).
 
 ## 2 · Licht & Farbe
-- Tageszeit ist eine Entscheidung, kein Zufall: der Dämmerwald steht in **ewiger Dämmerung** (tiefe warme Sonne, kühle Schatten).
+- Tageszeit ist eine Entscheidung, kein Zufall: das eigenständige Dämmerwald-Labor zeigt **feste Dämmerung** (tiefe warme Sonne, kühle Schatten). In Wildgrund ist das ein Vergleichslicht, keine Regel für die Spielwelt; auch diese Region folgt dort dem Tag-Nacht-Zyklus.
 - Palette gedämpft: Grundtöne entsättigt (Rinde graubraun, Laub dunkel-olive/blaugrün, Boden torfig). **Sattes nur als Akzent**: Lichtbahn, Laterne, leuchtender Pilz (Türkis), Glühwürmchen.
 - Starker Hell-Dunkel-Kontrast im Nahbereich, wenig Kontrast in der Ferne. Schatten sind farbig (blaugrün), nie reines Schwarz.
 - Biolumineszenz sparsam – drei leuchtende Pilze wirken, dreißig sind Kirmes.
@@ -20,7 +20,7 @@
 ## 3 · Form
 - Natur ist **weich und verwachsen**: Übergänge (Wurzel→Stamm→Boden) fließen. Dafür SDF mit weicher Vereinigung (`engine/core/sdf.js`).
 - Keine sichtbaren Bauklötze, keine Würfel-Bäume, keine einheitlichen Kugel-Kronen in neuen Welten.
-- Laub, Moos, Dunst, Staub = **Gauß-Splats** (`engine/render/gauss-wolke.js`): weich, viele, klein. Harte Dinge (Fels, Stamm, Gebäude) = Mesh.
+- Weiches Laub, Moos oder Dunst können **Gauß-Splats** nutzen, sind aber nicht daran gebunden. Die Darstellung muss auch ohne teure Effekte funktionieren. Harte Formen und Kollisionen bleiben Mesh bzw. einfache Kollisionskörper.
 - Wiederholung verstecken: 4–5 Varianten, gedreht/skaliert, Helden-Objekte von Hand gesetzt.
 
 ## 4 · Prüf-Fragen fürs Bild (für `gucker` und für dich)
