@@ -69,6 +69,7 @@ let hofprobe = null, hoflauf = null, hofFliegt = false;
 const KUESTEN_LICHT = kuestenLichtModus(P);
 const LICHTPROBE = lichtProbe(P);
 const WALDRAND = waldrandSchalter(P);
+const WALDERDE = WALDRAND.probe && P.get('bodenbild') === 'wald';
 if (WALDRAND.probe && !P.has('person')) P.set('person', '1');
 let waldrandRoute = null, waldrandMeter = null, waldrandLaeuft = false;
 // Alte Küstenprobe behält ihre eigene Referenz. Für Wildgrund ist die gemeinsame Lichtkurve der Standard.
@@ -169,7 +170,7 @@ bool imLoch(vec3 p) {
 }
 `;
 const planetLicht = createPlanetLicht(scene, camera);
-const { material: bodenMat, uniforms: wasserU } = createPlanetOberflaeche({ lochGlsl: LOCH_GLSL, licht: planetLicht.uniforms });
+const { material: bodenMat, uniforms: wasserU } = createPlanetOberflaeche({ lochGlsl: LOCH_GLSL, licht: planetLicht.uniforms, walderde: WALDERDE });
 // Schattenbild der Kacheln: dieselbe Loch-Maske (sonst wirft der unsichtbare alte Boden Schatten in die Grube)
 const bodenTiefe = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
 bodenTiefe.onBeforeCompile = (sh) => {
@@ -220,6 +221,7 @@ function erzeuge(d) {
   geo.setAttribute('nass', new THREE.BufferAttribute(d.nass, 1, true));
   geo.setAttribute('land', new THREE.BufferAttribute(d.land, 3, true));
   geo.setAttribute('hohl', new THREE.BufferAttribute(d.hohl, 1, true));
+  if (WALDERDE) geo.setAttribute('walderde', new THREE.BufferAttribute(d.walderde ?? new Uint8Array(d.hohl.length), 1, true));
   geo.setAttribute('gras', new THREE.BufferAttribute(d.gras, 2, true));   // Gras-Teppich: Menge, Trockenheit
   geo.setIndex(new THREE.BufferAttribute(d.idx, 1));
   if (d.kugel) geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(d.kugel[0], d.kugel[1], d.kugel[2]), d.kugel[3]); else geo.computeBoundingSphere();
@@ -312,7 +314,7 @@ function bauen(k) {
   if (!worker.length) { hauptQueue.push(k); return; }
   const w = worker[wi++ % worker.length];
   w.offen.set(k.key, k);
-  w.postMessage({ art: 'bau', k });
+  w.postMessage({ art: 'bau', k, walderde: WALDERDE });
 }
 function hauptBau(budgetMs) {
   const t0 = performance.now();
@@ -320,7 +322,7 @@ function hauptBau(budgetMs) {
   while (hauptQueue.length && performance.now() - t0 < budgetMs) {
     const k = hauptQueue.shift();
     const t = performance.now();
-    const d = baueKachel(k, planet);
+    const d = baueKachel(k, planet, ZELLEN, WALDERDE);
     bauMs += performance.now() - t; bauN++;
     strom.fertigGebaut(k.key, d);
   }
@@ -833,7 +835,7 @@ const bildzeiten = P.get('messung') === '1' ? createPlanetMessung() : null;
 if (bildzeiten) document.addEventListener('visibilitychange', bildzeiten.pausieren);
 if (P.get('debug') || bildzeiten) window.__erde = { natur, renderer, scene, grasTeppich, schatten, zw, camera, cam, get kacheln() { return info; }, get hofprobe() { return hofprobe; }, get daemmerwald() { return daemmerwald?.info ?? null; },
   hofBlick: wert => { if (Number.isFinite(wert)) { hoflauf = null; hofBlick(wert); } },
-  get messwerte() { return bildzeiten?.bericht(); }, get waldrand() { return { meter: waldrandMeter, gefunden: !!waldrandRoute, aktiv: waldrandLaeuft, neu: WALDRAND.neu }; }, get lichtwerte() { return { neu: LICHTSTIL, sonne: sonne.intensity, himmel: himmelLicht.intensity, schatten: sonne.shadow.intensity }; } };
+  get messwerte() { return bildzeiten?.bericht(); }, schalteWalderde(an) { if (WALDERDE) wasserU.uWalderde.value = an ? 1 : 0; }, get waldrand() { return { meter: waldrandMeter, gefunden: !!waldrandRoute, aktiv: waldrandLaeuft, neu: WALDRAND.neu }; }, get lichtwerte() { return { neu: LICHTSTIL, sonne: sonne.intensity, himmel: himmelLicht.intensity, schatten: sonne.shadow.intensity }; } };
 // Hilfe-Text nur am Anfang
 setTimeout(() => { const h = document.getElementById('hilfe'); if (h) h.style.transition = 'opacity 1s', h.style.opacity = 0; }, 12000);
 

@@ -60,3 +60,9 @@ für den Vergleich fest und lädt oder speichert keinen Spielstand. `&daemmer=0`
 - `&waldpunkt=2` oder `&waldpunkt=3` springt zu einem festen Zwischenpunkt derselben 60-m-Strecke. A/B mit gleicher Tageszeit, Wetter, Kamera, Seed und Grafikeinstellung prüfen. Die Route wählt trockenes, ausreichend begehbares Terrain; ohne passende Route bleibt der normale Waldeinstieg.
 - `&waldgang=1&messung=1` fährt die Kamera mit 3 m/s auf Augenhöhe vom Einstieg ab. Bewegung oder Drehen stoppt die Fahrt. p95 und Zahl der Bilder über 50 ms für beide Ansichten auf demselben Gerät vergleichen; das ist keine garantierte FPS-Zahl.
 - Neue Detailmodelle bleiben auf die nächsten Meter und eine feste Obergrenze je Variante begrenzt. Bestehende Modelle bleiben weiter weg aktiv; Gras nutzt dieselbe GPU-Geometrie. Die Streuungsmaske verändert keine gespeicherten Ernte-IDs oder Rohdaten.
+
+### Walderde-Material als opt-in
+`labore/erde/?ort=waldrand&waldpunkt=2&nei=-21&seed=7&grafik=Mittel&sicht=1.5` ist derselbe Blick
+mit dem bisherigen Boden. `&bodenbild=wald` ergänzt Erde, flache Blattstreu und feuchte Moosflecken.
+Normales Spiel und bisherige Waldrand-Links bleiben unverändert. Kein eigener Draw Call, kein zusätzliches
+Mesh, höchstens eine zusätzliche Texturabfrage je betroffenen Nahpixel. Bildraten auf Geräten separat prüfen.

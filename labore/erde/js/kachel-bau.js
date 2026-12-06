@@ -8,6 +8,7 @@ import { eignung } from './wachstum.js';
 import { kuestenBaumSkala, kuestenWaldFaktor } from './wald-kueste.js';
 import { rng, hashSeed } from '../../../engine/core/rng.js';
 import { waldmarken, waldSkala, ZIEL_HOEHE } from './waldmassstab.js';
+import { walderdeGewicht } from './walderde.js';
 const NF = FELDER.length, WI = FELDER.indexOf('wasser');
 
 export const ZELLEN = 32; // 33×33 Punkte je Kachel
@@ -31,7 +32,7 @@ export function grasAm(info, flach, out) {
   return out;
 }
 
-export function baueKachel(k, planet, N = ZELLEN) {
+export function baueKachel(k, planet, N = ZELLEN, walderdeAn = false) {
   const R = planet.radius;
   const { u0, v0, s } = kachelUV(k);
   const { d: cd, kante } = kachelMitte(k, R);
@@ -69,6 +70,7 @@ export function baueKachel(k, planet, N = ZELLEN) {
   // hohl: Gelände-Verdeckung (Ambient Occlusion) aus der Krümmung – Mulden, Täler, Hangfüße bekommen weniger Himmelslicht.
   // Rechnet nur mit dem schon vorhandenen Höhengitter (1 Punkt Rand → gleiche Werte an Kachelkanten), kostet fast nichts.
   const hohl = new Uint8Array(nv);
+  const walderde = walderdeAn ? new Uint8Array(nv) : null;
   const gras = new Uint8Array(nv * 2), gw = [0, 0];   // Gras-Teppich: Menge, Trockenheit
   const farbe = [0, 0, 0], info = {};
   let v = 0;
@@ -97,6 +99,7 @@ export function baueKachel(k, planet, N = ZELLEN) {
     if (!istNass) for (const nb of [gl, gr, gu, go]) { const w = IF[nb * NF + WI]; if (w > spiegel) spiegel = w; }
     const tief = spiegel > -1e9 ? spiegel - info.h : -10;
     nass[v] = istNass ? Math.max(130, Math.min(255, Math.round(128 + tief * 40))) : Math.max(0, Math.min(126, Math.round(128 + tief * 40)));
+    if (walderde) walderde[v] = Math.round(255 * walderdeGewicht(info, flach, dx * R, dy * R, dz * R));
     grasAm(info, flach, gw);
     gras[v * 2] = Math.round(gw[0] * 255); gras[v * 2 + 1] = Math.round(gw[1] * 255);
     planet.farbe(dx, dy, dz, info, flach, farbe);
@@ -127,6 +130,7 @@ export function baueKachel(k, planet, N = ZELLEN) {
     pos[v * 3 + 1] = pos[a * 3 + 1] - D[g * 3 + 1] * tiefe;
     pos[v * 3 + 2] = pos[a * 3 + 2] - D[g * 3 + 2] * tiefe;
     for (let c = 0; c < 3; c++) { nor[v * 3 + c] = nor[a * 3 + c]; col[v * 3 + c] = col[a * 3 + c] * 0.8; land[v * 3 + c] = land[a * 3 + c] * 0.8; }
+    if (walderde) walderde[v] = walderde[a];
     nass[v] = nass[a]; hohl[v] = hohl[a]; gras[v * 2] = gras[a * 2]; gras[v * 2 + 1] = gras[a * 2 + 1];
   }
 
@@ -159,7 +163,7 @@ export function baueKachel(k, planet, N = ZELLEN) {
 
   const baeume = fernBaeume(k, planet, N, M, P, D, IF, nor, kante, abstand, cx, cy, cz);
   const marken = kante <= 2500 ? fernMarken(k, planet, [cx, cy, cz]) : null;
-  return { key: k.key, L: k.L, pos, nor, col, land, nass, hohl, gras, idx, radien, kugel, mitte: [cx, cy, cz], minH, maxH, kante, baeume, marken };
+  return { key: k.key, L: k.L, pos, nor, col, land, nass, hohl, gras, walderde, idx, radien, kugel, mitte: [cx, cy, cz], minH, maxH, kante, baeume, marken };
 }
 
 // ---------- Fernwald: Bäume als Punkte (ein Eckpunkt je Baum, im Shader als Silhouette) ----------
