@@ -64,13 +64,14 @@ const P = new URLSearchParams(location.search);
 const TALDEMO = P.get('ort') === 'talflug';
 const HOFTEST = P.get('ort') === 'hofprobe';
 const GEBIRGSPILOT = P.get('ort') === 'gebirgspilot';
+const BERGAUF = GEBIRGSPILOT && P.get('aufstieg') === '1' && P.get('panorama') !== '1';
 const FLUSSKEHRE = P.get('ort') === 'flusskehre';
 const WILDSTART = P.get('ort') === 'wildstart';
 const ERSTNACHT = WILDSTART && P.get('abend') === '1';
 const nachtProbe = ERSTNACHT ? createErsteNacht() : null;
 let nachtTempoVorher = null, nachtHerkunft = null, nachtKnopf = null, nachtStatus = '';
 const PILOT = FLUSSKEHRE || WILDSTART || GEBIRGSPILOT;
-let gebirgspilot = null, flusskehre = null, flussZiel = 0, flussHinweis = '', wildstartFunde = null;
+let bergauf = null, bergpfad = null, bergFrei = null, gebirgspilot = null, flusskehre = null, flussZiel = 0, flussHinweis = '', wildstartFunde = null;
 const DAEMMERTEST = P.get('ort') === 'daemmerwald';
 const DAEMMER_AN = P.get('daemmer') !== '0';
 let daemmerwald = null, daemmerLaden = false;
@@ -386,7 +387,7 @@ function streuen(wunsch) {
 }
 const natur = createNatur(scene, {
   istWeg: eingriffe.istWeg, renderer, bodenNetz, waldboden: WALDRAND.neu, kronenfilter: P.get('kronenfilter') !== 'alt', kronenprobe: WALDSTIL && P.get('kronen') !== 'alt',
-  freihalten: HOFTEST || DAEMMER_AN ? (x,y,z,art) => hofprobe?.frei(x,y,z) || daemmerwald?.frei(x,y,z,art) : null,
+  freihalten: HOFTEST || DAEMMER_AN || BERGAUF ? (x,y,z,art) => hofprobe?.frei(x,y,z) || daemmerwald?.frei(x,y,z,art) || bergFrei?.(x,y,z,art) : null,
   kleinerAtlas: navigator.maxTouchPoints > 0 || innerWidth < 700 || P.get('grafik') === 'Niedrig',
 });
 
@@ -896,7 +897,7 @@ const bildzeiten = P.get('messung') === '1' ? createPlanetMessung() : null;
 if (bildzeiten) document.addEventListener('visibilitychange', bildzeiten.pausieren);
 if (P.get('debug') || bildzeiten) window.__erde = { natur, renderer, scene, grasTeppich, schatten, zw, camera, cam, get kacheln() { return info; }, get dispatch() { return { ...dispatch.bericht(), aktiv: worker.reduce((n,w)=>n+w.offen.size,0), worker:worker.length }; }, get hofprobe() { return hofprobe; }, get daemmerwald() { return daemmerwald?.info ?? null; },
   hofBlick: wert => { if (Number.isFinite(wert)) { hoflauf = null; hofBlick(wert); } },
-  get gebirgspilot() { return gebirgspilot; }, get flusskehre() { return flusskehre; }, get ersteNacht() { return nachtProbe ? { status: nachtProbe.status, wartet: nachtProbe.wartet, lage: nachtLage() } : null; }, get wildstart() { return WILDSTART ? { funde: wildstartFunde, inventar: inventar.zustand() } : null; },
+  get gebirgspilot() { return gebirgspilot; }, get bergauf() { return bergauf && { ...bergauf, marken: bergpfad.ziel, erreicht: bergpfad.erreicht }; }, get flusskehre() { return flusskehre; }, get ersteNacht() { return nachtProbe ? { status: nachtProbe.status, wartet: nachtProbe.wartet, lage: nachtLage() } : null; }, get wildstart() { return WILDSTART ? { funde: wildstartFunde, inventar: inventar.zustand() } : null; },
   get messwerte() { return bildzeiten?.bericht(); }, schalteWalderde(an) { if (WALDERDE) wasserU.uWalderde.value = an ? 1 : 0; }, get waldrand() { return { meter: waldrandMeter, gefunden: !!waldrandRoute, aktiv: waldrandLaeuft, neu: WALDRAND.neu }; }, get lichtwerte() { return { neu: LICHTSTIL, sonne: sonne.intensity, himmel: himmelLicht.intensity, schatten: sonne.shadow.intensity }; } };
 // Hilfe-Text nur am Anfang
 setTimeout(() => { const h = document.getElementById('hilfe'); if (h) h.style.transition = 'opacity 1s', h.style.opacity = 0; }, 12000);
@@ -1359,6 +1360,7 @@ natur.update(cam, naturAn ? [...streuDa.values()] : [], jetzt / 1000, naturAn, h
   hofprobe?.aktualisieren(cam);
   if (!daemmerLaden && daemmerZentrum && cam.distanceToSquared(daemmerZentrum) < (DAEMMER_FERN+235)**2) ladeDaemmerwald();
   daemmerwald?.update(cam);
+  bergpfad?.update(cam, dt, geladen && gehen && amBoden && !schwimmt);
   const lochZahl = VOXEL_MODUS ? voxel.uniforms.uLochN.value : stollen.mundVersion;
   if (lochZahl !== lochAlt) { lochAlt = lochZahl; grasTeppich.neu(); }   // neue Grabstelle → Gras dort weg
   grasTeppich.update(dt, cam, { an: naturAn, aus: THREE.MathUtils.smoothstep(hoeheBoden, 45, 90), zeit: jetzt / 1000, wind: 0.25 + 1.1 * zw.wetter.wind, windRicht: zw.windWelt });
@@ -1607,10 +1609,23 @@ if (GEBIRGSPILOT) {
       cam.setLength(cam.length() + 100);
       setzeGehen(false);
       neigung = Math.max(-0.15, gebirgspilot.neigung - 0.1);
+    } else if (BERGAUF) {
+      const [{ findeBergaufstieg, aufstiegFreihalten }, { markiereBergpfad }] = await Promise.all([
+        import('./bergaufstieg.js'), import('./bergpfad-marken.js'),
+      ]);
+      bergauf = findeBergaufstieg(planet, gebirgspilot);
+      if (bergauf) {
+        bergFrei = aufstiegFreihalten(bergauf,R);
+        bergpfad = markiereBergpfad({ THREE, scene, route: bergauf, R, boden, melde });
+        vorn.fromArray(bergauf.antritt);
+        neigung = -0.07;
+      }
     }
     zw.stelleOrtszeit(gebirgspilot.richtung, 15.15);
     zw.wetter.setze('klar', true);
-    melde('Bergfuß · ' + Math.round(gebirgspilot.relief) + ' m bis zum sichtbaren Grat (Höhenunterschied)');
+    if (BERGAUF) {
+      melde(bergauf ? 'Bergaufstieg: Folge den orangefarbenen Pfosten zu Fuß.' : 'In diesem Seed wurde hier keine geprüfte Fußroute gefunden.');
+    } else melde('Bergfuß · ' + Math.round(gebirgspilot.relief) + ' m bis zum sichtbaren Grat (Höhenunterschied)');
   } else { setzeOrt('berg'); melde('Kein geeigneter Bergfuß im geprüften Bereich gefunden.', false); }
   MENUE.auf = false;
   menueZeigen();
