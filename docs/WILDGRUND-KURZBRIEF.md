@@ -23,6 +23,14 @@
 | Dragon’s Dogma | Große Begegnungen und gefährliche Nächte, die Vorbereitung und Routenwahl verändern. |
 | Death Stranding · Star Citizen | Gelände und Wegwahl als Gameplay; Maßstab und Übergang vom Boden zum Planeten. Kein Versprechen nahtloser Raumfahrt. |
 
+## Bildsprache · dieselbe Handschrift, verschiedene Regionen
+
+Die Bildsprache entsteht zusammen mit Weltgenerator und Assets, nicht durch Nachbau einer Referenzszene. Gelände, Wasser und Vegetation zeigen, warum etwas dort wächst oder liegt. Größe und Materialien stimmen vom Bodendetail bis zur Fernsilhouette. Wald, Küste und Gebirge dürfen unterschiedliche Farben und Stimmungen haben.
+
+**Licht und Schatten haben Vorrang.** Sonnenstand, Lichtfarbe und Schattenrichtung erzählen dieselbe Tageszeit. Schatten geben Bäumen, Felsen und Bodendetails Halt; an Hängen zeigen sie die Geländeform. Nebel darf Tiefe zeigen, aber fehlende Formen nicht kaschieren. Auch auf niedriger Grafikstufe müssen Gelände, Wege und Silhouetten lesbar bleiben; feine Schatten dürfen günstiger sein.
+
+**Erste Bildprüfung:** In Wildgrund zwei erzeugte Regionen bei tiefem Sonnenstand und bei bedecktem Himmel vergleichen. Je Standort Kamera und Seed festhalten, damit Änderungen an Licht, Gelände oder Assets einzeln erkennbar bleiben. Ziel ist eine wiedererkennbare Handschrift über mehrere Seeds und Grafikstufen, kein einziges schönes Standbild.
+
 ## Bildkompass und ein spielbares Beispiel
 
 ![Drei Konzeptskizzen: natürliche Flusslandschaft, lokaler Urwald und Tag-Nacht-Grenze auf einer Kugel](bilder/wildgrund-bildkompass.svg)
