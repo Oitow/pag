@@ -3183,12 +3183,12 @@ const hm = createHordeMesh({ modelle: { wolf: wolf.frames }, max: 60 });
 
 Genutzt von: erde · Tags: wolf, kreatur, gegner, horde, boss, lowpoly, instancing, modell · THREE: ja
 
-### astbaum · `engine/models/natur/astbaum.js` · v1.0.0 · entwurf
+### astbaum · `engine/models/natur/astbaum.js` · v1.1.0 · entwurf
 Baum mit sichtbaren Ästen, feinen Zweigen und echten Blättern (Blatt-Büschel statt Kugel-Kronen) als EINE Geometrie mit weichen Normalen, Vertexfarben + Wind
 
 - `ASTBAUM_ARTEN [typ…]`
 - `kannAstbaum(typ) -> bool`
-- `baueAstbaum(typ, seed, { detail 0|1|2, jahreszeit, dichte, blattGroesse }) -> { geometrie, hoehe, radius, stammRadius, kroneMitte, kroneRadius }`
+- `baueAstbaum(typ, seed, { detail 0|1|2, jahreszeit, dichte, blattGroesse, waldrand = false }) -> { geometrie, hoehe, radius, stammRadius, kroneMitte, kroneRadius }`
 - `baueAstbaumFern(typ, seed, { jahreszeit }) -> geometrie (~90 Dreiecke: Stamm, Hauptäste + bis zu 4 Laub-Klumpen auf den Astenden, für große Entfernung)`
 
 ```js
