@@ -5,6 +5,10 @@ import { createRezepte } from '../engine/gameplay/rezepte.js';
 import { createAktionen } from '../labore/erde/js/aktionen.js';
 import { REZEPTE } from '../labore/erde/js/herstellen-daten.js';
 import { ZIELE } from '../labore/erde/js/tagebuch-daten.js';
+import { createGeoGitter } from '../labore/erde/js/geo-gitter.js';
+import { berechneGeologie } from '../labore/erde/js/geologie.js';
+import { createPlanetHoehe } from '../labore/erde/js/planet-hoehe.js';
+import { findeWildstart } from '../labore/erde/js/wildstart.js';
 
 test('Vom leeren Inventar über Busch und Geröll bis zur ersten Baumernte', () => {
   const inventar = createInventar({ plaetze: 30, stapel: 999 });
@@ -43,4 +47,24 @@ test('Tagebuch nutzt Rezeptkosten und nennt die Axt vor dem Baumfällen', () => 
   assert.deepEqual(zutaten, REZEPTE.axt.zutaten);
   assert.equal(abfolge[1].schritte[0].ding, REZEPTE.axt.ergebnis);
   assert.equal(REZEPTE.axt.station, undefined);
+});
+
+test('Seed 7 findet einen trockenen Start mit echten natürlichen Fundpunkten', () => {
+  const radius = 100000, seed = 7, G = createGeoGitter(192);
+  const geo = berechneGeologie({ seed, radius, G });
+  const planet = createPlanetHoehe({ seed, radius, geo, G });
+  // Der bestehende Wildgrund-Waldanker dieses Seeds; keine manuell gesetzten Fundorte.
+  const anker = [[-0.4877873361110687, 0.6197975873947144, 0.6147475242614746]];
+  const start = findeWildstart({ planet, anker });
+  assert.ok(start);
+  assert.deepEqual(start, findeWildstart({ planet, anker }));
+  const p = planet.probe(...start.richtung, 1);
+  assert.ok(p.h > p.wasser + 0.28);
+  assert.ok(Math.abs(start.vorn.reduce((s, v, i) => s + v * start.richtung[i], 0)) < 1e-8);
+  const fuss = start.richtung.map(v => v * (radius + start.boden));
+  for (const [art, fund] of Object.entries(start.funde)) {
+    const ab = Math.hypot(...fund.map((v, i) => v - fuss[i]));
+    assert.ok(ab > 2 && ab < (art === 'baum' ? 65 : 42), art);
+  }
+  assert.equal(findeWildstart({ planet, anker: [] }), null);
 });
