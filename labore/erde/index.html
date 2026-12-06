@@ -123,6 +123,9 @@ body.taldemo-aktiv #tbZeile{display:none}
 @media(min-width:641px){#taldemo{top:auto;bottom:75px;width:21rem}}
 @media(max-width:640px){#taldemo{top:auto;bottom:calc(10px + env(safe-area-inset-bottom));width:min(20rem,calc(100vw - 68px))}#taldemo button,#taldemo select{min-height:44px}}
 @media(max-height:460px){#taldemo{bottom:42px;width:min(21rem,44vw);max-height:calc(100dvh - 54px);overflow:auto}}
+.wildgrund-handfeuer #tbZeile{display:none!important}
+#aktionen #bHandfeuer[hidden]{display:none}
+#bHandfeuer{touch-action:none;--funk:0;background:linear-gradient(90deg,rgba(164,93,42,.86) calc(var(--funk) * 100%),rgba(46,27,19,.94) 0)}
 </style>
 <link rel="stylesheet" href="wildgrund-optionen.css?v=20261206-clutter-fokus">
 <link rel="stylesheet" href="wildgrund-hud-kompakt.css?v=20261206-clutter">
@@ -159,7 +162,7 @@ body.taldemo-aktiv #tbZeile{display:none}
     <div class="titel">Welt</div>
     <div class="raster">
       <div class="b" id="bSeed">Neuer Seed</div><a class="b" href="kugel.html">Echte Erde</a>
-      <a class="b" id="bFundgruppen" href="?ort=wildstart&amp;clutter=1">Fundgruppen testen</a><a class="b" id="bFlussrast" href="?ort=flusskehre&amp;fundort=rastplatz">Rastplatz am Fluss</a><button class="b" id="bZauber">Zauberwerkstatt</button><div class="b" id="bReset">↺ Spielstand</div><a class="b" id="bTalflug" href="?ort=talflug">Talflug &amp; Zauber</a>
+      <a class="b" id="bFundgruppen" href="?ort=wildstart&amp;clutter=1">Fundgruppen testen</a><a class="b" id="bFlussrast" href="?ort=flusskehre&amp;fundort=rastplatz">Rastplatz am Fluss</a><a class="b" id="bHandfeuerTest" href="?ort=wildstart&amp;feuer=hand">Feuer von Hand</a><button class="b" id="bZauber">Zauberwerkstatt</button><div class="b" id="bReset">↺ Spielstand</div><a class="b" id="bTalflug" href="?ort=talflug">Talflug &amp; Zauber</a>
     </div>
   </div>
 </div>
@@ -174,7 +177,7 @@ body.taldemo-aktiv #tbZeile{display:none}
     <span class="minikarte-massstab"></span>
   </div>
 </aside>
-<div id="aktionen" class="ui"><button type="button" class="b" id="aNehmen">✋ Nehmen</button><button class="b" id="bWerkzeuge" aria-expanded="false" aria-controls="werkzeuge">Werkzeuge</button><div id="werkzeuge"><button class="b" id="aBenutzen" type="button">Benutzen</button><div class="b" id="aGraben">⛏ Graben</div><div class="b" id="aBauen">⛰ Aufschütten</div></div></div>
+<div id="aktionen" class="ui"><button type="button" class="b" id="aNehmen">✋ Nehmen</button><button class="b" id="bHandfeuer" type="button" hidden>Feuerstelle</button><button class="b" id="bWerkzeuge" aria-expanded="false" aria-controls="werkzeuge">Werkzeuge</button><div id="werkzeuge"><button class="b" id="aBenutzen" type="button">Benutzen</button><div class="b" id="aGraben">⛏ Graben</div><div class="b" id="aBauen">⛰ Aufschütten</div></div></div>
 <div id="grafikBox" class="ui"></div>
 <section id="sichttest" aria-labelledby="sichtTitel" hidden>
   <header><strong id="sichtTitel">Sichtweite testen</strong><button class="b" id="sichtZu" type="button">Schließen</button></header>
@@ -226,7 +229,7 @@ body.taldemo-aktiv #tbZeile{display:none}
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}
 </script>
-<script type="module" src="js/planet.js?v=20261206-flussrast"></script>
+<script type="module" src="js/planet.js?v=20261206-handfeuer"></script>
 </body>
 </html>
 
