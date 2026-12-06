@@ -42,7 +42,7 @@ function begehbar(planet, a, b, hVorher) {
   return true;
 }
 
-function suche(planet, richtung, funde) {
+function suche(planet, richtung, funde, steinFunde) {
   const R = planet.radius, mitte = mul(richtung, R);
   const ankerNahe = (a, b) => dist(a.aufKugel, mitte) - dist(b.aufKugel, mitte);
   const [holzer, steine, baeume] = funde.map((g, i) => g.slice().sort(ankerNahe).slice(0, i === 2 ? 80 : 35));
@@ -71,16 +71,27 @@ function suche(planet, richtung, funde) {
       if (!begehbar(planet, start, k.stock.aufKugel, h) || !begehbar(planet, start, k.stein.aufKugel, h)) continue;
       const baum = k.baum.find(b => begehbar(planet, start, b.b.aufKugel, h));
       if (!baum) continue;
+      let steinorte;
+      if (steinFunde > 1) {
+        const erreichbar = [k.stein];
+        for (const fund of steine.slice().sort((a,b)=>dist(start,a.aufKugel)-dist(start,b.aufKugel))) {
+          if (erreichbar.length >= steinFunde) break;
+          if (!erreichbar.includes(fund) && dist(start,fund.aufKugel) <= 55 &&
+              begehbar(planet,start,fund.aufKugel,h)) erreichbar.push(fund);
+        }
+        if (erreichbar.length < steinFunde) continue;
+        steinorte = erreichbar.map(f => f.p);
+      }
       const ziel = dist(k.stock.aufKugel, start) < dist(k.stein.aufKugel, start) ? k.stock.aufKugel : k.stein.aufKugel;
       const vorn = norm(plus(ziel, d, -dot(ziel, d)));
-      if (vorn) return { richtung: d, vorn, boden: h, funde: { stoecke: k.stock.p, steine: k.stein.p, baum: baum.b.p } };
+      if (vorn) return { richtung: d, vorn, boden: h, funde: { stoecke: k.stock.p, steine: k.stein.p, baum: baum.b.p, ...(steinorte ? { steinorte } : {}) } };
     }
   }
   return null;
 }
 
 /** anker = bevorzugte Erd-Orte als Liste von Einheitsvektoren, z. B. Fluss, Waldrand, Küste. */
-export function findeWildstart({ planet, anker, waldboden = true }) {
+export function findeWildstart({ planet, anker, waldboden = true, steinFunde = 1 }) {
   const R = planet.radius, L = streuStufe(R), fertig = new Map(), zaehler = [];
   for (const ort of anker) {
     const d = ort && norm(ort);
@@ -99,7 +110,7 @@ export function findeWildstart({ planet, anker, waldboden = true }) {
       }
       if (f) for (let i = 0; i < 3; i++) a.funde[i].push(...f[i]);
     }
-    const start = suche(planet, a.d, a.funde);
+    const start = suche(planet, a.d, a.funde, steinFunde);
     if (start) return start;
   }
   return null;
