@@ -66,3 +66,10 @@ für den Vergleich fest und lädt oder speichert keinen Spielstand. `&daemmer=0`
 mit dem bisherigen Boden. `&bodenbild=wald` ergänzt Erde, flache Blattstreu und feuchte Moosflecken.
 Normales Spiel und bisherige Waldrand-Links bleiben unverändert. Kein eigener Draw Call, kein zusätzliches
 Mesh, höchstens eine zusätzliche Texturabfrage je betroffenen Nahpixel. Bildraten auf Geräten separat prüfen.
+
+### Waldstil-Probe: Kronen und Walderde
+`labore/erde/?ort=waldrand&waldpunkt=2&nei=-8&seed=7&grafik=Mittel&sicht=1.5&bodenbild=wald`
+zeigt die bisherige Walderde. `&waldstil=neu` schaltet die überarbeitete Bodenmischung und die Nahkronen
+der Eiche, Buche und des Ahorns dazu. `&kronen=alt` kann die Geometrie in der neuen Probe einzeln abschalten.
+Es sind dieselbe Kamera, dieselbe Welt und dasselbe Licht; die Spielstände bleiben bei beiden Tests unangetastet.
+Die Fernkarten und niedrigeren Baum-Detailstufen bleiben bisherig; normale Spiel- und Testlinks bleiben wie zuvor.

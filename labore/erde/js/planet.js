@@ -69,7 +69,8 @@ let hofprobe = null, hoflauf = null, hofFliegt = false;
 const KUESTEN_LICHT = kuestenLichtModus(P);
 const LICHTPROBE = lichtProbe(P);
 const WALDRAND = waldrandSchalter(P);
-const WALDERDE = WALDRAND.probe && P.get('bodenbild') === 'wald';
+const WALDSTIL = WALDRAND.probe && P.get('waldstil') === 'neu';
+const WALDERDE = WALDRAND.probe && (P.get('bodenbild') === 'wald' || WALDSTIL);
 if (WALDRAND.probe && !P.has('person')) P.set('person', '1');
 let waldrandRoute = null, waldrandMeter = null, waldrandLaeuft = false;
 // Alte Küstenprobe behält ihre eigene Referenz. Für Wildgrund ist die gemeinsame Lichtkurve der Standard.
@@ -170,7 +171,7 @@ bool imLoch(vec3 p) {
 }
 `;
 const planetLicht = createPlanetLicht(scene, camera);
-const { material: bodenMat, uniforms: wasserU } = createPlanetOberflaeche({ lochGlsl: LOCH_GLSL, licht: planetLicht.uniforms, walderde: WALDERDE });
+const { material: bodenMat, uniforms: wasserU } = createPlanetOberflaeche({ lochGlsl: LOCH_GLSL, licht: planetLicht.uniforms, walderde: WALDERDE, walderdeStil: WALDSTIL });
 // Schattenbild der Kacheln: dieselbe Loch-Maske (sonst wirft der unsichtbare alte Boden Schatten in die Grube)
 const bodenTiefe = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
 bodenTiefe.onBeforeCompile = (sh) => {
@@ -353,7 +354,7 @@ function streuen(wunsch) {
   }
 }
 const natur = createNatur(scene, {
-  istWeg: eingriffe.istWeg, renderer, bodenNetz, waldboden: WALDRAND.neu,
+  istWeg: eingriffe.istWeg, renderer, bodenNetz, waldboden: WALDRAND.neu, kronenprobe: WALDSTIL && P.get('kronen') !== 'alt',
   freihalten: HOFTEST || DAEMMER_AN ? (x,y,z,art) => hofprobe?.frei(x,y,z) || daemmerwald?.frei(x,y,z,art) : null,
   kleinerAtlas: navigator.maxTouchPoints > 0 || innerWidth < 700 || P.get('grafik') === 'Niedrig',
 });

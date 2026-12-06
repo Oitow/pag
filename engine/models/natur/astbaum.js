@@ -1,13 +1,13 @@
 /**
  * @modul    astbaum
  * @zweck    Baum mit sichtbaren Ästen, feinen Zweigen und echten Blättern (Blatt-Büschel statt Kugel-Kronen) als EINE Geometrie mit weichen Normalen, Vertexfarben + Wind
- * @api      ASTBAUM_ARTEN [typ…] ; kannAstbaum(typ) -> bool ; baueAstbaum(typ, seed, { detail 0|1|2, jahreszeit, dichte, blattGroesse }) -> { geometrie, hoehe, radius, stammRadius, kroneMitte, kroneRadius } ; baueAstbaumFern(typ, seed, { jahreszeit }) -> geometrie (~90 Dreiecke: Stamm, Hauptäste + bis zu 4 Laub-Klumpen auf den Astenden, für große Entfernung)
+ * @api      ASTBAUM_ARTEN [typ…] ; kannAstbaum(typ) -> bool ; baueAstbaum(typ, seed, { detail 0|1|2, jahreszeit, dichte, blattGroesse, waldrand = false }) -> { geometrie, hoehe, radius, stammRadius, kroneMitte, kroneRadius } ; baueAstbaumFern(typ, seed, { jahreszeit }) -> geometrie (~90 Dreiecke: Stamm, Hauptäste + bis zu 4 Laub-Klumpen auf den Astenden, für große Entfernung)
  * @beispiel
  *   import { baueAstbaum } from '../../engine/models/natur/astbaum.js';
  *   const { geometrie } = baueAstbaum('eiche', 7, { detail: 2 });   // nah: Zweige + ~500 Blatt-Büschel
  *   // Material: weich (kein flatShading), side: DoubleSide, Normalen NICHT umdrehen (Krone wird von außen beleuchtet)
  * @tags     natur, baum, aeste, zweige, blaetter, laub, nadeln, lod, wind, prozedural
- * @version  1.0.0
+ * @version  1.1.0
  * @status   entwurf
  * @three    ja
  */
@@ -25,6 +25,8 @@ const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 function norm(a) { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; }
 const HELL = farbe('#dfe9a0');
 const NADEL = new Set(['kiefer', 'pinie']);
+// Artabhängige Breite und Spreizung der kleinen, unabhängigen Blattsprays.
+const SPRAY = { eiche: [0.225, 0.30], buche: [0.20, 0.255], ahorn: [0.245, 0.325] };
 // Je Art: Blattgröße (× Standard) und Büschel-Dichte. Akazie/Olive: kleine Blätter, dafür viele; Pinie: dichter Schirm.
 const ART_OPT = { akazie: { blatt: 0.42, dichte: 3 }, olive: { blatt: 0.65, dichte: 1.5 }, pinie: { blatt: 1.3, dichte: 2.1 }, kiefer: { blatt: 1.25, dichte: 1.8 } };
 
@@ -102,6 +104,7 @@ export function baueAstbaum(typ, seed = 1, opts = {}) {
   const liste = zeit === 'herbst' && lb.herbst?.length ? lb.herbst : lb.farben;
   const bg = (opts.blattGroesse ?? 1) * (ao_.blatt ?? 1) * (nadel ? 0.3 : 0.31) * [2.1, 1.12, 1][detail];
   const flach = lb.form === 'flach';
+  const spray = detail === 2 && opts.waldrand ? SPRAY[typ] : null;
   const ecke = (p, nf, f, w) => {
     const o = aussen(p), n = norm(add(o, nf, nadel ? 0.12 : flach ? 0.3 : 0.45));
     const tief = innen(p), licht = clamp(n[1] * 0.5 + 0.5, 0, 1);
@@ -109,8 +112,33 @@ export function baueAstbaum(typ, seed = 1, opts = {}) {
     ff = mische(ff, HELL, clamp(n[1], 0, 1) * 0.1 * tief);
     P.push(p[0], p[1], p[2]); N.push(n[0], n[1], n[2]); C.push(ff[0], ff[1], ff[2]); W.push(w);
   };
+  // Zwei freistehende Silhouetten ersetzen eine große Raute. Gleiche Anzahl Dreiecke und
+  // gleiche Büschel-Anker; kein neuer Zufallsverbrauch vor den nachfolgenden Astbüscheln.
+  const spruehLaub = (b, d, nf, L, f, w) => {
+    const s = norm(cross(d, nf));
+    const [breite, spreizung] = spray;
+    const seite = s[0] * 0.63 - s[1] * 0.22 + s[2] * 0.741 < 0 ? -1 : 1;
+    for (let k = 0; k < 2; k++) {
+      const sg = k ? -seite : seite, laenge = L * (k ? 0.75 : 0.88);
+      const n = norm(add(nf, s, sg * (k ? 0.36 : 0.24)));
+      const v = norm(add(add(d, s, sg * spreizung), nf, k ? -0.22 : 0.10));
+      const q = norm(cross(v, n));
+      const mitte = add(add(add(b, d, L * (k ? 0.40 : 0.36)), s, sg * L * 0.205), nf, L * (k ? -0.11 : 0.075));
+      const wurzel = add(mitte, v, -laenge * 0.38);
+      const spitze = add(add(mitte, v, laenge * 0.62), n, -L * 0.09);
+      // Verschobener Blattansatz: Dreieck bleibt schmal, über die Krone verteilt
+      // wechseln links/rechts Öffnungen und Blick auf die Zweige.
+      const basis = add(wurzel, q, -laenge * breite * 0.82);
+      const rand = add(mitte, q, laenge * breite * 0.96);
+      const fa = k ? abdunkeln(f, 0.94) : mische(f, HELL, 0.045);
+      ecke(basis, n, fa, w);
+      ecke(rand, n, fa, Math.min(1, w + 0.05));
+      ecke(spitze, n, mische(fa, HELL, 0.06), Math.min(1, w + 0.10));
+    }
+  };
   /** Ein Blatt: Grund b, Richtung d, Fläche zeigt nach nf. Leicht gefaltet entlang der Mittelrippe. */
   const blatt = (b, d, nf, L, f, w) => {
+    if (spray) return spruehLaub(b, d, nf, L, f, w);
     const s = norm(cross(d, nf)), breit = L * (nadel ? 0.14 : lb.form === 'haengend' ? 0.16 : 0.34), mitte = add(b, d, L * 0.42);
     const tip = add(add(b, d, L), nf, -L * 0.08);
     const li = add(add(mitte, s, breit), nf, breit * 0.3), re = add(add(mitte, s, -breit), nf, breit * 0.3);

@@ -28,7 +28,8 @@ const FUNDUS = new Set(['granitblock', 'schiefer', 'rohrkolben', 'seerose', 'ste
 const VOLL = [1.08, 1.25, 0.88];
 const BLATT = [0.72, 0.80, 0.78];  // kleinere Blätter auch im groben Mesh, damit der Umriss fein bleibt
 const astSeed = (v) => 31 + v * 977;
-const astbaum = (art, v, detail) => baueAstbaum(art, astSeed(v), { detail, dichte: VOLL[v], blattGroesse: BLATT[detail] });
+const astbaum = (art, v, detail, waldrand = false) => baueAstbaum(art, astSeed(v), { detail, dichte: VOLL[v], blattGroesse: BLATT[detail], waldrand });
+const KRONENPROBE_ARTEN = new Set(['eiche', 'buche', 'ahorn']);
 const GRUPPEN = new Set(['wollgras', 'pilzholz', 'flechtenbank']);   // engine/models/natur/landschaftsgruppen.js
 const FUNDE = new Set(['erzbrocken', 'ammonit', 'quarzdruse']);       // engine/models/natur/fundmodelle.js
 // Werfen Schatten (Gras, Moos, Blumen u. ä. nicht – kostet viel, sieht man kaum)
@@ -168,7 +169,7 @@ function streuGrenzen(daten) {
 // (sonst stecken Pflanzen an Klippen/Böschungen im Boden oder schweben, weil das Netz gröber ist als die echte Höhe).
 // bodenNetz (boden-netz.js) statt bodenRadius: Würfellage je Stück wird einmal gemerkt, Höhe nur neu, wenn sich das Netz ändert
 // (vorher: bei jedem Neuaufbau für ALLE Stücke Newton + Text-Schlüssel → 10 fps beim Hinunterfliegen).
-export function createNatur(scene, { istWeg = () => false, renderer = null, bodenRadius = null, bodenNetz = null, kleinerAtlas = false, freihalten = null, waldboden = false } = {}) {
+export function createNatur(scene, { istWeg = () => false, renderer = null, bodenRadius = null, bodenNetz = null, kleinerAtlas = false, freihalten = null, waldboden = false, kronenprobe = false } = {}) {
   const gruppe = new THREE.Group();
   scene.add(gruppe);
   const wind = { kwZeit: { value: 0 }, kwStaerke: { value: 1 }, kwRicht: { value: new THREE.Vector3(1, 0.3, 0.6).normalize() }, kwCam: { value: new THREE.Vector3() } };
@@ -229,7 +230,7 @@ export function createNatur(scene, { istWeg = () => false, renderer = null, bode
     const skalierung = [];
     let erste = null;
     for (let v = 0; v < cfg.varianten; v++) {
-      let geo, stammRadius;
+      let geo, stammRadius, atlasGeo = null;
       if (FUNDE.has(art)) {
         const { positions, colors } = baueFundmodell(art, 310 + v * 53);
         geo = new THREE.BufferGeometry();
@@ -245,20 +246,29 @@ export function createNatur(scene, { istWeg = () => false, renderer = null, bode
         const a = astbaum(art, v, 2);
         geo = a.geometrie;
         stammRadius = a.stammRadius;
+        if (kronenprobe && KRONENPROBE_ARTEN.has(art)) {
+          atlasGeo = geo; // Höhe, Kollision und Atlas bleiben beim bewährten Modell.
+          geo = astbaum(art, v, 2, true).geometrie;
+        }
       }
       else {
         const a = palme ? baueWildgrundPalme(v, 2) : (nadel ? nadelNah : engine).holen(art, v);
         geo = a.geometrie;
         stammRadius = a.stammRadius;
       }
-      const s0 = aufZiel(art, geo);
+      const s0 = aufZiel(art, atlasGeo ?? geo);
+      if (atlasGeo) {
+        if (s0 !== 1) geo.scale(s0, s0, s0);
+        geo.computeBoundingBox();
+        waldPalette(atlasGeo);
+      }
       skalierung.push(s0);
       if (BAUM.has(art)) waldPalette(geo);
       if (nadel) cfg.radien[v] = stammRadius * s0;
       if (v === 0) { cfg.s0 = s0; cfg.stamm = stammRadius; }
-      erste ??= geo;
+      erste ??= atlasGeo ?? geo;
       const weite = BAUM.has(art) && cfg.fern ? 0 : cfg.nah;
-      NAH[art].push({ art, geo, mat: material(weite, ast, nadel, palme), mesh: null, n: 0, kap: 0, stufe: 'nah' });
+      NAH[art].push({ art, geo, atlasGeo, mat: material(weite, ast, nadel, palme), mesh: null, n: 0, kap: 0, stufe: 'nah' });
     }
     toepfe.push(...NAH[art]);
     if (bodenDetail && WALDBODEN_NAH[art]) {
@@ -317,7 +327,7 @@ export function createNatur(scene, { istWeg = () => false, renderer = null, bode
   // Die Welt startet mit einfachen Fernmodellen. Fotos werden nach dem ersten Bild in kleinen Schritten gerendert.
   const fernErsatz = { ...FERN };
   const atlasBaeume = Object.keys(FERN).flatMap(art => NAH[art].map((t, v) => ({
-    art: art + '#' + v, geometrie: t.geo,
+    art: art + '#' + v, geometrie: t.atlasGeo ?? t.geo,
   })));
   let impostor = null, atlasFehler = false;
   function setzeFernformen(art, neue) {
@@ -645,6 +655,7 @@ export function createNatur(scene, { istWeg = () => false, renderer = null, bode
     atlasVerworfen();
     for (const t of toepfe) {
       if (t.mesh) { gruppe.remove(t.mesh); t.mesh.dispose(); }
+      t.atlasGeo?.dispose();
       if (FUNDUS.has(t.art) || GRUPPEN.has(t.art) || FUNDE.has(t.art) || kannAstbaum(t.art) || t.art === 'palme' || t.stufe === 'fern') t.geo.dispose();
     }
     engine.dispose(); engineGrob.dispose(); nadelNah.dispose(); bodenDetail?.dispose();
