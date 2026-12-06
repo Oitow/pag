@@ -559,7 +559,7 @@ const daemmerOrt = DAEMMER_AN || DAEMMERTEST ? findeDaemmerHain(
   stand?.eingriffe || stand?.feld ? createPlanetHoehe({ seed: SEED, radius: R, geo, G: GITTER }) : planet,
   orte.wald.toArray(),
 ) : null;
-const daemmerZentrum = daemmerOrt ? new THREE.Vector3(...daemmerOrt.mitte).multiplyScalar(R) : null;
+const daemmerZentrum = daemmerOrt ? new THREE.Vector3(...daemmerOrt.mitte).multiplyScalar(R+planet.oberflaeche(...daemmerOrt.mitte,1)) : null;
 const daemmerHimmel = new THREE.Color(0x788d89), daemmerLuft = new THREE.Color(0x7f9490);
 const daemmerSonne = new THREE.Color(0xffc794);
 function daemmerAnOrt(d,h) { return DAEMMER_AN ? daemmerFaktor(daemmerOrt?.mitte,d.x,d.y,d.z,R,h) : 0; }
