@@ -20,7 +20,7 @@ import { DAEMMER_FERN, daemmerFaktor, findeDaemmerHain } from './daemmerwald-ort
 import { createMond } from '../../../engine/render/mond.js';
 import { createEingriffe } from './eingriffe.js';
 import { createVoxelErde, LOCH_MAX } from './voxel-erde.js';
-import { createStollen, STOLLEN_GLSL } from './stollen.js';
+import { createStollen, STOLLEN_GLSL } from './stollen.js?v=20261206-gebirgshoehle';
 import { createZeitWetter } from './zeit-wetter.js';
 import { createAktionen, gegenstandName, GRAB_RADIUS } from './aktionen.js';
 import { waechstHier } from './wachstum.js';
@@ -65,13 +65,14 @@ const TALDEMO = P.get('ort') === 'talflug';
 const HOFTEST = P.get('ort') === 'hofprobe';
 const GEBIRGSPILOT = P.get('ort') === 'gebirgspilot';
 const BERGAUF = GEBIRGSPILOT && P.get('aufstieg') === '1' && P.get('panorama') !== '1';
+const BERGHOEHLE = BERGAUF && P.get('hoehlenweg') === '1' && P.get('hoehlen') !== 'aus' && P.get('voxel') !== '1';
 const FLUSSKEHRE = P.get('ort') === 'flusskehre';
 const WILDSTART = P.get('ort') === 'wildstart';
 const ERSTNACHT = WILDSTART && P.get('abend') === '1';
 const nachtProbe = ERSTNACHT ? createErsteNacht() : null;
 let nachtTempoVorher = null, nachtHerkunft = null, nachtKnopf = null, nachtStatus = '';
 const PILOT = FLUSSKEHRE || WILDSTART || GEBIRGSPILOT;
-let bergauf = null, bergpfad = null, bergFrei = null, gebirgspilot = null, flusskehre = null, flussZiel = 0, flussHinweis = '', wildstartFunde = null;
+let berghoehle = null, hoehlenpfad = null, hoehleBetreten = false, bergauf = null, bergpfad = null, bergFrei = null, gebirgspilot = null, flusskehre = null, flussZiel = 0, flussHinweis = '', wildstartFunde = null;
 const DAEMMERTEST = P.get('ort') === 'daemmerwald';
 const DAEMMER_AN = P.get('daemmer') !== '0';
 let daemmerwald = null, daemmerLaden = false;
@@ -897,7 +898,7 @@ const bildzeiten = P.get('messung') === '1' ? createPlanetMessung() : null;
 if (bildzeiten) document.addEventListener('visibilitychange', bildzeiten.pausieren);
 if (P.get('debug') || bildzeiten) window.__erde = { natur, renderer, scene, grasTeppich, schatten, zw, camera, cam, get kacheln() { return info; }, get dispatch() { return { ...dispatch.bericht(), aktiv: worker.reduce((n,w)=>n+w.offen.size,0), worker:worker.length }; }, get hofprobe() { return hofprobe; }, get daemmerwald() { return daemmerwald?.info ?? null; },
   hofBlick: wert => { if (Number.isFinite(wert)) { hoflauf = null; hofBlick(wert); } },
-  get gebirgspilot() { return gebirgspilot; }, get bergauf() { return bergauf && { ...bergauf, marken: bergpfad.ziel, erreicht: bergpfad.erreicht }; }, get flusskehre() { return flusskehre; }, get ersteNacht() { return nachtProbe ? { status: nachtProbe.status, wartet: nachtProbe.wartet, lage: nachtLage() } : null; }, get wildstart() { return WILDSTART ? { funde: wildstartFunde, inventar: inventar.zustand() } : null; },
+  get gebirgspilot() { return gebirgspilot; }, get berghoehle() { return berghoehle && { ...berghoehle, marke: hoehlenpfad.ziel, amEingang: hoehlenpfad.erreicht, aktiv: stollen.mundAktivBei(berghoehle.hoehle.eingang), betreten: hoehleBetreten }; }, get bergauf() { return bergauf && { ...bergauf, marken: bergpfad.ziel, erreicht: bergpfad.erreicht }; }, get flusskehre() { return flusskehre; }, get ersteNacht() { return nachtProbe ? { status: nachtProbe.status, wartet: nachtProbe.wartet, lage: nachtLage() } : null; }, get wildstart() { return WILDSTART ? { funde: wildstartFunde, inventar: inventar.zustand() } : null; },
   get messwerte() { return bildzeiten?.bericht(); }, schalteWalderde(an) { if (WALDERDE) wasserU.uWalderde.value = an ? 1 : 0; }, get waldrand() { return { meter: waldrandMeter, gefunden: !!waldrandRoute, aktiv: waldrandLaeuft, neu: WALDRAND.neu }; }, get lichtwerte() { return { neu: LICHTSTIL, sonne: sonne.intensity, himmel: himmelLicht.intensity, schatten: sonne.shadow.intensity }; } };
 // Hilfe-Text nur am Anfang
 setTimeout(() => { const h = document.getElementById('hilfe'); if (h) h.style.transition = 'opacity 1s', h.style.opacity = 0; }, 12000);
@@ -1360,7 +1361,20 @@ natur.update(cam, naturAn ? [...streuDa.values()] : [], jetzt / 1000, naturAn, h
   hofprobe?.aktualisieren(cam);
   if (!daemmerLaden && daemmerZentrum && cam.distanceToSquared(daemmerZentrum) < (DAEMMER_FERN+235)**2) ladeDaemmerwald();
   daemmerwald?.update(cam);
-  bergpfad?.update(cam, dt, geladen && gehen && amBoden && !schwimmt);
+  if (bergpfad) {
+    const zuFuss = geladen && gehen && amBoden && !schwimmt;
+    bergpfad.update(cam, dt, zuFuss);
+    if (hoehlenpfad) {
+      hoehlenpfad.update(cam, dt, zuFuss, bergpfad.erreicht);
+      if (zuFuss && hoehlenpfad.erreicht && !hoehleBetreten && stollen.mundAktivBei(berghoehle.hoehle.eingang)) {
+        const d=oben;
+        if (cam.length()-R < planet.probe(d.x,d.y,d.z,0.5).h-0.35 && stollen.abstand(cam.x,cam.y,cam.z)<0) {
+          hoehleBetreten=true;
+          melde('Gebirgshöhle betreten. Der Rückweg führt durch denselben Eingang.');
+        }
+      }
+    }
+  }
   const lochZahl = VOXEL_MODUS ? voxel.uniforms.uLochN.value : stollen.mundVersion;
   if (lochZahl !== lochAlt) { lochAlt = lochZahl; grasTeppich.neu(); }   // neue Grabstelle → Gras dort weg
   grasTeppich.update(dt, cam, { an: naturAn, aus: THREE.MathUtils.smoothstep(hoeheBoden, 45, 90), zeit: jetzt / 1000, wind: 0.25 + 1.1 * zw.wetter.wind, windRicht: zw.windWelt });
@@ -1616,15 +1630,33 @@ if (GEBIRGSPILOT) {
       bergauf = findeBergaufstieg(planet, gebirgspilot);
       if (bergauf) {
         bergFrei = aufstiegFreihalten(bergauf,R);
-        bergpfad = markiereBergpfad({ THREE, scene, route: bergauf, R, boden, melde });
-        vorn.fromArray(bergauf.antritt);
-        neigung = -0.07;
+        if (BERGHOEHLE) {
+          const { findeGebirgshoehle } = await import('./gebirgshoehle.js');
+          berghoehle = findeGebirgshoehle(planet,bergauf,SEED);
+          if (berghoehle) {
+            stollen.hoehleFertig('gebirgspilot',berghoehle.hoehle);
+            const bergOffen=bergFrei, hoehleOffen=aufstiegFreihalten(berghoehle.route,R);
+            bergFrei=(...args)=>bergOffen(...args)||hoehleOffen(...args);
+            hoehlenpfad=markiereBergpfad({ THREE, scene, route: berghoehle.route, R, boden, melde,
+              genau: 1.65, fertigText: 'Höhleneingang erreicht. Geh geradeaus in den Berg hinein.' });
+          }
+        }
+        const abSchulter=berghoehle && P.get('etappe')==='hoehle';
+        bergpfad = markiereBergpfad({ THREE, scene, route: bergauf, R, boden, melde,
+          erledigt: !!abSchulter, fertigText: berghoehle ? 'Bergschulter erreicht. Die nächsten Pfosten führen zur Höhle.' : null });
+        if (abSchulter) stellePilot({ ...bergauf.punkte.at(-1), vorn: berghoehle.route.punkte[1].richtung });
+        else {
+          vorn.fromArray(bergauf.antritt);
+          neigung = -0.07;
+        }
       }
     }
     zw.stelleOrtszeit(gebirgspilot.richtung, 15.15);
     zw.wetter.setze('klar', true);
     if (BERGAUF) {
-      melde(bergauf ? 'Bergaufstieg: Folge den orangefarbenen Pfosten zu Fuß.' : 'In diesem Seed wurde hier keine geprüfte Fußroute gefunden.');
+      melde(berghoehle && P.get('etappe')==='hoehle' ? 'Höhlenweg: Folge den Pfosten von der Bergschulter.' :
+        BERGHOEHLE && !berghoehle && bergauf ? 'Kein geprüfter Höhlenzugang in diesem Seed. Der Bergpfad bleibt offen.' :
+        bergauf ? 'Bergaufstieg: Folge den orangefarbenen Pfosten zu Fuß.' : 'In diesem Seed wurde hier keine geprüfte Fußroute gefunden.');
     } else melde('Bergfuß · ' + Math.round(gebirgspilot.relief) + ' m bis zum sichtbaren Grat (Höhenunterschied)');
   } else { setzeOrt('berg'); melde('Kein geeigneter Bergfuß im geprüften Bereich gefunden.', false); }
   MENUE.auf = false;

@@ -311,6 +311,9 @@ export function createStollen({ THREE, planet, gruppe, material, auge = 1.7, sen
   return {
     uniforms, update, fertig, fest, boden, schiebe, strahl, plane, eingriff, aufFeld, hoehleBei, hoehleFertig, naechsteHoehle, muenderNah,
     abstand: form.abstand,
+    mundAktivBei(eingang) {
+      return gewaehlt.some(k => Math.hypot(k.a[0]-eingang[0], k.a[1]-eingang[1], k.a[2]-eingang[2]) < 4.5);
+    },
     verloren() { for (const c of chunks.values()) if (c.laeuft) { c.laeuft = false; c.alt = true; } },
     get version() { return version; },
     /** ändert sich, wenn Mundlöcher dazukommen/wegfallen (Gras dort neu) */
