@@ -139,6 +139,12 @@ export function createPlanetOberflaeche({ lochGlsl, licht, walderde = false, wal
       float sat = max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b));
       float gras = smoothstep(-0.03, 0.03, c.g - c.r) * smoothstep(0.03, 0.1, c.g - c.b);
       float fels = max(1.0 - smoothstep(0.05, 0.15, sat), smoothstep(0.3, 0.55, bSteil) * (1.0 - gras * 0.5));
+      #ifndef VOXEL
+      // Schnee, warme Wüstenfarben und nasse Ufersäume behalten die Generatorpalette.
+      float schneeMaske = smoothstep(0.66, 0.89, min(c.r, min(c.g, c.b)));
+      float sandMaske = smoothstep(0.075, 0.18, c.r - c.b) * (1.0 - smoothstep(-0.025, 0.035, c.g - c.r));
+      float bergPal = (1.0 - schneeMaske) * (1.0 - sandMaske) * (1.0 - ufer);
+      #endif
       float a32 = 1.0 - smoothstep(0.08, 0.3, bPix / 32.0), a8 = 1.0 - smoothstep(0.08, 0.3, bPix / 8.0);
       float a4 = 1.0 - smoothstep(0.1, 0.35, bPix / 4.0), a1 = 1.0 - smoothstep(0.1, 0.35, bPix / 1.0);
       float a128 = 1.0 - smoothstep(8.0, 34.0, bPix), a05 = 1.0 - smoothstep(0.05, 0.175, bPix);
@@ -154,6 +160,11 @@ export function createPlanetOberflaeche({ lochGlsl, licht, walderde = false, wal
       c = mix(c, c * vec3(0.8, 1.02, 0.84), gras * (1.0 - smoothstep(0.20, 0.45, m2)) * 0.55);
       // 2) offene Erde: weiche Flecken (kein harter Rand), an Hängen öfter
       float erde = smoothstep(0.6, 0.8, e1 * 0.55 + m2 * 0.45 + 0.12 * smoothstep(0.1, 0.35, bSteil)) * (1.0 - fels) * (0.35 + 0.65 * gras);
+      #ifndef VOXEL
+      // Erdige Graslücken bleiben auch aus mittlerer Entfernung sichtbar.
+      float grasLuecke = smoothstep(0.54, 0.74, 0.64*m1 + 0.36*m2 + 0.10*smoothstep(0.06,0.27,bSteil));
+      erde = max(erde, grasLuecke * gras * bergPal * (1.0 - fels) * 0.58);
+      #endif
       c = mix(c, vec3(0.34, 0.27, 0.19) * (0.85 + 0.3 * m1), erde * 0.7);
       // 3) Körnung: Halme/Krümel (Gras feiner und kontrastreicher, Erde gröber)
       float korn = (g1 - 0.5) * 0.22 + (g2 - 0.5) * 0.28;
@@ -186,12 +197,27 @@ export function createPlanetOberflaeche({ lochGlsl, licht, walderde = false, wal
           float kluftFade = smoothstep(140.0, 205.0, detailDist) * (1.0 - smoothstep(490.0, 900.0, detailDist))
                           * (1.0 - smoothstep(0.6, 2.4, bPix)) * smoothstep(0.10, 0.46, bSteil)
                           * (1.0 - 0.7 * gras);
+          #ifndef VOXEL
+          // Das Kluftmuster sitzt in Felsgruppen, nicht als gleichmäßig wiederholtes Netz über dem Hang.
+          kluftFade *= mix(0.20, 0.92, smoothstep(0.34, 0.68, 0.72 * massiv + 0.28 * m1))
+                     * (1.0 - 0.55 * schneeMaske);
+          #endif
           if (kluftFade > 0.015) {
             // 32 m wiederholen sich genau in der Weltperiode, auch beim Verschieben des Rendering-Ursprungs.
             vec2 kluft = felsTriplanar(felsP * 0.0625, felsDx * 0.0625, felsDy * 0.0625, nW);
             gestein *= 1.0 + clamp((kluft.g - 0.55) * 1.48, -0.51, 0.19) * kluftFade;
           }
         }
+        #ifndef VOXEL
+        // Felsrücken und erdiger Schutt verwenden vorhandene Schicht-/Rauschwerte statt weiterer Texturabfragen.
+        float wand = smoothstep(0.17, 0.54, bSteil);
+        float abgerollt = smoothstep(0.51, 0.68, 0.56*m1 + 0.31*massiv + 0.13*m2 + 0.10*band)
+                        * smoothstep(0.09, 0.23, bSteil) * (1.0 - smoothstep(0.38, 0.60, bSteil));
+        vec3 bruchTon = gestein * vec3(0.79, 0.85, 0.92) * (0.91 + 0.15 * massiv + 0.16 * band);
+        vec3 schuttTon = mix(gestein, vec3(0.31, 0.236, 0.159), 0.38) * (0.93 + 0.17 * m2);
+        gestein = mix(gestein, bruchTon, bergPal * wand);
+        gestein = mix(gestein, schuttTon, bergPal * abgerollt * 0.78);
+        #endif
         c = mix(c, gestein, fels * a128);
       }
       // 5) Gras-Teppich: Boden unter dem Gras dunkler/grüner (Wurzelschatten); fern trägt die Farbe allein das Gras-Bild
@@ -289,6 +315,6 @@ export function createPlanetOberflaeche({ lochGlsl, licht, walderde = false, wal
     totalEmissiveRadiance += spiegelFarbe * fresnel * wT * (1.0 - 0.8 * wSchaum);
   }`);
   };
-  bodenMat.customProgramCacheKey = () => 'erde-boden-ufer-und-felslagen-mit-klueften' + (walderde ? (walderdeStil ? '-walderde-matten' : '-walderde') : '');
+  bodenMat.customProgramCacheKey = () => 'erde-boden-bergpal-und-kluefte' + (walderde ? (walderdeStil ? '-walderde-matten' : '-walderde') : '');
   return { material: bodenMat, uniforms: wasserU };
 }
