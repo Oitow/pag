@@ -289,7 +289,7 @@ const entsorge = (m) => {
 
 // Worker-Pool; bei file:// oder Fehler: Bau im Hauptthread mit Zeitbudget
 const dispatch = createKachelDispatch();
-let worker = [];
+let worker = [], wi = 0; // eigener Rundlauf für Voxel und Stollen
 let bauMs = 0, bauN = 0;
 function workerVerloren(w) {
   if (!worker.includes(w)) return;
@@ -316,9 +316,11 @@ function starteWorker() {
       if (d.typ === 'streu') {
         w.offen.delete('s:' + d.key);
         streuFertig(d);
+        dispatchBau(0); // freien Slot füllen, auch wenn gerade ein langes Renderbild läuft
         return;
       }
       w.offen.delete(d.key); bauMs += d.ms; bauN++; strom.fertigGebaut(d.key, d);
+      dispatchBau(0);
     };
     w.onerror = () => workerVerloren(w);
     worker.push(w);
@@ -769,6 +771,7 @@ const erwWelt = {
   },
 };
 erw = createErweiterungen(erwWelt, stand?.erw);
+if (WILDSTART) inventar.leere();   // auch optionale Startgeschenke der Module aus dieser Probe entfernen
 speicherBereit = true;
 
 // ---------- Aktionen zu Fuß: Blickstrahl findet Natur-Stück oder Boden ----------
