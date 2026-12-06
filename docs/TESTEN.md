@@ -86,3 +86,9 @@ Die Fernkarten und niedrigeren Baum-Detailstufen bleiben bisherig; normale Spiel
 `labore/erde/?ort=waldrand&waldpunkt=2&nei=-21&seed=7&grafik=Mittel&sicht=.85&ziel=aus`
 zeigt weicher gefilterte Schattentexel an der gleichen Stelle. Für den bisherigen Filter
 `&schattenfilter=alt` anhängen. Schattenkarte, Sichtweite und Geometriegröße bleiben bei beiden gleich.
+
+### Baum-Atlas: dunkle Kronensäume
+Am selben Waldrand-Blick stellt `&kronenfilter=alt` ausschließlich die alte Filterung wieder her.
+Sobald der Baum-Atlas geladen ist, ziehen die Kronenränder ihre Farbe und Normale nur aus
+bedeckten Texeln. Deckkraft für den Alphatest, Atlasgröße, Auflösung und Geometrie bleiben unverändert.
+Nahmodelle und Schatten sind von diesem Schalter nicht betroffen.

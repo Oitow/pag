@@ -55,8 +55,9 @@ ${zone ? 'if (vUeber < 0.0) gl_Position = vec4(0.0, 0.0, -2.0, 1.0);' : ''}
 /** Atlas bauen: Zeile = Art, Spalte = Richtung. Ursprung der Geometrien am Fußpunkt, +Y oben, Meter. */
 // saum: Helligkeit der Randfarbe (× mittlere Kronenfarbe) – 1 = keine dunklen Umrisse in der Ferne (alt 0.25)
 // normalStaerke: < 1 mischt die gebackene Normale mit „zur Kamera“ → keine dunklen Ränder an der Krone (1 = wie bisher)
+// kantenfarbe: RGB und Normale nur aus bedeckten Atlas-Texeln mitteln, nicht mit dem leeren Rand.
 // mipAlpha: Deckkraft mit der Entfernung (Mip-Stufe) anheben → Kronen bleiben geschlossen statt zu „Krümeln“ zu zerfallen
-export function createBaumImpostor({ renderer, baeume, richtungen = 8, px = 128, streulicht = 0.28, alphaTest = 0.42, spalten = 1, zone = false, saum = 0.25, mipAlpha = 0, normalStaerke = 1, schrittweise = false } = {}) {
+export function createBaumImpostor({ renderer, baeume, richtungen = 8, px = 128, streulicht = 0.28, alphaTest = 0.42, spalten = 1, zone = false, saum = 0.25, mipAlpha = 0, normalStaerke = 1, kantenfarbe = false, schrittweise = false } = {}) {
   spalten = Math.max(1, Math.min(spalten | 0, baeume.length));
   const n = Math.max(1, Math.ceil(baeume.length / spalten));
   const limit = renderer.capabilities.maxTextureSize;
@@ -79,7 +80,7 @@ export function createBaumImpostor({ renderer, baeume, richtungen = 8, px = 128,
   aktiviereNaturOberflaeche(normMat, { farbe: false });
   const szene = new THREE.Scene(), cam = new THREE.OrthographicCamera(), mesh = new THREE.Mesh(undefined, farbMat);
   szene.add(mesh);
-  const quads = new Map();
+  const quads = new Map(), schwarz = new THREE.Color(0);
 
   // Iterator hält pro Baum Kamera und Aufnahmeposition. Der Atlas wird erst vollständig veröffentlicht.
   function* aufnahmen() {
@@ -114,7 +115,7 @@ export function createBaumImpostor({ renderer, baeume, richtungen = 8, px = 128,
           rt.scissor.set(x0 + (k % richtungen) * px, z2 * px, px, px);
           rt.scissorTest = true;
           renderer.setRenderTarget(rt);
-          renderer.setClearColor(klar, 0);
+          renderer.setClearColor(kantenfarbe ? schwarz : klar, 0);
           renderer.clear(true, true, false);
           renderer.render(szene, cam);
           yield;
@@ -173,18 +174,23 @@ export function createBaumImpostor({ renderer, baeume, richtungen = 8, px = 128,
     sh.vertexShader = vertKopf(zone) + sh.vertexShader.replace('#include <project_vertex>', vertProjekt(zone));
     sh.fragmentShader = UEBER_FRAG_KOPF + 'uniform sampler2D impNormal;\nvarying vec2 vImpUv;\nvarying vec3 vImpSeite, vImpOben, vImpZu;\n' + sh.fragmentShader
       .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n' + UEBER_FRAG)
-      .replace('#include <map_fragment>', mipAlpha > 0
-        ? `{ vec4 tc = texture2D(map, vImpUv); vec2 tg = vImpUv * vec2(textureSize(map, 0));
+      .replace('#include <map_fragment>', `
+vec4 impFarbe = texture2D(map, vImpUv);
+${kantenfarbe ? `// Der Atlas speichert Alpha=1 für bedeckte und RGB=0/Alpha=0 für leere Texel.
+  // Filterung liefert die Summe der bedeckten RGB-Werte; durch die rohe Deckung teilen.
+  float impInvDeckung = 1.0 / max(impFarbe.a, 0.0001);
+  impFarbe.rgb *= impInvDeckung;` : ''}
+${mipAlpha > 0 ? `vec2 tg = vImpUv * vec2(textureSize(map, 0));
   float tm = max(0.0, 0.5 * log2(max(dot(dFdx(tg), dFdx(tg)), dot(dFdy(tg), dFdy(tg)))));
-  tc.a *= 1.0 + tm * ${mipAlpha.toFixed(3)}; diffuseColor *= tc; }`
-        : 'diffuseColor *= texture2D(map, vImpUv);')
+  impFarbe.a *= 1.0 + tm * ${mipAlpha.toFixed(3)};` : ''}
+diffuseColor *= impFarbe;`)
       .replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>
-{ vec3 iN = texture2D(impNormal, vImpUv).xyz * 2.0 - 1.0;
+{ vec3 iN = texture2D(impNormal, vImpUv).xyz${kantenfarbe ? ' * impInvDeckung' : ''} * 2.0 - 1.0;
   iN = normalize(mix(vec3(0.0, 0.35, 1.0), iN, ${normalStaerke.toFixed(3)}));
   normal = normalize((viewMatrix * vec4(normalize(vImpSeite * iN.x + vImpOben * iN.y + vImpZu * iN.z), 0.0)).xyz); }`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * ${streulicht.toFixed(3)};`);
   };
-  material.customProgramCacheKey = () => 'baum-impostor' + (zone ? '-zone' : '') + (mipAlpha > 0 ? '-mip' + mipAlpha : '') + (normalStaerke !== 1 ? '-n' + normalStaerke : '');
+  material.customProgramCacheKey = () => 'baum-impostor' + (zone ? '-zone' : '') + (mipAlpha > 0 ? '-mip' + mipAlpha : '') + (normalStaerke !== 1 ? '-n' + normalStaerke : '') + (kantenfarbe ? '-kantenfarbe' : '');
 
   const atlas = {
     material, weiter,

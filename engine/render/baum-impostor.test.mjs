@@ -16,7 +16,8 @@ function rendererProbe() {
     getClearAlpha() { return this.alpha; },
     getClearColor(out) { return out.copy(this.farbe); },
     setClearColor(c, a) { this.farbe.copy(c); this.alpha = a; },
-    clear() {},
+    loeschfarben: [],
+    clear() { this.loeschfarben.push([this.farbe.getHex(), this.alpha]); },
     render(szene) {
       this.aufrufe.push({ aufnahme: szene.children.length > 0, mip: this.getRenderTarget().texture.generateMipmaps });
     },
@@ -64,4 +65,21 @@ test('synchroner Atlas bleibt sofort verwendbar und ein abgebrochener Atlas zeic
   assert.equal(abgebrochen.weiter(8), false);
   assert.equal(renderer.aufrufe.length, zuerst + 2);
   g.dispose();
+});
+
+test('Kronenfilter mittelt Farbe und Normale nur über bedeckte Atlas-Texel', () => {
+  const renderer = rendererProbe(), geometrie = testbaum();
+  const opts = { renderer, baeume: [{ art: 'buche', geometrie }], richtungen: 2, mipAlpha: 0.18 };
+  const neu = createBaumImpostor({ ...opts, kantenfarbe: true });
+  assert.equal(renderer.loeschfarben.length, 8);
+  assert.ok(renderer.loeschfarben.every(([rgb, alpha]) => rgb === 0 && alpha === 0));
+  const alt = createBaumImpostor(opts);
+  assert.notEqual(neu.material.customProgramCacheKey(), alt.material.customProgramCacheKey());
+  const shader = { uniforms: {}, vertexShader: '', fragmentShader: '#include <map_fragment>\n#include <normal_fragment_begin>' };
+  neu.material.onBeforeCompile(shader);
+  assert.ok(shader.fragmentShader.indexOf('max(impFarbe.a') < shader.fragmentShader.indexOf('impFarbe.a *='));
+  assert.match(shader.fragmentShader, /texture2D\(impNormal, vImpUv\).xyz \* impInvDeckung/);
+  alt.dispose();
+  neu.dispose();
+  geometrie.dispose();
 });
