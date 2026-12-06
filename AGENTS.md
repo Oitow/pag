@@ -1,5 +1,7 @@
 # PAG – Regeln für jede KI (Claude, Gemini, Codex, …)
 
+**Zuerst lesen: [Wildgrund-Kurzbrief](docs/WILDGRUND-KURZBRIEF.md).** Spielziel, Bildbeispiele und aktuelle Prioritäten stehen dort. Danach nur den passenden Fachplan lesen. Alte Laborregeln sind keine globalen Spielregeln.
+
 > Diese Datei gilt für **alle** KIs und Agents. `CLAUDE.md` und `GEMINI.md` verweisen nur hierher (plus Werkzeug-Kleinkram).
 > Deutsch in UI, Kommentaren, Commits. Spiele laufen auf dem Handy und per Doppelklick (file://). Three.js überall **0.170.0** (Import-Map, CDN).
 > Goi arbeitet meist am Handy und per Sprache: kurze Antworten, Ergebnis zuerst, immer der Pages-Link zum Ausprobieren
