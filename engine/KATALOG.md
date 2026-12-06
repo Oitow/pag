@@ -1189,7 +1189,7 @@ const r = rng(hashSeed('insel', 42));
 const baum = pick(r, ['eiche', 'tanne']);
 ```
 
-Genutzt von: atmosphaerenlicht, bauwerk, daemmerwald, enklave, erde, figuren, gigantwelt, handwerk, natur, naturstimmungen, organic-mythic, riesenjagd, wald-lod · Tags: zufall, seed, hash, welt · THREE: nein
+Genutzt von: atmosphaerenlicht, daemmerwald, enklave, erde, figuren, gemeinsam, gigantwelt, handwerk, natur, naturstimmungen, organic-mythic, riesenjagd, wald-lod · Tags: zufall, seed, hash, welt · THREE: nein
 
 ### schleife · `engine/core/schleife.js` · v1.0.0 · entwurf
 Spielschleife mit variablem oder festem Zeitschritt, dt-Begrenzung, FPS-Anzeige und Tab-Pause
@@ -2273,7 +2273,7 @@ import { createBruecke } from '../../engine/models/bau/dorf-teile.js';
 const br = createBruecke({ seed: 3, laenge: 10 });   // br.kollision enthält begehbare Stufen entlang z; br.anker.enden = Auf-/Abgang
 ```
 
-Genutzt von: bauwerk · Tags: bau, dorf, bruecke, steg, beet, palisade, schrein, anschlagbrett, asset, lowpoly, mittelalter · THREE: ja
+Genutzt von: gemeinsam · Tags: bau, dorf, bruecke, steg, beet, palisade, schrein, anschlagbrett, asset, lowpoly, mittelalter · THREE: ja
 
 ### gebaeude-pruefen · `engine/models/bau/gebaeude-pruefen.mjs` · v1.0.0 · entwurf
 Testhelfer: gemeinsame Abnahme für Gebäude-Assets (Budget, Maße, Kollision, Anker, Seed-Determinismus) – nur in Tests
@@ -2326,7 +2326,7 @@ import { createMarktstand } from '../../engine/models/bau/markt.js';
 const stand = createMarktstand({ seed: 3, variante: 1 });   // stand.geometrie in Mesh/InstancedMesh
 ```
 
-Genutzt von: bauwerk, enklave · Tags: bau, markt, brunnen, bank, asset, lowpoly, mittelalter · THREE: ja
+Genutzt von: enklave, gemeinsam · Tags: bau, markt, brunnen, bank, asset, lowpoly, mittelalter · THREE: ja
 
 ### mauer · `engine/models/bau/mauer.js` · v1.0.0 · entwurf
 Stadtmauer als Low-Poly-Assets: Segment (in x streckbar), achteckiger Mauerturm, Torhaus mit freiem Durchgang, Torflügel (zentriert, für gameplay/tueren)
@@ -2360,7 +2360,7 @@ import { createWand } from '../../engine/models/bau/modul-teile.js';
 const wand = createWand({ seed: 7, stil: 'fachwerk', oeffnung: 'tuer' });
 ```
 
-Genutzt von: bauwerk · Tags: bau, gebaeude, asset, modular, kollision · THREE: ja
+Genutzt von: bauwerk, erde · Tags: bau, gebaeude, asset, modular, kollision · THREE: ja
 
 ### schmiede · `engine/models/bau/schmiede.js` · v1.0.0 · entwurf
 Schmiede als Low-Poly-Asset: Steinhaus mit Satteldach, offener Pultdach-Anbau mit Esse (leuchtende Glut), Wasserbottich und Amboss-Station
@@ -2425,7 +2425,7 @@ import { createFass, createBanner } from '../../engine/models/bau/vorrat.js';
 const fass = createFass({ seed: 2 });
 ```
 
-Genutzt von: bauwerk, enklave · Tags: bau, fass, kiste, banner, asset, lowpoly, mittelalter · THREE: ja
+Genutzt von: enklave, gemeinsam · Tags: bau, fass, kiste, banner, asset, lowpoly, mittelalter · THREE: ja
 
 ### wachturm · `engine/models/bau/wachturm.js` · v1.0.0 · entwurf
 Wachturm als Low-Poly-Asset: Steinschaft, auskragendes Holz-Obergeschoss mit Zinnen und Flagge
@@ -3859,7 +3859,7 @@ b.box(0.6, 0.4, 1.0, '#d9772b', { y: 0.5 }).sphere(0.25, 0xffffff, { y: 0.8, z: 
 szene.add(b.mesh());   // THREE.Mesh mit standardMaterial()
 ```
 
-Genutzt von: bauwerk, enklave, erde, figuren · Tags: mesh, geometrie, lowpoly, vertexfarben, modell, primitive, merge · THREE: ja
+Genutzt von: bauwerk, enklave, erde, figuren, gemeinsam · Tags: mesh, geometrie, lowpoly, vertexfarben, modell, primitive, merge · THREE: ja
 
 ### mond · `engine/render/mond.js` · v1.1.0 · entwurf
 Mond mit Kratertextur, Phase aus dem Sonnenwinkel und Mondlicht mit Schatten (für Szenen mit Floating Origin)

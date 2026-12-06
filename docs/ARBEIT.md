@@ -6,7 +6,7 @@
 
 | Bereich / Modul | KI | Branch | Seit | Ziel |
 |---|---|---|---|---|
-| Asset-Baukasten P1: Modulteile | Codi | `codi/asset-baukasten-p1` | 05.12. | Wiederverwendbare Bauteile mit Maßstab, Ankern und Kollisionsformen |
+| Wildgrund: Hofprobe | Codi | `codi/wildgrund-hofprobe` | 05.12. | Mehrere Höfe im echten Gelände und stabiler Clutter-Vergleich |
 | Wildgrund: Waldsilhouetten | Codi | `codi/wildgrund-waldsilhouetten` | 05.12. | Palmen und Laubkronen über Detailstufen erkennbar halten |
 | Lebende Welt Nebenprojekt (`labore/lebende-welt/`, Plan `docs/plaene/LEBENDE-WELT.md`) | Claude (+ Agents je Phase) | `claude/lebende-welt-*` | 30.11. | Kern zerlegen, dann parallel Schönheit, Materialien, Partikel, Größe |
 
