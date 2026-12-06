@@ -47,6 +47,7 @@ import { WALD_UEBERGANG } from './wald-lod.js';
 import { findeKuestenpanorama } from './planet-panoramen.js';
 import { createPlanetLicht } from './planet-licht.js';
 import { lichtProbe, wildgrundLicht } from './planet-lichtstil.js';
+import { findeWaldrand, WALDRAND_METER, waldrandSchalter } from './waldrand.js';
 import { kuestenLichtModus, kuestenSonnenvektor, kuestenDunst } from './kuestenlicht.js';
 import { BODEN_PER, createPlanetOberflaeche, SCHICHT_PER } from './planet-oberflaeche.js';
 import { createPlanetMinikarte } from './planet-minikarte.js';
@@ -67,6 +68,9 @@ const HOFFLUG = HOFTEST && P.get('hofflug') === '1';
 let hofprobe = null, hoflauf = null, hofFliegt = false;
 const KUESTEN_LICHT = kuestenLichtModus(P);
 const LICHTPROBE = lichtProbe(P);
+const WALDRAND = waldrandSchalter(P);
+if (WALDRAND.probe && !P.has('person')) P.set('person', '1');
+let waldrandRoute = null, waldrandMeter = null, waldrandLaeuft = false;
 // Alte Küstenprobe behält ihre eigene Referenz. Für Wildgrund ist die gemeinsame Lichtkurve der Standard.
 const LICHTSTIL = P.get('lichtstil') !== 'alt' && !KUESTEN_LICHT;
 const lichtWerte = {};
@@ -89,7 +93,7 @@ ladeText.textContent = 'Erschaffe Planet…';
 // Spielstand (Graben, Gefälltes, Inventar, Uhr) je Seed im Browser – ?neu=1 fängt frisch an
 // Testflug und automatische Tests sind temporär (aus). Speichern: planet-speicher.js (engine/core/speicher, sofort beim App-Wechsel).
 const spielstand = createPlanetSpeicher({
-  seed: SEED, radius: R, laden: !DAEMMERTEST && !HOFTEST && !KUESTEN_LICHT && !LICHTPROBE && !TALDEMO && !P.has('neu') && !P.has('test'), aus: DAEMMERTEST || HOFTEST || !!KUESTEN_LICHT || !!LICHTPROBE || TALDEMO || !!P.get('test'),
+  seed: SEED, radius: R, laden: !DAEMMERTEST && !HOFTEST && !KUESTEN_LICHT && !LICHTPROBE && !WALDRAND.probe && !TALDEMO && !P.has('neu') && !P.has('test'), aus: DAEMMERTEST || HOFTEST || !!KUESTEN_LICHT || !!LICHTPROBE || WALDRAND.probe || TALDEMO || !!P.get('test'),
   hole: () => spielstandDaten(),
   beiFehler: () => melde('Spielstand nicht gesichert – Browser-Speicher voll oder gesperrt', false),
 });
@@ -114,7 +118,7 @@ planet = createPlanetHoehe({ seed: SEED, radius: R, geo, G: GITTER, eingriffe, f
 const renderer = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: P.get('logtiefe') !== 'aus' });   // ?logtiefe=aus nur zum Messen (Tiefenfehler!)
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 // Kontextverlust (Android beim App-Wechsel): sofort sichern, Hinweis mit „Weiter“/„Neu laden“ statt schwarzem Bild
-createKontextWache({ canvas: renderer.domElement, sichern: () => spielstand.jetzt(), gesichert: !(DAEMMERTEST || HOFTEST || KUESTEN_LICHT || LICHTPROBE || TALDEMO || P.get('test')) });
+createKontextWache({ canvas: renderer.domElement, sichern: () => spielstand.jetzt(), gesichert: !(DAEMMERTEST || HOFTEST || KUESTEN_LICHT || LICHTPROBE || WALDRAND.probe || TALDEMO || P.get('test')) });
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 // Filmische Tonwerte: helle Sonne ohne ausgebrannte Flächen, satte Schatten (Himmel-Hintergrund bleibt unberührt)
@@ -312,7 +316,7 @@ function bauen(k) {
 }
 function hauptBau(budgetMs) {
   const t0 = performance.now();
-  while (streuQueue.length && performance.now() - t0 < budgetMs * 0.4) streuFertig(streueKachel(streuQueue.shift(), planet));
+  while (streuQueue.length && performance.now() - t0 < budgetMs * 0.4) streuFertig(streueKachel(streuQueue.shift(), planet, { waldboden: WALDRAND.neu }));
   while (hauptQueue.length && performance.now() - t0 < budgetMs) {
     const k = hauptQueue.shift();
     const t = performance.now();
@@ -339,7 +343,7 @@ function streuen(wunsch) {
     if (!worker.length) { streuQueue.push(k); continue; }
     const w = worker[streuSchnitt++ % worker.length];
     w.offen.set('s:' + k.key, k);
-    w.postMessage({ art: 'streu', k });
+    w.postMessage({ art: 'streu', k, waldboden: WALDRAND.neu });
   }
   if (streuDa.size > 500) { // weit entfernte vergessen
     const nah = new Set(wunsch.map((k) => k.key));
@@ -347,7 +351,7 @@ function streuen(wunsch) {
   }
 }
 const natur = createNatur(scene, {
-  istWeg: eingriffe.istWeg, renderer, bodenNetz,
+  istWeg: eingriffe.istWeg, renderer, bodenNetz, waldboden: WALDRAND.neu,
   freihalten: HOFTEST || DAEMMER_AN ? (x,y,z,art) => hofprobe?.frei(x,y,z) || daemmerwald?.frei(x,y,z,art) : null,
   kleinerAtlas: navigator.maxTouchPoints > 0 || innerWidth < 700 || P.get('grafik') === 'Niedrig',
 });
@@ -430,7 +434,7 @@ Object.assign(wasserU, loch.uniforms);
 // Gras-Teppich: Gras überall (GPU), liest Höhe/Menge aus einer Höhenkarte der gezeichneten Kacheln; Grabstellen bleiben frei
 let lochAlt = -1;
 const naturBlick = { dir: new THREE.Vector3(0, 0, 1), cos: 0 };
-var grasTeppich = createGrasTeppich({ renderer, scene, camera, loch: { uniforms: loch.uniforms, glsl: LOCH_GLSL } });
+var grasTeppich = createGrasTeppich({ renderer, scene, camera, waldboden: WALDRAND.neu, loch: { uniforms: loch.uniforms, glsl: LOCH_GLSL } });
 let grobT = 0;
 const grobOffen = [];
 // Über dem Stollen Flecken anlegen: Gelände dort fein, Kachel-Schürzen kurz (sonst hängen sie als Wand in den Stollen)
@@ -645,7 +649,7 @@ document.getElementById('bBiom').onclick = (e) => {
 let heimat = orte.kueste.clone().normalize();   // Aufwach-Platz nach dem Tod (letzter Sprung zu Fuß)
 let kuestenpanorama;
 function setzeOrt(name) {
-  hoflauf = null;
+  hoflauf = null; waldrandMeter = null;
   taldemo?.pause();
   if (name === 'fjord') {
     if (kuestenpanorama === undefined) kuestenpanorama = findeKuestenpanorama({ planet, geo, gitter: GITTER });
@@ -824,12 +828,12 @@ document.getElementById('bReset').onclick = () => {
 setInterval(speichern, 15000); // Uhr/Wetter ab und zu sichern
 
 // ---------- Menü: auf/zu, Größe, Info-Box (alles gespeichert) ----------
-const { M: MENUE, zeigen: menueZeigen, sichern: menueSichern } = createPlanetMenue({ P });
+const { M: MENUE, zeigen: menueZeigen, sichern: menueSichern } = createPlanetMenue({ P, storage: WALDRAND.probe ? null : undefined });
 const bildzeiten = P.get('messung') === '1' ? createPlanetMessung() : null;
 if (bildzeiten) document.addEventListener('visibilitychange', bildzeiten.pausieren);
 if (P.get('debug') || bildzeiten) window.__erde = { natur, renderer, scene, grasTeppich, schatten, zw, camera, cam, get kacheln() { return info; }, get hofprobe() { return hofprobe; }, get daemmerwald() { return daemmerwald?.info ?? null; },
   hofBlick: wert => { if (Number.isFinite(wert)) { hoflauf = null; hofBlick(wert); } },
-  get messwerte() { return bildzeiten?.bericht(); }, get lichtwerte() { return { neu: LICHTSTIL, sonne: sonne.intensity, himmel: himmelLicht.intensity, schatten: sonne.shadow.intensity }; } };
+  get messwerte() { return bildzeiten?.bericht(); }, get waldrand() { return { meter: waldrandMeter, gefunden: !!waldrandRoute, aktiv: waldrandLaeuft, neu: WALDRAND.neu }; }, get lichtwerte() { return { neu: LICHTSTIL, sonne: sonne.intensity, himmel: himmelLicht.intensity, schatten: sonne.shadow.intensity }; } };
 // Hilfe-Text nur am Anfang
 setTimeout(() => { const h = document.getElementById('hilfe'); if (h) h.style.transition = 'opacity 1s', h.style.opacity = 0; }, 12000);
 
@@ -864,7 +868,7 @@ const eingabe = createPlanetEingabe({
 });
 const { tasten, stick } = eingabe;
 function drehe(gier, nick) {
-  if (gier || nick) { taldemo?.pause(); hoflauf = null; }
+  if (gier || nick) { taldemo?.pause(); hoflauf = null; waldrandMeter = null; }
   oben.copy(cam).normalize();
   vorn.applyAxisAngle(oben, gier);
   neigung = THREE.MathUtils.clamp(neigung + nick, -1.55, 1.55);
@@ -1085,7 +1089,7 @@ let messwertText = '', letzteMessanzeige = 0;
 function bild() {
   const jetzt = performance.now(), dtMs = jetzt - alt, dt = Math.min(0.1, dtMs / 1000);
   alt = jetzt;
-  if (geladen && bildzeiten && !document.hidden && (!HOFFLUG || (hofFliegt && hoflauf !== null))) bildzeiten.bild(jetzt);
+  if (geladen && bildzeiten && !document.hidden && (!HOFFLUG || (hofFliegt && hoflauf !== null)) && (!WALDRAND.gang || (waldrandLaeuft && waldrandMeter !== null))) bildzeiten.bild(jetzt);
   aufl.bild(geladen ? dtMs : 0);   // Bildrate-Ziel: Auflösung anpassen (erst, wenn die Welt steht)
   fpsT += dtMs / 1000; fpsN++; if (fpsT > 0.5) { fps = fpsN / fpsT; fpsT = 0; fpsN = 0; }
 
@@ -1109,7 +1113,7 @@ function bild() {
   if (tasten.has('ShiftLeft') || tasten.has('KeyQ')) hoch -= 1;
   const me = mess.eingabe(dt);   // Messfahrt fährt eine feste Strecke (Eingaben vom Spieler zählen dann nicht)
   if (me) { vor = me.vor; seit = me.seit; hoch = me.hoch; if (me.dreh) drehe(me.dreh * dt, 0); }
-  if (vor || seit || hoch) { auto = null; taldemo?.pause(); hoflauf = null; }
+  if (vor || seit || hoch) { auto = null; taldemo?.pause(); hoflauf = null; waldrandMeter = null; }
   const altPos = cam.clone();
   const fallVAnfang = fallV, warAmBoden = amBoden;
   let kleben = 0;   // Bergab-Klebedistanz (m): >0 nur, wenn man zu Fuß am Boden lief und nicht springt
@@ -1162,6 +1166,12 @@ function bild() {
     hoflauf = Math.min(1, hoflauf + dt / 27);
     hofBlick(hoflauf);
     if (hoflauf === 1) hoflauf = null;
+  }
+  if (waldrandMeter !== null && (waldrandLaeuft || (geladen && info.angezeigt > 50 && info.offen < 8 && streuDa.size >= 8))) {
+    if (!waldrandLaeuft) { waldrandLaeuft = true; bildzeiten?.bereit(jetzt); }
+    waldrandMeter = Math.min(WALDRAND_METER, waldrandMeter + dt * 3);
+    waldrandBlick(waldrandMeter);
+    if (waldrandMeter >= WALDRAND_METER) waldrandMeter = null;
   }
   oben.copy(cam).normalize();
   const turmDeck = gehen ? turm?.aufDeck(cam, AUGE, altPos) ?? null : null;
@@ -1431,7 +1441,7 @@ natur.update(cam, naturAn ? [...streuDa.values()] : [], jetzt / 1000, naturAn, h
   aktualisiereMinikarte(jetzt);
   zielAnzeigen();
 
-  if (!geladen && (info.angezeigt > 0 && info.offen < 8 || jetzt > 8000)) { geladen = true; ladeEl.remove(); bildzeiten?.bereit(jetzt); }
+  if (!geladen && (info.angezeigt > 0 && info.offen < 8 || jetzt > 8000)) { geladen = true; ladeEl.remove(); if (!WALDRAND.gang) bildzeiten?.bereit(jetzt); }
   else if (!geladen) ladeEl.querySelector('i').textContent = `${info.angezeigt} Kacheln`;
 
   const r = renderer.info.render;
@@ -1484,7 +1494,27 @@ const gespeicherterSpawn = landepunkt && planetSpawn(planet, landepunkt);
 function hofBlick(t) {
   hofprobe?.frame(t, cam, vorn, n => { neigung = n; });
 }
-if (DAEMMERTEST && daemmerOrt) {
+function waldrandBlick(meter) {
+  const d = oben.fromArray(waldrandRoute(meter));
+  const bergauf = waldrandRoute(meter + 4);
+  cam.copy(d).multiplyScalar(R + fussHoehe(d.x, d.y, d.z, planet.probe(d.x, d.y, d.z, 0.5)) + AUGE);
+  vorn.fromArray(bergauf).projectOnPlane(d).normalize();
+  neigung = -0.13;
+  fallV = 0;
+  amBoden = true;
+}
+if (WALDRAND.probe) {
+  waldrandRoute = findeWaldrand(planet, orte.wald.clone().normalize().toArray());
+  if (!waldrandRoute) setzeOrt('wald');
+  else {
+    setzeGehen(true);
+    waldrandBlick(WALDRAND.meter);
+    heimat.copy(oben);
+    if (WALDRAND.gang) waldrandMeter = WALDRAND.meter;
+  }
+  MENUE.auf = false;
+  menueZeigen();
+} else if (DAEMMERTEST && daemmerOrt) {
   const d = new THREE.Vector3(...daemmerOrt.stand);
   cam.copy(d).multiplyScalar(R + boden(d) + AUGE);
   oben.copy(d); heimat.copy(d);
@@ -1543,7 +1573,7 @@ function zeigeNatur(art) {
     const ai = STREU_ARTEN.indexOf(art);
     for (const k of streuDa.values()) for (let i = 0; i < k.anzahl; i++) {
       const o = i * STRIDE;
-      if (k.daten[o] !== ai) continue;
+      if (k.daten[o] !== ai || k.waldbodenMaske?.[i]) continue;
       if (eingriffe.istWeg(k.key, i === k.markePos ? MARKEN_INDEX : i)) continue;
       const p = new THREE.Vector3(k.mitte[0] + k.daten[o + 1], k.mitte[1] + k.daten[o + 2], k.mitte[2] + k.daten[o + 3]);
       const d = p.distanceTo(cam);
@@ -1635,6 +1665,11 @@ if (P.get('hoehle') && !VOXEL_MODUS) {
 }
 if (P.get('uhr')) zw.stelleOrtszeit([cam.x / cam.length(), cam.y / cam.length(), cam.z / cam.length()], +P.get('uhr'));
 // Identische Zeit und Wetter für vorher/nachher am selben Ort, ohne gespeicherten Zustand.
+if (WALDRAND.probe) {
+  zw.stelleOrtszeit(cam.clone().normalize().toArray(), 13.8);
+  zw.wetter.setze('heiter', true);
+  zw.tempo = 0;
+}
 if (LICHTPROBE) {
   zw.stelleOrtszeit(cam.clone().normalize().toArray(), LICHTPROBE.stunde);
   zw.wetter.setze(LICHTPROBE.wetter, true);

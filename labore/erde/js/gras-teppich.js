@@ -53,7 +53,7 @@ attribute vec3 halm; attribute vec2 zelle;
 uniform sampler2D uKarteA, uKarteB;
 uniform vec3 uU, uT1, uT2, uRef, uWindRicht;
 uniform vec2 uCamGitter, uRefGitter;
-uniform float uS, uAbst, uVon, uVonBand, uBis, uBisBand, uBreite, uHoehe, uZeit, uWind, uAus;
+uniform float uS, uAbst, uVon, uVonBand, uBis, uBisBand, uBreite, uHoehe, uZeit, uWind, uAus, uNahform;
 varying float vT;
 uint grHash(uvec2 v) {
   v = v * 1664525u + 1013904223u; v.x += v.y * 1664525u; v.y += v.x * 1664525u; v ^= v >> 16u;
@@ -108,9 +108,18 @@ vT = halm.y;
     vec3 neig = vor * (0.12 + 0.6 * grBits(h2, 24u, 255u)) + wd * uWind * (0.15 + 0.65 * boe * boe) + seit * zittern * uWind;
     float t = halm.y;
     float biege = t * t;
+    // Schleppende, schmalere Halme statt gleich hoher Spitzen. Geometrie und Texturzugriffe bleiben gleich.
+    float bogenF = 1.0;
+    float band = 1.0 - t * 0.7;
+    if (uNahform > 0.0) {
+      hoehe *= mix(0.60, 1.04, grBits(h3, 10u, 63u));
+      breite *= mix(0.61, 0.85, grBits(h2, 14u, 31u));
+      bogenF = 1.18;
+      band = 0.84 + 0.25 * t - 0.94 * t * t;
+    }
     vec3 fuss = uRef + uT1 * refP.x + uT2 * refP.y + uU * (hRel - 0.03 - 0.06 * uAbst);
-    grasPos = fuss + uU * hoehe * t * (1.0 - 0.3 * biege * min(1.0, length(neig))) + neig * hoehe * biege
-            + seit * breite * halm.z * (1.0 - t * 0.7);
+    grasPos = fuss + uU * hoehe * t * (1.0 - 0.3 * biege * min(1.0, length(neig))) + neig * hoehe * biege * bogenF
+            + seit * breite * halm.z * band;
     // Rundung: Normale über die Halmbreite kippen → Licht/Schatten-Verlauf im Halm
     grasNorm = normalize(uU + 0.45 * normalize(neig + vor * 0.3) + 0.35 * halm.z * seit);
     // Farbe: unten dunkel/satt, Spitze heller und gelblich; je Büschel blaugrün ↔ gelblich; ~3 % Büschel mit Samenrispen
@@ -142,7 +151,7 @@ void main() {
   gl_Position = projectionMatrix * viewMatrix * w;
 }`;
 
-export function createGrasTeppich({ renderer, scene, camera = null, loch = null }) {
+export function createGrasTeppich({ renderer, scene, camera = null, loch = null, waldboden = false }) {
   const gruppe = new THREE.Group();
   gruppe.frustumCulled = false;
   scene.add(gruppe);
@@ -193,7 +202,7 @@ void main() {
       const band = Math.max(2.5, rg.bis * 0.14);
       const K = Math.ceil((2 * (rg.bis + rg.abst)) / rg.abst) + 2;
       const eigen = { uAbst: { value: rg.abst }, uVon: { value: von }, uVonBand: { value: vonBand }, uBis: { value: rg.bis }, uBisBand: { value: band },
-        uBreite: { value: 0.018 * Math.pow(rg.abst / 0.26, 0.75) * (4 / (rg.halme + 1)) }, uHoehe: { value: 0.36 } };   // etwas zierlicher (Knöchel- bis Wadenhöhe)
+        uBreite: { value: 0.018 * Math.pow(rg.abst / 0.26, 0.75) * (4 / (rg.halme + 1)) }, uHoehe: { value: 0.36 }, uNahform: { value: waldboden && ri === 0 && rg.seg > 1 ? 1 : 0 } };   // etwas zierlicher (Knöchel- bis Wadenhöhe)
       const mat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
       mat.onBeforeCompile = (sh) => {
         Object.assign(sh.uniforms, gemeinsam, eigen);

@@ -1,13 +1,13 @@
 /**
  * @modul    totholz
  * @zweck    Prozedurales Low-Poly-Totholz (Vertrag NATUR-ASSETS): baumstumpf (Jahresringe, Wurzelansätze), liegenderStamm (Aststummel), ast
- * @api      TYPEN ; erzeuge(typ, seed, opts) -> { geometrie, hoehe, radius, stammRadius }  opts: { detail 0|1|2, moos 0..1, schnee 0..1, skala }
+ * @api      TYPEN ; erzeuge(typ, seed, opts) -> { geometrie, hoehe, radius, stammRadius }  opts: { detail 0|1|2, moos 0..1, schnee 0..1, skala, waldboden = false }
  * @beispiel
  *   import { erzeuge } from '../../engine/models/natur/totholz.js';
  *   const { geometrie } = erzeuge('liegenderStamm', 5, { moos: 0.5 });
  *   scene.add(new THREE.Mesh(geometrie, standardMaterial()));
  * @tags     natur, totholz, baumstumpf, stamm, ast, prozedural, lowpoly, vertexfarben
- * @version  1.0.0
+ * @version  1.1.0
  * @status   neu
  * @three    ja
  */
@@ -47,7 +47,8 @@ function baumstumpf(netz, r, d) {
   return { stammRadius: R * 1.1 };
 }
 
-function liegenderStamm(netz, r, d) {
+function liegenderStamm(netz, r, d, o) {
+  const nah = o.waldboden && d > 0;
   const L = range(r, 2.4, 4.4), R = range(r, 0.17, 0.3), seg = [5, 7, 9][d], n = [3, 5, 7][d];
   const bieg = range(r, -0.25, 0.25), dreh = range(r, 0, Math.PI);
   const cd = Math.cos(dreh), sd = Math.sin(dreh);
@@ -59,7 +60,7 @@ function liegenderStamm(netz, r, d) {
     radien.push(rad);
   }
   netz.roehre(pfad, radien, seg, {
-    anfang: 'ringe', ende: 'zu', zacken: R * 1.2, ringe: d === 0 ? 2 : 3, dreh: range(r, 0, 3),
+    anfang: 'ringe', ende: nah ? 'ringe' : 'zu', zacken: R * (nah ? 1.85 : 1.2), ringe: d === 0 || nah ? 2 : 3, dreh: range(r, 0, 3),
     form: (k, s) => 0.9 + 0.2 * Math.abs(Math.sin(k * 3.7 + s * 1.9 + dreh)),
   });
   // Aststummel: kurz, schräg nach außen/oben und etwas in Stammrichtung
@@ -73,6 +74,24 @@ function liegenderStamm(netz, r, d) {
     const b = [x, ym + dir[1] / dl * rad * 0.6, zm + dir[2] / dl * rad * 0.6];
     const e = [x + dir[0] / dl * l, b[1] + dir[1] / dl * l, b[2] + dir[2] / dl * l];
     netz.roehre([rot(...b), rot(...e)], [rad * 0.32, rad * 0.2], d === 2 ? 5 : 4, { anfang: 'offen', ende: 'ringe', ringe: 1 });
+  }
+  if (nah) {
+    // Ein anhaftender Splitter am Bruch und drei Späne am Boden. Alle gehören zum selben Mesh.
+    const tip = (t, y, z) => rot((t - 0.5) * L, y, z);
+    const markiere = (pfad, radius) => {
+      const anfang = netz.marken.length;
+      netz.roehre(pfad, radius, 3, { anfang: 'zu', ende: 'spitze', spitze: R * 0.16 });
+      netz.marken.fill('splitter', anfang);
+    };
+    const Z = 0.56 * R;
+    markiere([tip(0.94, R * 0.84, Z), tip(1.02, R * 0.94, Z * 0.78), tip(1.085, R * 0.79, Z * 0.41)],
+      [R * 0.23, R * 0.15, R * 0.045]);
+    for (let i = 0; i < 3; i++) {
+      const t = range(r, 0.56, 0.91), sg = i % 2 ? 1 : -1;
+      const z = sg * R * range(r, 1.12, 1.65), l = range(r, 0.035, 0.085);
+      markiere([tip(t, 0.031, z), tip(t + l, range(r, 0.028, 0.065), z + sg * R * 0.36)],
+        [R * range(r, 0.09, 0.20), R * 0.035]);
+    }
   }
   return { stammRadius: R };
 }
@@ -107,7 +126,8 @@ export function erzeuge(typ, seed, opts = {}) {
   o.detail = Math.max(0, Math.min(2, Math.round(o.detail)));
   const r = rng(hashSeed('totholz', typ, seed));
   const netz = createRoehrenNetz();
-  const mass = BAUER[typ](netz, r, o.detail);
+  const nah = typ === 'liegenderStamm' && o.detail > 0 && o.waldboden;
+  const mass = BAUER[typ](netz, r, o.detail, o);
   const P = Float32Array.from(netz.punkte, v => v * o.skala);
   const fr = rng(hashSeed('totholz-farbe', typ, seed));
   const n3 = createNoise3D(hashSeed('totholz-moos', seed));
@@ -123,7 +143,13 @@ export function erzeuge(typ, seed, opts = {}) {
       c = mische(RINDE[Math.floor(fr() * RINDE.length)], ALTHOLZ, alt + (marke === 'spitze' ? 0.4 : 0));
       c = hell(c, (0.7 + 0.3 * (n[1] + 1) / 2) * (0.9 + fr() * 0.18) * (0.8 + 0.2 * glatt(-0.1, 0.25, m[1])));
     }
-    if (o.moos > 0) {
+    if (nah && marke === 'splitter') c = hell(RINGE[2], 0.86 + fr() * 0.13);
+    if (nah && marke === 'rinde') {
+      // Entlang des Stamms zusammenhängende Rindenflächen statt Schachbrett-Facetten.
+      const kante = n3(n[0] * 1.9, n[1] * 1.9, n[2] * 1.9);
+      c = hell(mische(c, ALTHOLZ, glatt(-0.15, 0.45, kante) * 0.21), 0.95 + 0.16 * kante);
+    }
+    if (o.moos > 0 && !(nah && marke === 'splitter')) {
       const w = o.moos * glatt(0.1, 0.8, n[1]) + 0.3 * n3(m[0] * 3, m[1] * 3, m[2] * 3) - 0.05;
       if (w > 0.45) c = hell(MOOS[Math.floor(fr() * MOOS.length)], 0.9 + fr() * 0.2);
     }

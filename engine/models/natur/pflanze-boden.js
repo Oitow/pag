@@ -1,13 +1,13 @@
 /**
  * @modul    pflanze-boden
  * @zweck    Prozedurale Low-Poly-Bodendecker: farn (gefiederte Wedel), grasbueschel (Halm-Fächer), blume (Sorten per Seed), pilz (Fliegenpilz/Steinpilz/Hexenring), schilf (Halme + Rohrkolben), seerose (liegt auf y≈0)
- * @api      TYPEN ; erzeuge(typ, seed, { detail = 1, jahreszeit = 'sommer', sorte (blume/pilz), farbe (Blüte), groesse = 1 }) -> { geometrie, hoehe, radius, stammRadius }
+ * @api      TYPEN ; erzeuge(typ, seed, { detail = 1, jahreszeit = 'sommer', sorte (blume/pilz), farbe (Blüte), groesse = 1, waldboden = false }) -> { geometrie, hoehe, radius, stammRadius }
  * @beispiel
  *   import { erzeuge } from '../../engine/models/natur/pflanze-boden.js';
  *   const gras = erzeuge('grasbueschel', 9);
  *   const mohn = erzeuge('blume', 3, { sorte: 'mohn' });   // Sorten: BLUMEN_SORTEN in pflanze-formen.js
  * @tags     natur, pflanze, gras, farn, blume, pilz, schilf, seerose, bodendecker, lowpoly, wind
- * @version  1.0.0
+ * @version  1.1.0
  * @status   entwurf
  * @three    ja
  */
@@ -50,12 +50,49 @@ function grasbueschel(s, r, o) {
   }
 }
 
+// Nahwedel: getrennte schmale Fiedern mit Lichtkante statt durchgehender Sägezahn-Karte.
+function wedelNah(s, r, basis, w, L, steil, biegung, k, f, welk, jung) {
+  const weg = bogen3(bogen(L, steil - welk, biegung, k * 2), w, basis), N = weg.length - 1;
+  const q = seiteZu(w), W = L * (jung ? 0.21 : 0.27), spindel = mische(hell(f, 1.27), [0.49, 0.46, 0.24], 0.22);
+  const bei = (t) => {
+    const n = Math.min(N - 1, Math.floor(t * N)), b = weg[n + 1], a = weg[n];
+    const v = t * N - n;
+    return a.map((x, i) => x + (b[i] - x) * v);
+  };
+  const wind = (t) => Math.pow(t, 1.2);
+  const knoten = Array.from({ length: 5 }, (_, i) => i / 4);
+  s.band(knoten.map(bei), q, knoten.map(t => 0.008 * L * (1 - t)), () => spindel, wind);
+  for (let j = 0; j < k; j++) for (const sg of [-1, 1]) {
+    const t = 0.10 + (j + (sg > 0 ? 0.12 : 0)) * (0.80 / k);
+    const dt = 0.57 * (0.80 / k), a = bei(t), b = bei(t + dt);
+    const m = bei(Math.min(1, t + 0.10)), br = W * Math.sin(Math.PI * (0.09 + 0.91 * t)) * range(r, 0.87, 1.12);
+    const sp = [m[0] + q[0] * br * sg, m[1] - br * 0.22, m[2] + q[2] * br * sg];
+    const wt = Math.min(1, wind(t + dt) + 0.10), wi = [wind(t), wind(t + dt), wt];
+    const ton = mische(hell(f, 0.84), hell(f, 1.18), 0.26 + 0.74 * t);
+    if (j === 1 || j === 2 || (k >= 8 && j === 3)) {
+      // Die größte Fieder ist längs gefaltet; zwei Beleuchtungsflächen, kein Extramaterial.
+      const kante = [b[0] * 0.56 + sp[0] * 0.44 + q[0] * br * sg * 0.12, b[1] * 0.56 + sp[1] * 0.44 + br * 0.17, b[2] * 0.56 + sp[2] * 0.44 + q[2] * br * sg * 0.12];
+      const wk = (wi[1] + wt) / 2;
+      s.dreieckZwei(a, b, kante, hell(ton, 1.08), [wi[0], wi[1], wk]);
+      s.dreieckZwei(a, kante, sp, hell(ton, 0.92), [wi[0], wk, wt]);
+    } else s.dreieckZwei(a, b, sp, ton, wi);
+  }
+  const tip = bei(0.90), end = weg[N], bw = 0.025 * L;
+  s.dreieckZwei([tip[0] - q[0] * bw, tip[1], tip[2] - q[2] * bw], [tip[0] + q[0] * bw, tip[1], tip[2] + q[2] * bw],
+    end, hell(f, 1.12), [wind(0.90), wind(0.90), 1]);
+}
+
 function farn(s, r, o) {
   const pal = jz(FARN, o.jahreszeit), n = [3, 4, 7][o.detail], k = [3, 5, 7][o.detail];
   const L0 = range(r, 0.52, 0.86) * o.groesse, start = r() * Math.PI * 2, welk = o.jahreszeit === 'winter' ? 0.45 : 0;
   for (let i = 0; i < n; i++) {
     const w = start + i * 2.39996 + range(r, -0.19, 0.19), jung = i === 0;
     const L = L0 * (jung ? 0.94 : range(r, 0.79, 1.17));
+    if (o.waldboden && o.detail > 0) {
+      const steil = range(r, 1.26, 1.56), biegung = range(r, 1.16, 1.68), farbton = pick(r, pal);
+      wedelNah(s, r, [0, -0.02, 0], w, L, steil, biegung, k, farbton, welk, jung);
+      continue;
+    }
     const pkt = bogen3(bogen(L, range(r, 1.26, 1.56) - welk, range(r, 1.16, 1.68), k), w);
     const q = seiteZu(w), f = pick(r, pal);
     for (let j = 0; j < k; j++) {

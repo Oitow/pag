@@ -3430,11 +3430,11 @@ const s = createSammler({ seed: 4 }); baueBlume(s, rng(4), { detail: 1, sorte: '
 
 Genutzt von: – · Tags: natur, pflanze, blume, pilz, bodendecker, lowpoly · THREE: ja
 
-### pflanze-boden · `engine/models/natur/pflanze-boden.js` · v1.0.0 · entwurf
+### pflanze-boden · `engine/models/natur/pflanze-boden.js` · v1.1.0 · entwurf
 Prozedurale Low-Poly-Bodendecker: farn (gefiederte Wedel), grasbueschel (Halm-Fächer), blume (Sorten per Seed), pilz (Fliegenpilz/Steinpilz/Hexenring), schilf (Halme + Rohrkolben), seerose (liegt auf y≈0)
 
 - `TYPEN`
-- `erzeuge(typ, seed, { detail = 1, jahreszeit = 'sommer', sorte (blume/pilz), farbe (Blüte), groesse = 1 }) -> { geometrie, hoehe, radius, stammRadius }`
+- `erzeuge(typ, seed, { detail = 1, jahreszeit = 'sommer', sorte (blume/pilz), farbe (Blüte), groesse = 1, waldboden = false }) -> { geometrie, hoehe, radius, stammRadius }`
 
 ```js
 import { erzeuge } from '../../engine/models/natur/pflanze-boden.js';
@@ -3480,11 +3480,11 @@ const sorte = blumenSorte(rng(7));               // z. B. { name: 'mohn', form: 
 
 Genutzt von: – · Tags: natur, pflanze, form, blume, halm, wedel, rosette, logik · THREE: nein
 
-### pflanze-unterwuchs · `engine/models/natur/pflanze-unterwuchs.js` · v1.0.0 · entwurf
+### pflanze-unterwuchs · `engine/models/natur/pflanze-unterwuchs.js` · v1.1.0 · entwurf
 Prozeduraler Urwald-Unterwuchs: wedelfarn (gekrümmte Wedel-Karten mit gesägter Silhouette), busch_unterholz (Laubklumpen mit Blatt-Rand), moospolster (flache Kuppeln), wurzelschoessling (Wurzelknie mit Jungtrieb), laubstreu (flacher Laubfleck)
 
 - `TYPEN`
-- `erzeuge(typ, seed, { detail = 1, jahreszeit = 'sommer', groesse = 1 }) -> { geometrie, hoehe, radius, stammRadius }`
+- `erzeuge(typ, seed, { detail = 1, jahreszeit = 'sommer', groesse = 1, waldboden = false }) -> { geometrie, hoehe, radius, stammRadius }`
 - `wedelBreite(t) -> 0..1`
 
 ```js
@@ -3587,11 +3587,11 @@ n.roehre([[0,0,0],[0,1,0]], [0.3, 0.25], 8, { ende: 'ringe', ringe: 3 });
 
 Genutzt von: – · Tags: natur, totholz, ast, stamm, geometrie, lowpoly · THREE: nein
 
-### totholz · `engine/models/natur/totholz.js` · v1.0.0 · neu
+### totholz · `engine/models/natur/totholz.js` · v1.1.0 · neu
 Prozedurales Low-Poly-Totholz (Vertrag NATUR-ASSETS): baumstumpf (Jahresringe, Wurzelansätze), liegenderStamm (Aststummel), ast
 
 - `TYPEN`
-- `erzeuge(typ, seed, opts) -> { geometrie, hoehe, radius, stammRadius }  opts: { detail 0|1|2, moos 0..1, schnee 0..1, skala }`
+- `erzeuge(typ, seed, opts) -> { geometrie, hoehe, radius, stammRadius }  opts: { detail 0|1|2, moos 0..1, schnee 0..1, skala, waldboden = false }`
 
 ```js
 import { erzeuge } from '../../engine/models/natur/totholz.js';
