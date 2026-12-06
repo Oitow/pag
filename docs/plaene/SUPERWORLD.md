@@ -1,4 +1,7 @@
-# Wildgrund
+# Wildgrund · Technischer Fahrplan
+
+[Zuerst: Spielvision und Bildkompass](../WILDGRUND-KURZBRIEF.md). Hier stehen die Architektur und der Integrationsstand, nicht die offenen Spielentscheidungen.
+
 ## Ziel
 Eigenständige spielbare Sandbox mit gemeinsamem Editor, nicht Erlenwacht 2 und nicht Dämmerwald als globaler Stil. Alle bestehenden Projekte erhalten. Keine zweite Engine.
 ## Architektur
@@ -9,7 +12,7 @@ WorldQuery: Höhe, Normale, Material, Wasser, Klima, Biom, Kollisionsabfrage. Ge
 1. Bestehendes World Studio/Testfeld als spielbare Basis stabilisieren: freies Erkunden, kompaktes HUD, Figur, Diagnose.
 2. Erde-Planet und lokale Welt verbinden: Koordinaten, Regionenauswahl, reproduzierbarer Spawn, Rückkehr zur Übersicht.
 3. Topologie, Wasser, Geologie und Vegetation aus gemeinsamen Abfragen; Asset-Verteilung und Kollisionen konsistent.
-4. Graben, Bauen, Fällen und Ressourcen als persistente Änderungen; Terrainverfahren austauschbar.
+4. Graben, Fällen und Ressourcen als persistente Änderungen; Terrainverfahren austauschbar. Bausystem nicht Teil der aktuellen Arbeit.
 5. Figuren, Tiere, Siedlungen, Wetter und Gameplay optional kombinieren.
 6. Editor: Topologie, Natur, Assets, Stil, Figur, Simulation, Qualitätsprofile; Konfiguration exportieren/importieren.
 ## Abnahme
