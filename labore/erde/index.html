@@ -124,6 +124,8 @@ body.taldemo-aktiv #tbZeile{display:none}
 @media(max-width:640px){#taldemo{top:auto;bottom:calc(10px + env(safe-area-inset-bottom));width:min(20rem,calc(100vw - 68px))}#taldemo button,#taldemo select{min-height:44px}}
 @media(max-height:460px){#taldemo{bottom:42px;width:min(21rem,44vw);max-height:calc(100dvh - 54px);overflow:auto}}
 </style>
+<link rel="stylesheet" href="wildgrund-optionen.css?v=20261206-clutter">
+<link rel="stylesheet" href="wildgrund-hud-kompakt.css?v=20261206-clutter">
 </head>
 <body>
 <div id="load"><div><b style="font-size:22px;letter-spacing:.12em">WILDGRUND</b><br>Erschaffe Planet…</div><i></i></div>
@@ -133,7 +135,7 @@ body.taldemo-aktiv #tbZeile{display:none}
   <label>Wasser<meter id="vWasser" min="0" max="100"></meter></label>
 </div></div>
 <div id="rechts" class="ui">
-  <div class="kopf"><button type="button" class="b" id="bMenue" aria-label="Menü" aria-controls="menue" aria-expanded="false">☰</button><div class="b gelb" id="bGehen">🚶 Gehen</div></div>
+  <div class="kopf"><button type="button" class="b" id="bMenue" aria-label="Menü" aria-controls="menue" aria-expanded="false">☰</button><button type="button" class="b gelb" id="bGehen">🚶 Gehen</button></div>
   <div id="menue">
     <div class="titel">Orte</div>
     <div class="raster">
@@ -157,7 +159,7 @@ body.taldemo-aktiv #tbZeile{display:none}
     <div class="titel">Welt</div>
     <div class="raster">
       <div class="b" id="bSeed">Neuer Seed</div><a class="b" href="kugel.html">Echte Erde</a>
-      <button class="b" id="bZauber">Zauberwerkstatt</button><div class="b" id="bReset">↺ Spielstand</div><a class="b" id="bTalflug" href="?ort=talflug">Talflug &amp; Zauber</a>
+      <a class="b" id="bFundgruppen" href="?ort=wildstart&amp;clutter=1">Fundgruppen testen</a><button class="b" id="bZauber">Zauberwerkstatt</button><div class="b" id="bReset">↺ Spielstand</div><a class="b" id="bTalflug" href="?ort=talflug">Talflug &amp; Zauber</a>
     </div>
   </div>
 </div>
@@ -172,7 +174,7 @@ body.taldemo-aktiv #tbZeile{display:none}
     <span class="minikarte-massstab"></span>
   </div>
 </aside>
-<div id="aktionen" class="ui"><div class="b" id="aNehmen">✋ Nehmen</div><button class="b" id="bWerkzeuge" aria-expanded="false" aria-controls="werkzeuge">Werkzeuge</button><div id="werkzeuge"><button class="b" id="aBenutzen" type="button">Benutzen</button><div class="b" id="aGraben">⛏ Graben</div><div class="b" id="aBauen">⛰ Aufschütten</div></div></div>
+<div id="aktionen" class="ui"><button type="button" class="b" id="aNehmen">✋ Nehmen</button><button class="b" id="bWerkzeuge" aria-expanded="false" aria-controls="werkzeuge">Werkzeuge</button><div id="werkzeuge"><button class="b" id="aBenutzen" type="button">Benutzen</button><div class="b" id="aGraben">⛏ Graben</div><div class="b" id="aBauen">⛰ Aufschütten</div></div></div>
 <div id="grafikBox" class="ui"></div>
 <section id="sichttest" aria-labelledby="sichtTitel" hidden>
   <header><strong id="sichtTitel">Sichtweite testen</strong><button class="b" id="sichtZu" type="button">Schließen</button></header>
@@ -224,6 +226,6 @@ body.taldemo-aktiv #tbZeile{display:none}
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}
 </script>
-<script type="module" src="js/planet.js?v=20261206-hangbild"></script>
+<script type="module" src="js/planet.js?v=20261206-clutter"></script>
 </body>
 </html>
