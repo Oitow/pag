@@ -53,7 +53,7 @@ Regeln: immer genau 1 Eingang zur Wegseite, Innenraum frei begehbar (Flutfüllun
 Treppe bei > 1 Geschoss, Fenster auf mindestens 2 Seiten. `stuetzGraph(bauplan)` liefert Trag-Kanten.
 **Abnahme:** Tests: Determinismus, Eingang erreichbar, keine schwebenden Teile, Stützgraph zusammenhängend.
 
-### P3 – Zusammenbau + Begehbarkeit `engine/render/bau-gebaeude.js`
+### P3 – Zusammenbau + Begehbarkeit `engine/models/bau/gebaeude.js` ✅ 06.12. (Schicht models, nicht render)
 Bauplan → zusammengeführte Geometrie (ein Draw-Call je Gebäude, Instanzen für Wiederholung) + Kollisionskästen in
 `kollision.js` (Wände fest, Böden/Treppen `begehbar`). Innenraum: Dach blendet aus, wenn Spieler drin
 (Kamera-Ziel im Gebäude-AABB → Dach `visible=false` bzw. Ausblenden über `ueberblenden.js`).
@@ -100,3 +100,14 @@ ist aber schon dafür gedacht), Innenausstattung prozedural pro Raum, Gebäude-L
 - `dreh` 0–3 → Winkel `dreh·π/2`; Wand-Vorderseite zeigt nach außen. Dach je Zelle (`dreh` 1 = First entlang x).
 - Ruinen: `plan.kaputt` enthält vorab kaputte + nachgestürzte ids → diese Teile in P3 einfach nicht bauen.
 - `einsturz(plan, kaputt)` ist schon die Kaskaden-Logik für P4 (Wellen/Versatz macht P4 selbst).
+
+## 7 · Stand nach P3 (06.12.)
+- `createGebaeude({ plan, kaputt, x, y, z, winkel })` → `koerper` + `dach` (2 Draw Calls), `kollision` in Weltkoordinaten
+  (jeder Kasten hat `daten.teil` = Teil-id → P4 entfernt so die Kästen kaputter Teile), `innen()` fürs Dach-Ausblenden.
+- Eingangsstufe (2 Trittsteine) vor der Tür, weil der Sockel 0.5 m > Stufe 0.45 m ist. Treppen nur mit freiem Antritt im Haus
+  (darum: mehrstöckig ⇒ eine Seite ≥ 3 Zellen; Turm 6 × 9 m).
+- Budget real: Haus 9 × 6 m, 2 Geschosse ≈ 7–10 k Dreiecke (Test: ≤ 1200 + 600 je Zelle·Geschoss). Für Dörfer später LOD/Impostor.
+- Offen für später: Dach je Zelle ergibt Doppel-Giebel („M-Dach“) – durchgehendes Dach über die kurze Seite wäre schöner;
+  Bestandsgebäude (`haus.js` usw.) noch nicht auf Baupläne umgestellt; Requisiten werden noch nicht gebaut (P5);
+  Labor hat noch keine laufende Figur (Begehbarkeit ist per Test mit `kollision.js` geprüft).
+- Labor: `labore/bauwerk/?test=1&ort=haus|huette|taverne|turm|ruine`, Knopf „Variante“ = anderer Seed, Häkchen „Dach“.

@@ -1,13 +1,17 @@
-// Kleine Prüfseite für P1. Die Musterhütte ist eine feste Beispielanordnung, kein Bauplan-Generator.
+// Prüfseite für den Asset-Baukasten: Baupläne (P2/P3) als ganze Gebäude, dazu Musterhütte und Einzelteile (P1).
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { standardMaterial } from '../../engine/render/mesh-builder.js';
 import { createHofDetails } from './hof-details.js';
+import { erzeugeBauplan } from '../../engine/world/bauplan.js';
+import { createGebaeude } from '../../engine/models/bau/gebaeude.js';
 import { createWand, createBoden, createDach, createTreppe, createStuetze, createGelaender, createFundament } from '../../engine/models/bau/modul-teile.js';
 
 const ort = document.querySelector('#objekt'), stil = document.querySelector('#stil'), form = document.querySelector('#form');
 const ansicht = document.querySelector('#ansicht'), info = document.querySelector('#info'), varianteKnopf = document.querySelector('#variante');
-const deko = document.querySelector('#deko');
+const deko = document.querySelector('#deko'), dachKnopf = document.querySelector('#dach');
+const PLAENE = { haus: 'haus', huette: 'hütte', taverne: 'taverne', turm: 'turm', ruine: 'ruine' };
+let gebaeude = null, dachMesh = null;
 let variante = 0;
 const start = new URLSearchParams(location.search).get('ort') || 'haus';
 if ([...ort.options].some(o => o.value === start)) ort.value = start;
@@ -29,10 +33,10 @@ sonne.castShadow = true;
 sonne.shadow.mapSize.set(512, 512);
 sonne.shadow.normalBias = 0.025;
 szene.add(sonne);
-const kamera = new THREE.PerspectiveCamera(42, 1, 0.1, 40);
+const kamera = new THREE.PerspectiveCamera(42, 1, 0.1, 160);
 const steuer = new OrbitControls(kamera, renderer.domElement);
-steuer.enablePan = false; steuer.minDistance = 2.4; steuer.maxDistance = 14; steuer.maxPolarAngle = Math.PI * 0.51;
-const grund = new THREE.Mesh(new THREE.CircleGeometry(22, 38), new THREE.MeshStandardMaterial({ color: '#728263' }));
+steuer.enablePan = false; steuer.minDistance = 2.4; steuer.maxDistance = 48; steuer.maxPolarAngle = Math.PI * 0.51;
+const grund = new THREE.Mesh(new THREE.CircleGeometry(60, 48), new THREE.MeshStandardMaterial({ color: '#728263' }));
 grund.rotation.x = -Math.PI / 2; grund.position.y = -0.035; grund.receiveShadow = true; szene.add(grund);
 const gruppe = new THREE.Group(), material = standardMaterial();
 szene.add(gruppe);
@@ -44,6 +48,7 @@ function zeichne() {
   frame = requestAnimationFrame(() => {
     frame = 0;
     dekogruppe.visible = Boolean(hof && deko.checked);
+    if (dachMesh) dachMesh.visible = dachKnopf.checked;
     if (hof) {
       const ab = steuer.getDistance();
       if (ab > 12.8) hof.klein.visible = false;
@@ -66,8 +71,8 @@ new ResizeObserver(resize).observe(ansicht);
 
 function baue() {
   gruppe.clear(); for (const a of assets) a.dispose(); assets = [];
-  dekogruppe.clear(); hof?.dispose(); hof = null;
-  deko.disabled = ort.value !== 'haus';
+  dekogruppe.clear(); hof?.dispose(); hof = null; gebaeude?.dispose(); gebaeude = null; dachMesh = null;
+  deko.disabled = ort.value !== 'muster'; dachKnopf.disabled = !PLAENE[ort.value];
   const opts = { seed: 7, stil: stil.value, variante, form: form.value };
   varianteKnopf.textContent = 'Variante ' + (variante + 1) + '/5';
   const dazu = (factory, x = 0, y = 0, z = 0, a = 0, extra = {}) => {
@@ -77,7 +82,14 @@ function baue() {
     mesh.castShadow = mesh.receiveShadow = true;
     mesh.position.set(x, y, z); mesh.rotation.y = a; gruppe.add(mesh);
   };
-  if (ort.value === 'haus') {
+  if (PLAENE[ort.value]) {
+    const art = PLAENE[ort.value];
+    const plan = erzeugeBauplan({ seed: 7 + variante, art, stil: art === 'turm' || art === 'ruine' ? undefined : stil.value });
+    gebaeude = createGebaeude({ plan });
+    const k = new THREE.Mesh(gebaeude.koerper, material); dachMesh = new THREE.Mesh(gebaeude.dach, material);
+    for (const m of [k, dachMesh]) { m.castShadow = m.receiveShadow = true; gruppe.add(m); }
+    zusammen = `${plan.art} ${plan.breite * 3}×${plan.tiefe * 3} m, ${plan.geschosse} Geschoss(e), ${plan.stil} · ${plan.teile.length - plan.kaputt.length} Teile · ${gebaeude.dreiecke} Dreiecke · ${gebaeude.kollision.length} Kollisionskästen`;
+  } else if (ort.value === 'muster') {
     dazu(createFundament);
     gruppe.children[0].scale.set(1.11, 1, 1.11);
     dazu(createBoden, 0, 0.50);
@@ -91,14 +103,16 @@ function baue() {
       boden: createBoden, stuetze: createStuetze, gelaender: createGelaender, fundament: createFundament };
     dazu(typen[ort.value], 0, 0, 0, 0, { oeffnung: ort.value === 'wand' ? 'tuer' : ort.value === 'fenster' ? 'fenster' : null });
   }
-  zusammen = `${assets.length} Teil${assets.length > 1 ? 'e' : ''} · ${assets.reduce((sum, a) => sum + a.dreiecke, 0)} Bauteil-Dreiecke`;
+  if (!gebaeude) zusammen = `${assets.length} Teil${assets.length > 1 ? 'e' : ''} · ${assets.reduce((sum, a) => sum + a.dreiecke, 0)} Bauteil-Dreiecke`;
   const m = new THREE.Box3().setFromObject(gruppe);
   const c = m.getCenter(new THREE.Vector3()), s = m.getSize(new THREE.Vector3());
   const dist = Math.max(2.4, Math.max(s.x, s.z) / Math.min(1, kamera.aspect), s.y) * 1.85;
+  szene.fog.near = dist * 1.2; szene.fog.far = dist * 2.6;
+  sonne.shadow.camera.left = sonne.shadow.camera.bottom = -Math.max(6, s.x, s.z); sonne.shadow.camera.right = sonne.shadow.camera.top = Math.max(6, s.x, s.z); sonne.shadow.camera.far = 80; sonne.shadow.camera.updateProjectionMatrix();
   steuer.target.copy(c); kamera.position.copy(c).add(new THREE.Vector3(0.56, 0.40, 0.72).normalize().multiplyScalar(dist));
   steuer.update(); zeichne();
 }
 for (const el of [ort, stil, form]) el.addEventListener('change', baue);
-deko.addEventListener('change', zeichne);
+deko.addEventListener('change', zeichne); dachKnopf.addEventListener('change', zeichne);
 varianteKnopf.addEventListener('click', () => { variante = (variante + 1) % 5; baue(); });
 resize(); baue();

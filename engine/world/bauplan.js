@@ -20,7 +20,7 @@ const ARTEN = {
   'hütte':   { b: [1, 1], t: [2, 2], g: [1, 1], stil: ['holz'], req: ['truhe', 'bett'] },
   haus:      { b: [2, 3], t: [2, 3], g: [1, 2], stil: ['holz', 'fachwerk', 'stein'], req: ['truhe', 'bett', 'tisch', 'kamin'] },
   taverne:   { b: [3, 4], t: [3, 3], g: [2, 2], stil: ['fachwerk', 'stein'], req: ['theke', 'fass', 'fass', 'tisch', 'tisch', 'kamin', 'bett'] },
-  turm:      { b: [2, 2], t: [2, 2], g: [3, 4], stil: ['stein'], req: ['truhe', 'laterne'] },
+  turm:      { b: [2, 2], t: [3, 3], g: [3, 4], stil: ['stein'], req: ['truhe', 'laterne'] },
   ruine:     { b: [2, 3], t: [2, 3], g: [1, 2], stil: ['stein'], req: ['kiste', 'fass'] },
 };
 // Seiten: Vorderseite +z (Wegseite). dreh in 90°-Schritten, Vorderseite des Teils zeigt nach (sin w, cos w).
@@ -32,9 +32,10 @@ export function erzeugeBauplan(opts = {}) {
   const a = ARTEN[art];
   if (!a) throw new RangeError('Unbekannte Gebäudeart: ' + art);
   const r = rng(hashSeed('bauplan', seed, art));
-  const B = Math.max(1, opts.breite ?? int(r, ...a.b)), T = Math.max(1, opts.tiefe ?? int(r, ...a.t));
+  let B = Math.max(1, opts.breite ?? int(r, ...a.b)), T = Math.max(1, opts.tiefe ?? int(r, ...a.t));
   let G = Math.max(1, opts.geschosse ?? int(r, ...a.g));
-  if (B * T < 2) G = 1;                                    // 1×1 hat keinen Platz für Treppe + Austritt
+  // Treppe braucht 3 Zellen in einer Reihe: Antritt frei davor, Treppe, Austritt oben.
+  if (G > 1 && Math.max(B, T) < 3) { if (opts.tiefe === undefined) T = 3; else if (opts.breite === undefined) B = 3; else G = 1; }
   const stil = opts.stil ?? pick(r, a.stil);
   const teile = [], zelle = new Map();                       // "i,j,g" → { boden|fundament id, ... }
   const cx = i => (i - (B - 1) / 2) * RASTER, cz = j => (j - (T - 1) / 2) * RASTER, cy = g => SOCKEL + g * H;
@@ -44,7 +45,6 @@ export function erzeugeBauplan(opts = {}) {
 
   // Türzelle: vordere Reihe, möglichst mittig.
   const tuerI = B <= 2 ? int(r, 0, B - 1) : int(r, 1, B - 2), tuerJ = T - 1;
-  const tuerVor = [tuerI, tuerJ - 1];                      // Zelle direkt hinter der Tür (falls vorhanden)
 
   // Treppen: je Geschoss g < G-1 eine Zelle C, Austritt N = C - Richtung(dreh) im oberen Geschoss.
   const treppen = [];
@@ -54,11 +54,12 @@ export function erzeugeBauplan(opts = {}) {
     for (let i = 0; i < B; i++) for (let j = 0; j < T; j++) for (let d = 0; d < 4; d++) {
       const [di, dj] = RICHTUNG[d], n = [i - di, j - dj];
       if (!drinnen(...n)) continue;
-      if (g === 0 && ((i === tuerI && j === tuerJ) || (i === tuerVor[0] && j === tuerVor[1]))) continue;
-      if (loch && ((i === loch[0] && j === loch[1]) || (n[0] === loch[0] && n[1] === loch[1]))) continue;
+      if (g === 0 && i === tuerI && j === tuerJ) continue;
+      if (!drinnen(i + di, j + dj)) continue;                // vor dem Antritt muss Platz im Haus sein
+      if (loch && [[i, j], n, [i + di, j + dj]].some(([a, b]) => a === loch[0] && b === loch[1])) continue;
       const vorige = treppen[g - 1];
       if (vorige && i === vorige.n[0] && j === vorige.n[1]) continue;   // nicht auf dem Austritt darunter starten
-      kand.push({ c: [i, j], n, dreh: d });
+      kand.push({ c: [i, j], n, dreh: d, vor: [i + di, j + dj] });
     }
     if (!kand.length) { G = g + 1; break; }
     treppen.push(pick(r, kand));
@@ -98,7 +99,7 @@ export function erzeugeBauplan(opts = {}) {
     // Requisiten auf freien Zellen (nicht Tür, Treppe, Loch, Austritt).
     const belegt = new Set();
     if (g === 0) belegt.add(`${tuerI},${tuerJ}`);
-    if (tr) belegt.add(tr.c.join(','));
+    if (tr) { belegt.add(tr.c.join(',')); belegt.add(tr.vor.join(',')); }
     if (treppen[g - 1]) { belegt.add(treppen[g - 1].c.join(',')); belegt.add(treppen[g - 1].n.join(',')); }
     const zellen = shuffle(r, Array.from({ length: B * T }, (_, n) => [n % B, Math.floor(n / B)]).filter(z => !belegt.has(z.join(','))));
     const liste = g === 0 ? a.req : a.req.filter(() => chance(r, 0.35));
@@ -112,7 +113,7 @@ export function erzeugeBauplan(opts = {}) {
   for (let i = 0; i < B; i++) for (let j = 0; j < T; j++)
     neu('dach', { x: cx(i), y: cy(G), z: cz(j), dreh: B > T ? 1 : 0, i, j, g: G, form: 'sattel' });
 
-  const plan = { seed, art, stil, breite: B, tiefe: T, geschosse: G, teile, eingang: { i: tuerI, j: tuerJ, x: cx(tuerI), z: cz(tuerJ) + RASTER / 2 } };
+  const plan = { seed, art, stil, breite: B, tiefe: T, geschosse: G, sockel: SOCKEL, geschossHoehe: H, teile, eingang: { i: tuerI, j: tuerJ, x: cx(tuerI), z: cz(tuerJ) + RASTER / 2 } };
   plan.kaputt = [];
   if (art === 'ruine') {
     // Dach weg, oben viele Wände weg, unten wenige; Rest stürzt per Stützgraph nach.

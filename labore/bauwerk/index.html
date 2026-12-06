@@ -15,11 +15,12 @@ main{position:relative;min-height:0}canvas{display:block;width:100%;height:100%;
 <body>
 <header><h1>Wildgrund · Asset-Baukasten</h1>
 <form aria-label="Bauteile" onsubmit="return false">
-<label>Ansicht<select id="objekt"><option value="haus">Musterhütte</option><option value="wand">Wand mit Tür</option><option value="fenster">Wand mit Fenster</option><option value="dach">Dach</option><option value="treppe">Treppe</option><option value="boden">Boden</option><option value="stuetze">Stütze</option><option value="gelaender">Geländer</option><option value="fundament">Fundament</option></select></label>
+<label>Ansicht<select id="objekt"><option value="haus">Bauplan: Haus</option><option value="huette">Bauplan: Hütte</option><option value="taverne">Bauplan: Taverne</option><option value="turm">Bauplan: Turm</option><option value="ruine">Bauplan: Ruine</option><option value="muster">Musterhütte</option><option value="wand">Wand mit Tür</option><option value="fenster">Wand mit Fenster</option><option value="dach">Dach</option><option value="treppe">Treppe</option><option value="boden">Boden</option><option value="stuetze">Stütze</option><option value="gelaender">Geländer</option><option value="fundament">Fundament</option></select></label>
 <label>Baustil<select id="stil"><option value="fachwerk">Fachwerk</option><option value="holz">Holz</option><option value="stein">Stein</option></select></label>
 <label>Dachform<select id="form"><option value="sattel">Satteldach</option><option value="pult">Pultdach</option><option value="zelt">Zeltdach</option></select></label>
 <button id="variante" type="button">Variante 1/5</button>
 <label style="display:flex;align-items:center;min-height:36px"><input type="checkbox" id="deko" checked> Hofdetails</label>
+<label style="display:flex;align-items:center;min-height:36px"><input type="checkbox" id="dach" checked> Dach</label>
 </form>
 </header>
 <main id="ansicht" aria-label="Drehbare 3D-Ansicht"></main>

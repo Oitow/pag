@@ -76,6 +76,7 @@
 | bau-teile | `engine/models/bau/bau-teile.js` | Bauteile für Gebäude-Assets: Satteldach/Pultdach mit Schindelreihen, Giebel, Fachwerk, Fenster mit Läden, Tür, Zinnen, Laterne, Flagge | entwurf |
 | bau-dorf-teile | `engine/models/bau/dorf-teile.js` | Dörfliche Kleinbauten als Low-Poly-Asset: begehbare Bogenbrücke, Holzstapel, Handkarren, Gemüsebeet, Anschlagbrett, Runen-Schrein, Palisade, Heuhaufen, Bootssteg | entwurf |
 | gebaeude-pruefen | `engine/models/bau/gebaeude-pruefen.mjs` | Testhelfer: gemeinsame Abnahme für Gebäude-Assets (Budget, Maße, Kollision, Anker, Seed-Determinismus) – nur in Tests | entwurf |
+| gebaeude | `engine/models/bau/gebaeude.js` | Baut aus einem Bauplan (world/bauplan.js, nur als Daten) ein begehbares Gebäude: zusammengeführte Geometrie (Körper + Dach getrennt) und Kollisionskästen | entwurf |
 | haus | `engine/models/bau/haus.js` | Wohnhaus als Low-Poly-Asset: v0 Fachwerkhaus (Satteldach rot, Fensterläden), v1 Steinhaus (Schieferdach, Kamin, Vordach) | entwurf |
 | bau-licht | `engine/models/bau/licht.js` | Lichtquellen als Low-Poly-Asset mit Leucht-Geometrie (unbeleuchtet zeichnen): Laterne auf Pfahl, Wandfackel, Lagerfeuer mit Steinring | entwurf |
 | bau-markt | `engine/models/bau/markt.js` | Marktplatz-Kleinkram als Low-Poly-Asset: Marktstand mit Stoffdach (4 Farben), Brunnen mit Holzdach, Sitzbank | entwurf |
@@ -333,19 +334,19 @@
 | bank | bau-markt |
 | banner | bau-vorrat, aufgaben-anzeige |
 | bart | character-parts-haar, character-parts-kopf, figur-haar |
-| bau | bau-basis, bau-pruefung, bau-teile, bau-dorf-teile, gebaeude-pruefen, haus, bau-licht, bau-markt, mauer, modul-teile, schmiede, taverne, tempel, bau-uebung, bau-vorrat, wachturm, bau-wegbau, bau-instanzen, bauplan |
+| bau | bau-basis, bau-pruefung, bau-teile, bau-dorf-teile, gebaeude-pruefen, gebaeude, haus, bau-licht, bau-markt, mauer, modul-teile, schmiede, taverne, tempel, bau-uebung, bau-vorrat, wachturm, bau-wegbau, bau-instanzen, bauplan |
 | bauen | welt-aenderung |
 | baukasten | modul-kern, spiel |
 | baum | klettern, astbaum, baum-arten, baum-skelett, baum, laub-klumpen, nadelbaum, natur-assets, natur-basis, naturfundus, riesenbaum-form, riesenbaum-krone, riesenbaum-netz, riesenbaum, baum-impostor, natur-oberflaeche |
 | baumstumpf | totholz |
-| bauplan | bauplan |
+| bauplan | gebaeude, bauplan |
 | beben | grosszauber-riss, grosszauber-wand, grosszauber-welle, grosszauber, grosszauber-mesh |
 | bedrohung | bedrohung |
 | beeren | pflanze-busch |
 | beet | bau-dorf-teile |
 | befehl | befehle, modul-entitaeten |
 | befehle | chat |
-| begehbar | kollision |
+| begehbar | gebaeude, kollision |
 | behaelter | behaelter |
 | betaeubt | character-anim-zustand |
 | beute | beute, rohstoffe, welt-dinge, modul-fortschritt |
@@ -470,7 +471,7 @@
 | gauss | riesenbaum-krone, riesenbaum, gauss-saat, gauss-sortierung, gauss-wolke, splat-look |
 | gaussian | gauss-saat, gauss-sortierung, gauss-wolke, splat-look |
 | gcd | faehigkeiten, kampf-leiste |
-| gebaeude | bau-basis, bau-teile, haus, mauer, modul-teile, schmiede, taverne, tempel, wachturm, modul-dorf, bauplan |
+| gebaeude | bau-basis, bau-teile, gebaeude, haus, mauer, modul-teile, schmiede, taverne, tempel, wachturm, modul-dorf, bauplan |
 | gebirge | worldgen-height |
 | gedaechtnis | character-sinne |
 | gefaelle | welt-plan-formen |
@@ -584,7 +585,7 @@
 | klima | wetter, worldgen-biomes, worldgen-climate |
 | knoepfe | touch-stick |
 | koerper | koerper, kollision |
-| kollision | follow-camera, raum-gitter, sdf-netz, grosszauber, tueren, bau-basis, modul-teile, bau-instanzen, modul-riesenwald, zauber-gross, kollision, worldgen-adapter |
+| kollision | follow-camera, raum-gitter, sdf-netz, grosszauber, tueren, bau-basis, gebaeude, modul-teile, bau-instanzen, modul-riesenwald, zauber-gross, kollision, worldgen-adapter |
 | kombo | nahkampf-daten, nahkampf |
 | kommando | befehle |
 | koordinaten | kugel-region |
@@ -750,7 +751,7 @@
 | registry | natur-assets |
 | reh | reh |
 | reichweite | faehigkeiten, interaktion |
-| render | baum-impostor, grosszauber-mesh, grosszauber-riss-ansicht, grosszauber-sturm-ansicht, grosszauber-wand-ansicht, grosszauber-welle-ansicht, kronen-lichtkarte, laub-karten, lod-budget, natur-material, natur-oberflaeche, sichtgroessen-lod, ueberblenden, gras-feld |
+| render | gebaeude, baum-impostor, grosszauber-mesh, grosszauber-riss-ansicht, grosszauber-sturm-ansicht, grosszauber-wand-ansicht, grosszauber-welle-ansicht, kronen-lichtkarte, laub-karten, lod-budget, natur-material, natur-oberflaeche, sichtgroessen-lod, ueberblenden, gras-feld |
 | render-target | kronen-lichtkarte |
 | renderer | spiel |
 | rendern | horde-mesh |
@@ -2289,6 +2290,22 @@ import { pruefeAsset } from './gebaeude-pruefen.mjs'; pruefeAsset('haus', create
 ```
 
 Genutzt von: – · Tags: test, bau, asset, pruefung · THREE: ja
+
+### gebaeude · `engine/models/bau/gebaeude.js` · v1.0.0 · entwurf
+Baut aus einem Bauplan (world/bauplan.js, nur als Daten) ein begehbares Gebäude: zusammengeführte Geometrie (Körper + Dach getrennt) und Kollisionskästen
+
+- `createGebaeude({ plan, kaputt, x, y, z, winkel }) -> { koerper, dach, kollision, teile, innen(x,y,z), dreiecke, masse, dispose() }`
+
+```js
+import { erzeugeBauplan } from '../../engine/world/bauplan.js';
+import { createGebaeude } from '../../engine/models/bau/gebaeude.js';
+const g = createGebaeude({ plan: erzeugeBauplan({ seed: 7, art: 'haus' }), x: 10, z: 4 });
+szene.add(new THREE.Mesh(g.koerper, mat), dachMesh = new THREE.Mesh(g.dach, mat));   // Meshes an (x,y,z,winkel) setzen
+for (const k of g.kollision) kollisionsWelt.fuege(k);                               // schon in Weltkoordinaten
+dachMesh.visible = !g.innen(spieler.x, spieler.y, spieler.z);
+```
+
+Genutzt von: bauwerk · Tags: bau, gebaeude, bauplan, kollision, begehbar, render · THREE: ja
 
 ### haus · `engine/models/bau/haus.js` · v1.0.0 · entwurf
 Wohnhaus als Low-Poly-Asset: v0 Fachwerkhaus (Satteldach rot, Fensterläden), v1 Steinhaus (Schieferdach, Kamin, Vordach)
@@ -4571,7 +4588,7 @@ const plan = erzeugeBauplan({ seed: 7, art: 'haus' });
 const faellt = einsturz(plan, [3, 4]);   // ids der Teile, die ohne Halt mit einstürzen
 ```
 
-Genutzt von: – · Tags: bau, gebaeude, bauplan, zerstoerung, logik · THREE: nein
+Genutzt von: bauwerk · Tags: bau, gebaeude, bauplan, zerstoerung, logik · THREE: nein
 
 ### boden-anpassung · `engine/world/boden-anpassung.js` · v1.0.0 · entwurf
 Gelände schmiegt sich an große Objekte (Wurzeln, Felsen, Ruinen): weicher Erdwulst aus lokalen Höhenkarten, Verdeckung (AO) am Fuß
