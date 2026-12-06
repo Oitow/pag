@@ -58,7 +58,8 @@ import { bildPxProMeter } from '../../../engine/render/sichtgroessen-lod.js';
 const P = new URLSearchParams(location.search);
 const TALDEMO = P.get('ort') === 'talflug';
 const HOFTEST = P.get('ort') === 'hofprobe';
-let hofprobe = null, hoflauf = null;
+const HOFFLUG = HOFTEST && P.get('hofflug') === '1';
+let hofprobe = null, hoflauf = null, hofFliegt = false;
 const KUESTEN_LICHT = kuestenLichtModus(P);
 let kuestenSonne = null;
 let taldemo;
@@ -1057,7 +1058,7 @@ let messwertText = '', letzteMessanzeige = 0;
 function bild() {
   const jetzt = performance.now(), dtMs = jetzt - alt, dt = Math.min(0.1, dtMs / 1000);
   alt = jetzt;
-  if (geladen && bildzeiten && !document.hidden) bildzeiten.bild(jetzt);
+  if (geladen && bildzeiten && !document.hidden && (!HOFFLUG || (hofFliegt && hoflauf !== null))) bildzeiten.bild(jetzt);
   aufl.bild(geladen ? dtMs : 0);   // Bildrate-Ziel: Auflösung anpassen (erst, wenn die Welt steht)
   fpsT += dtMs / 1000; fpsN++; if (fpsT > 0.5) { fps = fpsN / fpsT; fpsT = 0; fpsN = 0; }
 
@@ -1129,7 +1130,8 @@ function bild() {
   }
   // Nie unter den Boden (Augenhöhe 1,7 m), nie zu weit weg. Zu Fuß: im tiefen Wasser schwimmen (Kopf über Wasser).
   if (geladen) taldemo?.flug(dt);
-  if (hoflauf !== null && info.angezeigt > 0 && !info.offen && !info.laufend) {
+  if (hoflauf !== null && (hofFliegt || (info.angezeigt > 0 && !info.offen && !info.laufend))) {
+    if (!hofFliegt) { hofFliegt = true; bildzeiten?.bereit(jetzt); }
     hoflauf = Math.min(1, hoflauf + dt / 27);
     hofBlick(hoflauf);
     if (hoflauf === 1) hoflauf = null;
@@ -1438,7 +1440,7 @@ if (HOFTEST) {
     zw.stelleOrtszeit(cam.clone().normalize().toArray(), 10.5);
     zw.wetter.setze('klar', true);
     zw.tempo = 0;
-    if (P.get('hofflug') === '1') hoflauf = Math.max(0, Math.min(1, t));
+    if (HOFFLUG) hoflauf = Math.max(0, Math.min(1, t));
     MENUE.auf = false;
     menueZeigen();
   } else {
