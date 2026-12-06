@@ -39,3 +39,4 @@ Löscht nur Branches, die vollständig in `main` stecken und keinen offenen PR h
 
 
 
+

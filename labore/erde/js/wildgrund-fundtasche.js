@@ -1,5 +1,5 @@
 // Kleine interaktive Beute in der Clutter-Probe. Eine Geometrie, kein eigener Spielstand.
-export function createFundtasche({THREE, scene, anker, inventar, bodenHoehe}) {
+export function createFundtasche({THREE, scene, anker, inventar, bodenHoehe, gegenstand = 'seil', meldung = 'Fundtasche gefunden · Seil +1'}) {
   const up=anker.clone().normalize(), fuss=anker.clone(), mitte=anker.clone().addScaledVector(up,0.22);
   let zuletzt=-Infinity;
   const p=[[0,0],[.13,.02],[.20,.06],[.24,.17],[.23,.29],[.18,.37],[.115,.41],[.12,.45],[.09,.49],[0,.49]]
@@ -17,11 +17,11 @@ export function createFundtasche({THREE, scene, anker, inventar, bodenHoehe}) {
   const objekt=new THREE.Mesh(geo,mat);
   objekt.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),up);
   objekt.receiveShadow=true;
-  const info={genommen:false,mitte,dreiecke:geo.index.count/3};
+  const info={genommen:false,mitte,dreiecke:geo.index.count/3,gegenstand,meldung};
   scene.add(objekt);
   function nehmen(){
     if(info.genommen)return false;
-    if(inventar.gib('seil',1)!==0)return false;
+    if(inventar.gib(gegenstand,1)!==0)return false;
     info.genommen=true;
     objekt.visible=false;
     return true;
