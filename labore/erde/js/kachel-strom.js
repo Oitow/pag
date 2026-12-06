@@ -11,7 +11,7 @@
 const nk = (f, L, ix, iy) => ((f * 32 + L) * 1048576 + ix) * 1048576 + iy;
 const wichtig = (a, b) => (b.prio ?? -b.dist) - (a.prio ?? -a.dist);
 
-export function createKachelStrom({ bauen, erzeuge, zeige, entsorge, parallel = 2, speicher = 500, budget = false }) {
+export function createKachelStrom({ bauen, erzeuge, zeige, entsorge, parallel = 2, speicher = 500, budget = false, storniere = () => false, prioritaet = () => {} }) {
   const fertig = new Map();     // key → { k, obj, zuletzt }
   const laufend = new Map();    // key → k
   let angezeigt = new Map();    // key → k
@@ -77,6 +77,13 @@ export function createKachelStrom({ bauen, erzeuge, zeige, entsorge, parallel = 
   function update(wunsch) {
     zeit++;
     wKeys = new Map(wunsch.map((k) => [k.key, k]));
+
+    // Nur noch nicht gesendete Aufträge streichen; laufende Worker-Ergebnisse bleiben eindeutig.
+    for (const [key] of laufend) {
+      const k = wKeys.get(key);
+      if (k) prioritaet(key, k);
+      else if (!angezeigt.has(key) && storniere(key)) { laufend.delete(key); nochmal.delete(key); }
+    }
 
     // 1) Bauaufträge: wichtigste zuerst (Bildschirmgröße/Blick, sonst nächste)
     const fehlt = wunsch.filter((k) => (!fertig.has(k.key) || fertig.get(k.key).veraltet) && !laufend.has(k.key)).sort(wichtig);

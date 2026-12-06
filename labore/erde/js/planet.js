@@ -31,6 +31,7 @@ import { createGeoGitter } from './geo-gitter.js';
 import { waehleKacheln, maxStufeFuer } from './planet-baum.js';
 import { baueKachel, ZELLEN } from './kachel-bau.js';
 import { createKachelStrom } from './kachel-strom.js';
+import { createKachelDispatch } from './kachel-dispatch.js';
 import { laenge } from './mass.js';
 import { createErweiterungen } from './erweiterungen.js';
 import { createVulkanRauch } from './vulkan-rauch.js';
@@ -61,6 +62,10 @@ import { bildPxProMeter } from '../../../engine/render/sichtgroessen-lod.js';
 const P = new URLSearchParams(location.search);
 const TALDEMO = P.get('ort') === 'talflug';
 const HOFTEST = P.get('ort') === 'hofprobe';
+const FLUSSKEHRE = P.get('ort') === 'flusskehre';
+const WILDSTART = P.get('ort') === 'wildstart';
+const PILOT = FLUSSKEHRE || WILDSTART;
+let flusskehre = null, flussZiel = 0, flussHinweis = '', wildstartFunde = null;
 const DAEMMERTEST = P.get('ort') === 'daemmerwald';
 const DAEMMER_AN = P.get('daemmer') !== '0';
 let daemmerwald = null, daemmerLaden = false;
@@ -71,7 +76,7 @@ const LICHTPROBE = lichtProbe(P);
 const WALDRAND = waldrandSchalter(P);
 const WALDSTIL = WALDRAND.probe && P.get('waldstil') === 'neu';
 const WALDERDE = WALDRAND.probe && (P.get('bodenbild') === 'wald' || WALDSTIL);
-if (WALDRAND.probe && !P.has('person')) P.set('person', '1');
+if ((WALDRAND.probe || PILOT) && !P.has('person')) P.set('person', '1');
 let waldrandRoute = null, waldrandMeter = null, waldrandLaeuft = false;
 // Alte Küstenprobe behält ihre eigene Referenz. Für Wildgrund ist die gemeinsame Lichtkurve der Standard.
 const LICHTSTIL = P.get('lichtstil') !== 'alt' && !KUESTEN_LICHT;
@@ -95,7 +100,7 @@ ladeText.textContent = 'Erschaffe Planet…';
 // Spielstand (Graben, Gefälltes, Inventar, Uhr) je Seed im Browser – ?neu=1 fängt frisch an
 // Testflug und automatische Tests sind temporär (aus). Speichern: planet-speicher.js (engine/core/speicher, sofort beim App-Wechsel).
 const spielstand = createPlanetSpeicher({
-  seed: SEED, radius: R, laden: !DAEMMERTEST && !HOFTEST && !KUESTEN_LICHT && !LICHTPROBE && !WALDRAND.probe && !TALDEMO && !P.has('neu') && !P.has('test'), aus: DAEMMERTEST || HOFTEST || !!KUESTEN_LICHT || !!LICHTPROBE || WALDRAND.probe || TALDEMO || !!P.get('test'),
+  seed: SEED, radius: R, laden: !DAEMMERTEST && !HOFTEST && !KUESTEN_LICHT && !LICHTPROBE && !WALDRAND.probe && !PILOT && !TALDEMO && !P.has('neu') && !P.has('test'), aus: DAEMMERTEST || HOFTEST || !!KUESTEN_LICHT || !!LICHTPROBE || WALDRAND.probe || PILOT || TALDEMO || !!P.get('test'),
   hole: () => spielstandDaten(),
   beiFehler: () => melde('Spielstand nicht gesichert – Browser-Speicher voll oder gesperrt', false),
 });
@@ -120,7 +125,7 @@ planet = createPlanetHoehe({ seed: SEED, radius: R, geo, G: GITTER, eingriffe, f
 const renderer = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: P.get('logtiefe') !== 'aus' });   // ?logtiefe=aus nur zum Messen (Tiefenfehler!)
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 // Kontextverlust (Android beim App-Wechsel): sofort sichern, Hinweis mit „Weiter“/„Neu laden“ statt schwarzem Bild
-createKontextWache({ canvas: renderer.domElement, sichern: () => spielstand.jetzt(), gesichert: !(DAEMMERTEST || HOFTEST || KUESTEN_LICHT || LICHTPROBE || WALDRAND.probe || TALDEMO || P.get('test')) });
+createKontextWache({ canvas: renderer.domElement, sichern: () => spielstand.jetzt(), gesichert: !(DAEMMERTEST || HOFTEST || KUESTEN_LICHT || LICHTPROBE || WALDRAND.probe || PILOT || TALDEMO || P.get('test')) });
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 // Filmische Tonwerte: helle Sonne ohne ausgebrannte Flächen, satte Schatten (Himmel-Hintergrund bleibt unberührt)
@@ -283,74 +288,95 @@ const entsorge = (m) => {
 };
 
 // Worker-Pool; bei file:// oder Fehler: Bau im Hauptthread mit Zeitbudget
-const hauptQueue = [];
-let worker = [];
+const dispatch = createKachelDispatch();
+let worker = [], wi = 0; // eigener Rundlauf für Voxel und Stollen
 let bauMs = 0, bauN = 0;
+function workerVerloren(w) {
+  if (!worker.includes(w)) return;
+  worker = worker.filter(x => x !== w);
+  voxel?.verloren(); stollen?.verloren();
+  // Auch bei nur einem verlorenen Worker gehen seine Aufträge an die noch lebenden Worker zurück.
+  for (const [key, a] of w.offen) {
+    if (a.art === 'streu' && !streuWunsch.has(a.k.key)) streuLaeuft.delete(a.k.key);
+    else dispatch.einfuegen(key, a.k, a.art, true);
+  }
+  w.offen.clear();
+  w.terminate();
+}
 function starteWorker() {
   const n = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 4) - 1));
-  try {
-    for (let i = 0; i < n; i++) {
-      const w = new Worker(new URL('./kachel-worker.js', import.meta.url), { type: 'module' });
-      w.offen = new Map();
-      w.onmessage = (e) => {
-        if (e.data.typ === 'voxel') { voxel.fertig(e.data); return; }
-        if (e.data.typ === 'stollen') { stollen.fertig(e.data); return; }
-        if (e.data.typ === 'hoehle') { stollen.hoehleFertig(e.data.key, e.data.h); return; }
-        if (e.data.typ === 'streu') { w.offen.delete('s:' + e.data.key); streuFertig(e.data); return; }
-        w.offen.delete(e.data.key); bauMs += e.data.ms; bauN++; strom.fertigGebaut(e.data.key, e.data);
-      };
-      w.onerror = () => { // Worker kaputt → seine Aufträge in den Hauptthread
-        worker = worker.filter((x) => x !== w);
-        voxel?.verloren(); stollen?.verloren();
-        for (const [key, k] of w.offen) (key.startsWith('s:') ? streuQueue : hauptQueue).push(k);
-        w.terminate();
-      };
-      w.postMessage({ art: 'planet', opts: { seed: SEED, radius: R, geo }, eingriffe: eingriffe.zustand(), feld: feld.zustand() });
-      worker.push(w);
+  for (let i = 0; i < n; i++) try {
+    const w = new Worker(new URL('./kachel-worker.js', import.meta.url), { type: 'module' });
+    w.offen = new Map();
+    w.onmessage = ({ data: d }) => {
+      if (!worker.includes(w)) return;
+      if (d.typ === 'voxel') { voxel.fertig(d); return; }
+      if (d.typ === 'stollen') { stollen.fertig(d); return; }
+      if (d.typ === 'hoehle') { stollen.hoehleFertig(d.key, d.h); return; }
+      if (d.typ === 'streu') {
+        w.offen.delete('s:' + d.key);
+        streuFertig(d);
+        dispatchBau(0); // freien Slot füllen, auch wenn gerade ein langes Renderbild läuft
+        return;
+      }
+      w.offen.delete(d.key); bauMs += d.ms; bauN++; strom.fertigGebaut(d.key, d);
+      dispatchBau(0);
+    };
+    w.onerror = () => workerVerloren(w);
+    worker.push(w);
+    w.postMessage({ art: 'planet', opts: { seed: SEED, radius: R, geo }, eingriffe: eingriffe.zustand(), feld: feld.zustand() });
+  } catch { break; }
+}
+function bauen(k) { dispatch.einfuegen(k.key, k, 'bau'); }
+function dispatchBau(budgetMs) {
+  if (worker.length) {
+    for (const w of worker) {
+      if (w.offen.size) continue;
+      const a = dispatch.nimm();
+      if (!a) break;
+      w.offen.set(a.key, a);
+      try { w.postMessage({ art: a.art, k: a.k, walderde: WALDERDE, waldboden: WALDRAND.neu }); }
+      catch { workerVerloren(w); }
     }
-  } catch { worker = []; }
-}
-let wi = 0;
-function bauen(k) {
-  if (!worker.length) { hauptQueue.push(k); return; }
-  const w = worker[wi++ % worker.length];
-  w.offen.set(k.key, k);
-  w.postMessage({ art: 'bau', k, walderde: WALDERDE });
-}
-function hauptBau(budgetMs) {
+    return;
+  }
+  // Ohne Worker wird dieselbe Wunschliste mit einem knappen Bildzeitbudget verarbeitet.
   const t0 = performance.now();
-  while (streuQueue.length && performance.now() - t0 < budgetMs * 0.4) streuFertig(streueKachel(streuQueue.shift(), planet, { waldboden: WALDRAND.neu }));
-  while (hauptQueue.length && performance.now() - t0 < budgetMs) {
-    const k = hauptQueue.shift();
-    const t = performance.now();
-    const d = baueKachel(k, planet, ZELLEN, WALDERDE);
-    bauMs += performance.now() - t; bauN++;
-    strom.fertigGebaut(k.key, d);
+  let a;
+  while (performance.now() - t0 < budgetMs && (a = dispatch.nimm())) {
+    if (a.art === 'streu') streuFertig(streueKachel(a.k, planet, { waldboden: WALDRAND.neu }));
+    else {
+      const t = performance.now(), d = baueKachel(a.k, planet, ZELLEN, WALDERDE);
+      bauMs += performance.now() - t; bauN++;
+      strom.fertigGebaut(a.k.key, d);
+    }
   }
 }
-// ---------- Natur: Streu-Kacheln (~80 m) rund um die Kamera, gebaut im Worker ----------
+// ---------- Natur: Streu-Kacheln (~80 m) rund um die Kamera ----------
 const STREU_L = streuStufe(R);
-const streuQueue = [], streuDa = new Map(), streuLaeuft = new Set();
-let streuSchnitt = 0; // reihum über die Worker
-let naturNeuSeit = null;
+const streuDa = new Map(), streuLaeuft = new Set();
+let streuWunsch = new Map(), naturNeuSeit = null;
 function streuFertig(d) {
   streuLaeuft.delete(d.key);
+  if (!streuWunsch.has(d.key)) return;
   streuDa.set(d.key, d);
   naturNeuSeit ??= performance.now();
 }
 function streuen(wunsch) {
+  streuWunsch = new Map(wunsch.map(k => [k.key, k]));
+  for (const key of streuLaeuft) {
+    const k = streuWunsch.get(key);
+    if (k) dispatch.prioritaet('s:' + key, k);
+    else if (dispatch.streiche('s:' + key)) streuLaeuft.delete(key);
+  }
   for (const k of wunsch) {
     if (streuDa.has(k.key) || streuLaeuft.has(k.key)) continue;
     if (streuLaeuft.size >= 8) break;
     streuLaeuft.add(k.key);
-    if (!worker.length) { streuQueue.push(k); continue; }
-    const w = worker[streuSchnitt++ % worker.length];
-    w.offen.set('s:' + k.key, k);
-    w.postMessage({ art: 'streu', k, waldboden: WALDRAND.neu });
+    dispatch.einfuegen('s:' + k.key, k, 'streu');
   }
-  if (streuDa.size > 500) { // weit entfernte vergessen
-    const nah = new Set(wunsch.map((k) => k.key));
-    for (const key of streuDa.keys()) if (!nah.has(key) && streuDa.size > 300) streuDa.delete(key);
+  if (streuDa.size > 500) {
+    for (const key of streuDa.keys()) if (!streuWunsch.has(key) && streuDa.size > 300) streuDa.delete(key);
   }
 }
 const natur = createNatur(scene, {
@@ -363,7 +389,7 @@ const natur = createNatur(scene, {
 const zw = createZeitWetter({ seed: SEED, zustand: stand?.zeit });
 const inventar = createInventar({ plaetze: 30, stapel: 999 });
 if (stand?.inventar) inventar.lade(stand.inventar);
-else for (const w of ['axt', 'schaufel', 'spitzhacke']) inventar.gib(w, 1);
+else if (!WILDSTART) for (const w of ['axt', 'schaufel', 'spitzhacke']) inventar.gib(w, 1);
 let erw = null, speicherBereit = false;
 // Daten erst liefern, wenn alle Teile stehen (sonst würde ein früher App-Wechsel halbe Stände sichern)
 function spielstandDaten() {
@@ -475,7 +501,7 @@ const aktionen = createAktionen({
 });
 
 starteWorker();
-const strom = createKachelStrom({ bauen, erzeuge, zeige, entsorge, parallel: Math.max(3, worker.length * 3), budget: true });   // Meshes je Bild nach Budget (Sinkflug)
+const strom = createKachelStrom({ bauen, erzeuge, zeige, entsorge, parallel: Math.max(3, worker.length * 3), budget: true, storniere: dispatch.streiche, prioritaet: dispatch.prioritaet });   // Meshes je Bild nach Budget (Sinkflug)
 
 // ---------- Lufthülle von außen, Sterne ----------
 const atmo = new THREE.Mesh(new THREE.SphereGeometry(R + ATMO, 160, 80), new THREE.ShaderMaterial({
@@ -715,7 +741,7 @@ let turm, turmBasis, turmHeimat = false;
 const rauch = createVulkanRauch(anker, { vulkane: geo.vulkane, planet, R });
 const wolkenDecke = P.get('wolken') === 'aus' ? null : createWolken(scene, { R });
 const erwWelt = {
-  THREE, scene, R, seed: SEED, anker, cam, oben, vorn, blick, planet, inventar, zw, natur, eingriffe, dienste: {},
+  THREE, scene, R, seed: SEED, anker, cam, oben, vorn, blick, planet, inventar, zw, natur, eingriffe, dienste: {}, ohneStartgeschenke: WILDSTART,
   bodenHoehe: (d) => boden(d),
   bodenPunkt(d, out = new THREE.Vector3()) {
     out.copy(d).normalize();
@@ -745,6 +771,7 @@ const erwWelt = {
   },
 };
 erw = createErweiterungen(erwWelt, stand?.erw);
+if (WILDSTART) inventar.leere();   // auch optionale Startgeschenke der Module aus dieser Probe entfernen
 speicherBereit = true;
 
 // ---------- Aktionen zu Fuß: Blickstrahl findet Natur-Stück oder Boden ----------
@@ -822,7 +849,7 @@ document.getElementById('bZeit').onclick = (e) => {
   e.currentTarget.textContent = `⏩ Zeit ${zw.tempo}×`;
 };
 document.getElementById('bReset').onclick = () => {
-  if (TALDEMO) { location.reload(); return; }
+  if (TALDEMO || PILOT) { location.reload(); return; }
   if (!confirm('Gegrabenes, Gefälltes und Tasche zurücksetzen?')) return;
   spielstand.loesche();
   speicherBereit = false;   // beim Neuladen (pagehide) nicht wieder sichern
@@ -831,11 +858,12 @@ document.getElementById('bReset').onclick = () => {
 setInterval(speichern, 15000); // Uhr/Wetter ab und zu sichern
 
 // ---------- Menü: auf/zu, Größe, Info-Box (alles gespeichert) ----------
-const { M: MENUE, zeigen: menueZeigen, sichern: menueSichern } = createPlanetMenue({ P, storage: WALDRAND.probe ? null : undefined });
+const { M: MENUE, zeigen: menueZeigen, sichern: menueSichern } = createPlanetMenue({ P, storage: WALDRAND.probe || PILOT ? null : undefined });
 const bildzeiten = P.get('messung') === '1' ? createPlanetMessung() : null;
 if (bildzeiten) document.addEventListener('visibilitychange', bildzeiten.pausieren);
-if (P.get('debug') || bildzeiten) window.__erde = { natur, renderer, scene, grasTeppich, schatten, zw, camera, cam, get kacheln() { return info; }, get hofprobe() { return hofprobe; }, get daemmerwald() { return daemmerwald?.info ?? null; },
+if (P.get('debug') || bildzeiten) window.__erde = { natur, renderer, scene, grasTeppich, schatten, zw, camera, cam, get kacheln() { return info; }, get dispatch() { return { ...dispatch.bericht(), aktiv: worker.reduce((n,w)=>n+w.offen.size,0), worker:worker.length }; }, get hofprobe() { return hofprobe; }, get daemmerwald() { return daemmerwald?.info ?? null; },
   hofBlick: wert => { if (Number.isFinite(wert)) { hoflauf = null; hofBlick(wert); } },
+  get flusskehre() { return flusskehre; }, get wildstart() { return WILDSTART ? { funde: wildstartFunde, inventar: inventar.zustand() } : null; },
   get messwerte() { return bildzeiten?.bericht(); }, schalteWalderde(an) { if (WALDERDE) wasserU.uWalderde.value = an ? 1 : 0; }, get waldrand() { return { meter: waldrandMeter, gefunden: !!waldrandRoute, aktiv: waldrandLaeuft, neu: WALDRAND.neu }; }, get lichtwerte() { return { neu: LICHTSTIL, sonne: sonne.intensity, himmel: himmelLicht.intensity, schatten: sonne.shadow.intensity }; } };
 // Hilfe-Text nur am Anfang
 setTimeout(() => { const h = document.getElementById('hilfe'); if (h) h.style.transition = 'opacity 1s', h.style.opacity = 0; }, 12000);
@@ -1089,6 +1117,21 @@ function ortsInfo(d) {
 const ladeEl = document.getElementById('load');
 let messwertText = '', letzteMessanzeige = 0;
 
+function flussWegweiser() {
+  const weg = flusskehre?.weg;
+  if (!weg?.length) return '';
+  const abstand = i => {
+    const [x,y,z] = weg[i].richtung;
+    return R * Math.hypot(x-oben.x,y-oben.y,z-oben.z);
+  };
+  if (abstand(flussZiel) < 11) flussZiel = Math.min(weg.length-1,flussZiel + 3);
+  const d = abstand(flussZiel);
+  if (flussZiel === weg.length-1 && d < 11) return 'Flussufer erreicht';
+  const [x,y,z] = weg[flussZiel].richtung;
+  const richtung = Math.atan2(x*rechts.x+y*rechts.y+z*rechts.z,x*vorn.x+y*vorn.y+z*vorn.z);
+  const symbol = ['↑','↗','→','↘','↓','↙','←','↖'][(Math.round(richtung*4/Math.PI)+8)%8];
+  return `${symbol} Flusskehre · ${laenge(d)} zum nächsten Wegpunkt`;
+}
 function bild() {
   const jetzt = performance.now(), dtMs = jetzt - alt, dt = Math.min(0.1, dtMs / 1000);
   alt = jetzt;
@@ -1241,7 +1284,8 @@ function bild() {
     const streuRadius = Math.max(330, STREU_FERN * G_OPT.natur + 10);
     streuen(streuKacheln([cam.x, cam.y, cam.z], R, STREU_L, streuRadius));
   }
-  if (!worker.length) hauptBau(geladen ? 8 : 30);
+  if (!naturAn && streuWunsch.size) streuen([]);
+  dispatchBau(geladen ? 8 : 30);
   const neuMeshes = strom.verarbeite(geladen ? 2.5 : 30, geladen ? 3 : 200);   // Kachel-Meshes: Bild-Budget, wichtigste zuerst
   bodenNetz.fokus(oben.x, oben.y, oben.z, 1500 / R);   // nur Netz-Änderungen nahe der Kamera betreffen die Natur
   netzT += dtMs / 1000;
@@ -1449,7 +1493,7 @@ natur.update(cam, naturAn ? [...streuDa.values()] : [], jetzt / 1000, naturAn, h
 
   const r = renderer.info.render;
   ortT += dt;
-  if (ortT > 0.3) { ortT = 0; ortText = ortsInfo(oben); invText = inventarText(); schattenQuote = Math.round(100 * schatten.quote()) + ' %'; }
+  if (ortT > 0.3) { ortT = 0; ortText = ortsInfo(oben); invText = inventarText(); schattenQuote = Math.round(100 * schatten.quote()) + ' %'; if (FLUSSKEHRE) flussHinweis = flussWegweiser(); }
   const kompakt = MENUE.info === 'kurz';
   const leben = erwWelt.dienste.ueberleben;
   vital.classList.toggle('aktiv', kompakt && gehen && !!leben);
@@ -1482,7 +1526,7 @@ natur.update(cam, naturAn ? [...streuDa.values()] : [], jetzt / 1000, naturAn, h
     `Natur       ${natur.info.anzahl.toLocaleString('de-DE')} Stück · ${natur.info.dreiecke.toLocaleString('de-DE')} Dreiecke (${natur.info.top}) · ${streuDa.size} Streu-Kacheln\n` +
     `Geologie    ${geo.platten.length} Platten · Land ${(geo.stat.land * 100).toFixed(0)} % · ${geo.stat.flussZellen} Fluss- · ${geo.stat.seeZellen} See-Zellen · ${(geoMs / 1000).toFixed(1)} s\n` +
     `Dreiecke    ${r.triangles.toLocaleString('de-DE')} · ${r.calls} Draw-Calls · ${fps.toFixed(0)} fps\n` +
-    `Bildrate    ${aufl.text()} · Bildschirm ${aufl.takt} Hz · Schatten neu ${schattenQuote}`) + messwertText;
+    `Bildrate    ${aufl.text()} · Bildschirm ${aufl.takt} Hz · Schatten neu ${schattenQuote}`) + messwertText + (flussHinweis ? '\n' + flussHinweis : '');
   }, mess.laeuft || MENUE.info !== 'aus');   // Text 4×/s statt jedes Bild
   requestAnimationFrame(bild);
 }
@@ -1506,7 +1550,53 @@ function waldrandBlick(meter) {
   fallV = 0;
   amBoden = true;
 }
-if (WALDRAND.probe) {
+function stellePilot(station) {
+  const d = oben.fromArray(station.richtung);
+  cam.copy(d).multiplyScalar(R + boden(d) + AUGE);
+  heimat.copy(d);
+  vorn.fromArray(station.vorn).projectOnPlane(d).normalize();
+  neigung = station.neigung ?? -0.07;
+  setzeGehen(true);
+  amBoden = true;
+  sonneZu(d);
+}
+if (FLUSSKEHRE) {
+  const { findeFlusskehre } = await import('./flusskehre.js');
+  flusskehre = findeFlusskehre({ planet, geo, gitter: GITTER });
+  const halt = P.get('halt') === '3' ? 2 : P.get('halt') === '2' ? 1 : 0;
+  if (flusskehre) {
+    const station = flusskehre.stationen[halt];
+    stellePilot(station);
+    if (P.get('panorama') === '1') {   // sichtbarer Maßstab, ohne den begehbaren Einstieg zu ändern
+      cam.setLength(cam.length() + 105);
+      setzeGehen(false);
+      neigung = -0.31;
+    }
+    const d = station.richtung;
+    let beste = -Infinity;
+    for (let i=0;i<flusskehre.weg.length;i++) {
+      const [x,y,z] = flusskehre.weg[i].richtung, nah = x*d[0]+y*d[1]+z*d[2];
+      if (nah > beste) { beste = nah; flussZiel = i; }
+    }
+    melde(station.name + ' · Flusskehre · ' + Math.round(flusskehre.laenge) + ' m bis zum Ufer entlang des Hangs');
+  } else { setzeOrt('fluss'); melde('Keine begehbare Flusskehre in diesem Seed', false); }
+  MENUE.auf = false;
+  menueZeigen();
+} else if (WILDSTART) {
+  const { findeWildstart } = await import('./wildstart.js');
+  const anker = ['fluss','flussAb','kueste','wald'].map(name=>orte[name].clone().normalize().toArray());
+  const station = findeWildstart({ planet, anker, waldboden: WALDRAND.neu });
+  if (station) {
+    stellePilot(station);
+    wildstartFunde = station.funde;
+    melde('Leere Tasche. Such Stöcke im Gebüsch und Steine im Geröll.');
+  } else {
+    setzeOrt('ufer');
+    melde('Freier Wildstart: Für diesen Seed ist kein geprüfter Fundplatz da.', false);
+  }
+  MENUE.auf = false;
+  menueZeigen();
+} else if (WALDRAND.probe) {
   waldrandRoute = findeWaldrand(planet, orte.wald.clone().normalize().toArray());
   if (!waldrandRoute) setzeOrt('wald');
   else {

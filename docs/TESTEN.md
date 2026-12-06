@@ -73,3 +73,8 @@ zeigt die bisherige Walderde. `&waldstil=neu` schaltet die überarbeitete Bodenm
 der Eiche, Buche und des Ahorns dazu. `&kronen=alt` kann die Geometrie in der neuen Probe einzeln abschalten.
 Es sind dieselbe Kamera, dieselbe Welt und dasselbe Licht; die Spielstände bleiben bei beiden Tests unangetastet.
 Die Fernkarten und niedrigeren Baum-Detailstufen bleiben bisherig; normale Spiel- und Testlinks bleiben wie zuvor.
+
+## Wildgrund-Weltpilot: Flusskehre und Wildstart
+- `labore/erde/?ort=flusskehre&seed=7&grafik=Mittel`: prozedurale Route vom Talblick bis zum Flussufer (Seed 7 rund 725 m, 86 Höhenmeter), normale Steuerung. HUD-Pfeil führt zum nächsten Wegpunkt; `&halt=2` oder `&halt=3` startet an Hangschulter oder Ufer. Geländeweg geprüft, einzelne Vegetationshindernisse sind möglich.
+- `labore/erde/?ort=wildstart&seed=7&grafik=Mittel`: kein Startwerkzeug. Geröll und Gebüsch mit „Nehmen“ abernten; aus zwei Steinen und zwei Stöcken unter „Herstellen“ die Steinaxt bauen. Ein Baum in der Nähe lässt sich danach fällen. Für freie Seeds ohne geeigneten Fundplatz startet man am Ufer.
+- Beide Einstiege sind ohne normalen Spielstand. `&debug=1` liefert bei Sprüngen zwischen Orten wartende/verworfene Aufträge und belegte Worker-Slots. Die normalen Kacheln und das Verhalten fertiger Geländeübergänge nicht ändern; schnell wechselnde Wünsche und Worker-Fehler gezielt testen.

@@ -17,6 +17,7 @@ export const NAMEN = {
   lagerfeuer: 'Lagerfeuer', werkbank: 'Werkbank', eisenhacke: 'Eisen-Spitzhacke',
   feuerstein: 'Feuerstein', kohle: 'Kohle', eisenerz: 'Eisenerz', kupfererz: 'Kupfererz', gold: 'Gold',
   // Fortschritt Stein → Kupfer → Eisen
+  axt: 'Steinaxt',
   holzkohle: 'Holzkohle', kupferbarren: 'Kupferbarren', eisenbarren: 'Eisenbarren', naegel: 'Nägel',
   gleiter: 'Gleiter', kupferaxt: 'Kupfer-Axt', kupferhacke: 'Kupfer-Spitzhacke', eisenaxt: 'Eisen-Axt', eisenspeer: 'Eisenspeer',
   schmelzofen: 'Schmelzofen', amboss: 'Amboss', eisentuer: 'Verstärkte Tür',
@@ -36,6 +37,7 @@ export const GRUPPEN = [
 
 // gruppe ist eigene Angabe fürs Fenster; rezepte.js übernimmt nur zutaten/ergebnis/station/name.
 export const REZEPTE = {
+  axt:           { gruppe: 'werkzeug', zutaten: { stoecke: 2, steine: 2 }, ergebnis: 'axt' },
   seil:          { gruppe: 'werkzeug', zutaten: { fasern: 3 }, ergebnis: 'seil' },
   speer:         { gruppe: 'werkzeug', zutaten: { stoecke: 2, feuerstein: 1 }, ergebnis: 'speer' },
   speerSeil:     { gruppe: 'werkzeug', name: 'Speer (Steinspitze)', zutaten: { stoecke: 2, steine: 1, seil: 1 }, ergebnis: 'speer' },
