@@ -914,7 +914,10 @@ const grafikWahl = createPlanetGrafik({ P, M: MENUE, menueSichern, aufl, ziele: 
     if (sonne.shadow.map) { sonne.shadow.map.dispose(); sonne.shadow.map = null; }
     SCHATTEN_TEXEL = (2 * SCHATTEN) / g.schatten;
   }
-  const typ = g.schatten === 4096 ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
+  // PCFSoft interpoliert zwischen Schattentexeln. Das verhindert sichtbare Kästchen an nahen
+  // Schattenkanten, ohne die Karte zu vergrößern oder einen Renderpass dazuzunehmen.
+  const klassisch = P.get('schattenfilter') === 'alt' && g.schatten !== 4096;
+  const typ = klassisch ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
   if (renderer.shadowMap.type !== typ) { renderer.shadowMap.type = typ; scene.traverse((o) => { if (o.material) [].concat(o.material).forEach((m) => { m.needsUpdate = true; }); }); bodenMat.needsUpdate = true; }
   fern.setzeGroesse(g.fern);
   wasserU.uHohl.value = g.hohl;
