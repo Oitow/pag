@@ -32,11 +32,33 @@
     <section class="world-comparisons" aria-labelledby="weltvergleiche">
       <p class="meta">Direkt in Wildgrund · Übersicht aktualisiert <time datetime="2026-12-06">06.12.2026</time></p>
       <h2 id="weltvergleiche">Weltvergleiche</h2>
-      <p class="section-lead">Öffne beide Ansichten einer Karte. Für den Vergleich stehen Ort, Seed und Grafikeinstellung fest. Die Testeinstiege verändern deinen normalen Spielstand nicht.</p>
+      <p class="section-lead">Öffne A und B derselben Karte. Ort, Seed und Grafikstufe bleiben gleich. Die Testeinstiege verändern deinen normalen Spielstand nicht.</p>
+      <h3 class="comparison-heading">Neu: Licht und Schatten</h3>
+      <div class="cards light-comparisons">
+        <article class="card comparison" aria-labelledby="fjord-abend">
+          <p class="meta">Klar · 17:00 Uhr</p>
+          <h4 id="fjord-abend">Fjord bei Abendlicht</h4>
+          <p>Schau auf die Abstufungen der Felswände, die Ferne und das Wasser.</p>
+          <div class="compare-actions">
+            <a class="button" aria-label="Fjord bei Abendlicht: A, bisheriges Licht" href="labore/erde/?ort=fjord&amp;seed=7&amp;grafik=Mittel&amp;sicht=1.5&amp;lichtprobe=abend&amp;lichtstil=alt">A · Bisher</a>
+            <a class="button fresh" aria-label="Fjord bei Abendlicht: B, neuer Lichtstil" href="labore/erde/?ort=fjord&amp;seed=7&amp;grafik=Mittel&amp;sicht=1.5&amp;lichtprobe=abend">B · Neuer Lichtstil</a>
+          </div>
+        </article>
+        <article class="card comparison" aria-labelledby="wald-bedeckt">
+          <p class="meta">Bewölkt · 13:00 Uhr</p>
+          <h4 id="wald-bedeckt">Wald bei bedecktem Himmel</h4>
+          <p>Schau auf Stämme, Waldboden und die Übergänge vom Nah- zum Fernwald.</p>
+          <div class="compare-actions">
+            <a class="button" aria-label="Wald bei bedecktem Himmel: A, bisheriges Licht" href="labore/erde/?ort=wald&amp;seed=7&amp;grafik=Mittel&amp;sicht=1.5&amp;lichtprobe=bedeckt&amp;lichtstil=alt">A · Bisher</a>
+            <a class="button fresh" aria-label="Wald bei bedecktem Himmel: B, neuer Lichtstil" href="labore/erde/?ort=wald&amp;seed=7&amp;grafik=Mittel&amp;sicht=1.5&amp;lichtprobe=bedeckt">B · Neuer Lichtstil</a>
+          </div>
+        </article>
+      </div>
+      <h3 class="comparison-heading">Weitere Testeinstiege</h3>
       <div class="cards">
         <article class="card comparison" aria-labelledby="fjord">
           <p class="meta">01 · Licht und Tiefe</p>
-          <h3 id="fjord">Fjordpanorama</h3>
+          <h4 id="fjord">Fjordpanorama</h4>
           <p>Vergleiche, wie seitliches Licht und Luftperspektive Klippen und Bergkämme voneinander absetzen.</p>
           <div class="compare-actions">
             <a class="button" href="labore/erde/?ort=fjord&amp;seed=7&amp;grafik=Mittel&amp;sicht=1.5&amp;licht=alt">A · Referenzlicht</a>
@@ -45,7 +67,7 @@
         </article>
         <article class="card comparison" aria-labelledby="hain">
           <p class="meta">02 · Vegetation und Maßstab</p>
-          <h3 id="hain">Dämmerhain</h3>
+          <h4 id="hain">Dämmerhain</h4>
           <p>Steh am selben Waldrand einmal ohne und einmal mit den regionalen Riesenbäumen und dem lokalen Dunst. Das ist ein laufender Versuch, keine Stilvorgabe.</p>
           <div class="compare-actions">
             <a class="button" href="labore/erde/?ort=daemmerwald&amp;seed=7&amp;grafik=Mittel&amp;sicht=1.5&amp;daemmer=0">A · Ohne Hain</a>
@@ -54,7 +76,7 @@
         </article>
         <article class="card comparison" aria-labelledby="talflug">
           <p class="meta">03 · Strecke und Bildzeit</p>
-          <h3 id="talflug">Talflug</h3>
+          <h4 id="talflug">Talflug</h4>
           <p>Folge der Route durch das Flusstal oder starte sie mit Anzeige der Bildzeitspitzen. So kannst du Ruckler auf deinem Gerät besser erkennen.</p>
           <div class="compare-actions">
             <a class="button" href="labore/erde/?ort=talflug&amp;seed=7&amp;grafik=Mittel&amp;sicht=1.5">Talflug starten</a>
