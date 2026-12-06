@@ -37,6 +37,7 @@ import { createErweiterungen } from './erweiterungen.js';
 import { createVulkanRauch } from './vulkan-rauch.js';
 import { createWolken } from './wolken.js';
 import { WERKZEUGE } from './herstellen-daten.js';
+import { createErsteNacht, NACHT_TEMPO } from './erste-nacht.js';
 import { createFernSchatten } from './fernschatten.js';
 import { createBodenNetz } from './boden-netz.js';
 import { createGehboden } from './planet-gehboden.js';
@@ -64,6 +65,9 @@ const TALDEMO = P.get('ort') === 'talflug';
 const HOFTEST = P.get('ort') === 'hofprobe';
 const FLUSSKEHRE = P.get('ort') === 'flusskehre';
 const WILDSTART = P.get('ort') === 'wildstart';
+const ERSTNACHT = WILDSTART && P.get('abend') === '1';
+const nachtProbe = ERSTNACHT ? createErsteNacht() : null;
+let nachtTempoVorher = null, nachtHerkunft = null, nachtKnopf = null, nachtStatus = '';
 const PILOT = FLUSSKEHRE || WILDSTART;
 let flusskehre = null, flussZiel = 0, flussHinweis = '', wildstartFunde = null;
 const DAEMMERTEST = P.get('ort') === 'daemmerwald';
@@ -770,7 +774,34 @@ const erwWelt = {
     return el;
   },
 };
+function nachtLage() {
+  return { gehen, tot: !!erwWelt.dienste.ueberleben?.tot, feuer: erwWelt.dienste.bau?.waermeBei(cam) ?? 0,
+    sonne: zw.sonne.dot(nachtHerkunft ?? oben), zeit: zw.uhr.tag * 24 + zw.uhr.stunde };
+}
+function nachtAktualisieren() {
+  if (!nachtProbe || !nachtHerkunft) return;
+  const lage = nachtLage(), vorher = nachtProbe.status, status = nachtProbe.bild(lage);
+  if (!nachtProbe.wartet && nachtTempoVorher !== null) { zw.tempo = nachtTempoVorher; nachtTempoVorher = null; }
+  if (nachtKnopf) {
+    const text = nachtProbe.wartet ? 'Warten beenden' : 'Am Feuer warten';
+    if (nachtKnopf.textContent !== text) { nachtKnopf.textContent = text; nachtKnopf.classList.toggle('on', nachtProbe.wartet); }
+  }
+  if (status !== vorher) melde(status === 'geschafft' ? 'Die erste Nacht ist überstanden.' : 'Erste Nacht gescheitert. Neu laden zum Wiederholen.', status === 'geschafft');
+  nachtStatus = status === 'geschafft' ? 'Erste Nacht überstanden' : status === 'gescheitert' ? 'Erste Nacht gescheitert' :
+    nachtProbe.wartet ? 'Warten am Feuer bis zum Morgen …' : lage.feuer >= 12 ? 'Am Feuer: warm · „Am Feuer warten“' :
+    inventar.hat('holz', 3) ? 'Erste Nacht: 5 Steine + 3 Holz fürs Feuer' : 'Erste Nacht: sammeln → Steinaxt → Holz';
+}
 erw = createErweiterungen(erwWelt, stand?.erw);
+if (nachtProbe) nachtKnopf = erwWelt.knopf('aNacht', 'Am Feuer warten', () => {
+  if (nachtProbe.wartet) { nachtProbe.stop(); nachtAktualisieren(); return; }
+  if (!nachtHerkunft || !erwWelt.dienste.ueberleben || !nachtProbe.warte(nachtLage())) {
+    melde(nachtProbe.status === 'offen' ? 'Geh zu Fuß näher an ein Lagerfeuer.' : 'Diese Nacht ist beendet.', false);
+    return;
+  }
+  nachtTempoVorher = zw.tempo;
+  zw.tempo = NACHT_TEMPO;
+});
+
 if (WILDSTART) inventar.leere();   // auch optionale Startgeschenke der Module aus dieser Probe entfernen
 speicherBereit = true;
 
@@ -845,6 +876,7 @@ addEventListener('keydown', (e) => {
 });
 const ZEITRAFFER = [1, 20, 200];
 document.getElementById('bZeit').onclick = (e) => {
+  if (nachtProbe?.wartet) { nachtProbe.stop(); nachtAktualisieren(); }
   zw.tempo = ZEITRAFFER[(ZEITRAFFER.indexOf(zw.tempo) + 1) % ZEITRAFFER.length];
   e.currentTarget.textContent = `⏩ Zeit ${zw.tempo}×`;
 };
@@ -863,7 +895,7 @@ const bildzeiten = P.get('messung') === '1' ? createPlanetMessung() : null;
 if (bildzeiten) document.addEventListener('visibilitychange', bildzeiten.pausieren);
 if (P.get('debug') || bildzeiten) window.__erde = { natur, renderer, scene, grasTeppich, schatten, zw, camera, cam, get kacheln() { return info; }, get dispatch() { return { ...dispatch.bericht(), aktiv: worker.reduce((n,w)=>n+w.offen.size,0), worker:worker.length }; }, get hofprobe() { return hofprobe; }, get daemmerwald() { return daemmerwald?.info ?? null; },
   hofBlick: wert => { if (Number.isFinite(wert)) { hoflauf = null; hofBlick(wert); } },
-  get flusskehre() { return flusskehre; }, get wildstart() { return WILDSTART ? { funde: wildstartFunde, inventar: inventar.zustand() } : null; },
+  get flusskehre() { return flusskehre; }, get ersteNacht() { return nachtProbe ? { status: nachtProbe.status, wartet: nachtProbe.wartet, lage: nachtLage() } : null; }, get wildstart() { return WILDSTART ? { funde: wildstartFunde, inventar: inventar.zustand() } : null; },
   get messwerte() { return bildzeiten?.bericht(); }, schalteWalderde(an) { if (WALDERDE) wasserU.uWalderde.value = an ? 1 : 0; }, get waldrand() { return { meter: waldrandMeter, gefunden: !!waldrandRoute, aktiv: waldrandLaeuft, neu: WALDRAND.neu }; }, get lichtwerte() { return { neu: LICHTSTIL, sonne: sonne.intensity, himmel: himmelLicht.intensity, schatten: sonne.shadow.intensity }; } };
 // Hilfe-Text nur am Anfang
 setTimeout(() => { const h = document.getElementById('hilfe'); if (h) h.style.transition = 'opacity 1s', h.style.opacity = 0; }, 12000);
@@ -1382,6 +1414,7 @@ natur.update(cam, naturAn ? [...streuDa.values()] : [], jetzt / 1000, naturAn, h
 
   // Zeit & Wetter (Klima vom Ort, alle 0,3 s erneuert)
   zw.update(dt, oben, klimaHier);
+  nachtAktualisieren();
   SONNE.copy(kuestenSonne ?? zw.sonne);
   schattenZiel(SONNE);
   natur.setzeWind(0.25 + 1.6 * zw.wetter.wind, zw.windWelt);
@@ -1526,7 +1559,7 @@ natur.update(cam, naturAn ? [...streuDa.values()] : [], jetzt / 1000, naturAn, h
     `Natur       ${natur.info.anzahl.toLocaleString('de-DE')} Stück · ${natur.info.dreiecke.toLocaleString('de-DE')} Dreiecke (${natur.info.top}) · ${streuDa.size} Streu-Kacheln\n` +
     `Geologie    ${geo.platten.length} Platten · Land ${(geo.stat.land * 100).toFixed(0)} % · ${geo.stat.flussZellen} Fluss- · ${geo.stat.seeZellen} See-Zellen · ${(geoMs / 1000).toFixed(1)} s\n` +
     `Dreiecke    ${r.triangles.toLocaleString('de-DE')} · ${r.calls} Draw-Calls · ${fps.toFixed(0)} fps\n` +
-    `Bildrate    ${aufl.text()} · Bildschirm ${aufl.takt} Hz · Schatten neu ${schattenQuote}`) + messwertText + (flussHinweis ? '\n' + flussHinweis : '');
+    `Bildrate    ${aufl.text()} · Bildschirm ${aufl.takt} Hz · Schatten neu ${schattenQuote}`) + messwertText + (flussHinweis ? '\n' + flussHinweis : '') + (nachtStatus ? '\n' + nachtStatus : '');
   }, mess.laeuft || MENUE.info !== 'aus');   // Text 4×/s statt jedes Bild
   requestAnimationFrame(bild);
 }
@@ -1584,12 +1617,17 @@ if (FLUSSKEHRE) {
   menueZeigen();
 } else if (WILDSTART) {
   const { findeWildstart } = await import('./wildstart.js');
-  const anker = ['fluss','flussAb','kueste','wald'].map(name=>orte[name].clone().normalize().toArray());
-  const station = findeWildstart({ planet, anker, waldboden: WALDRAND.neu });
+  const anker = (ERSTNACHT ? ['wald','fluss','flussAb','kueste'] : ['fluss','flussAb','kueste','wald']).map(name=>orte[name].clone().normalize().toArray());
+  const station = findeWildstart({ planet, anker, waldboden: WALDRAND.neu, steinFunde: ERSTNACHT ? 4 : 1 });
   if (station) {
     stellePilot(station);
     wildstartFunde = station.funde;
-    melde('Leere Tasche. Such Stöcke im Gebüsch und Steine im Geröll.');
+    if (ERSTNACHT) {
+      nachtHerkunft = oben.clone();
+      zw.stelleOrtszeit(station.richtung, 15.5);
+      zw.wetter.setze('klar', true);
+      melde('Die erste Nacht: Steinaxt, Holz und ein Lagerfeuer.');
+    } else melde('Leere Tasche. Such Stöcke im Gebüsch und Steine im Geröll.');
   } else {
     setzeOrt('ufer');
     melde('Freier Wildstart: Für diesen Seed ist kein geprüfter Fundplatz da.', false);

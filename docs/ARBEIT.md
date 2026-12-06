@@ -5,8 +5,7 @@
 > Zuständig heißt: nur diese Dateien ändern (Bausteine aus `engine/spiel/module-register.js`, Spalte `bausteine`).
 
 | Bereich / Modul | KI | Branch | Seit | Ziel |
-|---|---|---|---|
-| Wildgrund: Erste Nacht | Codi | `codi/wildgrund-erste-nacht` | 06.12. | Spielprobe nach der Axt: Lagerfeuer, Kälte und Morgenlicht |
+|---|---|---|---|---|
 | Wildgrund: Dämmerwald-Region | Codi | `codi/wildgrund-daemmerwald` | 06.12. | Dämmerwald als Teil der großen Welt mit lokalem LOD und Dunst |
 | Wildgrund: Waldsilhouetten | Codi | `codi/wildgrund-waldsilhouetten` | 05.12. | Palmen und Laubkronen über Detailstufen erkennbar halten |
 | Lebende Welt Nebenprojekt (`labore/lebende-welt/`, Plan `docs/plaene/LEBENDE-WELT.md`) | Claude (+ Agents je Phase) | `claude/lebende-welt-*` | 30.11. | Kern zerlegen, dann parallel Schönheit, Materialien, Partikel, Größe |
