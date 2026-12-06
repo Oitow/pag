@@ -42,7 +42,7 @@ export function createPlanetDaemmerwald(scene, region, planet, seed) {
   grob.receiveShadow=laub.receiveShadow=true; grob.frustumCulled=laub.frustumCulled=false;
   gruppe.add(grob,laub); scene.add(gruppe);
   let detail=null, worker=null, angefragt=false, signatur=0, zuletzt='';
-  const anker=new THREE.Vector3(...region.mitte).multiplyScalar(radius);
+  const anker=new THREE.Vector3(...region.mitte).multiplyScalar(radius+planet.oberflaeche(...region.mitte,1));
   const vor=new THREE.Vector3(...region.ziel).projectOnPlane(Y.clone().fromArray(region.mitte)).normalize();
   const quer=vor.clone().cross(anker).normalize(), n=new THREE.Vector3();
   // Ein schmaler, erdiger Weg für die Silhouette und Staffelung. Null Gras auf dem Weg über den bestehenden Kartenpass.
