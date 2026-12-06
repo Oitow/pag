@@ -26,13 +26,16 @@ test('Atmosphäre läuft horizontal und zur Höhe hin weich aus, ohne den restli
 });
 
 test('Günstiges Waldmodell bleibt ohne Worker nutzbar und außerhalb der Region unsichtbar',()=>{
-  const r=findeDaemmerHain(feucht,start), scene=new THREE.Scene();
-  const a=createPlanetDaemmerwald(scene,r,feucht,feucht.seed);
-  const c=new THREE.Vector3(...r.stand).multiplyScalar(radius+41.8);
+  const hoch={ ...feucht, probe:()=>({...feucht.probe(),h:650}),oberflaeche:()=>650 };
+  const r=findeDaemmerHain(hoch,start), scene=new THREE.Scene();
+  const a=createPlanetDaemmerwald(scene,r,hoch,hoch.seed);
+  const c=new THREE.Vector3(...r.stand).multiplyScalar(radius+651.8);
   a.update(c);
   assert.equal(a.info.grob,r.baum.length);
   assert.ok(a.info.dreiecke>0 && a.info.dreiecke<17_000);
   const b=a.hindernisse[0]; assert.ok(a.frei(b.x,b.y,b.z) && b.r>4);
+  const p=new THREE.Vector3(...r.mitte).multiplyScalar(radius+650);
+  assert.ok(a.frei(p.x,p.y,p.z,'birke'));
   a.update(new THREE.Vector3(0,4000,radius));
   assert.equal(a.info.dreiecke,0);
   a.dispose(); assert.equal(scene.children.length,0);
