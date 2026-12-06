@@ -43,3 +43,14 @@ wenn die Kacheln vollständig geladen sind.
   manuelle Eingaben stoppen sie. Die Nahdetails wechseln entfernungsabhängig, nicht nach der Bildrate.
 - Es wird kein Spielstand geladen oder gespeichert. Türen und Treppen sind geometrisch offen bzw. begehbar;
   lose Hofdeko ist statisch, ohne Interaktionen oder Zerstörung. Clutter-FPS auf Android separat prüfen.
+
+## Wildgrund: Dämmerwald-Region
+`labore/erde/?ort=daemmerwald&seed=7&grafik=Mittel&sicht=1.5` zeigt den Einstieg zwischen den Riesenstämmen
+im echten Wildgrund. Ohne den Test-Link liegt die Region für denselben Seed in der Umgebung des dichten Waldes
+(`ort=wald`), sofern trockene, ausreichend flache Standorte gefunden werden. Der Direktstart hält Wetter und Uhr
+für den Vergleich fest und lädt oder speichert keinen Spielstand. `&daemmer=0` zeigt denselben Standort ohne die Region.
+- Der vorhandene Gelände-Nebel wird lokal gemischt und verschwindet mit Abstand und Flughöhe.
+- Stämme und Kronen werden gebündelt. Die feine SDF-Wurzelgeometrie wird einmal in einem Worker erzeugt und für höchstens
+  zwei nahe Stämme verwendet; ohne Worker bleibt die günstige Variante sichtbar. Keine Splat-Wolke im Wildgrund; Laternenlicht ist in den Wegfarben statt in dynamischen Lichtquellen.
+- Stämme haben eine einfache Kollision. Einzelne Wurzeln sind noch keine begehbaren Kollisionsflächen.
+  Handy-FPS, längerer Anflug und weitere Seeds sind separat zu prüfen.

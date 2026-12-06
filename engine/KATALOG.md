@@ -3520,7 +3520,7 @@ form.sdf.abstand(0, 5, 0) < 0;                 // im Stamm
 form.masse.bogen.mitte;                         // [x, 0, z] – hier führt der Pfad unter der Wurzel durch
 ```
 
-Genutzt von: daemmerwald · Tags: natur, baum, riesenbaum, urwald, sdf, wurzel, form, prozedural, daemmerwald · THREE: nein
+Genutzt von: daemmerwald, erde · Tags: natur, baum, riesenbaum, urwald, sdf, wurzel, form, prozedural, daemmerwald · THREE: nein
 
 ### riesenbaum-krone · `engine/models/natur/riesenbaum-krone.js` · v1.0.0 · entwurf
 Krone des Riesenbaums (rein, ohne THREE): wenige sehr dicke Hauptäste als Skelett, Laub als große weiche Gauß-Blobs, hängende Bartflechten
@@ -3555,7 +3555,7 @@ roh.dreiecke;                       // ≤ 60 000
 roh.hoehenkarte.hoeheBei(9, 2);     // Höhe des Wurzelrückens dort (NaN = blanker Boden)
 ```
 
-Genutzt von: – · Tags: natur, baum, riesenbaum, sdf, netz, rinde, moos, splats, hoehenkarte, daemmerwald · THREE: nein
+Genutzt von: erde · Tags: natur, baum, riesenbaum, sdf, netz, rinde, moos, splats, hoehenkarte, daemmerwald · THREE: nein
 
 ### riesenbaum · `engine/models/natur/riesenbaum.js` · v1.0.0 · entwurf
 Urwald-Riese in echter Größe (~110 m): Wurzeln und Stammfuß weich aus dem SDF, darüber Stamm und dicke Äste als EINE Geometrie; Laub, Moos und Flechten als Gauß-Splat-Daten

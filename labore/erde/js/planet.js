@@ -16,6 +16,7 @@ import { biom, BIOM_NAME, tempAm, waldDichte } from './klima.js';
 import { streuKacheln, streueKachel, streuStufe, STREU_ARTEN, STRIDE } from './natur-streu.js';
 import { createNatur, ZIEL_HOEHE } from './natur.js';
 import { installiereDunst, aktualisiereDunst } from './dunst.js';
+import { DAEMMER_FERN, daemmerFaktor, findeDaemmerHain } from './daemmerwald-ort.js';
 import { createMond } from '../../../engine/render/mond.js';
 import { createEingriffe } from './eingriffe.js';
 import { createVoxelErde, LOCH_MAX } from './voxel-erde.js';
@@ -58,6 +59,9 @@ import { bildPxProMeter } from '../../../engine/render/sichtgroessen-lod.js';
 const P = new URLSearchParams(location.search);
 const TALDEMO = P.get('ort') === 'talflug';
 const HOFTEST = P.get('ort') === 'hofprobe';
+const DAEMMERTEST = P.get('ort') === 'daemmerwald';
+const DAEMMER_AN = P.get('daemmer') !== '0';
+let daemmerwald = null, daemmerLaden = false;
 const HOFFLUG = HOFTEST && P.get('hofflug') === '1';
 let hofprobe = null, hoflauf = null, hofFliegt = false;
 const KUESTEN_LICHT = kuestenLichtModus(P);
@@ -80,7 +84,7 @@ ladeText.textContent = 'Erschaffe Planet…';
 // Spielstand (Graben, Gefälltes, Inventar, Uhr) je Seed im Browser – ?neu=1 fängt frisch an
 // Testflug und automatische Tests sind temporär (aus). Speichern: planet-speicher.js (engine/core/speicher, sofort beim App-Wechsel).
 const spielstand = createPlanetSpeicher({
-  seed: SEED, radius: R, laden: !HOFTEST && !KUESTEN_LICHT && !TALDEMO && !P.has('neu') && !P.has('test'), aus: HOFTEST || !!KUESTEN_LICHT || TALDEMO || !!P.get('test'),
+  seed: SEED, radius: R, laden: !DAEMMERTEST && !HOFTEST && !KUESTEN_LICHT && !TALDEMO && !P.has('neu') && !P.has('test'), aus: DAEMMERTEST || HOFTEST || !!KUESTEN_LICHT || TALDEMO || !!P.get('test'),
   hole: () => spielstandDaten(),
   beiFehler: () => melde('Spielstand nicht gesichert – Browser-Speicher voll oder gesperrt', false),
 });
@@ -105,7 +109,7 @@ planet = createPlanetHoehe({ seed: SEED, radius: R, geo, G: GITTER, eingriffe, f
 const renderer = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: P.get('logtiefe') !== 'aus' });   // ?logtiefe=aus nur zum Messen (Tiefenfehler!)
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 // Kontextverlust (Android beim App-Wechsel): sofort sichern, Hinweis mit „Weiter“/„Neu laden“ statt schwarzem Bild
-createKontextWache({ canvas: renderer.domElement, sichern: () => spielstand.jetzt(), gesichert: !(HOFTEST || KUESTEN_LICHT || TALDEMO || P.get('test')) });
+createKontextWache({ canvas: renderer.domElement, sichern: () => spielstand.jetzt(), gesichert: !(DAEMMERTEST || HOFTEST || KUESTEN_LICHT || TALDEMO || P.get('test')) });
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 // Filmische Tonwerte: helle Sonne ohne ausgebrannte Flächen, satte Schatten (Himmel-Hintergrund bleibt unberührt)
@@ -337,7 +341,7 @@ function streuen(wunsch) {
 }
 const natur = createNatur(scene, {
   istWeg: eingriffe.istWeg, renderer, bodenNetz,
-  freihalten: HOFTEST ? (x,y,z) => hofprobe?.frei(x,y,z) : null,
+  freihalten: HOFTEST || DAEMMER_AN ? (x,y,z,art) => hofprobe?.frei(x,y,z) || daemmerwald?.frei(x,y,z,art) : null,
   kleinerAtlas: navigator.maxTouchPoints > 0 || innerWidth < 700 || P.get('grafik') === 'Niedrig',
 });
 
@@ -551,6 +555,22 @@ const orte = (() => {
     see: D(see >= 0 ? see : kueste), vulkan: new THREE.Vector3(...v.d), kraterWeg: (v.rad || 0.035) * R * 0.32,
   };
 })();
+const daemmerOrt = DAEMMER_AN || DAEMMERTEST ? findeDaemmerHain(
+  stand?.eingriffe || stand?.feld ? createPlanetHoehe({ seed: SEED, radius: R, geo, G: GITTER }) : planet,
+  orte.wald.toArray(),
+) : null;
+const daemmerZentrum = daemmerOrt ? new THREE.Vector3(...daemmerOrt.mitte).multiplyScalar(R+planet.oberflaeche(...daemmerOrt.mitte,1)) : null;
+const daemmerHimmel = new THREE.Color(0x788d89), daemmerLuft = new THREE.Color(0x7f9490);
+const daemmerSonne = new THREE.Color(0xffc794);
+function daemmerAnOrt(d,h) { return DAEMMER_AN ? daemmerFaktor(daemmerOrt?.mitte,d.x,d.y,d.z,R,h) : 0; }
+function ladeDaemmerwald() {
+  if (!DAEMMER_AN || !daemmerOrt || daemmerLaden) return;
+  daemmerLaden = true;
+  return import('./planet-daemmerwald.js').then(({ createPlanetDaemmerwald }) => {
+    daemmerwald = createPlanetDaemmerwald(scene,daemmerOrt,planet,SEED);
+    natur.neu();
+  }).catch((e) => console.warn('Dämmerwald-Region konnte nicht geladen werden',e));
+}
 // Sonne so stellen, dass am Ort Vormittag ist (später: echte Tageszeit)
 // Schatten-Kasten an der Kamera, in Texel-Schritten der Sonnen-Ebene eingerastet; Sonne 300 m davor
 const sU = new THREE.Vector3(), sV = new THREE.Vector3(), sZiel = new THREE.Vector3();
@@ -800,7 +820,7 @@ setInterval(speichern, 15000); // Uhr/Wetter ab und zu sichern
 const { M: MENUE, zeigen: menueZeigen, sichern: menueSichern } = createPlanetMenue({ P });
 const bildzeiten = P.get('messung') === '1' ? createPlanetMessung() : null;
 if (bildzeiten) document.addEventListener('visibilitychange', bildzeiten.pausieren);
-if (P.get('debug') || bildzeiten) window.__erde = { natur, renderer, scene, grasTeppich, schatten, zw, camera, cam, get kacheln() { return info; }, get hofprobe() { return hofprobe; },
+if (P.get('debug') || bildzeiten) window.__erde = { natur, renderer, scene, grasTeppich, schatten, zw, camera, cam, get kacheln() { return info; }, get hofprobe() { return hofprobe; }, get daemmerwald() { return daemmerwald?.info ?? null; },
   hofBlick: wert => { if (Number.isFinite(wert)) { hoflauf = null; hofBlick(wert); } },
   get messwerte() { return bildzeiten?.bericht(); } };
 // Hilfe-Text nur am Anfang
@@ -1048,7 +1068,7 @@ function ortsInfo(d) {
   }
   let was;
   if (p.wasser > p.h + 0.05) was = p.meer ? 'Meer' : p.fluss ? 'Fluss' : 'See';
-  else was = BIOM_NAME[biom(p.temp, p.feuchte)];
+  else was = daemmerAnOrt(d, cam.length() - R - p.h) > 0.60 ? 'Dämmerwald' : BIOM_NAME[biom(p.temp, p.feuchte)];
   const tiefe = p.wasser > p.h ? ` · ${Math.round(p.wasser - p.h)} m tief` : '';
   return `${was} · ${GESTEIN_NAME[p.gestein]} · ${p.temp.toFixed(0)} °C · Feuchte ${Math.round(p.feuchte * 100)} %${tiefe}${gehen ? (schwimmt ? ' · schwimmt' : ' · zu Fuß') : ''}`;
 }
@@ -1105,7 +1125,7 @@ function bild() {
     fallV -= G_ERDE * dt;
     cam.addScaledVector(oben, fallV * dt);
     // Kollision mit Stämmen und Felsen (waagerecht hinausschieben)
-    for (const h of [...natur.naheHindernisse(), ...(erwWelt.dienste.bau?.hindernisse?.(cam, 12) ?? [])]) {
+    for (const h of [...natur.naheHindernisse(), ...(erwWelt.dienste.bau?.hindernisse?.(cam, 12) ?? []), ...(daemmerwald?.hindernisse ?? [])]) {
       tmp.set(cam.x - h.x, cam.y - h.y, cam.z - h.z);
       const hoehe = tmp.dot(oben);
       if (hoehe > 12 || hoehe < -2) continue;
@@ -1237,6 +1257,8 @@ natur.update(cam, naturAn ? [...streuDa.values()] : [], jetzt / 1000, naturAn, h
   atmo.position.set(-cam.x, -cam.y, -cam.z);
   anker.position.set(-cam.x, -cam.y, -cam.z);
   hofprobe?.aktualisieren(cam);
+  if (!daemmerLaden && daemmerZentrum && cam.distanceToSquared(daemmerZentrum) < (DAEMMER_FERN+235)**2) ladeDaemmerwald();
+  daemmerwald?.update(cam);
   const lochZahl = VOXEL_MODUS ? voxel.uniforms.uLochN.value : stollen.mundVersion;
   if (lochZahl !== lochAlt) { lochAlt = lochZahl; grasTeppich.neu(); }   // neue Grabstelle → Gras dort weg
   grasTeppich.update(dt, cam, { an: naturAn, aus: THREE.MathUtils.smoothstep(hoeheBoden, 45, 90), zeit: jetzt / 1000, wind: 0.25 + 1.1 * zw.wetter.wind, windRicht: zw.windWelt });
@@ -1307,15 +1329,25 @@ natur.update(cam, naturAn ? [...streuDa.values()] : [], jetzt / 1000, naturAn, h
   const wolken = W.wolken * (1 - raum), blitz = W.blitz * (1 - raum);
   himmel.copy(nacht).lerp(blau, tag).lerp(grau.setRGB(0.55, 0.6, 0.65).multiplyScalar(0.25 + 0.75 * tag), wolken * 0.85).lerp(schwarz, raum);
   himmel.r += blitz * 0.5; himmel.g += blitz * 0.5; himmel.b += blitz * 0.55;
+  const daemmer = daemmerAnOrt(oben, hoeheBoden);
+  if (daemmer > 0) himmel.lerp(daemmerHimmel, daemmer * tag * 0.64);
   scene.background = himmel;
   aktualisiereDunst({ fog: scene.fog, himmel, hs, tag, raum, hoehe: hoeheBoden, W, R });
   // Auch bei klarem Wetter trennen Aerosole die Bergketten. In der Höhe dünnt die Luft aus.
   const talDunst = 1 / (5300 + Math.max(0, ueberMeer) * 4.0);
   scene.fog.density = (scene.fog.density + (talDunst + (kuestenSonne ? kuestenDunst(ueberMeer) : 0)) * (1 - raum)) * G_OPT.dunst;
+  if (daemmer > 0) {
+    scene.fog.color.lerp(daemmerLuft, daemmer * (tag * 0.58));
+    scene.fog.density += daemmer * 0.0025 * G_OPT.dunst;
+  }
   // Sonne: im Spiel aus der Uhr, im Küstenvergleich aus derselben festen Kamerabasis.
   sonne.intensity = 2.4 * THREE.MathUtils.smoothstep(hs, -0.03, 0.12) * (1 - 0.7 * wolken) + blitz * 2;
   sonne.color.setRGB(1, 0.95, 0.86).lerp(abend, (1 - THREE.MathUtils.smoothstep(hs, 0.02, 0.3)) * 0.8);
   if (kuestenSonne) sonne.color.lerp(abend, 0.19);
+  if (daemmer > 0) {
+    sonne.intensity *= 1 - 0.67 * daemmer;
+    sonne.color.lerp(daemmerSonne, 0.50 * daemmer);
+  }
   planetLicht.update({ oben, sonne: SONNE, sonnenFarbe: sonne.color, sonnenStaerke: sonne.intensity, himmel, tag, wolken, raum });
   atmo.visible = ueberMeer > ATMO * 0.6;
   himmelLicht.position.copy(oben);
@@ -1325,10 +1357,11 @@ natur.update(cam, naturAn ? [...streuDa.values()] : [], jetzt / 1000, naturAn, h
   himmelLicht.groundColor.setRGB(0.26, 0.24, 0.15);
   const fuellLicht = kuestenSonne ? 0.45 : 0.5;
   himmelLicht.intensity = 0.12 + (fuellLicht * tag * (1 - 0.3 * wolken) + blitz) * (1 - raum);
+  himmelLicht.intensity *= 1 - 0.45 * daemmer;
   wasserU.uFuell.value = 0.05 + 0.3 * tag * (1 - 0.3 * wolken);
   // Schatten nur nah am Boden und wenn die Sonne scheint; Wolken machen sie weich/blass
   const schattenAn = G_OPT.schatten > 0 && hoeheBoden < 300 && hs > -0.03 && !stufenFarben;
-  schatten.update(cam, SONNE, schattenAn, `${feld.version}/${eingriffe.version}/${nahZeichen}:${nahN}/${natur.info.anzahl}/${natur.info.dreiecke}/${erwWelt.dienste.bau?.version ?? 0}/${hofprobe?.signatur ?? 0}`,
+  schatten.update(cam, SONNE, schattenAn, `${feld.version}/${eingriffe.version}/${nahZeichen}:${nahN}/${natur.info.anzahl}/${natur.info.dreiecke}/${erwWelt.dienste.bau?.version ?? 0}/${hofprobe?.signatur ?? 0}/${daemmerwald?.signatur ?? 0}`,
     0.85 * (1 - 0.75 * wolken));
   // Bergschatten (bis 1,6 km): solange die Sonne über dem Horizont steht und man nicht hoch im Himmel ist
   fern.update(dt, cam, SONNE, G_OPT.fern > 0 && hs > 0 && hoeheBoden < 4000 && !stufenFarben,
@@ -1430,7 +1463,20 @@ const gespeicherterSpawn = landepunkt && planetSpawn(planet, landepunkt);
 function hofBlick(t) {
   hofprobe?.frame(t, cam, vorn, n => { neigung = n; });
 }
-if (HOFTEST) {
+if (DAEMMERTEST && daemmerOrt) {
+  const d = new THREE.Vector3(...daemmerOrt.stand);
+  cam.copy(d).multiplyScalar(R + boden(d) + AUGE);
+  oben.copy(d); heimat.copy(d);
+  vorn.fromArray(daemmerOrt.ziel).projectOnPlane(d).normalize();
+  neigung = 0.015;
+  setzeGehen(true);
+  zw.stelleOrtszeit(d.toArray(),16.1);
+  zw.tempo = 0; zw.wetter.setze('klar',true);
+  MENUE.auf = false;
+  menueZeigen();
+  await ladeDaemmerwald();
+} else if (DAEMMERTEST) setzeOrt('wald');
+else if (HOFTEST) {
   const { createHofprobe } = await import('./hofprobe.js');
   hofprobe = createHofprobe(scene, planet, [orte.kueste, orte.fluss, orte.wald], { seed: SEED, details: P.get('clutter') !== '0' });
   if (hofprobe) {
