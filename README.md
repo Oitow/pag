@@ -1,5 +1,7 @@
 # Wildgrund
 
+**[Hier starten: Spielvision, Bildkompass und KI-Briefing](docs/WILDGRUND-KURZBRIEF.md)**
+
 Wildgrund ist die große prozedurale Survival-Sandbox von PAG. Vom 280 m hohen Aussichtsturm geht es in eine gestreamte Welt mit Biomen, Höhlen, Fernwald, Wetter, Handwerk und verformbarem Gelände.
 
 **[Wildgrund spielen](https://oitow.github.io/pag/labore/erde/)** · **[Talflug & Zauberprobe](https://oitow.github.io/pag/labore/erde/?ort=talflug)** · [Projektübersicht](https://oitow.github.io/pag/) · [Labore & Archiv](https://oitow.github.io/pag/projekt/)
