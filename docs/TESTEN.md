@@ -39,7 +39,7 @@ wenn die Kacheln vollständig geladen sind.
 - `labore/erde/?ort=hofprobe&seed=7&grafik=Mittel&sicht=1.5` setzt sechs Rasterhöfe an einen geprüften, trockenen Ort.
 - Für den gleichen Flug `&hofflug=1&ziel=max&messung=1` ergänzen. `&clutter=0` blendet Fässer, Kisten, Holzstapel,
   Bank, Heu und kleine Bodendetails aus. Gebäude, Weg, Seed, Tageszeit und Kamerastrecke bleiben identisch.
-- `hofblick=0.36` ist derselbe Haltepunkt auf beiden Varianten. Die Flugroute startet, sobald die ersten Kacheln bereit sind;
+- `hofblick=0.36` ist derselbe Haltepunkt auf beiden Varianten. Die Route startet nach dem Kachelaufbau. In der Flugansicht wird nur während des Flugs gemessen;
   manuelle Eingaben stoppen sie. Die Nahdetails wechseln entfernungsabhängig, nicht nach der Bildrate.
 - Es wird kein Spielstand geladen oder gespeichert. Türen und Treppen sind geometrisch offen bzw. begehbar;
   lose Hofdeko ist statisch, ohne Interaktionen oder Zerstörung. Clutter-FPS auf Android separat prüfen.
