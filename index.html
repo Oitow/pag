@@ -23,9 +23,15 @@
         <h1>Wildgrund</h1>
         <p>Erkunde eine prozedurale Welt mit Flusstälern, steilen Küsten und Wäldern. Zum Spielen startest du am Aussichtsturm. Für einen direkten Vergleich springst du in eine vorbereitete Szene derselben Welt.</p>
         <div class="actions">
-          <a class="button primary" href="labore/erde/">Wildgrund spielen</a>
+          <a class="button primary" href="labore/erde/?seed=1337">Hauptwelt 1337 spielen</a>
           <a class="button" href="#weltvergleiche">Szenen vergleichen</a>
         </div>
+        <form class="actions seedwahl" action="labore/erde/" method="get">
+          <label>Eigener Seed <input name="seed" type="number" step="1" min="-2147483648" max="2147483647" required></label>
+          <button class="button" type="submit">Welt öffnen</button>
+          <button class="button" type="button" id="weltWuerfeln">Welt würfeln</button>
+        </form>
+        <a href="labore/erde/?seed=7">Frühere Standardwelt 7 öffnen</a>
       </div>
       <img src="docs/bilder/wildgrund-kuestenpanorama.jpg" alt="Wildgrund-Panorama mit bewaldeter Bucht und hohen Bergen" width="900" height="560">
     </article>
@@ -56,6 +62,14 @@
     <section class="world-comparisons" aria-labelledby="weltvergleiche">
       <p class="meta">Direkt in Wildgrund · Übersicht aktualisiert <time datetime="2026-12-06">06.12.2026</time></p>
       <h2 id="weltvergleiche">Weltvergleiche</h2>
+      <article>
+        <h3>Gebirgshang der Hauptwelt 1337</h3>
+        <p>Gleicher Kamerastand, klares Wetter und festes Nachmittagslicht für beide Hangansichten.</p>
+        <div class="actions">
+          <a class="button" href="labore/erde/?seed=1337&amp;ort=gebirgspilot&amp;panorama=1&amp;hangausschnitt=1&amp;grafik=Mittel&amp;sicht=1.5&amp;person=1&amp;test=1">A · Grundansicht</a>
+          <a class="button fresh" href="labore/erde/?seed=1337&amp;ort=gebirgspilot&amp;panorama=1&amp;hangausschnitt=1&amp;grafik=Mittel&amp;sicht=1.5&amp;person=1&amp;test=1&amp;hangbild=neu">B · Hangzeichnung</a>
+        </div>
+      </article>
       <p class="section-lead">Öffne beide Ansichten einer Karte. Für den Vergleich stehen Ort, Seed und Grafikeinstellung fest. Die Testeinstiege verändern deinen normalen Spielstand nicht.</p>
       <h3 class="comparison-heading">Neu: Licht und Waldboden</h3>
       <div class="cards light-comparisons">
@@ -134,5 +148,12 @@
     <a href="https://github.com/Oitow/pag/blob/main/docs/STRUKTUR.md">Repo-Struktur</a>
     <a href="https://github.com/Oitow/pag/blob/main/engine/KATALOG.md">Engine-Katalog</a>
   </footer>
+  <script>
+    document.getElementById('weltWuerfeln').addEventListener('click', event => {
+      const ziel = new URL(event.currentTarget.form.action);
+      ziel.searchParams.set('seed', String(crypto.getRandomValues(new Uint32Array(1))[0] >>> 1));
+      location.assign(ziel);
+    });
+  </script>
 </body>
 </html>
