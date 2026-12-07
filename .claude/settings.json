@@ -19,5 +19,16 @@
       "Read(./package-lock.json)",
       "Read(./test-results/**)"
     ]
+  },
+  "hooks": {
+    "SessionStart": [
+      { "hooks": [{ "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/tools/ki/sitzung.mjs\"", "timeout": 10 }] }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Bash|Edit|Write|MultiEdit|NotebookEdit",
+        "hooks": [{ "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/tools/ki/waechter.mjs\"", "timeout": 10 }]
+      }
+    ]
   }
 }
