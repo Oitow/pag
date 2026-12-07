@@ -74,6 +74,8 @@ const WILDSTART = P.get('ort') === 'wildstart';
 const ERSTNACHT = WILDSTART && P.get('abend') === '1';
 const FEUERHAND = WILDSTART && !ERSTNACHT && P.get('feuer') === 'hand';
 document.documentElement.classList.toggle('wildgrund-handfeuer',FEUERHAND);
+const GRIFFPROBE = WILDSTART && P.get('physik') === 'griff' && !ERSTNACHT && !FEUERHAND;
+let griffprobe = null;
 let handfeuer=null;
 const CLUTTER = WILDSTART && !ERSTNACHT && P.get('clutter') === '1';
 let wildgrundClutter=null, clutterTasche=null;
@@ -117,7 +119,7 @@ ladeText.textContent = 'Erschaffe Planet…';
 // Spielstand (Graben, Gefälltes, Inventar, Uhr) je Seed im Browser – ?neu=1 fängt frisch an
 // Testflug und automatische Tests sind temporär (aus). Speichern: planet-speicher.js (engine/core/speicher, sofort beim App-Wechsel).
 const spielstand = createPlanetSpeicher({
-  seed: SEED, radius: R, laden: !DAEMMERTEST && !HOFTEST && !KUESTEN_LICHT && !LICHTPROBE && !WALDRAND.probe && !PILOT && !TALDEMO && !P.has('neu') && !P.has('test'), aus: DAEMMERTEST || HOFTEST || !!KUESTEN_LICHT || !!LICHTPROBE || WALDRAND.probe || PILOT || TALDEMO || !!P.get('test'),
+  seed: SEED, radius: R, laden: !GRIFFPROBE && !DAEMMERTEST && !HOFTEST && !KUESTEN_LICHT && !LICHTPROBE && !WALDRAND.probe && !PILOT && !TALDEMO && !P.has('neu') && !P.has('test'), aus: GRIFFPROBE || DAEMMERTEST || HOFTEST || !!KUESTEN_LICHT || !!LICHTPROBE || WALDRAND.probe || PILOT || TALDEMO || !!P.get('test'),
   hole: () => spielstandDaten(),
   beiFehler: () => melde('Spielstand nicht gesichert – Browser-Speicher voll oder gesperrt', false),
 });
@@ -142,7 +144,7 @@ planet = createPlanetHoehe({ seed: SEED, radius: R, geo, G: GITTER, eingriffe, f
 const renderer = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: P.get('logtiefe') !== 'aus' });   // ?logtiefe=aus nur zum Messen (Tiefenfehler!)
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 // Kontextverlust (Android beim App-Wechsel): sofort sichern, Hinweis mit „Weiter“/„Neu laden“ statt schwarzem Bild
-createKontextWache({ canvas: renderer.domElement, sichern: () => spielstand.jetzt(), gesichert: !(DAEMMERTEST || HOFTEST || KUESTEN_LICHT || LICHTPROBE || WALDRAND.probe || PILOT || TALDEMO || P.get('test')) });
+createKontextWache({ canvas: renderer.domElement, sichern: () => spielstand.jetzt(), gesichert: !(GRIFFPROBE || DAEMMERTEST || HOFTEST || KUESTEN_LICHT || LICHTPROBE || WALDRAND.probe || PILOT || TALDEMO || P.get('test')) });
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 // Filmische Tonwerte: helle Sonne ohne ausgebrannte Flächen, satte Schatten (Himmel-Hintergrund bleibt unberührt)
@@ -911,7 +913,7 @@ document.getElementById('bReset').onclick = () => {
 setInterval(speichern, 15000); // Uhr/Wetter ab und zu sichern
 
 // ---------- Menü: auf/zu, Größe, Info-Box (alles gespeichert) ----------
-const { M: MENUE, zeigen: menueZeigen, sichern: menueSichern } = createPlanetMenue({ P, storage: WALDRAND.probe || PILOT ? null : undefined });
+const { M: MENUE, zeigen: menueZeigen, sichern: menueSichern } = createPlanetMenue({ P, storage: GRIFFPROBE || WALDRAND.probe || PILOT ? null : undefined });
 const bildzeiten = P.get('messung') === '1' ? createPlanetMessung() : null;
 if (bildzeiten) document.addEventListener('visibilitychange', bildzeiten.pausieren);
 if (P.get('debug') || bildzeiten) window.__erde = { natur, renderer, scene, grasTeppich, schatten, zw, camera, cam, get kacheln() { return info; }, get dispatch() { return { ...dispatch.bericht(), aktiv: worker.reduce((n,w)=>n+w.offen.size,0), worker:worker.length }; }, get hofprobe() { return hofprobe; }, get daemmerwald() { return daemmerwald?.info ?? null; },
@@ -929,7 +931,7 @@ setTimeout(() => { const h = document.getElementById('hilfe'); if (h) h.style.tr
 // Bildrate-Ziel: Auflösung passt sich an (leistung.js); „Auflösung“ im Grafik-Fenster ist die schärfste erlaubte Stufe
 if (MENUE.fps == null) MENUE.fps = true;
 const aufl = createAutoAufloesung({ renderer, ziel: P.get('ziel') ? (isNaN(+P.get('ziel')) ? P.get('ziel') : +P.get('ziel')) : MENUE.ziel ?? 'max' });
-const grafikWahl = createPlanetGrafik({ P, M: MENUE, menueSichern, aufl, ziele: ZIELE, messfahrt: () => mess.starte(), anwenden(g) {
+const grafikWahl = createPlanetGrafik({ P, storage: GRIFFPROBE ? null : undefined, M: MENUE, menueSichern, aufl, ziele: ZIELE, messfahrt: () => mess.starte(), anwenden(g) {
   aufl.setzeMax(g.pixel);
   natur.setzeWeite(g.natur);
   grasTeppich.setzeStufe(P.get('gras') !== null ? +P.get('gras') : g.gras ?? 2);
@@ -1413,6 +1415,7 @@ clutterTasche?.update(cam,naturAn,jetzt / 1000);
   const lochZahl = VOXEL_MODUS ? voxel.uniforms.uLochN.value : stollen.mundVersion;
   if (lochZahl !== lochAlt) { lochAlt = lochZahl; grasTeppich.neu(); }   // neue Grabstelle → Gras dort weg
   grasTeppich.update(dt, cam, { an: naturAn, aus: THREE.MathUtils.smoothstep(hoeheBoden, 45, 90), zeit: jetzt / 1000, wind: 0.25 + 1.1 * zw.wetter.wind, windRicht: zw.windWelt });
+  griffprobe?.update(dt);
   handfeuer?.update(dt);
   erw.update(dt);
   taldemo?.update(dt, renderer.domElement.height);
@@ -1754,6 +1757,17 @@ if (GEBIRGSPILOT) {
       zw.stelleOrtszeit(station.richtung, 15.5);
       zw.wetter.setze('klar', true);
       melde('Die erste Nacht: Steinaxt, Holz und ein Lagerfeuer.');
+    } else if (GRIFFPROBE) {
+      const { createGriffprobe, findeGriffplatz } = await import('./griffprobe.js');
+      const probeStart = findeGriffplatz({ THREE, planet, oben, vorn });
+      stellePilot({ ...station, richtung: probeStart.toArray() });
+      MENUE.person = 1;
+      neigung = -.78;
+      griffprobe = createGriffprobe({ THREE, scene, cam, blick, oben, vorn, boden, radius: R,
+        bodenziel: () => loch.strahl(cam, blick, 4)?.p, melde,
+        aktiv: () => gehen && !MENUE.auf && !schwimmt && !erwWelt.dienste.ueberleben?.tot });
+      zw.stelleOrtszeit(station.richtung, 12);
+      zw.wetter.setze('klar', true);
     } else if (FEUERHAND) {
       const {richteHandfeuerEin}=await import('./handfeuer.js?v=20261206-handfeuer');
       handfeuer=richteHandfeuerEin({THREE,scene,planet,seed:SEED,cam,blick,inv:inventar,knopf:document.getElementById('bHandfeuer'),
