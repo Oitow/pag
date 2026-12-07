@@ -61,3 +61,27 @@ test('Tod: Hälfte jedes Stapels weg (aufgerundet), Werkzeuge bleiben', () => {
   const weg = todVerlust([{ id: 'axt', anzahl: 1 }, { id: 'holz', anzahl: 9 }, null, { id: 'holz', anzahl: 4 }, { id: 'beeren', anzahl: 1 }, { id: 'eisenhacke', anzahl: 1 }]);
   assert.deepEqual(weg, [{ id: 'holz', anzahl: 7 }, { id: 'beeren', anzahl: 1 }]);
 });
+
+test('Nässe: hüfttief sofort nass, knietief langsamer; Feuer trocknet schneller als Luft', () => {
+  const h = neuerZustand(); schritt(h, 0.05, { wasserTiefe: 1 });
+  assert.equal(h.nass, 1);
+  const k = neuerZustand(); schritt(k, 0.05, { wasserTiefe: 0.4 });
+  assert.ok(k.nass > 0 && k.nass < 0.5, `knietief: ${k.nass}`);
+  const luft = lauf(neuerZustand({ nass: 1 }), 0.5, { tGefuehlt: 15 });
+  const feuer = lauf(neuerZustand({ nass: 1 }), 0.5, { tGefuehlt: 15, feuer: 15 });
+  assert.ok(feuer.nass < luft.nass, `Feuer ${feuer.nass} vs Luft ${luft.nass}`);
+});
+
+test('Nacht + nass: ohne Feuer in ~2 h kritisch, mit Feuer sicher; fehlende Angaben brechen nichts', () => {
+  const nacht = { luft: 4, wind: 0.3 };
+  const sim = (feuer) => {
+    const z = neuerZustand({ nass: 1 });
+    for (let t = 0; t < 2; t += 0.05) {
+      schritt(z, 0.05, { tGefuehlt: gefuehlteTemp({ ...nacht, nass: z.nass, feuer }), feuer });
+    }
+    return z;
+  };
+  assert.ok(sim(0).waerme < 0.3, `ohne Feuer: ${sim(0).waerme}`);
+  assert.ok(sim(15).waerme > 0.9, `mit Feuer: ${sim(15).waerme}`);
+  assert.doesNotThrow(() => schritt(neuerZustand(), 0.1, {}));
+});

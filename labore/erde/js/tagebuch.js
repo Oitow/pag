@@ -139,6 +139,7 @@ export function createTagebuch(welt) {
   function zeichneZeile() {
     let h, k = '';
     if (meldung) { h = `<span class="t">${meldung.text}</span>`; k = meldung.art; }
+    else if (d.ersteStunde?.ziel) h = `<span>🧭</span><span class="t">${d.ersteStunde.ziel}</span>`;   // Standardstart: ein Ziel der ersten Stunde
     else {
       const z = naechstesZiel(ZIELE, fertig, verfuegbar), info = z && aufgaben.aktuell(z.id);
       if (info) { const t = schrittText(info); h = `<span>📖</span><span class="t">${t.text}</span>${t.n ? `<span class="n">${t.n.trim()}</span>` : ''}`; }

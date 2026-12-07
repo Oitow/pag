@@ -123,7 +123,7 @@ body.taldemo-aktiv #tbZeile{display:none}
 @media(min-width:641px){#taldemo{top:auto;bottom:75px;width:21rem}}
 @media(max-width:640px){#taldemo{top:auto;bottom:calc(10px + env(safe-area-inset-bottom));width:min(20rem,calc(100vw - 68px))}#taldemo button,#taldemo select{min-height:44px}}
 @media(max-height:460px){#taldemo{bottom:42px;width:min(21rem,44vw);max-height:calc(100dvh - 54px);overflow:auto}}
-.wildgrund-handfeuer #tbZeile{display:none!important}
+.wildgrund-handfeuer:not(.wildgrund-erste-stunde) #tbZeile{display:none!important}
 #aktionen #bHandfeuer[hidden]{display:none}
 #bHandfeuer{touch-action:none;--funk:0;background:linear-gradient(90deg,rgba(164,93,42,.86) calc(var(--funk) * 100%),rgba(46,27,19,.94) 0)}
 </style>

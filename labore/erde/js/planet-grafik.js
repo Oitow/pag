@@ -8,7 +8,7 @@
  */
 export const REGLER = {
   pixel:    { name: 'Auflösung',       werte: [1, 1.5, 2, 3], text: (v) => v + '×' },
-  teilung:  { name: 'Gelände-Detail',  werte: [1.25, 1.5, 1.8, 2.2], text: (v) => ['grob', 'mittel', 'fein', 'sehr fein'][[1.25, 1.5, 1.8, 2.2].indexOf(v)] },
+  teilung:  { name: 'Gelände-Detail',  werte: [0.95, 1.25, 1.5, 1.8, 2.2], text: (v) => ['sehr grob', 'grob', 'mittel', 'fein', 'sehr fein'][[0.95, 1.25, 1.5, 1.8, 2.2].indexOf(v)] },
   natur:    { name: 'Natur-Weite',     werte: [0.5, 0.75, 1, 1.25], text: (v) => Math.round(v * 100) + ' %' },
   schatten: { name: 'Schatten nah',    werte: [0, 1024, 2048, 4096], text: (v) => v ? (v === 4096 ? '4096 weich' : v) : 'aus' },
   fern:     { name: 'Bergschatten',    werte: [0, 1024, 2048, 4096], text: (v) => v ? v + ' (1,6 km)' : 'aus' },
@@ -18,7 +18,7 @@ export const REGLER = {
   gras:     { name: 'Gras',            werte: [0, 1, 2, 3, 4], text: (v) => ['aus', 'wenig', 'mittel', 'viel', 'sehr viel'][v] },
 };
 export const GRAFIK = {
-  Niedrig: { pixel: 1,   teilung: 1.25, natur: 0.5,  schatten: 0,    fern: 0,    hohl: 0.6, wasser: 0, dunst: 1, gras: 1 },
+  Niedrig: { pixel: 1,   teilung: 0.95, natur: 0.5,  schatten: 0,    fern: 0,    hohl: 0.6, wasser: 0, dunst: 1, gras: 1 },
   Mittel:  { pixel: 1.5, teilung: 1.5,  natur: 0.75, schatten: 1024, fern: 1024, hohl: 1,   wasser: 1, dunst: 1, gras: 2 },
   Hoch:    { pixel: 2,   teilung: 1.8,  natur: 1,    schatten: 2048, fern: 2048, hohl: 1,   wasser: 2, dunst: 1, gras: 3 },
   Ultra:   { pixel: 3,   teilung: 2.2,  natur: 1.25, schatten: 4096, fern: 4096, hohl: 1,   wasser: 2, dunst: 1, gras: 4 },

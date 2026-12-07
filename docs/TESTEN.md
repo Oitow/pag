@@ -153,3 +153,8 @@ Headless (SwiftShader), Handy-Hochformat 412×915, Messfahrt `?mess=1&test=1&see
   ohne Frustum-Culling, unabhängig von der Grafikstufe (`wolken=aus`: Ø 274 000 → 209 000). Seit 07.12. 128×64 statt 256×128 Segmente.
 - Offen, nur am echten Handy messbar: GPU-Zeit. Verdacht Pixelkosten der Wolken (5 Oktaven Rauschen je Pixel) und Auflösung, nicht Dreiecke.
   Vorgehen: Grafik ⚙ → „Messfahrt“, Ergebnis kopieren; einmal normal, einmal mit `&wolken=aus`, beide auf „Niedrig“.
+
+## Wildgrund: Die erste Stunde (Standardstart, 07.12.)
+- `labore/erde/?seed=7&neu=1`: Start am Boden, Ziel-Zeile „🧭 Sammle 2 Steine und 2 Stöcke“. Seeds 7, 1337 und 42 headless geprüft (42 ohne geprüften Fundplatz → Ersatzstart mit denselben Zielen).
+- Gelände-Budget „Niedrig“: `teilung` 0.95 statt 1.25 → Messfahrt Ø 223 000 → 153 000 Dreiecke (−31 %), Draw-Calls Ø 149 → 88. Gehansicht ohne Löcher. Rückfall bei sichtbarem Aufpoppen: 1.1.
+- Nicht geprüft: kompletter Durchlauf bis zum Fluss, Furt bei Regen im Spiel, Spielgefühl der Kälte, echtes Handy.
