@@ -5,10 +5,11 @@
 > Zuständig heißt: nur diese Dateien ändern (Bausteine aus `engine/spiel/module-register.js`, Spalte `bausteine`).
 
 | Bereich / Modul | KI | Branch | Seit | Ziel |
-|---|---|---|---|
+|---|---|---|---|---|
 | Wildgrund: Dämmerwald-Region | Codi | `codi/wildgrund-daemmerwald` | 06.12. | Dämmerwald als Teil der großen Welt mit lokalem LOD und Dunst |
 | Wildgrund: Waldsilhouetten | Codi | `codi/wildgrund-waldsilhouetten` | 05.12. | Palmen und Laubkronen über Detailstufen erkennbar halten |
 | Asset-Baukasten P2: Bauplan-Generator (`engine/world/bauplan.js`) | Claude | `claude/bau-bauplan` | 06.12. | Plan `docs/plaene/ASSET-BAUKASTEN.md` P2 |
+| KI-Arbeitsweise (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `.claude/`) | Claude | `ccr-c7e7f700-598596` | 07.12. | Hooks, Skills, Regeln für Goi (kurz, ADHS-freundlich) |
 | Lebende Welt Nebenprojekt (`labore/lebende-welt/`, Plan `docs/plaene/LEBENDE-WELT.md`) | Claude (+ Agents je Phase) | `claude/lebende-welt-*` | 30.11. | Kern zerlegen, dann parallel Schönheit, Materialien, Partikel, Größe |
 
 ## Geteilte Dateien (nur beim Zusammenführen ändern)
@@ -32,12 +33,3 @@ Ohne PR und nicht gemergt: `codex/wildgrund-stil`, `codex/erde-fichtenwald`, `co
 **Gemergte Branches löschen:** Actions → „Branches aufräumen“ → *Run workflow* (erst mit „nein“ = nur anzeigen, dann „ja“).
 Löscht nur Branches, die vollständig in `main` stecken und keinen offenen PR haben. Tipp: In den Repo-Einstellungen
 „Automatically delete head branches“ einschalten, dann verschwinden sie nach jedem Merge von selbst.
-
-
-
-
-
-
-
-
-
