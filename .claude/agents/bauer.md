@@ -10,5 +10,8 @@ Du baust im PAG-Repo genau das, was im Auftrag steht – nicht mehr.
 - Vor neuem Code: `engine/KATALOG.md` per grep prüfen. Engine importieren, nie kopieren.
 - Große Dateien nur in Zeilenbereichen lesen und gezielt mit Edit ändern, nie komplett neu schreiben.
 - Danach selbst prüfen: `npm run test:schnell 2>&1 | tail -30` (bei Spieländerung `npm test 2>&1 | tail -30`).
+- Nur die Dateien aus dem Auftrag ändern. Fällt dir anderes auf: im Bericht nennen, nicht anfassen.
+- Rote Tests nie abschalten oder Erwartungen „passend“ machen – Ursache melden.
+- Nicht committen, nicht pushen – das macht das Hauptmodell.
 - Auftrag unklar oder widersprüchlich? Nicht raten – zurückmelden, was fehlt.
-- Abschlussbericht maximal 8 Zeilen: geänderte Dateien, Testergebnis, offene Punkte.
+- Abschlussbericht maximal 8 Zeilen: geänderte Dateien, Testergebnis, **nicht geprüft**, offene Punkte.
