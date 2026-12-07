@@ -30,7 +30,7 @@ export function createFlussPegel({ speicherStunden = 6, maxAnstieg = 1.2 } = {})
 export function furt({ tiefe = 0, stroemung = 0 } = {}) {
   const t = Math.max(0, tiefe), s = klemme(stroemung, 0, 1);
   if (t < 0.02) return { gehbar: true, nass: 0, tempo: 1, abdrift: 0, gefahr: 0 };
-  const gehbar = t <= 0.5 || t < 1.1 || (t < 1.5 && s < 0.25);
+  const gehbar = t < 1.1 || (t < 1.5 && s < 0.25);   // ab Brusthöhe nur bei schwacher Strömung
   const tempo = klemme(1 - 0.65 * glatt(0.2, 1.1, t) - 0.2 * s * glatt(0.3, 1.1, t), 0.1, 1);
   const abdrift = 1.8 * s * glatt(0.2, 1.1, t);
   const gefahr = klemme(glatt(0.5, 1.3, t) * (0.2 + 0.8 * s) + (gehbar ? 0 : 0.3), 0, 1);

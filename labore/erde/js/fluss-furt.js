@@ -1,9 +1,8 @@
 // Erweiterung flussFurt: Flusspegel steigt bei Regen, Furten werden tiefer und reißender.
 // Veröffentlicht welt.dienste.wasserAmSpieler = { tiefe, stroemung, furt } (null an Land). Nass/Kälte macht das Überlebensmodul.
-// Wirkung auf Bewegung: im Wasser langsamer + seitliche Abdrift (Standard-Laufen bleibt, wir korrigieren davor).
+// Wirkung auf Bewegung: planet.js liest furt.tempo und drift (langsamer, seitliche Abdrift) – mit Kollision.
 import { createFlussPegel, furt } from './fluss-pegel.js';
 
-const GEH_TEMPO = 4.2;   // wie in planet.js (Basis-Laufgeschwindigkeit m/s)
 const MAX_DH = 24;       // größere Zeitsprünge (Nacht überspringen) nicht rechnen
 
 export function createFlussFurt(welt) {
@@ -22,12 +21,14 @@ export function createFlussFurt(welt) {
     return { tiefe, stroemung, furt: furt({ tiefe, stroemung }) };
   }
 
-  function update() {
+  function update(dt = 0) {
     const uhr = welt.zw.uhr, jetzt = uhr.tag * 24 + uhr.stunde;
     const dh = uhrVorher == null ? 0 : jetzt - uhrVorher;
     uhrVorher = jetzt;
     if (dh > 0 && dh <= MAX_DH) pegel.update(dh, welt.zw.wetter.regen);
     aktuell = messe();
+    driftRichtung(dt);
+    if (aktuell) aktuell.drift = driftDa ? drift : null;   // Einheitsvektor (absolut) oder null
     welt.dienste.wasserAmSpieler = aktuell;
     if (!aktuell) { text = ''; return; }
     const t = aktuell.tiefe, s = aktuell.stroemung;
@@ -35,32 +36,25 @@ export function createFlussFurt(welt) {
     text = `Wasser ${tiefeText} · Strömung ${s < 0.4 ? 'schwach' : s < 0.7 ? 'mittel' : 'stark'}${aktuell.furt.gehbar ? '' : ' · nicht gehbar'}`;
   }
 
-  function bewegung(dt, e) {
-    if (!aktuell || !welt.spieler().gehen) return false;
-    const f = aktuell.furt;
-    // Bremsen: Standard-Laufen addiert danach die volle Strecke, wir ziehen den Anteil (1 − tempo) vorher ab
-    const l = Math.hypot(e.vor, e.seit);
-    if (l > 0 && !welt.spieler().schwimmt) {   // Schwimmen bremst planet.js schon selbst (× 0,45) – sonst liefe man rückwärts
-      const rechts = quer.crossVectors(welt.vorn, welt.oben).normalize();
-      const k = (1 - f.tempo) * GEH_TEMPO * e.tempo * dt * Math.min(l, 1) / l;
-      welt.cam.addScaledVector(welt.vorn, -e.vor * k).addScaledVector(rechts, -e.seit * k);
-    }
-    // Abdrift: talwärts nach Wasserspiegel (zwei Proben, 4 m), sonst keine
-    if (f.abdrift > 0.01) {
-      const rechts = quer.crossVectors(welt.vorn, welt.oben).normalize();
-      const w0 = probeBei(welt.cam).wasser;
-      const wv = probeBei(p.copy(welt.cam).addScaledVector(welt.vorn, 4)).wasser;
-      const wr = probeBei(q.copy(welt.cam).addScaledVector(rechts, 4)).wasser;
-      if (Number.isFinite(w0) && Number.isFinite(wv) && Number.isFinite(wr)) {
-        drift.set(0, 0, 0).addScaledVector(welt.vorn, -(wv - w0)).addScaledVector(rechts, -(wr - w0));
-        if (drift.length() > 1e-4) welt.cam.addScaledVector(drift.normalize(), f.abdrift * dt);
-      }
-    }
-    return false;
+  // Abdrift-Richtung: talwärts nach Wasserspiegel (drei Proben, 4 m), nur alle 0,2 s neu – schont schwache Handys.
+  // Dieses Modul bewegt die Kamera NICHT selbst: planet.js rechnet furt.tempo und drift in den normalen Schritt ein,
+  // damit Wand-, Hindernis- und Bodenprüfung danach greifen.
+  let driftT = 0, driftDa = false;
+  function driftRichtung(dt) {
+    if ((driftT -= dt) > 0) return;
+    driftT = 0.2; driftDa = false;
+    if (!aktuell || aktuell.furt.abdrift <= 0.01) return;
+    const oben = welt.oben, vorn = welt.vorn, rechts = quer.crossVectors(vorn, oben).normalize();
+    const w0 = probeBei(welt.cam).wasser;
+    const wv = probeBei(p.copy(welt.cam).addScaledVector(vorn, 4)).wasser;
+    const wr = probeBei(q.copy(welt.cam).addScaledVector(rechts, 4)).wasser;
+    if (!Number.isFinite(w0) || !Number.isFinite(wv) || !Number.isFinite(wr)) return;
+    drift.set(0, 0, 0).addScaledVector(vorn, -(wv - w0)).addScaledVector(rechts, -(wr - w0));
+    if (drift.length() > 1e-4) { drift.normalize(); driftDa = true; }
   }
 
   return {
-    name: 'flussFurt', update, bewegung, hud: () => text,
+    name: 'flussFurt', update, hud: () => text,
     zustand: () => pegel.zustand(), lade: (z) => pegel.lade(z),
     dispose() { if (welt.dienste.wasserAmSpieler === aktuell) welt.dienste.wasserAmSpieler = null; },
   };
