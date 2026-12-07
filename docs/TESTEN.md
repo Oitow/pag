@@ -138,3 +138,18 @@ halten. Blick abwenden oder loslassen bricht ab. Ein brennendes Feuer wärmt auc
 Holz oder einen Stock nachlegen; solange Glut da ist, fängt der Brennstoff ohne erneutes Zünden Feuer. Ist alles
 kalt, müssen wieder Stöcke hinein. `&wetter=regen` prüft die längere Zündung und kürzere Brenndauer.
 Nur diese speicherfreie Probe nutzt die Weltaktion. Die bisherigen Baumenüs und der Link „Erste Nacht“ bleiben unverändert.
+
+## Wildgrund: Grafikbudget-Messung (07.12.)
+Headless (SwiftShader), Handy-Hochformat 412×915, Messfahrt `?mess=1&test=1&seed=7`. fps sind hier wertlos (1–2 fps), Dreiecke und Draw-Calls nicht.
+
+| Grafik | Wald-LOD neu (`waldpixel=1`) | alt (`waldpixel=0`) |
+|---|---|---|
+| Niedrig | Ø 272 000 Dreiecke · 149 Calls | Ø 281 000 · 154 Calls |
+| Mittel | Ø 468 000 (max 1,10 Mio.) · 227 Calls | Ø 469 000 (max 1,24 Mio.) · 231 Calls |
+| Hoch | Ø 655 000 (max 1,42 Mio.) · 249 Calls | Ø 636 000 (max 1,36 Mio.) · 249 Calls |
+
+- Der Wald-LOD ändert die Summe kaum (±4 %); der Wald selbst ist auf „Niedrig“ nur ~8 000 Dreiecke. Das Budget greift also nicht als Engpass.
+- Größter Posten: Geländekacheln (~170 × 2 304 Dreiecke, davon ~45 % im Bild). Zweitgrößter: die Wolkenkugel mit 65 000 Dreiecken,
+  ohne Frustum-Culling, unabhängig von der Grafikstufe (`wolken=aus`: Ø 274 000 → 209 000). Seit 07.12. 128×64 statt 256×128 Segmente.
+- Offen, nur am echten Handy messbar: GPU-Zeit. Verdacht Pixelkosten der Wolken (5 Oktaven Rauschen je Pixel) und Auflösung, nicht Dreiecke.
+  Vorgehen: Grafik ⚙ → „Messfahrt“, Ergebnis kopieren; einmal normal, einmal mit `&wolken=aus`, beide auf „Niedrig“.
