@@ -144,7 +144,7 @@ export function createUeberleben(welt) {
     { const c = welt.cam, l = c.length() || 1, pr = welt.planet.probe(c.x / l, c.y / l, c.z / l, 0.5);
       if (pr.lava > 0.3 && l - welt.R - pr.h < 3) schaden(40 * dt, 'Lava'); }
     if (dh > 0 && dh <= MAX_DH) {
-      const gruende = schritt(z, dh, { tGefuehlt, schwimmt: sp.schwimmt, regen: dach ? 0 : W.regen, feuer });
+      const gruende = schritt(z, dh, { tGefuehlt, schwimmt: sp.schwimmt, wasserTiefe: d.wasserAmSpieler?.tiefe ?? 0, regen: dach ? 0 : W.regen, feuer });
       if (gruende.length) { letzterGrund = gruende[0]; pruefeTod(); }
     } else z.tGefuehlt = tGefuehlt;
     if ((speicherT += dt) > 30) { speicherT = 0; welt.speichern?.(); }
@@ -164,7 +164,8 @@ export function createUeberleben(welt) {
       if (!welt.spieler().gehen) return '';
       if (ohnmacht > 0) return 'Leben ░░░░░ · bewusstlos …';
       return `Leben ${balken(z.leben / LEBEN_MAX)} · Hunger ${balken(z.satt)} · Durst ${balken(z.wasser)} · ` +
-        `Wärme ${Math.round(z.tGefuehlt)} °C (${waermeWort(z)})${z.nass > 0.15 ? ' · nass' : ''}`;
+        `Wärme ${Math.round(z.tGefuehlt)} °C (${waermeWort(z)})${z.nass > 0.15 ? ' · nass' : ''}` +
+        (z.nass > 0.3 && z.tGefuehlt < 8 && z.waerme < 0.7 ? ' · Du frierst – trockne dich am Feuer' : '');
     },
     zustand: () => ({ leben: z.leben, satt: z.satt, wasser: z.wasser, waerme: z.waerme, nass: z.nass }),
     lade(s) { Object.assign(z, neuerZustand(s)); if (z.leben <= 0) wiederbeleben(z); startWerte(); },

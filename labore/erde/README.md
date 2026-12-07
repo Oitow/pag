@@ -8,7 +8,9 @@ Ausprobieren: `https://oitow.github.io/pag/labore/erde/` · Baum-Galerie: `labor
 
 **Talflug & Zauberprobe**: [Starten](https://oitow.github.io/pag/labore/erde/?ort=talflug) oder im Menü unter **Welt**. Der Flug hält an der Feuerprobe, erreichbar auch über `&station=1`. Zielen über das Fadenkreuz, Zauber antippen oder **1–6** drücken. Bewegung und Umsehen stoppen den Autoflug. Explosion und Meteor verändern das Kugelgelände, die temporären Krater verschwinden beim Neuladen. `&waldpixel=0` vergleicht den herkömmlichen Wald-LOD.
 
-**Aussichtsturm**: Der normale Einstieg und das Aufwachen nach dem Tod führen auf das 280 m hohe, begehbare Deck. Im Ortsmenü geht es über **Turmfuß** zum Gelände und über **Aussichtsturm** zurück. Direkte Landungslinks mit `landung` steigen am Boden ein.
+**Die erste Stunde (Standardstart)**: Ohne `?ort` beginnt Wildgrund am Boden, ohne Werkzeug, am Nachmittag. Die Ziel-Zeile (🧭) führt: Steine und Stöcke → Steinaxt → Feuer von Hand → Nacht am Feuer → Fluss. Furten werden bei Regen tiefer und reißender (`fluss-furt.js`), Waten macht nass, nachts ohne Feuer wird es gefährlich. Spielstand wird gesichert. Plan: `docs/plaene/TASKFORCE-ERSTE-STUNDE.md`.
+
+**Aussichtsturm** (`?ort=turm`): Das 280 m hohe, begehbare Deck. Im Ortsmenü geht es über **Turmfuß** zum Gelände und über **Aussichtsturm** zurück. Direkte Landungslinks mit `landung` steigen am Boden ein.
 
 **Sichtweite testen** im Menü schaltet zwischen Auto, 4, 12 und 24 km um (`?sicht=4|12|24`). Der Fernwald lässt sich für einen direkten Vergleich aus- und einschalten. Die Anzeige meldet FPS, Draw Calls, Dreiecke, Kacheln und Auflösung. Der Orbit nutzt den natürlichen Horizont. Für vergleichbare Tests am selben Standort unter **Grafik ⚙** das Bildrate-Ziel ausschalten und warten, bis das Gelände bereit ist.
 

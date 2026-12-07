@@ -1,6 +1,7 @@
 # Taskforce „Die erste Stunde“ · Wildgrund als ein Spiel
 
-> Stand 07.12.2026. Ziel: ein neuer Spieler öffnet https://oitow.github.io/pag/labore/erde/ **ohne URL-Schalter**
+> Stand 07.12.2026 · **Welle 0 + 1 erledigt** (Standardstart, `erste-stunde.js`, `fluss-pegel.js`/`fluss-furt.js`, Nässe in `ueberleben*.js`, Teilung Niedrig 0.95). Offen: Welle 2 (Durchlauf-Test, sichtbarer Pegel, Handy-Messung).
+> Ziel: ein neuer Spieler öffnet https://oitow.github.io/pag/labore/erde/ **ohne URL-Schalter**
 > und erlebt die erste Stunde aus dem Kurzbrief. Keine neuen Showcases, keine neuen Proben – **zusammenführen und vertiefen**.
 
 ## Befund (warum genau das)

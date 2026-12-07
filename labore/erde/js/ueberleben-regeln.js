@@ -57,15 +57,21 @@ export function gefuehlteTemp({ luft = 15, wind = 0, regen = 0, schnee = 0, nass
 
 /**
  * Ein Zeitschritt. z = Zustand (wird verändert), dh = Spielstunden,
- * u = { tGefuehlt, schwimmt, regen (ohne Dach, 0…1), feuer °C }. → Liste der Gründe, warum Leben sank.
+ * u = { tGefuehlt, schwimmt, wasserTiefe (m), regen (ohne Dach, 0…1), feuer °C }. → Liste der Gründe, warum Leben sank.
  */
 export function schritt(z, dh, u = {}) {
   if (!(dh > 0)) return [];
   const t = u.tGefuehlt ?? 15;
   z.tGefuehlt = t;
-  // Nässe: im Wasser sofort nass, Regen macht langsam nass, trocknet in ~1,5 h (am Feuer schneller)
-  if (u.schwimmt) z.nass = 1;
-  else z.nass = klemme(z.nass + (u.regen || 0) * dh * 0.8 - dh / 1.5 * (1 + Math.max(0, u.feuer || 0) / 10));
+  // Nässe: schwimmen/hüfttief (≥ 0,9 m) sofort nass, knietief langsamer; Regen macht langsam nass.
+  // Trocknen: warm ~1,5 h, bei Kälte (unter KOMFORT) ~4 h, am Feuer deutlich schneller.
+  const tiefe = u.wasserTiefe || 0;
+  if (u.schwimmt || tiefe >= 0.9) z.nass = 1;
+  else if (tiefe > 0.05) z.nass = klemme(z.nass + dh * 8 * tiefe / 0.9);
+  else {
+    const trocken = 1 / (t < KOMFORT ? 4 : 1.5);
+    z.nass = klemme(z.nass + (u.regen || 0) * dh * 0.8 - dh * trocken * (1 + Math.max(0, u.feuer || 0) / 10));
+  }
   // Hunger und Durst
   z.satt = klemme(z.satt - dh / HUNGER_STUNDEN);
   z.wasser = klemme(z.wasser - dh / DURST_STUNDEN * (t > HITZE ? 2 : 1));
