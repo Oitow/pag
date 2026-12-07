@@ -10,7 +10,7 @@ import { createPlanetEingabe } from './planet-eingabe.js';
 // Höhe/Farbe je Punkt (planet-hoehe), Natur aus dem Naturfundus (natur-streu → natur),
 // Kachelbau + Streuung im Worker (kachel-worker, Rückfall: Hauptthread), Kamera bleibt im Ursprung (Floating Origin).
 import * as THREE from 'three';
-import { createPlanetHoehe } from './planet-hoehe.js?v=20261206-weltkern';
+import { createPlanetHoehe } from './planet-hoehe.js?v=20261207-grat';
 import { berechneGeologie, GESTEIN_NAME } from './geologie.js';
 import { biom, BIOM_NAME, tempAm, waldDichte } from './klima.js';
 import { streuKacheln, streueKachel, streuStufe, STREU_ARTEN, STRIDE } from './natur-streu.js';
@@ -66,8 +66,10 @@ document.documentElement.classList.toggle('wildgrund-hud-kompakt',UI_NEU || P.ge
 const TALDEMO = P.get('ort') === 'talflug';
 const HOFTEST = P.get('ort') === 'hofprobe';
 const GEBIRGSPILOT = P.get('ort') === 'gebirgspilot';
-const BERGAUF = GEBIRGSPILOT && P.get('aufstieg') === '1' && P.get('panorama') !== '1';
-const BERGHOEHLE = BERGAUF && P.get('hoehlenweg') === '1' && P.get('hoehlen') !== 'aus' && P.get('voxel') !== '1';
+const GRAT = GEBIRGSPILOT && P.get('grat') === 'schulter';
+const GRATBLICK = GEBIRGSPILOT && P.get('panorama') === '1' && P.get('gratblick') === '1';
+const BERGAUF = GEBIRGSPILOT && (GRAT || P.get('aufstieg') === '1') && P.get('panorama') !== '1';
+const BERGHOEHLE = BERGAUF && !GRAT && P.get('hoehlenweg') === '1' && P.get('hoehlen') !== 'aus' && P.get('voxel') !== '1';
 const FLUSSKEHRE = P.get('ort') === 'flusskehre';
 const FLUSSRAST = FLUSSKEHRE && P.get('fundort') === 'rastplatz' && P.get('panorama') !== '1';
 const WILDSTART = P.get('ort') === 'wildstart';
@@ -119,7 +121,8 @@ ladeText.textContent = 'Erschaffe Planet…';
 // Spielstand (Graben, Gefälltes, Inventar, Uhr) je Seed im Browser – ?neu=1 fängt frisch an
 // Testflug und automatische Tests sind temporär (aus). Speichern: planet-speicher.js (engine/core/speicher, sofort beim App-Wechsel).
 const spielstand = createPlanetSpeicher({
-  seed: SEED, radius: R, laden: !GRIFFPROBE && !DAEMMERTEST && !HOFTEST && !KUESTEN_LICHT && !LICHTPROBE && !WALDRAND.probe && !PILOT && !TALDEMO && !P.has('neu') && !P.has('test'), aus: GRIFFPROBE || DAEMMERTEST || HOFTEST || !!KUESTEN_LICHT || !!LICHTPROBE || WALDRAND.probe || PILOT || TALDEMO || !!P.get('test'),
+  storage: GRAT || GRATBLICK ? null : undefined,
+  seed: SEED, radius: R, laden: !GRAT && !GRATBLICK && !GRIFFPROBE && !DAEMMERTEST && !HOFTEST && !KUESTEN_LICHT && !LICHTPROBE && !WALDRAND.probe && !PILOT && !TALDEMO && !P.has('neu') && !P.has('test'), aus: GRAT || GRATBLICK || GRIFFPROBE || DAEMMERTEST || HOFTEST || !!KUESTEN_LICHT || !!LICHTPROBE || WALDRAND.probe || PILOT || TALDEMO || !!P.get('test'),
   hole: () => spielstandDaten(),
   beiFehler: () => melde('Spielstand nicht gesichert – Browser-Speicher voll oder gesperrt', false),
 });
@@ -130,6 +133,16 @@ const VOXEL_MODUS = P.get('voxel') === '1';
 let planet = null;
 const feld = createGrabFeld({ radius: R, basis: (x, y, z) => { const p = planet.probe(x, y, z, 1); return p.h - p.feld; } });
 planet = createPlanetHoehe({ seed: SEED, radius: R, geo, G: GITTER, eingriffe, feld });
+let massiv = null;
+if (GRAT) {
+  const { findeGebirgspilot } = await import('./gebirgspilot.js');
+  gebirgspilot = findeGebirgspilot({planet, geo, gitter: GITTER});
+  if (gebirgspilot) {
+    const { beschreibeMassiv } = await import('./gratmassiv.js');
+    massiv = beschreibeMassiv(gebirgspilot,R,planet);
+    planet = createPlanetHoehe({ seed: SEED, radius: R, geo, G: GITTER, eingriffe, feld, massiv });
+  }
+}
 { // alter Spielstand mit Voxel-Gruben → als Gruben ins Höhenfeld übernehmen
   let fz = stand?.feld;
   if (!fz && stand?.voxel?.ops?.length && !VOXEL_MODUS) fz = { ops: stand.voxel.ops.flatMap((o) => {
@@ -325,7 +338,7 @@ function workerVerloren(w) {
 function starteWorker() {
   const n = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 4) - 1));
   for (let i = 0; i < n; i++) try {
-    const w = new Worker(new URL('./kachel-worker.js?v=20261206-weltkern', import.meta.url), { type: 'module' });
+    const w = new Worker(new URL('./kachel-worker.js?v=20261207-grat', import.meta.url), { type: 'module' });
     w.offen = new Map();
     w.onmessage = ({ data: d }) => {
       if (!worker.includes(w)) return;
@@ -343,7 +356,7 @@ function starteWorker() {
     };
     w.onerror = () => workerVerloren(w);
     worker.push(w);
-    w.postMessage({ art: 'planet', opts: { seed: SEED, radius: R, geo }, eingriffe: eingriffe.zustand(), feld: feld.zustand() });
+    w.postMessage({ art: 'planet', opts: { seed: SEED, radius: R, geo, massiv }, eingriffe: eingriffe.zustand(), feld: feld.zustand() });
   } catch { break; }
 }
 function bauen(k) { dispatch.einfuegen(k.key, k, 'bau'); }
@@ -1655,11 +1668,22 @@ function stellePilot(station) {
 if (GEBIRGSPILOT) {
   ladeText.textContent = 'Suche den Bergfuß…';
   const { findeGebirgspilot } = await import('./gebirgspilot.js');
-  gebirgspilot = findeGebirgspilot({planet, geo, gitter: GITTER});
+  gebirgspilot ??= findeGebirgspilot({planet, geo, gitter: GITTER});
   if (gebirgspilot) {
     stellePilot(gebirgspilot);
     if (P.get('panorama') === '1') {
-      if (HANGAUSSCHNITT) {
+      if (GRATBLICK) {
+        // Kamera und Blickziel allein aus dem ursprünglichen Bergfuß und Gipfel bestimmen.
+        const m = massiv ?? (await import('./gratmassiv.js')).beschreibeMassiv(gebirgspilot,R,planet);
+        const ort = (x,z,h) => new THREE.Vector3(...m.oben)
+          .addScaledVector(new THREE.Vector3(...m.quer),x/R)
+          .addScaledVector(new THREE.Vector3(...m.vorn),z/R).normalize().multiplyScalar(R+h);
+        cam.copy(ort(2.6*m.breite,-.12*m.laenge,m.fuss+.48*m.anstieg));
+        oben.copy(cam).normalize();
+        const ziel = ort(0,.52*m.laenge,m.fuss+.50*m.anstieg).sub(cam).normalize();
+        vorn.copy(ziel).projectOnPlane(oben).normalize();
+        neigung = Math.asin(ziel.dot(oben));
+      } else if (HANGAUSSCHNITT) {
         const ziel=new THREE.Vector3(...gebirgspilot.ziel);
         oben.lerp(ziel,0.59).normalize();
         cam.copy(oben).multiplyScalar(R + boden(oben) + 155);
@@ -1672,9 +1696,9 @@ if (GEBIRGSPILOT) {
       setzeGehen(false);
     } else if (BERGAUF) {
       const [{ findeBergaufstieg, aufstiegFreihalten }, { markiereBergpfad }] = await Promise.all([
-        import('./bergaufstieg.js'), import('./bergpfad-marken.js'),
+        import('./bergaufstieg.js'), import('./bergpfad-marken.js?v=20261207-grat'),
       ]);
-      bergauf = findeBergaufstieg(planet, gebirgspilot);
+      bergauf = massiv ? (await import('./gratmassiv.js')).schulterweg(massiv,planet) : findeBergaufstieg(planet, gebirgspilot);
       if (bergauf) {
         bergFrei = aufstiegFreihalten(bergauf,R);
         if (BERGHOEHLE) {
@@ -1690,7 +1714,7 @@ if (GEBIRGSPILOT) {
         }
         const abSchulter=berghoehle && P.get('etappe')==='hoehle';
         bergpfad = markiereBergpfad({ THREE, scene, route: bergauf, R, boden, melde,
-          erledigt: !!abSchulter, fertigText: berghoehle ? 'Bergschulter erreicht. Die nächsten Pfosten führen zur Höhle.' : null });
+          weite: massiv ? massiv.laenge*1.2 : 360, statisch: !!massiv, genau: massiv ? 8 : 3.2, erledigt: !!abSchulter, fertigText: massiv ? 'Grat erreicht.' : berghoehle ? 'Bergschulter erreicht. Die nächsten Pfosten führen zur Höhle.' : null });
         if (abSchulter) stellePilot({ ...bergauf.punkte.at(-1), vorn: berghoehle.route.punkte[1].richtung });
         else {
           vorn.fromArray(bergauf.antritt);
@@ -1701,7 +1725,7 @@ if (GEBIRGSPILOT) {
     zw.stelleOrtszeit(gebirgspilot.richtung, 15.15);
     zw.wetter.setze('klar', true);
     if (BERGAUF) {
-      melde(berghoehle && P.get('etappe')==='hoehle' ? 'Höhlenweg: Folge den Pfosten von der Bergschulter.' :
+      melde(massiv ? 'Zum Grat: Folge den Markierungen auf der Schuttschulter. Die Felsrippe ist deutlich steiler.' : berghoehle && P.get('etappe')==='hoehle' ? 'Höhlenweg: Folge den Pfosten von der Bergschulter.' :
         BERGHOEHLE && !berghoehle && bergauf ? 'Kein geprüfter Höhlenzugang in diesem Seed. Der Bergpfad bleibt offen.' :
         bergauf ? 'Bergaufstieg: Folge den orangefarbenen Pfosten zu Fuß.' : 'In diesem Seed wurde hier keine geprüfte Fußroute gefunden.');
     } else melde('Bergfuß · ' + Math.round(gebirgspilot.relief) + ' m bis zum sichtbaren Grat (Höhenunterschied)');
@@ -1901,7 +1925,7 @@ if ((P.get('grabtest') || P.get('stollentest')) && !VOXEL_MODUS) {
   }
   for (let a = 0; a < 3; a += 0.5) { const d = dir(6 - a * 0.9, 0); const ziel = hier(dir(6, 0)) + a; alle.push(...feld.setze({ typ: 'weg', d: [d.x, d.y, d.z], r: 0.9, ziel: Math.min(ziel, hier(d)) }).betroffen); }   // Rampe
   for (let t = 0; t < 4; t++) { const d = dir(8, 3.5); alle.push(...feld.setze({ typ: 'fest', d: [d.x, d.y, d.z], r: 1.3, ziel: hier(d) + 0.45 }).betroffen); }
-  for (const w of worker) w.postMessage({ art: 'planet', opts: { seed: SEED, radius: R, geo }, eingriffe: eingriffe.zustand(), feld: feld.zustand() });
+  for (const w of worker) w.postMessage({ art: 'planet', opts: { seed: SEED, radius: R, geo, massiv }, eingriffe: eingriffe.zustand(), feld: feld.zustand() });
   setzeGehen(true);
   cam.copy(dir(1.5, -1.2)).multiplyScalar(R + boden(dir(1.5, -1.2)) + AUGE);
   neigung = -0.45;
@@ -1921,7 +1945,7 @@ if ((P.get('grabtest') || P.get('stollentest')) && !VOXEL_MODUS) {
     const m = dir(11, 0);
     feld.setze({ typ: 'mark', d: [m.x, m.y, m.z], r: 6 });
     for (const [v] of kette) { const q = dir(v, 0); feld.setze({ typ: 'mark', d: [q.x, q.y, q.z], r: 3 }); }
-    for (const w of worker) w.postMessage({ art: 'planet', opts: { seed: SEED, radius: R, geo }, eingriffe: eingriffe.zustand(), feld: feld.zustand() });
+    for (const w of worker) w.postMessage({ art: 'planet', opts: { seed: SEED, radius: R, geo, massiv }, eingriffe: eingriffe.zustand(), feld: feld.zustand() });
     // Kleinzeug (Gras, Blumen) der alten Oberfläche schwebt sonst über der Test-Grube – sobald die Natur geladen ist, weg
     const mitte = dir(9, 0).multiplyScalar(R + boden0);
     const raeumen = (n) => { const l = natur.kleineIm(mitte, 9); for (const o of l) eingriffe.entferne(o.id); if (l.length) natur.neu(); else if (n) setTimeout(() => raeumen(n - 1), 1500); };
@@ -1964,7 +1988,7 @@ if (WALDRAND.probe) {
   zw.wetter.setze('heiter', true);
   zw.tempo = 0;
 }
-if (HANGAUSSCHNITT) {
+if (HANGAUSSCHNITT || GRATBLICK) {
   zw.stelleOrtszeit(cam.clone().normalize().toArray(), 15.3);
   zw.wetter.setze(P.get('hangwetter') === 'bedeckt' ? 'bewoelkt' : 'klar', true);
   zw.tempo = 0;
