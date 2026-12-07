@@ -17,7 +17,8 @@
       "Read(./dist/**)",
       "Read(./node_modules/**)",
       "Read(./package-lock.json)",
-      "Read(./test-results/**)"
+      "Read(./test-results/**/*.zip)",
+      "Read(./test-results/**/*.webm)"
     ]
   },
   "hooks": {

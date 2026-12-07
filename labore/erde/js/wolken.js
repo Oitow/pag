@@ -57,7 +57,9 @@ void main() {
   gl_FragColor = vec4(c, a * fern * 0.92);
 }`,
   });
-  const kugel = new THREE.Mesh(new THREE.SphereGeometry(R + hoehe, 256, 128), mat);
+  // 128×64 reicht: bei R = 100 km weicht eine 5-km-Facette höchstens ~31 m von der Kugel ab, das Muster hat 2,6-km-Maßstab.
+  // 256×128 kostete 65 000 Dreiecke je Bild (auf „Niedrig“ ein Viertel aller Dreiecke, Messung 07.12.).
+  const kugel = new THREE.Mesh(new THREE.SphereGeometry(R + hoehe, 128, 64), mat);
   kugel.frustumCulled = false;
   kugel.renderOrder = 5;
   scene.add(kugel);
