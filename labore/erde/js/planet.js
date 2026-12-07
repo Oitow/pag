@@ -1758,7 +1758,9 @@ if (GEBIRGSPILOT) {
       zw.wetter.setze('klar', true);
       melde('Die erste Nacht: Steinaxt, Holz und ein Lagerfeuer.');
     } else if (GRIFFPROBE) {
-      const { createGriffprobe } = await import('./griffprobe.js');
+      const { createGriffprobe, findeGriffplatz } = await import('./griffprobe.js');
+      const probeStart = findeGriffplatz({ THREE, planet, oben, vorn });
+      stellePilot({ ...station, richtung: probeStart.toArray() });
       MENUE.person = 1;
       neigung = -.78;
       griffprobe = createGriffprobe({ THREE, scene, cam, blick, oben, vorn, boden, radius: R,

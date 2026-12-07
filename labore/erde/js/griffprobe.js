@@ -21,6 +21,30 @@ export function ringGeschlossen(steine, ziel = 12) {
   return winkel.slice(1).every((w,i) => w-winkel[i] < 1.55);
 }
 
+// Einmalig einen trockenen Platz suchen, auf dem der Ring auch vor dem Verankern liegen bleibt.
+export function findeGriffplatz({ THREE, planet, oben, vorn }) {
+  const R=planet.radius, rechts=new THREE.Vector3().crossVectors(vorn,oben).normalize();
+  const punkt=(a,b)=>oben.clone().addScaledVector(rechts,a/R).addScaledVector(vorn,b/R).normalize();
+  const muster=[[0,0],[0,-3],[2,-1],[-2,-1],[0,3],[2,1],[-2,1]];
+  for(let i=0;i<12;i++)muster.push([Math.sin(i*Math.PI/6),Math.cos(i*Math.PI/6)]);
+  let start=oben.clone(), besteSpanne=Infinity;
+  for(let ring=0;ring<=5;ring++)for(let ort=0;ort<(ring?12:1);ort++){
+    const a=ring*5*Math.sin(ort*Math.PI/6),b=ring*5*Math.cos(ort*Math.PI/6);
+    let tief=Infinity,hoch=-Infinity;
+    for(const [dx,dz] of muster){
+      const d=punkt(a+dx,b+dz),p=planet.probe(d.x,d.y,d.z,.5);
+      if(p.h<=Math.max(0,p.wasser+.18)||p.fluss||p.lava>.08){hoch=Infinity;break;}
+      tief=Math.min(tief,p.h);hoch=Math.max(hoch,p.h);
+      if(hoch-tief>besteSpanne)break;
+    }
+    if(Number.isFinite(hoch)&&hoch-tief<besteSpanne){
+      besteSpanne=hoch-tief;start=punkt(a,b-2.8);
+      if(besteSpanne<.28)return start;
+    }
+  }
+  return start;
+}
+
 export function createGriffprobe({ THREE:T, scene, cam, blick, oben, vorn, boden, radius, bodenziel, melde, aktiv }) {
   const vec = () => new T.Vector3();
   const y = oben.clone(), z = vorn.clone().negate(), x = vec().crossVectors(y,z).normalize();
