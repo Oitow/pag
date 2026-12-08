@@ -14,12 +14,12 @@
 - Erste Stunde: Start, Ziel-Zeile und Feuerknopf headless geprüft (Seeds 7, 1337, 42). **Nicht geprüft**: kompletter Durchlauf bis zum Fluss, Furt bei Regen im Spiel, Spielgefühl der Kälte, Tod in der Nacht.
 - Pegel-Bild nur mit erzwungenem Wert geprüft, nicht über echten Regen im Spiel. Strömung ist geschätzt (Flussnetz liefert nur ja/nein).
 - Durchlauf testet beide Wege (umgangen + Furt durchwatet) und die Regenfolge (Furt 0,5 m → 1,3–1,7 m, Gefahr 0 → 1). Seeds 7 + 1337 GRÜN.
-- Bildsatz Abnahme 4 (`docs/bilder/erste-stunde-abnahme-*`, Hochformat): Wald (Seed 7) stimmig. **Steppe (Seed 1337) bei tiefer Sonne zu dunkel** (Vordergrund fast schwarz), Bäume dort spielzeughaft. Niedrig vs. Mittel kaum verschieden.
+- Bildsatz Abnahme 4 (`docs/bilder/erste-stunde-abnahme-*`, Hochformat): Wald (Seed 7) stimmig. Steppe bei tiefer Sonne war zu dunkel → Fülllicht bei tiefer klarer Sonne +0.2 (`planet-lichtstil.js`), Vordergrund +28 % heller (`erste-stunde-abendlicht-vorher-nachher.png`). Bäume in der Steppe wirken noch spielzeughaft. Niedrig vs. Mittel kaum verschieden.
 - Echte Handy-Bildrate fehlt weiterhin (Wolken-Pixelkosten, Teilung 0.95 beim Gehen: Aufpoppen?).
 
 ## Nächster Schritt
 - Goi: https://oitow.github.io/pag/labore/erde/?neu=1 am Handy 10 Minuten spielen (Steine, Axt, Feuer, Nacht). Dann Grafik ⚙ → Messfahrt auf „Niedrig“, Ergebnis kopieren.
-- Danach: Abendlicht der Steppe aufhellen (Vordergrund bei tiefer Sonne), dann Taskforce mit PR abschließen.
+- Danach: PR der Taskforce „Erste Stunde“ prüfen und mergen.
 
 ## Ideen-Parkplatz
 - SDF-Kreaturen und -Zauber, Splat-LOD nach Entfernung, Koloss-Silhouette fern zwischen den Stämmen
