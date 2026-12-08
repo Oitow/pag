@@ -15,6 +15,9 @@ export function wildgrundLicht(hs, wolken, raum, aus) {
   aus.sonne = direkteSonne * (0.26 + 2.30 * klareSonne);
   // Unter Wolken weicheres, breiteres Licht statt starkem gelblichem Richtungslicht.
   aus.himmel = 0.075 + tag * (0.37 + 0.25 * decke) * (1 - raum);
+  // Tiefe klare Sonne: der helle Abendhimmel füllt die Schattenseiten auf, damit Gegenhänge nicht schwarz absaufen.
+  const tiefeSonne = direkteSonne * (1 - glatt(hs, 0.14, 0.35)) * klareSonne;
+  aus.himmel += 0.2 * tiefeSonne * (1 - raum);
   aus.schatten = 0.89 * glatt(hs, -0.005, 0.10) * klareSonne;
   aus.fernSchatten = 0.78 * glatt(hs, 0.01, 0.12) * klareSonne;
   // Fernwald und Wasserschatten folgen derselben Helligkeitsverteilung; kleine Resthelligkeit bei Nacht.

@@ -1,7 +1,7 @@
 // Baut die Daten einer Planeten-Kachel (reine Logik, ohne THREE, läuft im Worker oder im Hauptthread).
 // Ergebnis: Typed Arrays, Lage relativ zum Kachel-Mittelpunkt auf Meereshöhe (genau genug für Float32).
 import { kachelUV, kachelMitte, wuerfelZuKugel } from './planet-baum.js';
-import { FELDER } from './planet-hoehe.js';
+import { FELDER } from './planet-hoehe.js?v=20261208-pegel';
 import { waldDichte, nadelAnteil, biom, BIOM } from './klima.js';
 import { fernwaldTyp, waldDeckung } from './wald-lod.js';
 import { eignung } from './wachstum.js';
@@ -9,7 +9,7 @@ import { kuestenBaumSkala, kuestenWaldFaktor } from './wald-kueste.js';
 import { rng, hashSeed } from '../../../engine/core/rng.js';
 import { waldmarken, waldSkala, ZIEL_HOEHE } from './waldmassstab.js';
 import { walderdeGewicht } from './walderde.js';
-const NF = FELDER.length, WI = FELDER.indexOf('wasser');
+const NF = FELDER.length, WI = FELDER.indexOf('wasser'), HI = FELDER.indexOf('h'), FI = FELDER.indexOf('fluss');
 
 export const ZELLEN = 32; // 33×33 Punkte je Kachel
 
@@ -61,9 +61,22 @@ export function baueKachel(k, planet, N = ZELLEN, walderdeAn = false) {
     if (i >= 0 && j >= 0 && i <= N && j <= N) { if (h < minH) minH = h; if (h > maxH) maxH = h; }
   }
 
+  // Flusspegel: Spiegel des nächsten Flusses 5 Zellen weit aufs Land ausbreiten; der Shader flutet damit bei steigendem Pegel.
+  const sp = new Float32Array(G).fill(-1e9), flussNass = new Uint8Array(G);
+  let flussDa = false;
+  for (let g = 0; g < G; g++) if (IF[g * NF + FI] && IF[g * NF + WI] > IF[g * NF + HI] + 0.02) { sp[g] = IF[g * NF + WI]; flussNass[g] = 1; flussDa = true; }
+  for (let pass = 0; flussDa && pass < 5; pass++) {   // nur Kacheln mit Fluss rechnen
+    const alt = sp.slice();
+    for (let j = 1; j < M - 1; j++) for (let i = 1; i < M - 1; i++) {
+      const g = j * M + i;
+      if (flussNass[g]) continue;
+      const w = Math.max(alt[g - 1], alt[g + 1], alt[g - M], alt[g + M]);
+      if (w > sp[g]) sp[g] = w;
+    }
+  }
   const innen = (N + 1) * (N + 1), rand = 4 * N;
   const nv = innen + rand;
-  const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), col = new Uint8Array(nv * 3), nass = new Uint8Array(nv);
+  const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), col = new Uint8Array(nv * 3), nass = new Uint8Array(nv), flut = new Uint8Array(nv);   // flut: 0 = kein Fluss in Reichweite, 1 = Flusswasser, sonst Landhöhe über Flussspiegel (40 Stufen/m) + 1
   // land: Bodenfarbe auch unter Wasserpunkten (Strand/Ufer) – der Shader nimmt sie überall, wo die Fläche nicht ganz Wasser ist.
   // So färbt das Wasser keine Hangdreiecke an der Küste mehr ein (vorher blaue Zacken den Hang hinauf).
   const land = new Uint8Array(nv * 3);
@@ -99,6 +112,9 @@ export function baueKachel(k, planet, N = ZELLEN, walderdeAn = false) {
     if (!istNass) for (const nb of [gl, gr, gu, go]) { const w = IF[nb * NF + WI]; if (w > spiegel) spiegel = w; }
     const tief = spiegel > -1e9 ? spiegel - info.h : -10;
     nass[v] = istNass ? Math.max(130, Math.min(255, Math.round(128 + tief * 40))) : Math.max(0, Math.min(126, Math.round(128 + tief * 40)));
+    if (flussNass[g]) flut[v] = 1;
+    else if (!istNass && sp[g] > -1e8) { // Meer/See an Mündungen nicht mitheben
+      const d = Math.max(0, info.h - sp[g]); if (d < 6.2) flut[v] = Math.round(d * 40) + 1; }
     if (walderde) walderde[v] = Math.round(255 * walderdeGewicht(info, flach, dx * R, dy * R, dz * R));
     grasAm(info, flach, gw);
     gras[v * 2] = Math.round(gw[0] * 255); gras[v * 2 + 1] = Math.round(gw[1] * 255);
@@ -131,7 +147,7 @@ export function baueKachel(k, planet, N = ZELLEN, walderdeAn = false) {
     pos[v * 3 + 2] = pos[a * 3 + 2] - D[g * 3 + 2] * tiefe;
     for (let c = 0; c < 3; c++) { nor[v * 3 + c] = nor[a * 3 + c]; col[v * 3 + c] = col[a * 3 + c] * 0.8; land[v * 3 + c] = land[a * 3 + c] * 0.8; }
     if (walderde) walderde[v] = walderde[a];
-    nass[v] = nass[a]; hohl[v] = hohl[a]; gras[v * 2] = gras[a * 2]; gras[v * 2 + 1] = gras[a * 2 + 1];
+    nass[v] = nass[a]; flut[v] = flut[a]; hohl[v] = hohl[a]; gras[v * 2] = gras[a * 2]; gras[v * 2 + 1] = gras[a * 2 + 1];
   }
 
   const idx = new Uint16Array(N * N * 6 + rand * 6);
@@ -163,7 +179,7 @@ export function baueKachel(k, planet, N = ZELLEN, walderdeAn = false) {
 
   const baeume = fernBaeume(k, planet, N, M, P, D, IF, nor, kante, abstand, cx, cy, cz);
   const marken = kante <= 2500 ? fernMarken(k, planet, [cx, cy, cz]) : null;
-  return { key: k.key, L: k.L, pos, nor, col, land, nass, hohl, gras, walderde, idx, radien, kugel, mitte: [cx, cy, cz], minH, maxH, kante, baeume, marken };
+  return { key: k.key, L: k.L, pos, nor, col, land, nass, flut, hohl, gras, walderde, idx, radien, kugel, mitte: [cx, cy, cz], minH, maxH, kante, baeume, marken };
 }
 
 // ---------- Fernwald: Bäume als Punkte (ein Eckpunkt je Baum, im Shader als Silhouette) ----------

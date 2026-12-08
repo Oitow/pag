@@ -27,6 +27,7 @@ export function createFlussFurt(welt) {
     uhrVorher = jetzt;
     if (dh > 0 && dh <= MAX_DH) pegel.update(dh, welt.zw.wetter.regen);
     aktuell = messe();
+    welt.dienste.flussAnstieg = pegel.anstieg;   // Meter; planet.js reicht ihn an den Gelände-Shader weiter
     driftRichtung(dt);
     if (aktuell) aktuell.drift = driftDa ? drift : null;   // Einheitsvektor (absolut) oder null
     welt.dienste.wasserAmSpieler = aktuell;
@@ -56,7 +57,7 @@ export function createFlussFurt(welt) {
   return {
     name: 'flussFurt', update, hud: () => text,
     zustand: () => pegel.zustand(), lade: (z) => pegel.lade(z),
-    dispose() { if (welt.dienste.wasserAmSpieler === aktuell) welt.dienste.wasserAmSpieler = null; },
+    dispose() { welt.dienste.flussAnstieg = 0; if (welt.dienste.wasserAmSpieler === aktuell) welt.dienste.wasserAmSpieler = null; },
   };
 }
 

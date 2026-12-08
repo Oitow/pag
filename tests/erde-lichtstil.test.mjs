@@ -32,3 +32,9 @@ test('Nur benannte Vergleichsprofile frieren Uhr und Wetter ein', () => {
   for (const url of ['', 'lichtprobe=1', 'lichtprobe=irgendwas'])
     assert.equal(lichtProbe(new URLSearchParams(url)), null);
 });
+test('Tiefe klare Sonne: Schattenseiten bekommen genug Himmelslicht (nie schwarz), Mittag unverändert', () => {
+  const tief = wildgrundLicht(0.12, 0.05, 0, {});
+  assert.ok(tief.himmel / tief.sonne >= 0.22, `Fülllicht/Sonne ${(tief.himmel / tief.sonne).toFixed(2)}`);
+  const mittag = wildgrundLicht(0.7, 0.05, 0, {});
+  assert.ok(Math.abs(mittag.himmel - (0.075 + 0.37 + 0.25 * 0)) < 0.02);
+});

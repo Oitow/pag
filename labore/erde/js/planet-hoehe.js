@@ -328,4 +328,4 @@ export function createPlanetHoehe({ seed = 1, radius = 100_000, geo, G: gitter, 
 }
 
 /** Felder von probe(), die der Kachelbau je Punkt für die Farbe aufhebt. */
-export const FELDER = ['vulkan', 'lava', 'h', 'wasser', 'ufer', 'gebirge', 'meer', 'temp', 'feuchte', 'fr', 'fg', 'fb', 'eingriff', 'kueste'];
+export const FELDER = ['vulkan', 'lava', 'h', 'wasser', 'ufer', 'gebirge', 'meer', 'temp', 'feuchte', 'fr', 'fg', 'fb', 'eingriff', 'kueste', 'fluss'];
