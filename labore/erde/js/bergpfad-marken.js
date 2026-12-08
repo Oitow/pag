@@ -1,5 +1,5 @@
 // Kleine Orientierungshilfe der Spielprobe, kein Terrain-Overlay und keine Kollision.
-export function markiereBergpfad({ THREE, scene, route, R, boden, melde, erledigt=false, fertigText=null, genau=3.2 }) {
+export function markiereBergpfad({ THREE, scene, route, R, boden, melde, erledigt=false, fertigText=null, genau=3.2, weite=360, statisch=false }) {
   const geo=new THREE.CylinderGeometry(0.095,0.12,1,6);
   const mat=new THREE.MeshBasicMaterial();
   const punkte=route.punkte.slice(1).map(p=>new THREE.Vector3(...p.richtung));
@@ -27,7 +27,7 @@ export function markiereBergpfad({ THREE, scene, route, R, boden, melde, erledig
   markieren();
   function update(cam,dt,zuFuss,zeigen=true) {
     mesh.position.copy(wurzel).sub(cam);
-    mesh.visible = zeigen && mesh.position.lengthSq()<360*360;
+    mesh.visible = zeigen && mesh.position.lengthSq()<weite*weite;
     if(!mesh.visible)return;
     const d=punkte[ziel];
     if(zuFuss && !erreicht && pos.copy(cam).normalize().distanceToSquared(d)*R*R < genau**2) {
@@ -37,7 +37,8 @@ export function markiereBergpfad({ THREE, scene, route, R, boden, melde, erledig
       } else ziel++;
       t=1;
     }
-    t+=dt;
+    if(!statisch)t+=dt;
+    if(statisch && t<1)return;
     if(t>0.42){t=0;markieren();}
   }
   return {update,get ziel(){return ziel;},get erreicht(){return erreicht;}};
