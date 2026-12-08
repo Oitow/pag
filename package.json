@@ -7,6 +7,7 @@
     "test": "node tools/katalog.mjs --check && node --test \"engine/**/*.test.mjs\" \"tests/*.test.mjs\" && node tests/smoke.mjs",
     "test:schnell": "node tools/katalog.mjs --check && node --test \"engine/**/*.test.mjs\"",
     "smoke": "node tests/smoke.mjs",
+    "durchlauf": "node tools/durchlauf-erste-stunde.mjs",
     "build": "node tools/build.mjs",
     "katalog": "node tools/katalog.mjs"
   },

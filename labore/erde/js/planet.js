@@ -421,11 +421,16 @@ if (stand?.inventar) inventar.lade(stand.inventar);
 else if (!WILDSTART) for (const w of ['axt', 'schaufel', 'spitzhacke']) inventar.gib(w, 1);
 let erw = null, speicherBereit = false;
 // Erste Stunde: letzter sicherer Standort zu Fuß (Kamera, Blick, Aufwach-Platz) – übersteht Neuladen
-let letzterOrt = ERSTE_STUNDE ? stand?.ort ?? null : null;
+let letzterOrt = ERSTE_STUNDE ? stand?.ort ?? null : null, ortBereit = false;
+// Beim Speichern frisch lesen (App-Wechsel sichert sofort) – erst nach dem Wiederherstellen, sonst ginge der alte Standort verloren
+function ortJetzt() {
+  if (ortBereit && gehen && amBoden && !schwimmt && !erwWelt.dienste.ueberleben?.tot) letzterOrt = { cam: cam.toArray(), vorn: vorn.toArray(), heimat: heimat.toArray() };
+  return letzterOrt ?? undefined;
+}
 // Daten erst liefern, wenn alle Teile stehen (sonst würde ein früher App-Wechsel halbe Stände sichern)
 function spielstandDaten() {
   if (!speicherBereit) return null;
-  return { eingriffe: eingriffe.zustand(), feld: feld.zustand(), voxel: VOXEL_MODUS ? voxel.zustand() : stand?.voxel, stollen: VOXEL_MODUS ? stand?.stollen : stollen.zustand(), inventar: inventar.zustand(), zeit: zw.zustand(), erw: erw?.zustand(), stunde: ersteStunde && { ...ersteStunde.zustand(), fluss: flussBesucht?.toArray(), nass: flussNass?.toArray() }, ort: letzterOrt ?? undefined };
+  return { eingriffe: eingriffe.zustand(), feld: feld.zustand(), voxel: VOXEL_MODUS ? voxel.zustand() : stand?.voxel, stollen: VOXEL_MODUS ? stand?.stollen : stollen.zustand(), inventar: inventar.zustand(), zeit: zw.zustand(), erw: erw?.zustand(), stunde: ersteStunde && { ...ersteStunde.zustand(), fluss: flussBesucht?.toArray(), nass: flussNass?.toArray() }, ort: ERSTE_STUNDE ? ortJetzt() : undefined };
 }
 const speichern = () => spielstand.merke();
 /** Kachel vom Eingriff e betroffen? (Mitte näher als halbe Diagonale + Radius) */
@@ -827,12 +832,9 @@ function stundeAktualisieren() {
   erwWelt.dienste.ersteStunde = r;
   if (r.neu) { melde(r.ziel); speichern(); }
   // Standort merken: zu Fuß, lebend, auf festem Boden; gesichert alle ~10 s, wenn man sich > 5 m bewegt hat
-  if (stundeT % 600 === 0 && gehen && amBoden && !schwimmt && !erwWelt.dienste.ueberleben?.tot) {
+  if (stundeT % 600 === 0 && gehen && amBoden && !schwimmt) {
     const alt = letzterOrt && new THREE.Vector3().fromArray(letzterOrt.cam);
-    if (!alt || alt.distanceTo(cam) > 5) {
-      letzterOrt = { cam: cam.toArray(), vorn: vorn.toArray(), heimat: heimat.toArray() };
-      speichern();
-    }
+    if (!alt || alt.distanceTo(cam) > 5) speichern();   // spielstandDaten() liest den Standort frisch (ortJetzt)
   }
 }
 // Gespeicherten Standort wiederherstellen (nach dem Wildstart, damit Feuerplatz und Uhr schon stehen)
@@ -1886,6 +1888,7 @@ if (GEBIRGSPILOT) {
     if (ERSTE_STUNDE) await richteFeuerHandEin(oben.toArray());   // auch ohne geprüften Fundplatz: Feuer, Nacht und Ziele
   }
   if (ERSTE_STUNDE && letzterOrt && stelleGespeichertenOrt(letzterOrt)) melde('Weiter geht’s – dort, wo du warst.');
+  ortBereit = true;
   MENUE.auf = false;
   menueZeigen();
 } else if (WALDRAND.probe) {
