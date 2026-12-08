@@ -53,7 +53,9 @@ async function lauf(seed) {
     window.dispatchEvent(new PointerEvent('pointerup', { ...opt, clientX: c, clientY: d }));
   }, [x0, y0, x1, y1]);
   const berichte = [];
+  let tag = '';
   async function schritt(name, fn) {
+    name += tag;
     const t0 = Date.now();
     let ok = false, text = '';
     try { const r = await fn(); ok = r.ok; text = r.text; } catch (e) { text = 'Ausnahme: ' + e.message; }
@@ -70,6 +72,7 @@ async function lauf(seed) {
   };
   const zielText = async () => (await stunde())?.ziel ?? '?';
 
+  const bisMorgen = async () => {
   // 1 Laden
   await schritt('laden/material', async () => {
     await page.goto(url(true), { waitUntil: 'load', timeout: 120000 });
@@ -130,6 +133,9 @@ async function lauf(seed) {
     return { ok, text: `${await zielText()} | dunkel=${dunkel} tot=${tot}` };
   });
 
+  };
+  await bisMorgen();
+
   // 5 Fluss
   // Orte.fluss ist der Mittelpunkt der größten Flusszelle; die echte Rinne liegt meist daneben → in der Umgebung eine Stelle mit probe().fluss suchen
   const flussDir = await E(() => {
@@ -156,7 +162,7 @@ async function lauf(seed) {
       window.__erde.springe(n, null);
     }, flussDir.d);
     const ok = await schrittIst('angekommen', 15000);
-    return { ok, text: await zielText() + ' (Durchwaten/gequert nicht getestet)' };
+    return { ok, text: await zielText() };
   });
 
   // 6 Speichern, Neuladen ohne neu=1
@@ -190,6 +196,61 @@ async function lauf(seed) {
     return { ok: gleichSchritt && gleichInv && meter < 3,
       text: `vor Neuladen tot=${vor.tot} ${blob} → geladen ${await E(() => JSON.stringify(window.__erde.inventar.zustand().plaetze.filter(Boolean)))} | Schritt ${vor.schritt}→${nach.schritt}, Inventar ${vor.inv}→${nach.inv}, Standort-Abstand ${meter.toFixed(1)} m (Raumabstand ${abstand.toFixed(1)}), ${sichereOk}` };
   });
+
+  // 8 Zweiter Lauf (neu=1): Furt durchwaten (Zweig „gequert“) und Regenfolge an derselben Furt
+  tag = ' [2. Lauf]';
+  await bisMorgen();
+  // Furt suchen: Einstieg E (Tiefe 0,35–1,0 m) und trockenes Ufer A (> 25 m weg, weiter vom Heimatplatz weg als E + 15 m)
+  const furtFund = await E(() => {
+    const e = window.__erde, R = e.planet.radius, heim = e.spieler.heimat, V = (d) => { const l = Math.hypot(...d); return d.map(v => v / l); };
+    const probe = (d) => e.planet.probe(d[0], d[1], d[2], 1), abstandM = (a, b) => Math.hypot(...a.map((v, i) => v - b[i])) * R;
+    const punkte = [], tiefen = [];
+    let maxTiefe = 0, nFluss = 0;
+    for (const name of ['fluss', 'flussAb']) {
+      const d0 = V(e.orte[name].toArray()), a = V([-d0[1], d0[0], 0]), b = [d0[1] * a[2] - d0[2] * a[1], d0[2] * a[0] - d0[0] * a[2], d0[0] * a[1] - d0[1] * a[0]];
+      for (let x = -800; x <= 800; x += 25) for (let y = -800; y <= 800; y += 25) {
+        const d = V(d0.map((v, i) => v + (x * a[i] + y * b[i]) / R)), p = probe(d), t = p.wasser - p.h;
+        if (p.fluss && Number.isFinite(t)) { nFluss++; maxTiefe = Math.max(maxTiefe, t); if (t >= 0.35 && t <= 1.0) tiefen.push({ d, t }); }
+        else if (!p.fluss && (!Number.isFinite(p.wasser) || t < -0.3) && p.h > 2 && p.lava < 0.1) punkte.push(d);
+      }
+    }
+    tiefen.sort((u, v) => Math.abs(u.t - 0.5) - Math.abs(v.t - 0.5));
+    for (const E0 of tiefen.slice(0, 60)) {
+      const dE = abstandM(E0.d, heim);
+      const A = punkte.filter(q => abstandM(q, E0.d) > 25 && abstandM(q, heim) > dE + 15).sort((u, v) => abstandM(u, E0.d) - abstandM(v, E0.d))[0];
+      if (A) return { E: E0.d, A, tiefe: E0.t, maxTiefe, nFluss };
+    }
+    return { E: null, maxTiefe, nFluss, kandidaten: tiefen.length };
+  });
+  const furtOk = await schritt('furt gefunden (Tiefe 0,35–1,0 m + Gegenufer)', async () => ({
+    ok: !!furtFund.E, text: furtFund.E ? `Tiefe ${furtFund.tiefe.toFixed(2)} m (Fluss-Zellen ${furtFund.nFluss}, max ${furtFund.maxTiefe.toFixed(2)} m)` : `KEINE Stelle – Maximaltiefe ${furtFund.maxTiefe.toFixed(2)} m, Fluss-Zellen ${furtFund.nFluss}, Kandidaten ${furtFund.kandidaten}` }));
+  if (furtOk) {
+    await schritt('gequert: hinein, durchwaten, drüben ankommen', async () => {
+      await E((d) => window.__erde.springe(d, null), furtFund.E);
+      const nass = await warteBis(() => (window.__erde.spieler.wasser?.tiefe ?? 0) >= 0.3, 20000);
+      const w = await E(() => window.__erde.spieler.wasser);
+      await warte(2500);   // ein paar Bilder, damit flussNass gesetzt ist
+      await E((d) => window.__erde.springe(d, null), furtFund.A);
+      const ok = nass && await schrittIst('angekommen', 20000);
+      return { ok, text: `${await zielText()} | Wasser im Einstieg ${w ? w.tiefe.toFixed(2) + ' m' : 'keins'}` };
+    });
+    await schritt('regenfolge: Pegel, Tiefe, Gefahr an derselben Furt', async () => {
+      await E((d) => window.__erde.springe(d, null), furtFund.E);
+      await warteBis(() => !!window.__erde.spieler.wasser, 10000);
+      await warte(1500);
+      const vorher = await E(() => ({ w: window.__erde.spieler.wasser, a: window.__erde.spieler.flussAnstieg }));
+      for (let i = 0; i < 6; i++) {   // 6 × 8 h Gewitter; Schritte ≤ 24 h (fluss-furt.js), Bilder dazwischen
+        await E(() => { window.__erde.zw.wetter.setze('gewitter', true); window.__erde.zw.uhr.vor(8); });
+        await warte(1500);
+      }
+      const nachher = await E(() => ({ w: window.__erde.spieler.wasser, a: window.__erde.spieler.flussAnstieg, tot: window.__erde.spieler.tot }));
+      if (!vorher.w || !nachher.w) return { ok: false, text: `kein Wasser am Spieler (vorher ${!!vorher.w}, nachher ${!!nachher.w}), Anstieg ${nachher.a?.toFixed(2)}` };
+      const [f0, f1] = [vorher.w.furt, nachher.w.furt];
+      const ok = nachher.a > 0.3 && nachher.w.tiefe > vorher.w.tiefe && (f1.gefahr > f0.gefahr || f1.tempo < f0.tempo);
+      return { ok, text: `Anstieg ${vorher.a.toFixed(2)}→${nachher.a.toFixed(2)} m, Tiefe ${vorher.w.tiefe.toFixed(2)}→${nachher.w.tiefe.toFixed(2)} m, Gefahr ${f0.gefahr.toFixed(2)}→${f1.gefahr.toFixed(2)}, Tempo ${f0.tempo.toFixed(2)}→${f1.tempo.toFixed(2)}` };
+    });
+  }
+  tag = '';
 
   // 7 Konsolenfehler
   await schritt('konsolenfehler', async () => {
