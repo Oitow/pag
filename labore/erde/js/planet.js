@@ -54,7 +54,7 @@ import { findeWaldrand, WALDRAND_METER, waldrandSchalter } from './waldrand.js';
 import { kuestenLichtModus, kuestenSonnenvektor, kuestenDunst } from './kuestenlicht.js';
 import { BODEN_PER, createPlanetOberflaeche, SCHICHT_PER } from './planet-oberflaeche.js?v=20261206-hangbild';
 import { createPlanetMinikarte } from './planet-minikarte.js';
-import { findePlanetSpawn, landepunktVon, leseLandepunkt, planetSpawn } from './planet-spawn.js';
+import { findePlanetSpawn, landepunktVon, leseLandepunkt, packeStandort, planetSpawn, pruefeStandort } from './planet-spawn.js';
 import { createAutoAufloesung, ZIELE } from './leistung.js';
 import { createMessfahrt } from './messfahrt.js';
 import { createSchattenCache } from './schatten-cache.js';
@@ -422,9 +422,10 @@ let erw = null, speicherBereit = false;
 // Daten erst liefern, wenn alle Teile stehen (sonst würde ein früher App-Wechsel halbe Stände sichern)
 function spielstandDaten() {
   if (!speicherBereit) return null;
-  return { eingriffe: eingriffe.zustand(), feld: feld.zustand(), voxel: VOXEL_MODUS ? voxel.zustand() : stand?.voxel, stollen: VOXEL_MODUS ? stand?.stollen : stollen.zustand(), inventar: inventar.zustand(), zeit: zw.zustand(), erw: erw?.zustand(), stunde: ersteStunde && { ...ersteStunde.zustand(), fluss: flussBesucht?.toArray(), nass: flussNass?.toArray() } };
+  return { eingriffe: eingriffe.zustand(), feld: feld.zustand(), voxel: VOXEL_MODUS ? voxel.zustand() : stand?.voxel, stollen: VOXEL_MODUS ? stand?.stollen : stollen.zustand(), inventar: inventar.zustand(), zeit: zw.zustand(), erw: erw?.zustand(), stunde: ersteStunde && { ...ersteStunde.zustand(), fluss: flussBesucht?.toArray(), nass: flussNass?.toArray() }, pos: ERSTE_STUNDE && gehen ? packeStandort(cam.clone().normalize().toArray(), vorn.toArray(), erwWelt.dienste.ueberleben?.tot) : undefined };
 }
 const speichern = () => spielstand.merke();
+const letzterStandSicher = new THREE.Vector3(1e9, 0, 0);   // Standort beim letzten Wegstrecken-Sichern
 /** Kachel vom Eingriff e betroffen? (Mitte näher als halbe Diagonale + Radius) */
 function betroffen(k, e) {
   const { d, kante } = kachelMitte(k, R);
@@ -1661,6 +1662,7 @@ clutterTasche?.update(cam,naturAn,jetzt / 1000);
     `Dreiecke    ${r.triangles.toLocaleString('de-DE')} · ${r.calls} Draw-Calls · ${fps.toFixed(0)} fps\n` +
     `Bildrate    ${aufl.text()} · Bildschirm ${aufl.takt} Hz · Schatten neu ${schattenQuote}`) + messwertText + (flussHinweis ? '\n' + flussHinweis : '') + (nachtStatus ? '\n' + nachtStatus : '');
   }, mess.laeuft || MENUE.info !== 'aus');   // Text 4×/s statt jedes Bild
+  if (ERSTE_STUNDE && speicherBereit && gehen && cam.distanceToSquared(letzterStandSicher) > 900) { letzterStandSicher.copy(cam); speichern(); }   // ab ~30 m Weg: Standort mitsichern (gebündelt)
   requestAnimationFrame(bild);
 }
 
@@ -1816,6 +1818,12 @@ if (GEBIRGSPILOT) {
   if (station) {
     stellePilot(station);
     wildstartFunde = station.funde;
+    const gespeichert = ERSTE_STUNDE && !P.has('neu') ? pruefeStandort(planet, stand?.pos) : null;
+    if (gespeichert) {   // Neuladen: dort weiter, wo man war (Heimat/Lagerplatz bleibt der Startpunkt)
+      const lager = heimat.clone();
+      stellePilot({ richtung: gespeichert.richtung, vorn: gespeichert.vorn });
+      heimat.copy(lager);
+    }
     if (ERSTNACHT) {
       nachtHerkunft = oben.clone();
       zw.stelleOrtszeit(station.richtung, 15.5);

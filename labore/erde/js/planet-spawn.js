@@ -20,6 +20,26 @@ export function landepunktVon({ x, y, z }) {
   };
 }
 
+const endlich3 = (v) => Array.isArray(v) && v.length === 3 && v.every(Number.isFinite);
+
+/** Standort fürs Speichern: Richtung auf der Kugel (Breite/Länge) + Blickrichtung. Tot oder ungültig → null. */
+export function packeStandort(richtung, vorn, tot = false) {
+  if (tot || !endlich3(richtung) || !endlich3(vorn)) return null;
+  const [x, y, z] = richtung;
+  if (Math.hypot(x, y, z) < 1e-9) return null;
+  return { ...landepunktVon({ x, y, z }), vorn: vorn.slice() };
+}
+
+/** Gespeicherten Standort prüfen: kaputt, im tiefen Wasser (> 1 m) oder in Lava → null, sonst { richtung, vorn, hoehe }. */
+export function pruefeStandort(planet, daten) {
+  if (!daten || !Number.isFinite(daten.breite) || !Number.isFinite(daten.laenge) || !endlich3(daten.vorn)) return null;
+  if (Math.abs(daten.breite) > 90 || Math.abs(daten.laenge) > 180) return null;
+  const region = createRegionAbfrage(planet, { breite: daten.breite, laenge: daten.laenge });
+  const p = region.probe(0, 0);
+  if (!Number.isFinite(p.hoehe) || p.wasserTiefe > 1 || p.lava > 0) return null;
+  return { richtung: region.richtung(0, 0), vorn: daten.vorn, hoehe: p.hoehe };
+}
+
 function pruefeSpawn(region, x, z) {
   const mitte = region.probe(x, z);
   if (mitte.wasserTiefe || mitte.lava > 0) return null;

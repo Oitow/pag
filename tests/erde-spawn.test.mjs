@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { findePlanetSpawn, landepunktVon, leseLandepunkt, planetSpawn } from '../labore/erde/js/planet-spawn.js';
+import { findePlanetSpawn, landepunktVon, leseLandepunkt, packeStandort, planetSpawn, pruefeStandort } from '../labore/erde/js/planet-spawn.js';
 
 const MITTE = { breite: 90, laenge: 0 };
 const puffer = { h: 40, wasser: -Infinity, temp: 2, feuchte: 0.5, lava: 0 };
@@ -41,4 +41,25 @@ test('Der Direktstart findet reproduzierbar einen trockenen Punkt neben einem na
   const spawn = findePlanetSpawn(planet, [punkt]);
   assert.ok(spawn.richtung[2] * planet.radius > 10);
   assert.deepEqual(findePlanetSpawn(planet, [punkt]), spawn);
+});
+
+test('Gespeicherter Standort: Rundreise über Breite/Länge, tot oder kaputt gibt null', () => {
+  const planet = probePlanet(() => puffer);
+  const roh = [0.6, 0.48, 0.64];
+  const l = Math.hypot(...roh), r = roh.map(v => v / l);
+  const daten = JSON.parse(JSON.stringify(packeStandort(r, [0, 1, 0])));
+  const ok = pruefeStandort(planet, daten);
+  r.forEach((v, i) => assert.ok(Math.abs(ok.richtung[i] - v) < 1e-6));
+  assert.equal(ok.hoehe, 40);
+  assert.equal(packeStandort(r, [0, 1, 0], true), null);
+  assert.equal(packeStandort([NaN, 0, 1], [0, 1, 0]), null);
+  assert.equal(pruefeStandort(planet, { breite: 'x', laenge: 0, vorn: [0, 1, 0] }), null);
+  assert.equal(pruefeStandort(planet, undefined), null);
+});
+
+test('Gespeicherter Standort: Wasser bis 1 m ist erlaubt, tieferes nicht', () => {
+  const daten = { breite: 10, laenge: 20, vorn: [0, 1, 0] };
+  assert.ok(pruefeStandort(probePlanet(() => ({ ...puffer, wasser: 40.8 })), daten));
+  assert.equal(pruefeStandort(probePlanet(() => ({ ...puffer, wasser: 42 })), daten), null);
+  assert.equal(pruefeStandort(probePlanet(() => ({ ...puffer, lava: 1 })), daten), null);
 });
