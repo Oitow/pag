@@ -1595,6 +1595,7 @@ clutterTasche?.update(cam,naturAn,jetzt / 1000);
   fernU.uSonneV.value.copy(SONNE).transformDirection(camera.matrixWorldInverse);
   fernU.uSonneFarbe.value.copy(sonne.color).multiplyScalar(sonne.intensity);
   wasserU.wZeit.value = jetzt / 1000;
+  wasserU.uPegelAnstieg.value = erwWelt.dienste.flussAnstieg ?? 0; // Flusspegel sichtbar
   wasserU.wasserCam.value.copy(cam);
   { const md = (a, p) => ((a % p) + p) % p;
     wasserU.bodenVers.value.set(md(cam.x, BODEN_PER), md(cam.y, BODEN_PER), md(cam.z, BODEN_PER), md(cam.length(), SCHICHT_PER)); }

@@ -26,7 +26,7 @@ float relativeBodenHoehe() {
 
 export function createPlanetOberflaeche({ lochGlsl, licht, walderde = false, walderdeStil = false, hangbild = null, planetRadius = 100000 }) {
   const bodenMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0 });
-  const wasserU = { ...licht, uHohl: { value: 1 }, uWasserQ: { value: 1 }, wZeit: { value: 0 }, wasserCam: { value: new THREE.Vector3() }, wWind: { value: 0 }, bodenVers: { value: new THREE.Vector4() }, uFuell: { value: 0 }, uFelsdetail: { value: createFelsdetail() } };
+  const wasserU = { ...licht, uHohl: { value: 1 }, uWasserQ: { value: 1 }, wZeit: { value: 0 }, wasserCam: { value: new THREE.Vector3() }, wWind: { value: 0 }, bodenVers: { value: new THREE.Vector4() }, uFuell: { value: 0 }, uPegelAnstieg: { value: 0 }, uPlanetR: { value: planetRadius }, uFelsdetail: { value: createFelsdetail() } };
   if (hangbild !== null) {
     bodenMat.defines = { ...bodenMat.defines, HANGBILD: 1 };
     wasserU.uHangRadius = { value: planetRadius };
@@ -49,19 +49,26 @@ export function createPlanetOberflaeche({ lochGlsl, licht, walderde = false, wal
     Object.assign(sh.uniforms, wasserU);
     sh.vertexShader = '#ifdef WALDERDE\nattribute float walderde;\nvarying float vWalderde;\n#endif\nattribute vec2 gras;\nvarying vec2 vGras;\nattribute float nass;\nattribute float hohl;\nvarying float vHohl;\nattribute vec3 land;\nvarying vec3 vLand;\nuniform vec3 wasserCam;\nvarying float vNass;\nvarying vec2 vWasserRand;\nvarying vec3 vWelt;\nvarying vec3 vObenW;\nvarying vec3 vRelW;\n' + sh.vertexShader
       .replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef VOXEL\nvHohl = 1.0;\nvGras = vec2(0.0);\n#else\nvHohl = hohl;\nvGras = gras;\n#ifdef WALDERDE\nvWalderde = walderde;\n#endif\n#endif\nvNass = nass;\nvLand = land;\nvRelW = (modelMatrix * vec4(position, 1.0)).xyz;\nvWelt = vRelW + wasserCam;\nvObenW = normalize(vWelt);\nfloat nassEcke = step(0.5, nass);\nvWasserRand = vec2((length(vWelt) - length(wasserCam)) * nassEcke, nassEcke);');
-    sh.fragmentShader = '#ifdef HANGBILD\nuniform float uHangRadius;\nuniform float uHangBild;\n#endif\n#ifdef WALDERDE\nuniform sampler2D uWalderdeBild;\nuniform float uWalderde;\nvarying float vWalderde;\n#endif\nvarying vec2 vGras;\nuniform float wZeit;\nuniform float uHohl;\nuniform float uWasserQ;\nvarying float vHohl;\nuniform float wWind;\nvarying vec3 vLand;\nvarying float vNass;\nvarying vec2 vWasserRand;\nfloat wT;\nfloat wSchaum;\nvarying vec3 vWelt;\nvarying vec3 vObenW;\nuniform vec3 wasserCam;\nuniform vec4 bodenVers;\nuniform float uFuell;\n' + lochGlsl + BODEN_RAUSCHEN + BODEN_HOEHE + FELSDETAIL_GLSL + PLANET_HIMMEL_GLSL + sh.fragmentShader
+    sh.fragmentShader = '#ifdef HANGBILD\nuniform float uHangRadius;\nuniform float uHangBild;\n#endif\n#ifdef WALDERDE\nuniform sampler2D uWalderdeBild;\nuniform float uWalderde;\nvarying float vWalderde;\n#endif\nvarying vec2 vGras;\nuniform float wZeit;\nuniform float uHohl;\nuniform float uWasserQ;\nvarying float vHohl;\nuniform float wWind;\nvarying vec3 vLand;\nvarying float vNass;\nvarying vec2 vWasserRand;\nfloat wT;\nfloat wSchaum;\nvarying vec3 vWelt;\nvarying vec3 vObenW;\nuniform vec3 wasserCam;\nuniform vec4 bodenVers;\nuniform float uFuell;\nuniform float uPegelAnstieg;\nuniform float uPlanetR;\n' + lochGlsl + BODEN_RAUSCHEN + BODEN_HOEHE + FELSDETAIL_GLSL + PLANET_HIMMEL_GLSL + sh.fragmentShader
       // vNass = Wassertiefe (0.5 = Uferlinie, ±3.2 m): flaches Wasser klar (Grund scheint durch), Schaumsaum, nasser Sand
       .replace('#include <color_fragment>', `#include <color_fragment>
   vec3 dpx = dFdx(-vViewPosition), dpy = dFdy(-vViewPosition);
   float bPix = max(max(length(dpx), length(dpy)), 1e-4);
   float distanz = length(vViewPosition);
   float flutSaum = 1.0;
-  float ufer = smoothstep(0.37, 0.499, vNass);
-  wT = smoothstep(0.498, 0.511, vNass);
+  // Flusspegel sichtbar: Tiefe steigt um uPegelAnstieg (Meter, 40 Stufen/m = 1/6.4 je Meter in vNass). Meer bleibt: nur Wasser/Ufer über ~2-6 m Höhe.
+  float nassE = vNass;
+  float pegelPlus = 0.0;
+  if (uPegelAnstieg > 0.001) {
+    pegelPlus = uPegelAnstieg * smoothstep(1.5, 6.0, length(wasserCam) - uPlanetR + relativeBodenHoehe());
+    nassE += pegelPlus * 0.157;
+  }
+  float ufer = smoothstep(0.37, 0.499, nassE);
+  wT = smoothstep(0.498, 0.511, nassE);
   if (ufer > 0.01 && vWasserRand.y > 0.001 && vWasserRand.y < 0.999) {
     // Die Tiefenmaske glättet den Saum; die Höhe der nassen Eckpunkte hält das Wasser am Pegel.
     // So leuchten steile Dreiecke an Klippen nicht bis hoch über die eigentliche Uferlinie blau auf.
-    float pegel = vWasserRand.x / max(vWasserRand.y, 1e-4);
+    float pegel = vWasserRand.x / max(vWasserRand.y, 1e-4) + pegelPlus;
     float ueberWasser = relativeBodenHoehe() - pegel;
     flutSaum = 1.0 - smoothstep(0.10, 1.20, ueberWasser);
     ufer *= 1.0 - smoothstep(0.15, 0.85, ueberWasser);
@@ -70,16 +77,17 @@ export function createPlanetOberflaeche({ lochGlsl, licht, walderde = false, wal
   vec3 landFarbe = vLand * mix(vec3(1.0), vec3(0.67, 0.74, 0.77), ufer);
   wSchaum = 0.0;
   if (wT > 0.01) {
-    float flach = 1.0 - smoothstep(0.514, 0.86, vNass);
-    float tief = smoothstep(0.60, 0.98, vNass);
+    float flach = 1.0 - smoothstep(0.514, 0.86, nassE);
+    float tief = smoothstep(0.60, 0.98, nassE);
     vec3 wasserFarbe = diffuseColor.rgb * mix(vec3(0.60, 1.04, 0.92), vec3(0.35, 0.56, 0.70), tief);
     vec3 grund = vLand * vec3(0.69, 0.88, 0.83);
-    wasserFarbe = mix(wasserFarbe, grund, flach * 0.62);
-    float saum = smoothstep(0.499, 0.513, vNass) * (1.0 - smoothstep(0.540, 0.604, vNass));
+    wasserFarbe = mix(wasserFarbe, grund, flach * 0.62 * (1.0 - 0.8 * min(1.0, pegelPlus / 1.2)));
+    wasserFarbe = mix(wasserFarbe, vec3(0.36, 0.28, 0.16), 0.55 * min(1.0, pegelPlus / 1.2)); // trüb nach Regen
+    float saum = smoothstep(0.499, 0.513, nassE) * (1.0 - smoothstep(0.540, 0.604, nassE));
     if (saum > 0.001 && distanz < 700.0) {
       // Wellen laufen über die Tiefenkonturen zum Strand. Die Bewegung bricht entlang der Küste in Flecken auf.
       float abschnitt = sin(dot(vWelt, vec3(0.044, -0.068, 0.081)));
-      float rolle = sin(vNass * 155.0 + wZeit * 1.9 + abschnitt * 1.8);
+      float rolle = sin(nassE * 155.0 + wZeit * 1.9 + abschnitt * 1.8);
       float flecken = smoothstep(-0.3, 0.75, abschnitt);
       wSchaum = saum * (0.16 + 0.62 * smoothstep(0.25, 0.82, rolle) * flecken)
              * (1.0 - smoothstep(120.0, 700.0, distanz));

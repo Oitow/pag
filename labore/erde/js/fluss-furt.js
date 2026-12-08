@@ -4,6 +4,7 @@
 import { createFlussPegel, furt } from './fluss-pegel.js';
 
 const MAX_DH = 24;       // größere Zeitsprünge (Nacht überspringen) nicht rechnen
+const TEST_PEGEL = (() => { try { const q = new URLSearchParams(globalThis.location?.search ?? ''); return q.get('test') === '1' && q.has('pegel') ? Math.min(1.2, Math.max(0, +q.get('pegel') || 0)) : null; } catch { return null; } })();   // ?test=1&pegel=<m>
 
 export function createFlussFurt(welt) {
   const pegel = createFlussPegel();
@@ -26,6 +27,8 @@ export function createFlussFurt(welt) {
     const dh = uhrVorher == null ? 0 : jetzt - uhrVorher;
     uhrVorher = jetzt;
     if (dh > 0 && dh <= MAX_DH) pegel.update(dh, welt.zw.wetter.regen);
+    if (TEST_PEGEL != null) pegel.lade({ speicher: TEST_PEGEL / 1.2, pegel: TEST_PEGEL / 1.2 });   // ?test=1&pegel=<m> erzwingt den Anstieg
+    welt.dienste.flussAnstieg = pegel.anstieg;   // Meter; planet.js reicht ihn an den Gelände-Shader
     aktuell = messe();
     driftRichtung(dt);
     if (aktuell) aktuell.drift = driftDa ? drift : null;   // Einheitsvektor (absolut) oder null
