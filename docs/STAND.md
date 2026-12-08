@@ -22,6 +22,7 @@
 - Danach: PR der Taskforce „Erste Stunde“ prüfen und mergen.
 
 ## Ideen-Parkplatz
+- Smoke-Test merkt kaputten Kachel-Worker nicht (Syntaxfehler in `kachel-bau.js` blieb grün) → Worker-Fehler im Smoke abfangen
 - SDF-Kreaturen und -Zauber, Splat-LOD nach Entfernung, Koloss-Silhouette fern zwischen den Stämmen
 - Sammelspiel mit den Voxel-Tieren; Händler in Erlenwacht; Dungeons
 - Startwahl Region + Jahreszeit beim ersten Öffnen (Kurzbrief)

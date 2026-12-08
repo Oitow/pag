@@ -1,7 +1,7 @@
 // Baut die Daten einer Planeten-Kachel (reine Logik, ohne THREE, läuft im Worker oder im Hauptthread).
 // Ergebnis: Typed Arrays, Lage relativ zum Kachel-Mittelpunkt auf Meereshöhe (genau genug für Float32).
 import { kachelUV, kachelMitte, wuerfelZuKugel } from './planet-baum.js';
-import { FELDER } from './planet-hoehe.js';
+import { FELDER } from './planet-hoehe.js?v=20261208-pegel';
 import { waldDichte, nadelAnteil, biom, BIOM } from './klima.js';
 import { fernwaldTyp, waldDeckung } from './wald-lod.js';
 import { eignung } from './wachstum.js';
@@ -113,7 +113,8 @@ export function baueKachel(k, planet, N = ZELLEN, walderdeAn = false) {
     const tief = spiegel > -1e9 ? spiegel - info.h : -10;
     nass[v] = istNass ? Math.max(130, Math.min(255, Math.round(128 + tief * 40))) : Math.max(0, Math.min(126, Math.round(128 + tief * 40)));
     if (flussNass[g]) flut[v] = 1;
-    else if (sp[g] > -1e8) { const d = Math.max(0, info.h - sp[g]); if (d < 6.2) flut[v] = Math.round(d * 40) + 1; }
+    else if (!istNass && sp[g] > -1e8) { // Meer/See an Mündungen nicht mitheben
+      const d = Math.max(0, info.h - sp[g]); if (d < 6.2) flut[v] = Math.round(d * 40) + 1; }
     if (walderde) walderde[v] = Math.round(255 * walderdeGewicht(info, flach, dx * R, dy * R, dz * R));
     grasAm(info, flach, gw);
     gras[v * 2] = Math.round(gw[0] * 255); gras[v * 2 + 1] = Math.round(gw[1] * 255);

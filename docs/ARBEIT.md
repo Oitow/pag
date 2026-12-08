@@ -9,7 +9,6 @@
 | Wildgrund: Dämmerwald-Region | Codi | `codi/wildgrund-daemmerwald` | 06.12. | Dämmerwald als Teil der großen Welt mit lokalem LOD und Dunst |
 | Wildgrund: Waldsilhouetten | Codi | `codi/wildgrund-waldsilhouetten` | 05.12. | Palmen und Laubkronen über Detailstufen erkennbar halten |
 | Asset-Baukasten P2: Bauplan-Generator (`engine/world/bauplan.js`) | Claude | `claude/bau-bauplan` | 06.12. | Plan `docs/plaene/ASSET-BAUKASTEN.md` P2 |
-| Taskforce „Die erste Stunde“ (`labore/erde`: Standardstart, `erste-stunde.js`, `fluss-*.js`, `ueberleben*.js`, `planet-grafik.js`) | Claude (+ Agents) | `ccr-2e344f66-e615u5` | 08.12. | Plan `docs/plaene/TASKFORCE-ERSTE-STUNDE.md`, Welle 2: Pegel sichtbar, Position speichern, Browser-Durchlauf |
 | Lebende Welt Nebenprojekt (`labore/lebende-welt/`, Plan `docs/plaene/LEBENDE-WELT.md`) | Claude (+ Agents je Phase) | `claude/lebende-welt-*` | 30.11. | Kern zerlegen, dann parallel Schönheit, Materialien, Partikel, Größe |
 
 ## Geteilte Dateien (nur beim Zusammenführen ändern)

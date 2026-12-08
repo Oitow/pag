@@ -10,7 +10,7 @@ import { createPlanetEingabe } from './planet-eingabe.js';
 // Höhe/Farbe je Punkt (planet-hoehe), Natur aus dem Naturfundus (natur-streu → natur),
 // Kachelbau + Streuung im Worker (kachel-worker, Rückfall: Hauptthread), Kamera bleibt im Ursprung (Floating Origin).
 import * as THREE from 'three';
-import { createPlanetHoehe } from './planet-hoehe.js?v=20261206-weltkern';
+import { createPlanetHoehe } from './planet-hoehe.js?v=20261208-pegel';
 import { berechneGeologie, GESTEIN_NAME } from './geologie.js';
 import { biom, BIOM_NAME, tempAm, waldDichte } from './klima.js';
 import { streuKacheln, streueKachel, streuStufe, STREU_ARTEN, STRIDE } from './natur-streu.js';
@@ -52,7 +52,7 @@ import { createPlanetLicht } from './planet-licht.js';
 import { lichtProbe, wildgrundLicht } from './planet-lichtstil.js';
 import { findeWaldrand, WALDRAND_METER, waldrandSchalter } from './waldrand.js';
 import { kuestenLichtModus, kuestenSonnenvektor, kuestenDunst } from './kuestenlicht.js';
-import { BODEN_PER, createPlanetOberflaeche, SCHICHT_PER } from './planet-oberflaeche.js?v=20261206-hangbild';
+import { BODEN_PER, createPlanetOberflaeche, SCHICHT_PER } from './planet-oberflaeche.js?v=20261208-pegel';
 import { createPlanetMinikarte } from './planet-minikarte.js';
 import { findePlanetSpawn, landepunktVon, leseLandepunkt, planetSpawn } from './planet-spawn.js';
 import { createAutoAufloesung, ZIELE } from './leistung.js';
@@ -335,7 +335,7 @@ function workerVerloren(w) {
 function starteWorker() {
   const n = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 4) - 1));
   for (let i = 0; i < n; i++) try {
-    const w = new Worker(new URL('./kachel-worker.js?v=20261206-weltkern', import.meta.url), { type: 'module' });
+    const w = new Worker(new URL('./kachel-worker.js?v=20261208-pegel', import.meta.url), { type: 'module' });
     w.offen = new Map();
     w.onmessage = ({ data: d }) => {
       if (!worker.includes(w)) return;
