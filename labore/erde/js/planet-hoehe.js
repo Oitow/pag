@@ -1,3 +1,4 @@
+import { massivHoehe } from './gratmassiv.js';
 // Höhe, Wasser und Farbe des Planeten an jedem Punkt (reine Logik, ohne THREE, läuft auch im Worker).
 // Grobe Form aus der Geologie (Platten, Erosion, Flussnetz, Seen – siehe geologie.js), darauf feines Rauschen.
 // Flüsse werden fein eingeschnitten: Bett, Ufer und Talsohle entlang der Abfluss-Strecken der Geologie.
@@ -15,7 +16,7 @@ export const flussBreite = (aKm2) => Math.min(140, 3 + 2.4 * Math.sqrt(aKm2));
 
 /** eingriffe (optional) = createEingriffe(): Graben/Aufschütten verändert die Höhe (siehe eingriffe.js). */
 /** feld (optional) = createGrabFeld() aus graben-feld.js: feines Höhenfeld der Grabstellen (0,2 m). */
-export function createPlanetHoehe({ seed = 1, radius = 100_000, geo, G: gitter, eingriffe = null, feld = null }) {
+export function createPlanetHoehe({ seed = 1, radius = 100_000, geo, G: gitter, eingriffe = null, feld = null, massiv = null }) {
   const n = createNoise3D(seed);
   const R = radius;
   const G = gitter || createGeoGitter(geo.N);
@@ -239,6 +240,7 @@ export function createPlanetHoehe({ seed = 1, radius = 100_000, geo, G: gitter, 
     }
     // Nur trockene Hochlagen abtragen; Wasserspiegel, Talsohlen und gespeicherte Bearbeitungen bleiben unverändert.
     if (gratAbtrag > 0 && gratFrei > 0) h -= gratAbtrag * gratFrei * glatt(2050, 2700, h) * (wasser > 0 ? glatt(75, 135, h - wasser) : 1);
+    if (massiv && !fluss && !ufer && lava < .01) h = massivHoehe(massiv,dx,dy,dz,h);
     // Eingriffe (Graben/Aufschütten): ändern den Boden, nicht den Wasserspiegel – wer am Ufer gräbt, gräbt ins Wasser
     const dF = feld ? feld.delta(dx, dy, dz) : 0;
     const dE = (eingriffe ? eingriffe.delta(dx, dy, dz) : 0) + dF;
