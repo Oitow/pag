@@ -253,6 +253,7 @@ function erzeuge(d) {
   geo.setAttribute('normal', new THREE.BufferAttribute(d.nor, 3));
   geo.setAttribute('color', new THREE.BufferAttribute(d.col, 3, true));
   geo.setAttribute('nass', new THREE.BufferAttribute(d.nass, 1, true));
+  geo.setAttribute('flut', new THREE.BufferAttribute(d.flut, 1));   // Flusspegel-Shader: 0 = kein Fluss, 1 = Fluss, sonst Höhe über Flussspiegel
   geo.setAttribute('land', new THREE.BufferAttribute(d.land, 3, true));
   geo.setAttribute('hohl', new THREE.BufferAttribute(d.hohl, 1, true));
   if (WALDERDE) geo.setAttribute('walderde', new THREE.BufferAttribute(d.walderde ?? new Uint8Array(d.hohl.length), 1, true));

@@ -26,7 +26,7 @@ float relativeBodenHoehe() {
 
 export function createPlanetOberflaeche({ lochGlsl, licht, walderde = false, walderdeStil = false, hangbild = null, planetRadius = 100000 }) {
   const bodenMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0 });
-  const wasserU = { ...licht, uHohl: { value: 1 }, uWasserQ: { value: 1 }, wZeit: { value: 0 }, wasserCam: { value: new THREE.Vector3() }, wWind: { value: 0 }, bodenVers: { value: new THREE.Vector4() }, uFuell: { value: 0 }, uFelsdetail: { value: createFelsdetail() } };
+  const wasserU = { ...licht, uHohl: { value: 1 }, uWasserQ: { value: 1 }, wZeit: { value: 0 }, wasserCam: { value: new THREE.Vector3() }, wWind: { value: 0 }, bodenVers: { value: new THREE.Vector4() }, uFuell: { value: 0 }, uFlussAnstieg: { value: 0 }, uFelsdetail: { value: createFelsdetail() } };
   if (hangbild !== null) {
     bodenMat.defines = { ...bodenMat.defines, HANGBILD: 1 };
     wasserU.uHangRadius = { value: planetRadius };
@@ -47,8 +47,8 @@ export function createPlanetOberflaeche({ lochGlsl, licht, walderde = false, wal
   }
   bodenMat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, wasserU);
-    sh.vertexShader = '#ifdef WALDERDE\nattribute float walderde;\nvarying float vWalderde;\n#endif\nattribute vec2 gras;\nvarying vec2 vGras;\nattribute float nass;\nattribute float hohl;\nvarying float vHohl;\nattribute vec3 land;\nvarying vec3 vLand;\nuniform vec3 wasserCam;\nvarying float vNass;\nvarying vec2 vWasserRand;\nvarying vec3 vWelt;\nvarying vec3 vObenW;\nvarying vec3 vRelW;\n' + sh.vertexShader
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef VOXEL\nvHohl = 1.0;\nvGras = vec2(0.0);\n#else\nvHohl = hohl;\nvGras = gras;\n#ifdef WALDERDE\nvWalderde = walderde;\n#endif\n#endif\nvNass = nass;\nvLand = land;\nvRelW = (modelMatrix * vec4(position, 1.0)).xyz;\nvWelt = vRelW + wasserCam;\nvObenW = normalize(vWelt);\nfloat nassEcke = step(0.5, nass);\nvWasserRand = vec2((length(vWelt) - length(wasserCam)) * nassEcke, nassEcke);');
+    sh.vertexShader = '#ifdef WALDERDE\nattribute float walderde;\nvarying float vWalderde;\n#endif\nattribute vec2 gras;\nvarying vec2 vGras;\nattribute float nass;\nattribute float flut;\nattribute float hohl;\nvarying float vHohl;\nattribute vec3 land;\nvarying vec3 vLand;\nuniform vec3 wasserCam;\nuniform float uFlussAnstieg;\nvarying float vNass;\nvarying vec2 vWasserRand;\nvarying vec3 vWelt;\nvarying vec3 vObenW;\nvarying vec3 vRelW;\n' + sh.vertexShader
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef VOXEL\nvHohl = 1.0;\nvGras = vec2(0.0);\n#else\nvHohl = hohl;\nvGras = gras;\n#ifdef WALDERDE\nvWalderde = walderde;\n#endif\n#endif\nfloat nassW = nass;\n#ifndef VOXEL\nif (flut > 0.5 && uFlussAnstieg > 0.0) {\nif (nass * 255.0 > 128.5) nassW = min(1.0, nass + uFlussAnstieg * 40.0 / 255.0);\nelse { float dF = (flut - 1.0) / 40.0; if (uFlussAnstieg > dF) nassW = max(nass, (128.0 + (uFlussAnstieg - dF) * 40.0) / 255.0); }\n}\n#endif\nvNass = nassW;\nvLand = land;\nvRelW = (modelMatrix * vec4(position, 1.0)).xyz;\nvWelt = vRelW + wasserCam;\nvObenW = normalize(vWelt);\nfloat nassEcke = step(0.5, nassW);\nvWasserRand = vec2((length(vWelt) - length(wasserCam) + uFlussAnstieg * step(0.5, flut)) * nassEcke, nassEcke);');
     sh.fragmentShader = '#ifdef HANGBILD\nuniform float uHangRadius;\nuniform float uHangBild;\n#endif\n#ifdef WALDERDE\nuniform sampler2D uWalderdeBild;\nuniform float uWalderde;\nvarying float vWalderde;\n#endif\nvarying vec2 vGras;\nuniform float wZeit;\nuniform float uHohl;\nuniform float uWasserQ;\nvarying float vHohl;\nuniform float wWind;\nvarying vec3 vLand;\nvarying float vNass;\nvarying vec2 vWasserRand;\nfloat wT;\nfloat wSchaum;\nvarying vec3 vWelt;\nvarying vec3 vObenW;\nuniform vec3 wasserCam;\nuniform vec4 bodenVers;\nuniform float uFuell;\n' + lochGlsl + BODEN_RAUSCHEN + BODEN_HOEHE + FELSDETAIL_GLSL + PLANET_HIMMEL_GLSL + sh.fragmentShader
       // vNass = Wassertiefe (0.5 = Uferlinie, ±3.2 m): flaches Wasser klar (Grund scheint durch), Schaumsaum, nasser Sand
       .replace('#include <color_fragment>', `#include <color_fragment>
@@ -62,7 +62,7 @@ export function createPlanetOberflaeche({ lochGlsl, licht, walderde = false, wal
     // Die Tiefenmaske glättet den Saum; die Höhe der nassen Eckpunkte hält das Wasser am Pegel.
     // So leuchten steile Dreiecke an Klippen nicht bis hoch über die eigentliche Uferlinie blau auf.
     float pegel = vWasserRand.x / max(vWasserRand.y, 1e-4);
-    float ueberWasser = relativeBodenHoehe() - pegel;
+    float ueberWasser = max(0.0, relativeBodenHoehe() - pegel);
     flutSaum = 1.0 - smoothstep(0.10, 1.20, ueberWasser);
     ufer *= 1.0 - smoothstep(0.15, 0.85, ueberWasser);
   }

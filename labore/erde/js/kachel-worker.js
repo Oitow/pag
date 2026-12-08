@@ -25,7 +25,7 @@ self.onmessage = (e) => {
     const t0 = performance.now();
     const k = baueKachel(m.k, planet, ZELLEN, !!m.walderde);
     k.ms = performance.now() - t0;
-    const t = [k.pos.buffer, k.nor.buffer, k.col.buffer, k.land.buffer, k.nass.buffer, k.hohl.buffer, k.gras.buffer, k.idx.buffer, k.radien.buffer];
+    const t = [k.pos.buffer, k.nor.buffer, k.col.buffer, k.land.buffer, k.nass.buffer, k.flut.buffer, k.hohl.buffer, k.gras.buffer, k.idx.buffer, k.radien.buffer];
     if (k.walderde) t.push(k.walderde.buffer);
     if (k.baeume) t.push(k.baeume.pos.buffer, k.baeume.groesse.buffer, k.baeume.farbe.buffer);
     if (k.marken) t.push(k.marken.pos.buffer, k.marken.groesse.buffer, k.marken.farbe.buffer);
