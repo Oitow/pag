@@ -419,10 +419,12 @@ const inventar = createInventar({ plaetze: 30, stapel: 999 });
 if (stand?.inventar) inventar.lade(stand.inventar);
 else if (!WILDSTART) for (const w of ['axt', 'schaufel', 'spitzhacke']) inventar.gib(w, 1);
 let erw = null, speicherBereit = false;
+// Erste Stunde: letzter sicherer Standort zu Fuß (Kamera, Blick, Aufwach-Platz) – übersteht Neuladen
+let letzterOrt = ERSTE_STUNDE ? stand?.ort ?? null : null;
 // Daten erst liefern, wenn alle Teile stehen (sonst würde ein früher App-Wechsel halbe Stände sichern)
 function spielstandDaten() {
   if (!speicherBereit) return null;
-  return { eingriffe: eingriffe.zustand(), feld: feld.zustand(), voxel: VOXEL_MODUS ? voxel.zustand() : stand?.voxel, stollen: VOXEL_MODUS ? stand?.stollen : stollen.zustand(), inventar: inventar.zustand(), zeit: zw.zustand(), erw: erw?.zustand(), stunde: ersteStunde && { ...ersteStunde.zustand(), fluss: flussBesucht?.toArray(), nass: flussNass?.toArray() } };
+  return { eingriffe: eingriffe.zustand(), feld: feld.zustand(), voxel: VOXEL_MODUS ? voxel.zustand() : stand?.voxel, stollen: VOXEL_MODUS ? stand?.stollen : stollen.zustand(), inventar: inventar.zustand(), zeit: zw.zustand(), erw: erw?.zustand(), stunde: ersteStunde && { ...ersteStunde.zustand(), fluss: flussBesucht?.toArray(), nass: flussNass?.toArray() }, ort: letzterOrt ?? undefined };
 }
 const speichern = () => spielstand.merke();
 /** Kachel vom Eingriff e betroffen? (Mitte näher als halbe Diagonale + Radius) */
@@ -823,6 +825,29 @@ function stundeAktualisieren() {
   });
   erwWelt.dienste.ersteStunde = r;
   if (r.neu) { melde(r.ziel); speichern(); }
+  // Standort merken: zu Fuß, lebend, auf festem Boden; gesichert alle ~10 s, wenn man sich > 5 m bewegt hat
+  if (stundeT % 600 === 0 && gehen && amBoden && !schwimmt && !erwWelt.dienste.ueberleben?.tot) {
+    const alt = letzterOrt && new THREE.Vector3().fromArray(letzterOrt.cam);
+    if (!alt || alt.distanceTo(cam) > 5) {
+      letzterOrt = { cam: cam.toArray(), vorn: vorn.toArray(), heimat: heimat.toArray() };
+      speichern();
+    }
+  }
+}
+// Gespeicherten Standort wiederherstellen (nach dem Wildstart, damit Feuerplatz und Uhr schon stehen)
+function stelleGespeichertenOrt(o) {
+  if (!o || !Array.isArray(o.cam) || o.cam.length !== 3 || !o.cam.every(Number.isFinite)) return false;
+  const d = new THREE.Vector3().fromArray(o.cam).normalize();
+  oben.copy(d);
+  cam.copy(d).multiplyScalar(R + boden(d) + AUGE);   // auf den heutigen Boden setzen (Eingriffe, Kacheln)
+  if (Array.isArray(o.heimat) && o.heimat.every(Number.isFinite)) heimat.fromArray(o.heimat).normalize();
+  const v = Array.isArray(o.vorn) ? new THREE.Vector3().fromArray(o.vorn).projectOnPlane(d) : null;
+  if (v && v.lengthSq() > 1e-8) vorn.copy(v.normalize()); else vorn.projectOnPlane(d).normalize();
+  neigung = -0.07;
+  setzeGehen(true);
+  amBoden = true;
+  sonneZu(d);
+  return true;
 }
 function nachtAktualisieren() {
   stundeAktualisieren();
@@ -962,7 +987,12 @@ if (P.get('debug') || bildzeiten) window.__erde = { natur, renderer, scene, gras
     wasserU.uHangBild.value = neu ? 1 : 0;
     zw.wetter.setze(bedeckt ? 'bewoelkt' : 'klar',true);
   }, get handfeuer() { return handfeuer?.info; }, get clutter() { return wildgrundClutter && { ...wildgrundClutter.info, tasche: clutterTasche?.info }; }, get gebirgspilot() { return gebirgspilot; }, get berghoehle() { return berghoehle && { ...berghoehle, marke: hoehlenpfad.ziel, amEingang: hoehlenpfad.erreicht, aktiv: stollen.mundAktivBei(berghoehle.hoehle.eingang), betreten: hoehleBetreten }; }, get bergauf() { return bergauf && { ...bergauf, marken: bergpfad.ziel, erreicht: bergpfad.erreicht }; }, get flusskehre() { return flusskehre; }, get ersteNacht() { return nachtProbe ? { status: nachtProbe.status, wartet: nachtProbe.wartet, lage: nachtLage() } : null; }, get wildstart() { return WILDSTART ? { funde: wildstartFunde, inventar: inventar.zustand() } : null; },
-  get messwerte() { return bildzeiten?.bericht(); }, schalteWalderde(an) { if (WALDERDE) wasserU.uWalderde.value = an ? 1 : 0; }, get waldrand() { return { meter: waldrandMeter, gefunden: !!waldrandRoute, aktiv: waldrandLaeuft, neu: WALDRAND.neu }; }, get lichtwerte() { return { neu: LICHTSTIL, sonne: sonne.intensity, himmel: himmelLicht.intensity, schatten: sonne.shadow.intensity }; } };
+  get messwerte() { return bildzeiten?.bericht(); }, schalteWalderde(an) { if (WALDERDE) wasserU.uWalderde.value = an ? 1 : 0; }, get waldrand() { return { meter: waldrandMeter, gefunden: !!waldrandRoute, aktiv: waldrandLaeuft, neu: WALDRAND.neu }; }, get lichtwerte() { return { neu: LICHTSTIL, sonne: sonne.intensity, himmel: himmelLicht.intensity, schatten: sonne.shadow.intensity }; },
+  // Durchlauf-Test der ersten Stunde (tools/durchlauf-erste-stunde.mjs): Lage lesen und gezielt setzen
+  inventar, orte, planet, get stunde() { return erwWelt.dienste.ersteStunde ?? null; }, get stundeZustand() { return ersteStunde?.zustand() ?? null; },
+  get spieler() { return { gehen, amBoden, schwimmt, tot: !!erwWelt.dienste.ueberleben?.tot, oben: oben.toArray(), vorn: vorn.toArray(), heimat: heimat.toArray(), wasser: erwWelt.dienste.wasserAmSpieler ?? null, flussAnstieg: erwWelt.dienste.flussAnstieg ?? 0 }; },
+  springe(richtung, blickRichtung) { return stelleGespeichertenOrt({ cam: richtung, vorn: blickRichtung }); },
+  sichere: () => spielstand.jetzt() };
 // Hilfe-Text nur am Anfang
 setTimeout(() => { const h = document.getElementById('hilfe'); if (h) h.style.transition = 'opacity 1s', h.style.opacity = 0; }, 12000);
 
@@ -1594,6 +1624,7 @@ clutterTasche?.update(cam,naturAn,jetzt / 1000);
   fernU.uSonneV.value.copy(SONNE).transformDirection(camera.matrixWorldInverse);
   fernU.uSonneFarbe.value.copy(sonne.color).multiplyScalar(sonne.intensity);
   wasserU.wZeit.value = jetzt / 1000;
+  if (wasserU.uFlussAnstieg) wasserU.uFlussAnstieg.value = erwWelt.dienste.flussAnstieg ?? 0;   // sichtbarer Flusspegel (fluss-furt.js)
   wasserU.wasserCam.value.copy(cam);
   { const md = (a, p) => ((a % p) + p) % p;
     wasserU.bodenVers.value.set(md(cam.x, BODEN_PER), md(cam.y, BODEN_PER), md(cam.z, BODEN_PER), md(cam.length(), SCHICHT_PER)); }
@@ -1853,6 +1884,7 @@ if (GEBIRGSPILOT) {
     melde('Freier Wildstart: Für diesen Seed ist kein geprüfter Fundplatz da.', false);
     if (ERSTE_STUNDE) await richteFeuerHandEin(oben.toArray());   // auch ohne geprüften Fundplatz: Feuer, Nacht und Ziele
   }
+  if (ERSTE_STUNDE && letzterOrt && stelleGespeichertenOrt(letzterOrt)) melde('Weiter geht’s – dort, wo du warst.');
   MENUE.auf = false;
   menueZeigen();
 } else if (WALDRAND.probe) {
