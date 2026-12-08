@@ -5,6 +5,7 @@
   "description": "PAG – Spiele + gemeinsamer Baukasten (engine/)",
   "scripts": {
     "test": "node tools/katalog.mjs --check && node --test \"engine/**/*.test.mjs\" \"tests/*.test.mjs\" && node tests/smoke.mjs",
+    "test:durchlauf": "node tests/erde-durchlauf.browser.mjs",
     "test:schnell": "node tools/katalog.mjs --check && node --test \"engine/**/*.test.mjs\"",
     "smoke": "node tests/smoke.mjs",
     "build": "node tools/build.mjs",

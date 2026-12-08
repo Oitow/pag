@@ -55,7 +55,7 @@ export function createErsteStunde(start = null) {
     const l = {
       steine: 0, stoecke: 0, hatAxt: false, holz: 0, feuerBrennt: false, feuerNah: false,
       sonne: 1, tot: false, amFluss: false, flussGequert: false, flussUmgangen: false,
-      ...lage,
+      ...lage, ...(zugriff && zugriff.lage),
     };
     let neu = false;
     while (idx < SCHRITTE.length - 1 && erledigt(l)) {
@@ -65,6 +65,9 @@ export function createErsteStunde(start = null) {
     return { schritt: SCHRITTE[idx], ziel: ZIELE[SCHRITTE[idx]](l), neu };
   }
 
+  // Test-Zugang: nur bei ?test=1 (Durchlauf-Test im Browser setzt damit Lage-Werte fest, tests/erde-durchlauf.browser.mjs)
+  const zugriff = typeof window !== 'undefined' && /[?&]test=1(&|$)/.test(window.location?.search || '')
+    ? (window.__ersteStunde = { lage: null, zustand, setze(l) { this.lage = l; } }) : null;
   lade(start);
   return { bild, zustand, lade, get schritt() { return SCHRITTE[idx]; } };
 }
