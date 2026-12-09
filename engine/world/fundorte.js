@@ -1,7 +1,7 @@
 /**
  * @modul    fundorte
  * @zweck    Fundorte einer uralten Welt aus dem Seed: Menhire und Steinkreise auf Kuppen, Turmruinen an Pässen, Hausruinen und Riesenknochen in Ebenen, alte Straßen dazwischen – überall auf der Kugel gleich, ohne Speicher (reine Logik)
- * @api      createFundorte({seed,radius,hoehe,wasser,zelle,dichte,wegWeit}) -> {nahe(punkt,umkreis,{maxNeu})->[fundort],wege(punkt,umkreis,{maxNeu})->[{a,b,laenge}],zelle(i,j,k)->fundort|null,info,dispose()} ; ARTEN
+ * @api      createFundorte({seed,radius,hoehe,wasser,zelle,dichte,wegWeit}) -> {nahe(punkt,umkreis,{maxNeu})->[fundort],wege(punkt,umkreis,{maxNeu})->[{a,b,laenge}],zelle(i,j,k)->fundort|null,info,dispose()} ; tangentenRahmen(d)->[e1,e2] ; ARTEN
  * @beispiel
  *   import { createFundorte } from '../../engine/world/fundorte.js';
  *   const fo = createFundorte({ seed: 7, radius: R, hoehe: (x, y, z) => planet.oberflaeche(x, y, z, 1) });
@@ -31,6 +31,15 @@ export const ARTEN = {
 const KULTUR = new Set(['menhir', 'steinkreis', 'turmruine', 'hausruine']);   // durch alte Straßen verbunden
 const RING = 8, A = 35, KLETTER = 25, KLETTER_MAX = 8, GITTER = 3;
 
+/** Tangentenrahmen [e1, e2] an der Einheitsrichtung d; `dreh` eines Fundorts ist der Winkel w in cos(w)·e1 + sin(w)·e2. */
+export function tangentenRahmen(d) {
+  const a = Math.abs(d[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0];
+  let e1 = [a[1] * d[2] - a[2] * d[1], a[2] * d[0] - a[0] * d[2], a[0] * d[1] - a[1] * d[0]];
+  const l = Math.hypot(...e1); e1 = e1.map((v) => v / l);
+  const e2 = [d[1] * e1[2] - d[2] * e1[1], d[2] * e1[0] - d[0] * e1[2], d[0] * e1[1] - d[1] * e1[0]];
+  return [e1, e2];
+}
+
 export function createFundorte({ seed = 1, radius = 100_000, hoehe, wasser = null, zelle = 450, dichte = 0.6, wegWeit = 1100 } = {}) {
   if (typeof hoehe !== 'function') throw new Error('createFundorte: hoehe(dx,dy,dz) fehlt');
   const R = radius, cache = new Map();
@@ -38,13 +47,7 @@ export function createFundorte({ seed = 1, radius = 100_000, hoehe, wasser = nul
   const h = (d) => hoehe(d[0], d[1], d[2]);
 
   // Tangentenrahmen an d: e1, e2 ⟂ d
-  function rahmen(d) {
-    const a = Math.abs(d[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0];
-    let e1 = [a[1] * d[2] - a[2] * d[1], a[2] * d[0] - a[0] * d[2], a[0] * d[1] - a[1] * d[0]];
-    const l = Math.hypot(...e1); e1 = e1.map((v) => v / l);
-    const e2 = [d[1] * e1[2] - d[2] * e1[1], d[2] * e1[0] - d[0] * e1[2], d[0] * e1[1] - d[1] * e1[0]];
-    return [e1, e2];
-  }
+  const rahmen = tangentenRahmen;
   // Punkt m Meter in Richtung (cos w, sin w) im Tangentenrahmen, zurück auf die Einheitskugel
   function schritt(d, e, w, m) {
     const c = Math.cos(w) * m / R, s = Math.sin(w) * m / R;

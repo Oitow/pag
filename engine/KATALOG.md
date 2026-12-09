@@ -81,7 +81,9 @@
 | bau-licht | `engine/models/bau/licht.js` | Lichtquellen als Low-Poly-Asset mit Leucht-Geometrie (unbeleuchtet zeichnen): Laterne auf Pfahl, Wandfackel, Lagerfeuer mit Steinring | entwurf |
 | bau-markt | `engine/models/bau/markt.js` | Marktplatz-Kleinkram als Low-Poly-Asset: Marktstand mit Stoffdach (4 Farben), Brunnen mit Holzdach, Sitzbank | entwurf |
 | mauer | `engine/models/bau/mauer.js` | Stadtmauer als Low-Poly-Assets: Segment (in x streckbar), achteckiger Mauerturm, Torhaus mit freiem Durchgang, Torflügel (zentriert, für gameplay/tueren) | entwurf |
+| menhir | `engine/models/bau/menhir.js` | Uralte Standsteine als Low-Poly-Asset: schiefer, unregelmäßiger Menhir mit Flechten und Spiralritzung; Steinkreis mit umgestürzten Steinen und Altarstein | entwurf |
 | modul-teile | `engine/models/bau/modul-teile.js` | Raster-Bauteile für begehbare Gebäude: Geometrie, lokale Kollision, Öffnungsanker und Teilgeometrien | entwurf |
+| ruine | `engine/models/bau/ruine.js` | Verfallene Steinbauten (Ruine, Turmstumpf) als Low-Poly-Asset aus dem Bauplan: Abbruchkanten, Trümmerhaufen, Moos am Fuß | entwurf |
 | schmiede | `engine/models/bau/schmiede.js` | Schmiede als Low-Poly-Asset: Steinhaus mit Satteldach, offener Pultdach-Anbau mit Esse (leuchtende Glut), Wasserbottich und Amboss-Station | entwurf |
 | taverne | `engine/models/bau/taverne.js` | Taverne als Low-Poly-Asset: 2 Geschosse mit Fachwerk, Erker, Vordach mit Bänken, Ausleger-Schild (Krug) | entwurf |
 | tempel | `engine/models/bau/tempel.js` | Tempel/Zauberturm als Low-Poly-Asset: Säulenhalle mit Schieferdach + runder Turm mit blauem Kegeldach und schwebendem Kristall (leuchtet) | entwurf |
@@ -139,6 +141,7 @@
 | fels-form | `engine/models/natur/fels-form.js` | Reine Fels-Grundform (ohne THREE): Ico- oder Säulen-Netz, verformt mit fBm/Grat, planare Bruchkanten, Schichtung, Erosion oben, flacher Boden | neu |
 | fels | `engine/models/natur/fels.js` | Prozedurale Low-Poly-Felsen (Vertrag NATUR-ASSETS): fels, felsbrocken, findling, geroell, felsplatte, felsnadel – mit Gesteinsfarben, Schichtung, Moos, Schnee | neu |
 | fundmodelle | `engine/models/natur/fundmodelle.js` | Fundstücke als reine Dreieckslisten: Erzbrocken, Ammonit, Quarzdruse (lineare RGB-Vertexfarben, Meter) | entwurf |
+| kleinzeug | `engine/models/natur/kleinzeug.js` | Winzige liegende Bodenfunde als Low-Poly-Formen für InstancedMesh: Ast, Knochen, Tierschädel, Tonscherbe, Pflasterstein, Münze | entwurf |
 | landschaftsgruppen | `engine/models/natur/landschaftsgruppen.js` | Verbundene Kleinformen als ein Mesh: Wollgras, Pilzholz, Flechtenbank (für Instancing) | entwurf |
 | laub-klumpen | `engine/models/natur/laub-klumpen.js` | Dichtes Laub als Blatt-Karten-Klumpen (rein, ohne THREE): je Kronen-Büschel viele Karten in einem abgeflachten Ellipsoid, Kern dunkel, Rand hell; ausdünnen (LOD) und in Weltkoordinaten sammeln | entwurf |
 | nadelbaum | `engine/models/natur/nadelbaum.js` | Stamm, Astkränze und einzelne Nadeltriebe für Tanne und Fichte, mit Rinden- und Triebkoordinaten für das Naturmaterial | entwurf |
@@ -156,6 +159,7 @@
 | riesenbaum-krone | `engine/models/natur/riesenbaum-krone.js` | Krone des Riesenbaums (rein, ohne THREE): wenige sehr dicke Hauptäste als Skelett, Laub als große weiche Gauß-Blobs, hängende Bartflechten | entwurf |
 | riesenbaum-netz | `engine/models/natur/riesenbaum-netz.js` | Baut aus der Riesenbaum-Form die rohen Daten (rein, ohne THREE): SDF-Netz für Wurzeln und Stammfuß, verjüngter Stamm, Ast-Röhren, Rindenfarben, Splats, Höhenkarte | entwurf |
 | riesenbaum | `engine/models/natur/riesenbaum.js` | Urwald-Riese in echter Größe (~110 m): Wurzeln und Stammfuß weich aus dem SDF, darüber Stamm und dicke Äste als EINE Geometrie; Laub, Moos und Flechten als Gauß-Splat-Daten | entwurf |
+| riesenknochen | `engine/models/natur/riesenknochen.js` | Überreste eines urzeitlichen Riesen als Low-Poly-Asset: halb versunkener Schädel, Wirbelsäule, hohe Rippenbögen (einige gebrochen), unten erdig | entwurf |
 | totholz-form | `engine/models/natur/totholz-form.js` | Reine Röhren-Geometrie (ohne THREE) für Totholz/Äste: Ringe entlang eines Pfads, Enden zu/Spitze/Jahresring-Scheibe, Markierung je Dreieck | neu |
 | totholz | `engine/models/natur/totholz.js` | Prozedurales Low-Poly-Totholz (Vertrag NATUR-ASSETS): baumstumpf (Jahresringe, Wurzelansätze), liegenderStamm (Aststummel), ast | neu |
 | bau-instanzen | `engine/render/bau-instanzen.js` | Bau-Teile (Häuser, Laternen, Brunnen …) als InstancedMesh je typ#variante, ein gemeinsames Leucht-Mesh, Kollisions-Körper und Anker in Weltlage | entwurf |
@@ -233,6 +237,7 @@
 | himmel | `engine/world/himmel.js` | Zeichnet den Himmel aus einem himmel-stand: Himmelskuppel mit Farbverlauf, Sonnenscheibe mit Schein, Mond mit Phase, ziehende Wolken, Sterne; steuert Sonnen-/Mondlicht mit mitlaufendem Schatten, Umgebungslicht und Nebel der Szene | entwurf |
 | kollision | `engine/world/kollision.js` | Kollisions-Welt über einem Welt-Adapter: bewegliche und entfernbare Körper (Zylinder, gedrehte Kästen) mit Höhe – man kann draufsteigen, drüberspringen, sich aneinander vorbeischieben; dazu ein Strahl-Test gegen Gelände und Körper (Zielen, Sichtlinie, Ablegen) | entwurf |
 | kugel-region | `engine/world/kugel-region.js` | Verbindet einen Ausschnitt auf der Kugel mit lokalen Metern: x nach Osten, z nach Süden, Entfernung zum Mittelpunkt entlang der Kugel; funktioniert auch an Polen und Längengrenzen. | entwurf |
+| kugelraster | `engine/world/kugelraster.js` | Gleichmäßiges Zellenraster auf der Kugel (Würfelkugel, gleichwinklig): stabile Zellen-Schlüssel "f,i,j" für Streugut, Kleinzeug, Spielstand – ohne Pole und Nähte (reine Logik) | entwurf |
 | nahwelt | `engine/world/nahwelt.js` | Flache Karte um den Spieler auf einem Kugelplaneten: lokale Meter (x Ost, y Höhe über dem Meer radial, z Nord – rechtshändig wie three.js) ↔ Planetenkoordinaten. Erfüllt den Welt-Vertrag (bodenHoehe, wasserHoehe, hindernisse, strahl), damit kollision, koerper, character-motor und grosszauber unverändert auf der Kugel laufen; der Mittelpunkt wandert mit dem Spieler mit | entwurf |
 | riesenwald-plan | `engine/world/riesenwald-plan.js` | Plan eines Riesenwalds als reine Daten (ohne THREE): Urwald-Riesen in Reihen entlang von Wegen (Weg bleibt frei), Tor-Paar links/rechts am Waldeingang, Kranz um eine Lichtung, Hinterland bis zu einer Tiefe aufgefüllt – deterministisch per Seed | entwurf |
 | scatter-mesh | `engine/world/scatter-mesh.js` | Zeichnet die Objekte einer erzeugten Welt (welt.objekte) als InstancedMesh je (Typ, Variante): mit Asset-Cache prozedurale Natur-Assets in Metern (Bäume, Felsen, Büsche, Bodendecker …) mit Wind, sonst einfache Low-Poly-FORMEN; unbekannte Typen → Ersatz nach Art oder weglassen; Seerosen auf dem Wasser | entwurf |
@@ -306,8 +311,8 @@
 | ao | boden-anpassung |
 | arbeit | character-clips-mehr |
 | art | baum-arten |
-| asset | bau-basis, bau-pruefung, bau-dorf-teile, gebaeude-pruefen, haus, bau-licht, bau-markt, mauer, modul-teile, schmiede, taverne, tempel, bau-uebung, bau-vorrat, wachturm, bau-wegbau, fundmodelle, landschaftsgruppen, naturfundus |
-| ast | totholz-form, totholz, riesenwald-teile |
+| asset | bau-basis, bau-pruefung, bau-dorf-teile, gebaeude-pruefen, haus, bau-licht, bau-markt, mauer, menhir, modul-teile, ruine, schmiede, taverne, tempel, bau-uebung, bau-vorrat, wachturm, bau-wegbau, fundmodelle, landschaftsgruppen, naturfundus, riesenknochen |
+| ast | kleinzeug, totholz-form, totholz, riesenwald-teile |
 | astar | worldgen-path |
 | atlas | baum-impostor |
 | attrappe | fake-dom |
@@ -337,12 +342,12 @@
 | bank | bau-markt |
 | banner | bau-vorrat, aufgaben-anzeige |
 | bart | character-parts-haar, character-parts-kopf, figur-haar |
-| bau | bau-basis, bau-pruefung, bau-teile, bau-dorf-teile, gebaeude-pruefen, haus, bau-licht, bau-markt, mauer, modul-teile, schmiede, taverne, tempel, bau-uebung, bau-vorrat, wachturm, bau-wegbau, bau-instanzen, bauplan |
+| bau | bau-basis, bau-pruefung, bau-teile, bau-dorf-teile, gebaeude-pruefen, haus, bau-licht, bau-markt, mauer, menhir, modul-teile, ruine, schmiede, taverne, tempel, bau-uebung, bau-vorrat, wachturm, bau-wegbau, bau-instanzen, bauplan |
 | bauen | welt-aenderung |
 | baukasten | modul-kern, spiel |
 | baum | kippkoerper, klettern, astbaum, baum-arten, baum-skelett, baum, laub-klumpen, nadelbaum, natur-assets, natur-basis, naturfundus, riesenbaum-form, riesenbaum-krone, riesenbaum-netz, riesenbaum, baum-impostor, natur-oberflaeche |
 | baumstumpf | totholz |
-| bauplan | bauplan |
+| bauplan | ruine, bauplan |
 | beben | grosszauber-riss, grosszauber-wand, grosszauber-welle, grosszauber, grosszauber-mesh |
 | bedrohung | bedrohung |
 | beeren | pflanze-busch |
@@ -469,7 +474,7 @@
 | frisur | character-parts-haar, character-parts-kopf, figur-haar |
 | fuesse | character-anim-hang, character-gang |
 | fund | fundmodelle |
-| fundort | fundorte |
+| fundort | kleinzeug, riesenknochen, fundorte |
 | funken | zauber-effekte |
 | fuss | figur-koerper |
 | fähigkeit | faehigkeiten-daten, faehigkeiten, klassen-daten, zauber, modul-kampf |
@@ -552,7 +557,7 @@
 | ik | character-anim-hang, character-gang |
 | impostor | baum-impostor, riesenwald-teile, fern-wald |
 | insel | worldgen-presets, worldgen-shape, worldgen |
-| instanced | character-lod |
+| instanced | character-lod, kleinzeug |
 | instancedmesh | bau-instanzen, horde-mesh |
 | instancing | hase, keiler, ratte, reh, wolf, grosszauber-wand-ansicht, horde-mesh, fern-wald |
 | instanzen | laub-klumpen, bau-instanzen, lod-budget, natur-material, ueberblenden, gras-feld, scatter-mesh |
@@ -591,9 +596,10 @@
 | klasse | klassen-daten, progression, modul-kampf |
 | kleidung | character-parts-becken, character-parts-torso, character-parts, figur-form, figur-kleidung-basis, figur-kleidung-oben, figur-kleidung-unten, figur-kleidung |
 | klein | hase |
+| kleinzeug | kleinzeug, kugelraster |
 | klettern | ausdauer, klettern, modul-spieler |
 | klima | wetter, worldgen-biomes, worldgen-climate |
-| knochen | fundorte |
+| knochen | kleinzeug, riesenknochen, fundorte |
 | knoepfe | touch-stick |
 | koerper | koerper, kollision |
 | kollision | follow-camera, raum-gitter, sdf-netz, grosszauber, tueren, bau-basis, modul-teile, bau-instanzen, modul-riesenwald, zauber-gross, kollision, nahwelt, worldgen-adapter |
@@ -608,7 +614,7 @@
 | krit | kampf-werte |
 | krone | character-parts-hut, character-parts-kopf, laub-klumpen, riesenbaum-krone, laub-karten |
 | kronen | kronen-lichtkarte |
-| kugel | nahwelt, voxel-kugel |
+| kugel | kugelraster, nahwelt, voxel-kugel |
 | körper | character-parts, figur-form, figur-haut, figur-koerper |
 | l-system | baum-skelett |
 | labor | module-register |
@@ -638,7 +644,7 @@
 | look | character-look, figur-material, psx, splat-look, figur-editor |
 | loop | schleife |
 | loot | beute |
-| lowpoly | bau-teile, bau-dorf-teile, haus, bau-licht, bau-markt, mauer, schmiede, taverne, tempel, bau-uebung, bau-vorrat, wachturm, bau-wegbau, character-parts, hase, irrlicht, keiler, ratte, reh, wolf, baum, fels-form, fels, natur-basis, pflanze-basis, pflanze-blume, pflanze-boden, pflanze-busch, pflanze-unterwuchs, pflanze-wueste, totholz-form, totholz, mesh-builder |
+| lowpoly | bau-teile, bau-dorf-teile, haus, bau-licht, bau-markt, mauer, menhir, ruine, schmiede, taverne, tempel, bau-uebung, bau-vorrat, wachturm, bau-wegbau, character-parts, hase, irrlicht, keiler, ratte, reh, wolf, baum, fels-form, fels, kleinzeug, natur-basis, pflanze-basis, pflanze-blume, pflanze-boden, pflanze-busch, pflanze-unterwuchs, pflanze-wueste, riesenknochen, totholz-form, totholz, mesh-builder |
 | magie | element-reaktionen, grosszauber-riss, grosszauber-sturm, grosszauber-welle, grosszauber, zauber-daten, zauber, character-clips-zauber, zauber-effekte, modul-zauber |
 | magier | klassen-daten |
 | maler | splat-look |
@@ -652,10 +658,11 @@
 | mauer | mauer, welt-plan-formen |
 | maus | move-input |
 | meer | terrain-mesh, wasser-glanz |
+| megalith | menhir |
 | mehrspieler | entitaeten, raum-gitter, schnappschuss-puffer, befehle, gelaende-journal |
 | meldung | hud |
 | menge | character-lod |
-| menhir | fundorte |
+| menhir | menhir, fundorte |
 | menue | modul-oberflaeche, oberflaeche-fenster, menue |
 | merge | natur-basis, mesh-builder |
 | mesh | sdf-netz, character-model, character-parts-basis, character-parts, figur-haut, mesh-builder, scatter-mesh, terrain-mesh, wege-mesh |
@@ -676,6 +683,7 @@
 | moor | irrlicht, landschaftsgruppen |
 | moos | pflanze-unterwuchs, riesenbaum-netz, gauss-saat, gauss-wolke |
 | motor | klettern, character-anim-zustand |
+| muenze | kleinzeug |
 | nachbarn | raum-gitter |
 | nachbearbeitung | splat-look |
 | nachricht | ereignisse |
@@ -687,7 +695,7 @@
 | nahzone | nahwelt |
 | namensschild | modul-bewohner, figur-schild |
 | nass | element-reaktionen |
-| natur | astbaum, baum-arten, baum-skelett, baum, fels-basis, fels-form, fels, landschaftsgruppen, laub-klumpen, nadelbaum, natur-assets, natur-basis, naturfundus, pflanze-basis, pflanze-blume, pflanze-boden, pflanze-busch, pflanze-formen, pflanze-unterwuchs, pflanze-wueste, riesenbaum-form, riesenbaum-krone, riesenbaum-netz, riesenbaum, totholz-form, totholz, laub-karten, natur-material, natur-oberflaeche, scatter-mesh |
+| natur | astbaum, baum-arten, baum-skelett, baum, fels-basis, fels-form, fels, kleinzeug, landschaftsgruppen, laub-klumpen, nadelbaum, natur-assets, natur-basis, naturfundus, pflanze-basis, pflanze-blume, pflanze-boden, pflanze-busch, pflanze-formen, pflanze-unterwuchs, pflanze-wueste, riesenbaum-form, riesenbaum-krone, riesenbaum-netz, riesenbaum, riesenknochen, totholz-form, totholz, laub-karten, natur-material, natur-oberflaeche, scatter-mesh |
 | nebel | modul-himmel, himmel, wetter |
 | netz | entitaeten, sdf-netz, riesenbaum-netz, gauss-saat, worldgen-wege |
 | netzwerk | schnappschuss-puffer |
@@ -716,6 +724,7 @@
 | pfad | character-steering, welt-plan, worldgen-path, worldgen-wege |
 | pfeil | aufgaben-anzeige |
 | pflanze | landschaftsgruppen, naturfundus, pflanze-basis, pflanze-blume, pflanze-boden, pflanze-busch, pflanze-formen, pflanze-unterwuchs, pflanze-wueste |
+| pflaster | kleinzeug |
 | phasen | boss |
 | physik | character-motor, kippkoerper, koerper, kollision, nahwelt |
 | pilz | pflanze-blume, pflanze-boden |
@@ -723,7 +732,7 @@
 | pinsel | welt-aenderung |
 | pixel | psx |
 | plan | dorf-plan-kern, dorf-plan, riesenwald-plan, welt-plan-formen, welt-plan |
-| planet | kugel-region, nahwelt, voxel-kugel |
+| planet | kugel-region, kugelraster, nahwelt, voxel-kugel |
 | plateau | welt-plan |
 | platzierung | riesenwald-plan |
 | plugin | modul-kern |
@@ -754,7 +763,7 @@
 | raf | schleife |
 | ragdoll | character-reaktion |
 | randlicht | figur-material |
-| raster | raum-gitter, inventar-ansicht |
+| raster | raum-gitter, inventar-ansicht, kugelraster |
 | ratte | gegner-lager, horde, ratte, horde-mesh, modul-gegner |
 | raum | entitaeten, raum-gitter |
 | rauschen | noise |
@@ -775,6 +784,7 @@
 | ressource | faehigkeiten, kampf-leiste |
 | retro | psx |
 | rezept | register, rezepte |
+| riese | riesenknochen |
 | riesenbaum | laub-klumpen, riesenbaum-form, riesenbaum-krone, riesenbaum-netz, riesenbaum, modul-riesenwald, boden-anpassung, riesenwald-plan |
 | riesenwald | riesenwald-teile |
 | rig | character-pose, character-rig |
@@ -793,7 +803,7 @@
 | rueckgaengig | welt-aenderung |
 | ruestung | gegenstaende-daten, kampf-werte |
 | ruhe | character-anim-idle |
-| ruine | fundorte |
+| ruine | ruine, fundorte |
 | rückstoß | horde |
 | rüstung | character-parts-torso, figur-kleidung-oben |
 | saat | gauss-saat |
@@ -801,9 +811,11 @@
 | salto | character-anim-zustand |
 | saum | figur-kleidung-basis |
 | schaden | kampf-werte, kampf, modul-entitaeten, treffer-zahlen |
+| schaedel | kleinzeug |
 | schal | character-parts-zubehoer |
 | schatten | kronen-lichtkarte, mond, qualitaet, modul-himmel, riesenwald-teile, himmel |
 | schaum | fluss-mesh, wasser-glanz |
+| scherbe | kleinzeug |
 | schild | character-ausruestung, ziel-rahmen |
 | schilf | pflanze-boden |
 | schleichen | character-sinne |
@@ -827,7 +839,7 @@
 | schürze | character-parts-becken, character-parts-torso |
 | sdf | sdf-netz, sdf, figur-form, figur-haar, figur-haut, figur-kleidung-basis, figur-kleidung-oben, figur-kleidung-unten, figur-kleidung, figur-koerper-kopf, figur-koerper, riesenbaum-form, riesenbaum-netz, riesenbaum |
 | see | wasser-glanz, worldgen-chunkfluss |
-| seed | rng, beute, fundorte, wetter |
+| seed | rng, beute, fundorte, kugelraster, wetter |
 | seen | worldgen-hydrology |
 | seerose | pflanze-boden |
 | sekundaer | character-sekundaer |
@@ -836,7 +848,7 @@
 | shader | figur-material, gauss-wolke, grosszauber-riss-ansicht, grosszauber-sturm-ansicht, grosszauber-welle-ansicht, laub-karten, natur-material, natur-oberflaeche, niederschlag, psx, splat-look, ueberblenden, zauber-effekte, fluss-mesh, himmel, wasser-glanz |
 | sicht | character-sinne |
 | siedlung | modul-bewohner, modul-dorf, dorf-plan |
-| skelett | character-rig, baum-skelett |
+| skelett | character-rig, baum-skelett, riesenknochen |
 | skinning | figur-form, figur-haut, figur-kleidung-basis |
 | smooth-min | sdf |
 | sockel | character-ausruestung, character-rig |
@@ -858,6 +870,7 @@
 | springen | character-animator |
 | sprint | ausdauer, modul-spieler |
 | sprung | character-motor |
+| stabil | kugelraster |
 | stamina | ausdauer |
 | stamm | kippkoerper, totholz-form, totholz |
 | stapel | inventar |
@@ -868,7 +881,7 @@
 | steering | character-gruppe, character-steering-extra, character-steering |
 | steg | bau-dorf-teile |
 | stein | fels-form, fels |
-| steinkreis | bau-wegbau, fundorte |
+| steinkreis | menhir, bau-wegbau, fundorte |
 | sterne | himmel-stand, himmel |
 | steuerung | move-input |
 | stiefel | figur-kleidung-unten |
@@ -880,7 +893,7 @@
 | strauch | pflanze-busch |
 | streaming | modul-welt, chunk-strom, worldgen-chunks |
 | streu | welt-streu |
-| streuen | gauss-saat |
+| streuen | gauss-saat, kugelraster |
 | stroemung | fluss-mesh |
 | stufe | progression, modul-fortschritt, module-register |
 | sturm | grosszauber-sturm, grosszauber, grosszauber-mesh, grosszauber-sturm-ansicht, zauber-gross |
@@ -923,11 +936,12 @@
 | treffpunkt | modul-dorf |
 | truemmer | kippkoerper |
 | truhe | behaelter, inventar-ansicht |
+| trümmer | ruine |
 | tuer | interaktion, tueren |
 | tuning | character-motor-tuning |
 | tunnel | voxel-kugel |
 | turban | character-parts-hut |
-| turm | tempel |
+| turm | ruine, tempel |
 | tutorial | aufgaben, modul-tutorial, tutorial-daten, aufgaben-anzeige, welt-plan |
 | ueberblenden | ueberblenden |
 | ufer | landschaftsgruppen, terrain-farben, wasser-glanz |
@@ -939,18 +953,20 @@
 | undo | welt-aenderung |
 | unendlich | chunk-strom, worldgen-chunkfluss, worldgen-chunks |
 | unterholz | pflanze-unterwuchs |
-| uralt | fundorte |
+| uralt | menhir, ruine, riesenknochen, fundorte |
 | urwald | pflanze-unterwuchs, riesenbaum-form, riesenbaum, modul-riesenwald, riesenwald-plan |
 | varianten | natur-assets |
 | variation | character-anim-idle |
 | vegetation | baum, natur-assets, natur-material, sichtgroessen-lod, gras-feld, scatter-mesh, welt-streu, worldgen-vegetation |
 | verdeckung | boden-anpassung |
+| verfall | ruine |
 | verfolgen | horde |
 | verhalten | character-brain |
 | verstecken | character-steering-extra |
 | verteilung | worldgen-scatter |
 | vertex-snap | psx |
 | vertexfarben | fels-basis, fels, natur-basis, pflanze-basis, totholz, mesh-builder, terrain-farben |
+| verwittert | menhir |
 | verzweigung | baum-skelett |
 | vfx | zauber-effekte, zauber-anzeige |
 | voxel | voxel-kugel |
@@ -970,7 +986,7 @@
 | wegpunkt | modul-tutorial |
 | wegweiser | bau-wegbau |
 | welle | grosszauber-welle, grosszauber, grosszauber-mesh, grosszauber-welle-ansicht, zauber-gross |
-| welt | noise, rng, sdf-netz, sdf, grosszauber, kampf, welt-dinge, modul-welt, zauber-gross, boden-anpassung, chunk-strom, dorf-plan, fern-wald, fluss-mesh, fundorte, gelaende-journal, gras-feld, kollision, kugel-region, nahwelt, scatter-mesh, terrain-farben, terrain-mesh, voxel-kugel, wasser-glanz, wege-lage, wege-mesh, welt-aenderung, welt-plan-formen, welt-plan, welt-regionen, welt-streu, worldgen-adapter, worldgen-biomes, worldgen-chunkfluss, worldgen-chunks, worldgen-climate, worldgen-erosion, worldgen-grid, worldgen-height, worldgen-hydrology, worldgen-path, worldgen-presets, worldgen-query, worldgen-rivers, worldgen-scatter, worldgen-shape, worldgen-sites, worldgen-vegetation, worldgen-wege, worldgen |
+| welt | noise, rng, sdf-netz, sdf, grosszauber, kampf, welt-dinge, modul-welt, zauber-gross, boden-anpassung, chunk-strom, dorf-plan, fern-wald, fluss-mesh, fundorte, gelaende-journal, gras-feld, kollision, kugel-region, kugelraster, nahwelt, scatter-mesh, terrain-farben, terrain-mesh, voxel-kugel, wasser-glanz, wege-lage, wege-mesh, welt-aenderung, welt-plan-formen, welt-plan, welt-regionen, welt-streu, worldgen-adapter, worldgen-biomes, worldgen-chunkfluss, worldgen-chunks, worldgen-climate, worldgen-erosion, worldgen-grid, worldgen-height, worldgen-hydrology, worldgen-path, worldgen-presets, worldgen-query, worldgen-rivers, worldgen-scatter, worldgen-shape, worldgen-sites, worldgen-vegetation, worldgen-wege, worldgen |
 | werfen | welt-dinge |
 | werkbank | rezepte, stationen |
 | werkzeug | hand, rohstoffe, character-ausruestung |
@@ -998,6 +1014,7 @@
 | zaun | bau-wegbau |
 | zeit | schnappschuss-puffer, zeit |
 | zeitschritt | schleife |
+| zellen | kugelraster |
 | zelt | bau-uebung |
 | zerstoerung | bauplan |
 | ziel | ziel-wahl, aufgaben-anzeige, ziel-rahmen |
@@ -2393,6 +2410,20 @@ const stueck = createMauer({ sx: 1.5 });   // 9 m langes Segment, Front (außen)
 
 Genutzt von: enklave · Tags: bau, gebaeude, mauer, tor, zinnen, asset, lowpoly · THREE: ja
 
+### menhir · `engine/models/bau/menhir.js` · v1.0.0 · entwurf
+Uralte Standsteine als Low-Poly-Asset: schiefer, unregelmäßiger Menhir mit Flechten und Spiralritzung; Steinkreis mit umgestürzten Steinen und Altarstein
+
+- `createMenhir({ seed = 1, hoehe = 3.2 })`
+- `createSteinkreis({ seed = 1, durchmesser = 14, anzahl = 9 }) -> asset { geometrie, kollision, dreiecke, masse, dispose }`
+
+```js
+import { createMenhir, createSteinkreis } from '../../engine/models/bau/menhir.js';
+const m = createMenhir({ seed: 4 });   // Fuß leicht im Boden (−0.2 m), y oben, Meter
+const k = createSteinkreis({ seed: 2, durchmesser: 12, anzahl: 8 });
+```
+
+Genutzt von: erde · Tags: bau, menhir, steinkreis, megalith, uralt, asset, lowpoly, verwittert · THREE: ja
+
 ### modul-teile · `engine/models/bau/modul-teile.js` · v1.0.0 · entwurf
 Raster-Bauteile für begehbare Gebäude: Geometrie, lokale Kollision, Öffnungsanker und Teilgeometrien
 
@@ -2411,6 +2442,19 @@ const wand = createWand({ seed: 7, stil: 'fachwerk', oeffnung: 'tuer' });
 ```
 
 Genutzt von: bauwerk, erde · Tags: bau, gebaeude, asset, modular, kollision · THREE: ja
+
+### ruine · `engine/models/bau/ruine.js` · v1.0.0 · entwurf
+Verfallene Steinbauten (Ruine, Turmstumpf) als Low-Poly-Asset aus dem Bauplan: Abbruchkanten, Trümmerhaufen, Moos am Fuß
+
+- `createRuine({ seed = 1, art = 'ruine' | 'turm', verfall = 0.5, bauplan: { erzeugeBauplan, einsturz, SOCKEL } }) -> asset { geometrie, kollision [{ form, x, z, radius, r, y0, hoehe }], dreiecke, masse, kaputt [ids], dispose }`
+
+```js
+import { createRuine } from '../../engine/models/bau/ruine.js';
+import * as bauplan from '../../engine/world/bauplan.js';   // Schicht: models darf world nicht importieren → der Aufrufer reicht es herein
+const r = createRuine({ seed: 3, art: 'turm', verfall: 0.7, bauplan });   // Fuß im Ursprung, y oben, Meter
+```
+
+Genutzt von: erde · Tags: bau, ruine, turm, verfall, bauplan, trümmer, asset, lowpoly, uralt · THREE: ja
 
 ### schmiede · `engine/models/bau/schmiede.js` · v1.0.0 · entwurf
 Schmiede als Low-Poly-Asset: Steinhaus mit Satteldach, offener Pultdach-Anbau mit Esse (leuchtende Glut), Wasserbottich und Amboss-Station
@@ -3353,6 +3397,20 @@ import { baueFundmodell } from '../../engine/models/natur/fundmodelle.js'; const
 
 Genutzt von: erde, gigantwelt · Tags: fund, erz, fossil, kristall, graben, asset · THREE: nein
 
+### kleinzeug · `engine/models/natur/kleinzeug.js` · v1.0.0 · entwurf
+Winzige liegende Bodenfunde als Low-Poly-Formen für InstancedMesh: Ast, Knochen, Tierschädel, Tonscherbe, Pflasterstein, Münze
+
+- `kleinzeugForm(art, seed = 1) -> { geometrie, radius, farbe }`
+- `KLEINZEUG_ARTEN`
+
+```js
+import { kleinzeugForm } from '../../engine/models/natur/kleinzeug.js';
+const f = kleinzeugForm('scherbe', 3);   // ≤ 60 Dreiecke, Fuß bei y = 0, Vertexfarben; radius = Grundflächen-Halbmesser (m)
+const mesh = new THREE.InstancedMesh(f.geometrie, standardMaterial(), 200);
+```
+
+Genutzt von: erde · Tags: natur, kleinzeug, instanced, ast, knochen, schaedel, scherbe, pflaster, muenze, fundort, lowpoly · THREE: ja
+
 ### landschaftsgruppen · `engine/models/natur/landschaftsgruppen.js` · v1.0.0 · entwurf
 Verbundene Kleinformen als ein Mesh: Wollgras, Pilzholz, Flechtenbank (für Instancing)
 
@@ -3622,6 +3680,18 @@ baum.kollision.hoehenkarte.hoeheBei(9, 2);      // lokal zum Baumfuß; NaN = bla
 ```
 
 Genutzt von: daemmerwald, natur, riesenjagd · Tags: natur, baum, riesenbaum, urwald, wald, sdf, splats, gauss, wurzel, groesse, daemmerwald · THREE: ja
+
+### riesenknochen · `engine/models/natur/riesenknochen.js` · v1.0.0 · entwurf
+Überreste eines urzeitlichen Riesen als Low-Poly-Asset: halb versunkener Schädel, Wirbelsäule, hohe Rippenbögen (einige gebrochen), unten erdig
+
+- `createRiesenknochen({ seed = 1, groesse = 1 }) -> asset { geometrie, kollision, dreiecke, masse, dispose }`
+
+```js
+import { createRiesenknochen } from '../../engine/models/natur/riesenknochen.js';
+const k = createRiesenknochen({ seed: 5 });   // ca. 10 m lang, Rippen bis ~5 m hoch, Fuß bei y = 0
+```
+
+Genutzt von: erde · Tags: natur, knochen, skelett, riese, uralt, fundort, asset, lowpoly · THREE: ja
 
 ### totholz-form · `engine/models/natur/totholz-form.js` · v1.0.0 · neu
 Reine Röhren-Geometrie (ohne THREE) für Totholz/Äste: Ringe entlang eines Pfads, Enden zu/Spitze/Jahresring-Scheibe, Markierung je Dreieck
@@ -4618,7 +4688,7 @@ const plan = erzeugeBauplan({ seed: 7, art: 'haus' });
 const faellt = einsturz(plan, [3, 4]);   // ids der Teile, die ohne Halt mit einstürzen
 ```
 
-Genutzt von: – · Tags: bau, gebaeude, bauplan, zerstoerung, logik · THREE: nein
+Genutzt von: erde · Tags: bau, gebaeude, bauplan, zerstoerung, logik · THREE: nein
 
 ### boden-anpassung · `engine/world/boden-anpassung.js` · v1.0.0 · entwurf
 Gelände schmiegt sich an große Objekte (Wurzeln, Felsen, Ruinen): weicher Erdwulst aus lokalen Höhenkarten, Verdeckung (AO) am Fuß
@@ -4711,6 +4781,7 @@ Genutzt von: – · Tags: wasser, fluss, bach, stroemung, schaum, shader, welt �
 Fundorte einer uralten Welt aus dem Seed: Menhire und Steinkreise auf Kuppen, Turmruinen an Pässen, Hausruinen und Riesenknochen in Ebenen, alte Straßen dazwischen – überall auf der Kugel gleich, ohne Speicher (reine Logik)
 
 - `createFundorte({seed,radius,hoehe,wasser,zelle,dichte,wegWeit}) -> {nahe(punkt,umkreis,{maxNeu})->[fundort],wege(punkt,umkreis,{maxNeu})->[{a,b,laenge}],zelle(i,j,k)->fundort|null,info,dispose()}`
+- `tangentenRahmen(d)->[e1,e2]`
 - `ARTEN`
 
 ```js
@@ -4720,7 +4791,7 @@ for (const f of fo.nahe(cam.toArray(), 600, { maxNeu: 2 })) zeige(f);   // { id,
 for (const w of fo.wege(cam.toArray(), 600)) pflaster(w.a, w.b);       // alte Straße zwischen zwei Fundorten
 ```
 
-Genutzt von: – · Tags: welt, fundort, ruine, menhir, steinkreis, knochen, strasse, landmarke, erkunden, seed, uralt · THREE: nein
+Genutzt von: erde · Tags: welt, fundort, ruine, menhir, steinkreis, knochen, strasse, landmarke, erkunden, seed, uralt · THREE: nein
 Zellen: Würfel (zelle m) im Raum; ein Fundort je Zelle höchstens, nur wenn ihr Kandidat (auf die Kugel gezogen) in der Zelle liegt
 → ohne Pole/Nähte, jede Stelle der Kugel gleich dicht. id = "i,j,k" (stabil, für Spielstand/Entdeckt-Liste).
 Gelände: hoehe(dx,dy,dz) → m über radius (Einheitsrichtung), wasser?(dx,dy,dz) → true = kein Fundort. Vom höchsten von 3×3 Proben
@@ -4833,6 +4904,23 @@ const punkt = region.richtung(120, -40);
 ```
 
 Genutzt von: erde · Tags: planet, welt, regionen, koordinaten, projizierung · THREE: nein
+
+### kugelraster · `engine/world/kugelraster.js` · v1.0.0 · entwurf
+Gleichmäßiges Zellenraster auf der Kugel (Würfelkugel, gleichwinklig): stabile Zellen-Schlüssel "f,i,j" für Streugut, Kleinzeug, Spielstand – ohne Pole und Nähte (reine Logik)
+
+- `createKugelRaster({radius,zelle}) -> {zellen(d,umkreis)->[{f,i,j,key}],richtung(f,i,j,u?,v?,aus?)->[x,y,z],zelleVon(d)->{f,i,j,key},n}`
+
+```js
+import { createKugelRaster } from '../../engine/world/kugelraster.js';
+const raster = createKugelRaster({ radius: 100_000, zelle: 8 });
+for (const z of raster.zellen(spielerRichtung, 48)) {
+const r = rng(hashSeed(seed, z.key)), d = raster.richtung(z.f, z.i, z.j, r(), r());   // Punkt irgendwo in der Zelle
+}
+```
+
+Genutzt von: erde · Tags: welt, kugel, planet, raster, zellen, streuen, kleinzeug, seed, stabil · THREE: nein
+Sechs Würfelseiten (f = 0…5: +x, −x, +y, −y, +z, −z), je n×n Zellen. Gleichwinklige Abbildung (atan) statt gnomonisch:
+Zellen sind überall etwa gleich groß (Kante ≈ zelle, an den Würfelecken bis ~30 % kleiner). Jede Richtung gehört zu genau einer Zelle.
 
 ### nahwelt · `engine/world/nahwelt.js` · v2.0.0 · entwurf
 Flache Karte um den Spieler auf einem Kugelplaneten: lokale Meter (x Ost, y Höhe über dem Meer radial, z Nord – rechtshändig wie three.js) ↔ Planetenkoordinaten. Erfüllt den Welt-Vertrag (bodenHoehe, wasserHoehe, hindernisse, strahl), damit kollision, koerper, character-motor und grosszauber unverändert auf der Kugel laufen; der Mittelpunkt wandert mit dem Spieler mit
