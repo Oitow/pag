@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { createVoxelErde } from './voxel-erde.js';
 import { createStollen } from './stollen.js?v=20261206-gebirgshoehle';
 import { createAktionen } from './aktionen.js';
+import { verbindeStollen } from './gelaende-arten.js';
 
 export function createPlanetGelaende(k) {
   const { planet, scene, voxelMat, stollenMat, VOXEL_MODUS, stand, P, SEED, R, natur, eingriffe, feld, inventar, wasserU, betroffen, speichern, markenMeshes, markenAktualisieren } = k;
@@ -20,12 +21,13 @@ export function createPlanetGelaende(k) {
   scene.add(stollenGruppe);
   const fleckWarte = [];
   const stollen = createStollen({
-    THREE, planet, gruppe: stollenGruppe, material: stollenMat, auge: 1.7 /* = AUGE */, zustand: VOXEL_MODUS ? null : stand?.stollen,
+    THREE, planet, gruppe: stollenGruppe, material: stollenMat, auge: 1.7 /* = AUGE */, zustand: null,   // gegrabene Stollen kommen aus dem Gelände-Journal (unten)
     sende,
     // natürliche Höhlen (hoehlen.js): wenige, groß, Eingang am steilen Hang. ?hoehlen=aus schaltet sie ab, ?hoehle=1 springt hin.
     hoehlen: !VOXEL_MODUS && P.get('hoehlen') !== 'aus', seed: SEED,
     beiHoehle: (h) => { fleckWarte.push(...h.kapseln); },
   });
+  if (!VOXEL_MODUS) verbindeStollen(k.journal, stollen);   // Stollen-Art anmelden: wartende Stollen aus dem Spielstand nachholen
   // Flecken über Höhlen erst, wenn man näher als ~250 m kommt, und höchstens einer je Bild (jeder kostet einige ms)
   function hoehleFleckenNah() {
     for (let i = 0; i < fleckWarte.length; i++) {

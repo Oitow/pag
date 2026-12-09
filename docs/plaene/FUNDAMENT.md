@@ -84,6 +84,15 @@ Offen: 8 überholte PRs (#8, #9, #11, #52, #70, #77, #88, #106) schließen – b
 Bild: `docs/bilder/fundament-f1-steine-1337.png`. Headless: Seed 7 Stein am 51°-Hang 18 m gerollt, Seed 1337 Steine ruhen mit
 Abstand = Radius zum Boden. Physik-Kosten ohne Steine ≈ 0 (nur `folge()` je Bild). **Nicht gemessen:** Handy-Bildrate mit Steinen.
 
+**F2 (09.12.):** `engine/world/gelaende-journal.js` (5 Tests) = eine geordnete Op-Liste mit Arten-Register, später Anmeldung (wartende Ops
+werden nachgeholt), Eingriffen mit Dauer (`update()` billig, nur wenn etwas fällig ist) und kompaktem Export. Wildgrund: `gelaende-arten.js`
+(2 Tests) leitet `eingriffe.setze/entferne`, `feld.setze`, `stollen.eingriff` ins Journal → Arten `feld`, `mulde`, `weg`, `stollen`;
+Spielstand-Feld `gelaende` ersetzt `eingriffe`/`feld`/`stollen`, alte Stände werden übernommen. Für F4/F6: `erwWelt.journal`.
+Abnahme headless (Seed 7): 200 Schläge + 10 Krater → Neuladen 0,0000 m Abweichung an 169 Punkten; ganzer Spielstand 15 KB;
+langsamster Schlag 20,6 ms (Median 0,2 ms); Stollen nach Neuladen gleich. **Abweichung vom Plan:** kein IndexedDB – bei 15 KB
+reicht localStorage (5 MB) lange; erst nötig, wenn Bauten/Zauber den Stand über ~1 MB treiben. Eingriffe mit Dauer haben in
+Wildgrund noch keine Spieluhr (`jetzt`) – kommt mit den ersten befristeten Zaubern (F6).
+
 **`planet.js` aufteilen – Schnittkarte** (je Schritt Verhalten gleich, `npm test` + `npm run durchlauf` grün):
 1. ✅ Startorte/Testszenen → `planet-startorte.js` (Kontext-Objekt, 31 Accessoren; 2158 → 1785 Zeilen, Durchlauf GRÜN).
 2. ✅ Spieler-Zustand als ein Objekt `spieler = { gehen, fallV, amBoden, schwimmt }` + Gehphysik aus `bild()` → `planet-gehen.js`
