@@ -29,7 +29,7 @@ const VERSION = 1;
 
 export function createGelaendeJournal({ arten = {}, jetzt = () => 0, max = 200_000 } = {}) {
   const typen = new Map(Object.entries(arten));
-  let ops = [], naechsteId = 1, version = 0;
+  let ops = [], naechsteId = 1, version = 0, frist = Infinity;   // frist = frühestes Ende eines befristeten Eingriffs
   const hoerer = new Set();
   const melde = (art, op) => { version++; for (const fn of hoerer) fn({ art, op }); };
 
@@ -60,7 +60,7 @@ export function createGelaendeJournal({ arten = {}, jetzt = () => 0, max = 200_0
   function neu(typ, daten, dauer) {
     if (ops.length >= max) throw new Error('gelaende-journal: zu viele Eingriffe');
     const op = { id: naechsteId++, typ, daten, offen: true };
-    if (dauer > 0) op.bis = jetzt() + dauer;
+    if (dauer > 0) frist = Math.min(frist, op.bis = jetzt() + dauer);
     return op;
   }
 
@@ -74,21 +74,27 @@ export function createGelaendeJournal({ arten = {}, jetzt = () => 0, max = 200_0
     return true;
   }
 
-  /** Abgelaufene Eingriffe (mit Dauer) aufheben. → Zahl */
+  /** Abgelaufene Eingriffe (mit Dauer) aufheben. Billig je Bild: läuft nur über die Liste, wenn etwas fällig ist. → Zahl */
   function update() {
     const t = jetzt();
+    if (t < frist) return 0;
     let n = 0;
-    for (let i = ops.length - 1; i >= 0; i--) if (ops[i].bis !== undefined && ops[i].bis <= t) { entferne(ops[i].id); n++; }
+    frist = Infinity;
+    for (let i = ops.length - 1; i >= 0; i--) {
+      const bis = ops[i].bis;
+      if (bis === undefined) continue;
+      if (bis <= t) { entferne(ops[i].id); n++; } else frist = Math.min(frist, bis);
+    }
     return n;
   }
 
   /** Art nachträglich anmelden: wartende Ops dieser Art in Reihenfolge nachspielen (laden: true). */
   function registriere(typ, art) {
     typen.set(typ, art);
-    for (const op of ops) {
+    for (const op of [...ops]) {
       if (!op.offen || op.typ !== typ) continue;
-      op.daten = entpacke(op);
-      anwenden(op, true);
+      try { op.daten = entpacke(op); anwenden(op, true); }
+      catch (err) { ops.splice(ops.indexOf(op), 1); console.warn('gelaende-journal: Eingriff übersprungen', typ, err?.message); }
     }
   }
 
@@ -110,11 +116,11 @@ export function createGelaendeJournal({ arten = {}, jetzt = () => 0, max = 200_0
 
   /** Spielstand nachspielen (ersetzt den Inhalt). Kaputte Einträge werden übersprungen. → Zahl der Ops */
   function importiere(z) {
-    ops = []; naechsteId = 1;
+    ops = []; naechsteId = 1; frist = Infinity;
     for (const e of Array.isArray(z?.ops) ? z.ops : []) {
       if (!Array.isArray(e) || typeof e[0] !== 'string' || e[1] === undefined) continue;
       const op = { id: naechsteId++, typ: e[0], daten: null, roh: e[1], offen: true };
-      if (Number.isFinite(e[2])) op.bis = e[2];
+      if (Number.isFinite(e[2])) frist = Math.min(frist, op.bis = e[2]);
       ops.push(op);
       if (typen.has(op.typ)) {
         try { op.daten = entpacke(op); anwenden(op, true); }
