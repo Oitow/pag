@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Die Basaltschwelle · Kreaturenlabor</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f0e4;color:#243934;font:16px system-ui,sans-serif}main{max-width:680px;margin:auto;padding:12px 14px 22px}header{border-bottom:1px solid #adb3a0;padding-bottom:7px;text-transform:uppercase;letter-spacing:.15em;font:600 12px monospace}h1{font:normal clamp(32px,6vw,48px) Georgia,serif;margin:10px 0 2px}p{margin:0 0 10px;color:#40584f;font-size:14px}.lanes{display:grid;gap:6px}figure{position:relative;margin:0;background:#e5e8d8;border:1px solid #bac1ad;border-radius:8px;overflow:hidden}figcaption{padding:4px 10px 0;background:#e6ebe1;font:600 clamp(13px,2.6vw,17px) Georgia,serif;color:#29443d}svg.track{width:100%;height:auto;display:block}.controls{display:flex;gap:8px;margin:10px 0}button{flex:1;border:1px solid #71877b;border-radius:6px;background:#fcfaef;color:#203c34;min-height:44px;font:600 15px system-ui;touch-action:manipulation}#play{background:#254f45;color:white}input{width:100%;min-height:36px;accent-color:#376657}label{display:flex;align-items:center;gap:10px;font:13px monospace}button:focus-visible,input:focus-visible{outline:3px solid #b76035}svg.defs{position:absolute;width:0;height:0;overflow:hidden}
+</style>
+<main><header>PAG / Kreaturenlabor</header><h1>Die Basaltschwelle</h1><p>Drei Körper am selben Fels. Spiele den Lauf ab oder ziehe die Zeitlupe.</p><div class="lanes"></div><div class="controls"><button id="play">Abspielen</button><button id="reset">Zurücksetzen</button></div><label>Zeitlupe<input id="scrub" type="range" min="0" max="6000" value="0" step="10"></label></main>
+<svg class="defs" xmlns="http://www.w3.org/2000/svg"><defs>
+<linearGradient id="air" x2="0" y2="1"><stop stop-color="#e6ebe1"/><stop offset="1" stop-color="#fcdfad"/></linearGradient>
+<linearGradient id="shell" x2=".3" y2="1"><stop stop-color="#e6bb72"/><stop offset=".37" stop-color="#bf7d47"/><stop offset=".7" stop-color="#875743"/><stop offset="1" stop-color="#473d38"/></linearGradient>
+<linearGradient id="skin" x2=".2" y2="1"><stop stop-color="#8db9a6"/><stop offset=".45" stop-color="#427d73"/><stop offset="1" stop-color="#284849"/></linearGradient>
+<g id="stage"><rect width="360" height="112" fill="url(#air)"/><path d="M0 67Q32 49 53 56T107 54T159 46T214 53T264 49T321 52L360 44V90H0" fill="#bdcbb7"/><path d="M0 75Q44 61 73 67T140 62T205 65T276 63T360 60V90H0" fill="#a9bbaa"/><path d="M0 79L360 78V112H0" fill="#9da894"/><path d="M0 87H360V94L0 96" fill="#cfc7a7"/><path d="M0 94H360V112H0" fill="#727e70"/><path d="M0 99L84 104L125 99L198 105L244 98L330 102L360 99" fill="none" stroke="#899480" stroke-width="2"/>
+<path d="M175 94L181 82L190 80L201 81L210 94Z" fill="#4e655f"/><path d="M175 94L181 82L188 84L184 94Z" fill="#879b83"/><path d="M181 82L189 78L200 78L204 80L197 84L188 84Z" fill="#b1b29a"/><path d="M188 84L197 84L193 93L184 94Z" fill="#748575"/>
+<g stroke="#677c65" fill="none"><path d="M12 89l-3-7m3 7 2-9m1 9 3-4M147 91l-2-6m3 5 3-7M309 88l-2-6m4 5 3-5"/></g></g>
+<g id="plate"><path d="M-9 1Q-10-9-2-12L6-10L10-2L7 5L1 8Z" fill="url(#shell)" stroke="#4a4036" stroke-width="1.1"/><path d="M-7-5L-2-10L5-8M-3 1l6 3" fill="none" stroke="#ebc487" stroke-width="1.1"/></g>
+</defs></svg>
+<script>
+'use strict';
+const names=['Plattenkriecher','Sehnenspringer','Plattenspringer · Mischling'];
+const tracks=document.querySelector('.lanes');
+const bodies=names.map(name=>{
+ const fig=document.createElement('figure');
+ fig.innerHTML='<figcaption>'+name+'</figcaption><svg class="track" viewBox="0 0 360 112" aria-hidden="true"><use href="#stage"/><g class="actor"></g></svg>';
+ tracks.append(fig);return fig.querySelector('.actor');
+});
+const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x));
+const floorY=x=>94-14*Math.min(clamp((x-175)/10),clamp((210-x)/10));
+const kinds=[
+ {span:27,bulk:1,plates:5,pairs:3,range:0,peak:0},
+ {span:16,bulk:.68,plates:0,pairs:2,range:104,peak:49},
+ {span:20,bulk:.95,plates:3,pairs:2,range:54,peak:28}
+];
+function motion(kind,t){
+ const take=2.55,flight=kind.range/72,from=151;
+ if(!kind.range){const x=49+42*t;return {x,ground:floorY(x),air:0,u:0,squat:0}}
+ if(t<take){const x=49+102*clamp(t/(take-.28));return {x,ground:94,air:0,u:0,squat:clamp((t-take+.28)/.28)*4}}
+ const u=clamp((t-take)/flight),land=from+kind.range;
+ if(u<1)return {x:from+kind.range*u,ground:94+(floorY(land)-94)*u,air:4*kind.peak*u*(1-u),u,squat:0};
+ const after=t-take-flight,x=land+Math.max(0,after-.14)*22;
+ return {x,ground:floorY(x),air:0,u:0,squat:4*Math.max(0,1-after/.2)};
+}
+function path(d,fill,stroke='none',w=1){return '<path d="'+d+'" fill="'+fill+'" stroke="'+stroke+'" stroke-width="'+w+'" stroke-linecap="round" stroke-linejoin="round"/>'}
+function oval(x,y,rx,ry,fill){return '<ellipse cx="'+x+'" cy="'+y+'" rx="'+rx+'" ry="'+ry+'" fill="'+fill+'"/>'}
+function legs(k,m,i,far,bodyY){
+ const rear=i===0, spring=!!k.range&&rear;
+ const hipX=k.pairs===3?(i-1)*19:(rear?-12:12);
+ const side=far?-4:0,hip=hipX+side;
+ // Während der Stützphase bleibt die Fußspitze auf derselben Weltkoordinate.
+ const stride=k.range?23:19,phase=m.x/stride+(far?.5:0)+i*.49;
+ const f=phase-Math.floor(phase),base=hip+(spring?-4:3);
+ const footX=base+stride*(.3-f+(f>.6?(f-.6)/.4:0));
+ const rise=f>.6?Math.sin(Math.PI*(f-.6)/.4)*6:0;
+ let fx=footX,fy=floorY(m.x+fx)-bodyY-rise+(far?-2:0);
+ if(m.air>0){const tuck=Math.sin(Math.PI*m.u);fx=base+(rear?-14:10)*Math.cos(Math.PI*m.u);fy=(spring?20:17)-10*tuck}
+ const kneeX=hip+(spring?12:4),kneeY=spring?4:7;
+ const ankleX=fx-(spring?9:3),ankleY=fy-(spring?7:3);
+ const line='M'+hip+' 0L'+kneeX+' '+kneeY+'L'+ankleX+' '+ankleY+'L'+fx+' '+fy+'l5 0';
+ let art=path(line,'none',far?'#465951':'#273e38',far?3.5:4);
+ if(spring){art+=path('M'+hip+' -4Q'+(hip+12)+' -5 '+(kneeX+2)+' '+kneeY+'Q'+(kneeX-4)+' 10 '+(hip-3)+' 3Z',far?'#557469':'url(#skin)','#344f46')}
+ art+=oval(kneeX,kneeY,2.6,2.4,far?'#79877a':'#d5ad70');
+ return art;
+}
+function creature(k,m){
+ const armored=k.plates>0,walker=k.pairs===3;
+ const bodyY=m.ground-m.air-(walker?14:21)+m.squat+Math.sin(m.x*.28)*(m.air?0:.8);
+ let back='',front='';for(let i=0;i<k.pairs;i++){back+=legs(k,m,i,true,bodyY);front+=legs(k,m,i,false,bodyY)}
+ let torso=path(walker?'M-20-3Q-38-6-44 2L-20 4Z':'M-9-4Q-25-1-36-12Q-31-3-15 3Z','url(#skin)','#354d46');
+ torso+=oval(0,-3,k.span,8*k.bulk,'url(#skin)');
+ for(let i=0;i<k.plates;i++){
+  const spacing=walker?10:11,px=(i-(k.plates-1)/2)*spacing;
+  torso+='<use href="#plate" transform="translate('+px+' '+(-4-Math.sin((i+1)/(k.plates+1)*Math.PI)*2)+') scale('+ (walker?.91:.94)+')"/>';
+ }
+ const neck=walker?19:14,hy=walker?-6:-14;
+ torso+=path('M'+(neck-7)+' -5Q'+neck+' -9 '+(neck+4)+' '+(hy-3)+'L'+(neck+13)+' '+hy+'L'+(neck+8)+' '+(hy+5)+'L'+neck+' 0Z','url(#skin)','#344f46');
+ torso+=path('M'+(neck+3)+' '+hy+'l-2 -8 6 6 4 -5 0 6 9 4 -5 4 -10 -1Z',armored?'url(#shell)':'url(#skin)','#384b40');
+ torso+=oval(neck+9,hy,1.8,1.6,'#ffe3a2')+oval(neck+9.5,hy,.75,.9,'#263631');
+ return oval(m.x,m.ground+1,Math.max(12,k.span-m.air*.16),2.6,'#7e8673')+'<g transform="translate('+m.x+' '+bodyY+')">'+back+torso+front+'</g>';
+}
+const play=document.querySelector('#play'),scrub=document.querySelector('#scrub');
+let time=0,running=false,last=null,frame=0;
+function render(){
+ kinds.forEach((k,i)=>bodies[i].innerHTML=creature(k,motion(k,time)));
+ scrub.value=Math.round(time*1000);play.textContent=running?'Anhalten':time>=6?'Noch einmal':'Abspielen';
+}
+function stop(){running=false;cancelAnimationFrame(frame);last=null}
+function step(now){
+ if(last!==null)time=clamp(time+(now-last)/1000,0,6);last=now;
+ if(time>=6)stop();render();if(running)frame=requestAnimationFrame(step);
+}
+play.onclick=()=>{if(running)stop();else{if(time>=6)time=0;running=true;frame=requestAnimationFrame(step)}render()};
+document.querySelector('#reset').onclick=()=>{stop();time=0;render()};
+scrub.oninput=()=>{stop();time=Number(scrub.value)/1000;render()};
+document.addEventListener('visibilitychange',()=>{if(document.hidden){stop();render()}});
+render();
+</script></html>
