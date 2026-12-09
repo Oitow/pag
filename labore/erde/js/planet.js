@@ -57,17 +57,12 @@ import { createPlanetSteuerung } from './planet-steuerung.js';
 
 import { P, SCHALTER } from './planet-schalter.js';
 const { TALDEMO, HOFTEST, GEBIRGSPILOT, GRAT, GRATBLICK, BERGAUF, BERGHOEHLE, FLUSSKEHRE, FLUSSRAST, SZENEN_SCHALTER, ERSTE_STUNDE, WILDSTART, ERSTNACHT, FEUERHAND, GRIFFPROBE, CLUTTER, PILOT, DAEMMERTEST, DAEMMER_AN, HOFFLUG, HANGAUSSCHNITT, HANGBILD, KUESTEN_LICHT, LICHTPROBE, WALDRAND, WALDSTIL, WALDERDE, LICHTSTIL, SEED, R, ATMO } = SCHALTER;
-let griffprobe = null;
-let handfeuer=null;
-let wildgrundClutter=null, clutterTasche=null;
 const ersteStunde = ERSTE_STUNDE ? createErsteStunde() : null;
-let berghoehle = null, hoehlenpfad = null, hoehleBetreten = false, bergauf = null, bergpfad = null, bergFrei = null, gebirgspilot = null, flusskehre = null, flussZiel = 0, wildstartFunde = null;
-let daemmerwald = null, daemmerLaden = false;
-let hofprobe = null, hoflauf = null, hofFliegt = false;
-let waldrandRoute = null, waldrandMeter = null, waldrandLaeuft = false;
 const lichtWerte = {};
-let kuestenSonne = null;
-let taldemo;
+// Zustand der Proben/Startorte (planet-startorte.js liest und setzt ihn über dasselbe Objekt)
+const S = { griffprobe: null, handfeuer: null, wildgrundClutter: null, clutterTasche: null, berghoehle: null, hoehlenpfad: null, hoehleBetreten: false, bergauf: null, bergpfad: null, bergFrei: null,
+  gebirgspilot: null, flusskehre: null, flussZiel: 0, wildstartFunde: null, daemmerwald: null, daemmerLaden: false, hofprobe: null, hoflauf: null, hofFliegt: false,
+  waldrandRoute: null, waldrandMeter: null, waldrandLaeuft: false, kuestenSonne: null, taldemo: undefined };
 const SONNE = new THREE.Vector3(0.75, 0.45, 0.48).normalize();
 const MAX_STUFE = maxStufeFuer(R, ZELLEN, 1.0);    // feinste Kacheln: ~1 m Punktabstand
 // Geologie einmal beim Start (Platten, Erosion, Flüsse, Seen), danach Feinheiten je Kachel
@@ -98,11 +93,11 @@ const journal = verbindeGelaende({ eingriffe, feld });
 planet = createPlanetHoehe({ seed: SEED, radius: R, geo, G: GITTER, eingriffe, feld });
 let massiv = null;
 if (GRAT) {
-  const { findeGebirgspilot } = await import('./gebirgspilot.js');
-  gebirgspilot = findeGebirgspilot({planet, geo, gitter: GITTER});
-  if (gebirgspilot) {
+  const { findeGebirgspilot } = await import('./S.gebirgspilot.js');
+  S.gebirgspilot = findeGebirgspilot({planet, geo, gitter: GITTER});
+  if (S.gebirgspilot) {
     const { beschreibeMassiv } = await import('./gratmassiv.js');
-    massiv = beschreibeMassiv(gebirgspilot,R,planet);
+    massiv = beschreibeMassiv(S.gebirgspilot,R,planet);
     planet = createPlanetHoehe({ seed: SEED, radius: R, geo, G: GITTER, eingriffe, feld, massiv });
   }
 }
@@ -173,7 +168,7 @@ const kachel = createPlanetKacheln({
 const { z: kz, welt, fernU, fernMat, markenMat, markenMeshes, markenAktualisieren, bodenNetz, fussHoehe, dispatch, STREU_L, streuDa } = kachel;
 const natur = createNatur(scene, {
   istWeg: eingriffe.istWeg, renderer, bodenNetz, waldboden: WALDRAND.neu, kronenfilter: P.get('kronenfilter') !== 'alt', kronenprobe: WALDSTIL && P.get('kronen') !== 'alt',
-  freihalten: HOFTEST || DAEMMER_AN || BERGAUF ? (x,y,z,art) => hofprobe?.frei(x,y,z) || daemmerwald?.frei(x,y,z,art) || bergFrei?.(x,y,z,art) : null,
+  freihalten: HOFTEST || DAEMMER_AN || BERGAUF ? (x,y,z,art) => S.hofprobe?.frei(x,y,z) || S.daemmerwald?.frei(x,y,z,art) || S.bergFrei?.(x,y,z,art) : null,
   kleinerAtlas: navigator.maxTouchPoints > 0 || innerWidth < 700 || P.get('grafik') === 'Niedrig',
 });
 
@@ -264,10 +259,10 @@ const daemmerHimmel = new THREE.Color(0x788d89), daemmerLuft = new THREE.Color(0
 const daemmerSonne = new THREE.Color(0xffc794);
 function daemmerAnOrt(d,h) { return DAEMMER_AN ? daemmerFaktor(daemmerOrt?.mitte,d.x,d.y,d.z,R,h) : 0; }
 function ladeDaemmerwald() {
-  if (!DAEMMER_AN || !daemmerOrt || daemmerLaden) return;
-  daemmerLaden = true;
+  if (!DAEMMER_AN || !daemmerOrt || S.daemmerLaden) return;
+  S.daemmerLaden = true;
   return import('./planet-daemmerwald.js').then(({ createPlanetDaemmerwald }) => {
-    daemmerwald = createPlanetDaemmerwald(scene,daemmerOrt,planet,SEED);
+    S.daemmerwald = createPlanetDaemmerwald(scene,daemmerOrt,planet,SEED);
     natur.neu();
   }).catch((e) => console.warn('Dämmerwald-Region konnte nicht geladen werden',e));
 }
@@ -306,11 +301,11 @@ const { ORTE, BIOM_ORTE, setzeOrt } = createOrteWahl({
   cam, vorn, oben, boden, R, orte, geo, GITTER, sonneZu,
   get AUGE() { return AUGE; },   // steht erst weiter unten
   setzeGehen: (an) => setzeGehen(an),   // kommt erst weiter unten (planet-gehen.js)
-  get planet() { return planet; }, get heimat() { return heimat; }, get taldemo() { return taldemo; },
+  get planet() { return planet; }, get heimat() { return heimat; }, get taldemo() { return S.taldemo; },
   get neigung() { return neigung; }, set neigung(v) { neigung = v; },
   get auto() { return auto; }, set auto(v) { auto = v; },
-  get hoflauf() { return hoflauf; }, set hoflauf(v) { hoflauf = v; },
-  get waldrandMeter() { return waldrandMeter; }, set waldrandMeter(v) { waldrandMeter = v; },
+  get hoflauf() { return S.hoflauf; }, set hoflauf(v) { S.hoflauf = v; },
+  get waldrandMeter() { return S.waldrandMeter; }, set waldrandMeter(v) { S.waldrandMeter = v; },
 });
 let heimat = orte.kueste.clone().normalize();   // Aufwach-Platz nach dem Tod (letzter Sprung zu Fuß)
 
@@ -323,10 +318,10 @@ const gehModul = createGehen({
   get erw() { return erw; },
   get erwWelt() { return erwWelt; },
   get turm() { return turmT.turm; },
-  get hofprobe() { return hofprobe; },
-  get daemmerwald() { return daemmerwald; },
-  get taldemo() { return taldemo; }, set taldemo(v) { taldemo = v; },
-  get hoflauf() { return hoflauf; }, set hoflauf(v) { hoflauf = v; },
+  get hofprobe() { return S.hofprobe; },
+  get daemmerwald() { return S.daemmerwald; },
+  get taldemo() { return S.taldemo; }, set taldemo(v) { S.taldemo = v; },
+  get hoflauf() { return S.hoflauf; }, set hoflauf(v) { S.hoflauf = v; },
   get auto() { return auto; }, set auto(v) { auto = v; },
   get neigung() { return neigung; }, set neigung(v) { neigung = v; },
   set landeAmp(v) { kamera.ka.landeAmp = v; }, set landeT(v) { kamera.ka.landeT = v; },
@@ -342,14 +337,14 @@ const { erwWelt, nahwelt, ui } = createErwWelt({
   scene, R, SEED, WILDSTART, anker, cam, oben, vorn, blick, inventar, zw, natur, eingriffe, spieler, boden, geo, GITTER, schatten, AUGE, melde, speichern,
   verforme, verformeViele, ebne, aktionen, journal, fussHoehe, setzeGehen,
   aufTurm: () => turmT.turmHeimat && sprungZumTurm(),   // Turm-Modul kommt weiter unten
-  get planet() { return planet; }, get massiv() { return massiv; }, get heimat() { return heimat; }, get MENUE() { return MENUE; }, get daemmerwald() { return daemmerwald; },
+  get planet() { return planet; }, get massiv() { return massiv; }, get heimat() { return heimat; }, get MENUE() { return MENUE; }, get daemmerwald() { return S.daemmerwald; },
 });
 let nahStand = '';
 // Erste Stunde / erste Nacht, gespeicherter Standort → planet-nacht.js
 const nachtModul = createPlanetNacht({
   spieler, cam, oben, vorn, boden, R, zw, inventar, erwWelt, ersteStunde, ERSTE_STUNDE, ERSTNACHT, melde, speichern, sonneZu,
   setzeGehen: (an) => setzeGehen(an),   // kommt erst weiter unten (planet-gehen.js)
-  get handfeuer() { return handfeuer; }, get heimat() { return heimat; }, get planet() { return planet; }, get AUGE() { return AUGE; }, get letzterOrt() { return letzterOrt; },
+  get handfeuer() { return S.handfeuer; }, get heimat() { return heimat; }, get planet() { return planet; }, get AUGE() { return AUGE; }, get letzterOrt() { return letzterOrt; },
   get neigung() { return neigung; }, set neigung(v) { neigung = v; },
 });
 const { n: ns, nachtLage, nachtAktualisieren, stelleGespeichertenOrt } = nachtModul;
@@ -370,7 +365,7 @@ function melde(text, gut = true) {
 }
 const aktionenHud = createPlanetAktionen({
   spieler, cam, blick, loch, natur, stollen, aktionen, inventar, zw, ns, spielstand, melde, speichern, nachtAktualisieren, VOXEL_MODUS, TALDEMO, PILOT,
-  get erw() { return erw; }, get clutterTasche() { return clutterTasche; }, get handfeuer() { return handfeuer; },
+  get erw() { return erw; }, get clutterTasche() { return S.clutterTasche; }, get handfeuer() { return S.handfeuer; },
   set speicherBereit(v) { speicherBereit = v; },
 });
 const { h: ah, inventarText, zielAnzeigen } = aktionenHud;
@@ -379,14 +374,14 @@ const { h: ah, inventarText, zielAnzeigen } = aktionenHud;
 const { M: MENUE, zeigen: menueZeigen, sichern: menueSichern } = createPlanetMenue({ P, storage: GRIFFPROBE || WALDRAND.probe || PILOT ? null : undefined });
 const bildzeiten = P.get('messung') === '1' ? createPlanetMessung() : null;
 if (bildzeiten) document.addEventListener('visibilitychange', bildzeiten.pausieren);
-if (P.get('debug') || bildzeiten) window.__erde = { ui, gelaende, journal, natur, erweiterung: (n) => erw?.module.find((m) => m.name === n) ?? null, renderer, scene, grasTeppich, schatten, zw, camera, cam, nahwelt, get loseDinge() { return erw?.module.find((m) => m.name === 'loseDinge') ?? null; }, get kacheln() { return info; }, get dispatch() { return { ...dispatch.bericht(), aktiv: kz.worker.reduce((n,w)=>n+w.offen.size,0), worker:kz.worker.length }; }, get hofprobe() { return hofprobe; }, get daemmerwald() { return daemmerwald?.info ?? null; },
-  hofBlick: wert => { if (Number.isFinite(wert)) { hoflauf = null; hofBlick(wert); } },
+if (P.get('debug') || bildzeiten) window.__erde = { ui, gelaende, journal, natur, erweiterung: (n) => erw?.module.find((m) => m.name === n) ?? null, renderer, scene, grasTeppich, schatten, zw, camera, cam, nahwelt, get loseDinge() { return erw?.module.find((m) => m.name === 'loseDinge') ?? null; }, get kacheln() { return info; }, get dispatch() { return { ...dispatch.bericht(), aktiv: kz.worker.reduce((n,w)=>n+w.offen.size,0), worker:kz.worker.length }; }, get hofprobe() { return S.hofprobe; }, get daemmerwald() { return S.daemmerwald?.info ?? null; },
+  hofBlick: wert => { if (Number.isFinite(wert)) { S.hoflauf = null; hofBlick(wert); } },
   get hangbild() { return wasserU.uHangBild?.value === 1; }, schalteHangbild(neu,bedeckt) {
     if (!HANGAUSSCHNITT) return;
     wasserU.uHangBild.value = neu ? 1 : 0;
     zw.wetter.setze(bedeckt ? 'bewoelkt' : 'klar',true);
-  }, get handfeuer() { return handfeuer?.info; }, get clutter() { return wildgrundClutter && { ...wildgrundClutter.info, tasche: clutterTasche?.info }; }, get gebirgspilot() { return gebirgspilot; }, get berghoehle() { return berghoehle && { ...berghoehle, marke: hoehlenpfad.ziel, amEingang: hoehlenpfad.erreicht, aktiv: stollen.mundAktivBei(berghoehle.hoehle.eingang), betreten: hoehleBetreten }; }, get bergauf() { return bergauf && { ...bergauf, marken: bergpfad.ziel, erreicht: bergpfad.erreicht }; }, get flusskehre() { return flusskehre; }, get ersteNacht() { return ns.nachtProbe ? { status: ns.nachtProbe.status, wartet: ns.nachtProbe.wartet, lage: nachtLage() } : null; }, get wildstart() { return WILDSTART ? { funde: wildstartFunde, inventar: inventar.zustand() } : null; },
-  get messwerte() { return bildzeiten?.bericht(); }, schalteWalderde(an) { if (WALDERDE) wasserU.uWalderde.value = an ? 1 : 0; }, get waldrand() { return { meter: waldrandMeter, gefunden: !!waldrandRoute, aktiv: waldrandLaeuft, neu: WALDRAND.neu }; }, get lichtwerte() { return { neu: LICHTSTIL, sonne: sonne.intensity, himmel: himmelLicht.intensity, schatten: sonne.shadow.intensity }; },
+  }, get handfeuer() { return S.handfeuer?.info; }, get clutter() { return S.wildgrundClutter && { ...S.wildgrundClutter.info, tasche: S.clutterTasche?.info }; }, get gebirgspilot() { return S.gebirgspilot; }, get berghoehle() { return S.berghoehle && { ...S.berghoehle, marke: S.hoehlenpfad.ziel, amEingang: S.hoehlenpfad.erreicht, aktiv: stollen.mundAktivBei(S.berghoehle.hoehle.eingang), betreten: S.hoehleBetreten }; }, get bergauf() { return S.bergauf && { ...S.bergauf, marken: S.bergpfad.ziel, erreicht: S.bergpfad.erreicht }; }, get flusskehre() { return S.flusskehre; }, get ersteNacht() { return ns.nachtProbe ? { status: ns.nachtProbe.status, wartet: ns.nachtProbe.wartet, lage: nachtLage() } : null; }, get wildstart() { return WILDSTART ? { funde: S.wildstartFunde, inventar: inventar.zustand() } : null; },
+  get messwerte() { return bildzeiten?.bericht(); }, schalteWalderde(an) { if (WALDERDE) wasserU.uWalderde.value = an ? 1 : 0; }, get waldrand() { return { meter: S.waldrandMeter, gefunden: !!S.waldrandRoute, aktiv: S.waldrandLaeuft, neu: WALDRAND.neu }; }, get lichtwerte() { return { neu: LICHTSTIL, sonne: sonne.intensity, himmel: himmelLicht.intensity, schatten: sonne.shadow.intensity }; },
   // Durchlauf-Test der ersten Stunde (tools/durchlauf-erste-stunde.mjs): Lage lesen und gezielt setzen
   inventar, orte, planet, get stunde() { return erwWelt.dienste.ersteStunde ?? null; }, get stundeZustand() { return ersteStunde?.zustand() ?? null; },
   get spieler() { return { gehen: spieler.gehen, amBoden: spieler.amBoden, schwimmt: spieler.schwimmt, tot: !!erwWelt.dienste.ueberleben?.tot, oben: oben.toArray(), vorn: vorn.toArray(), heimat: heimat.toArray(), wasser: erwWelt.dienste.wasserAmSpieler ?? null, flussAnstieg: erwWelt.dienste.flussAnstieg ?? 0 }; },
@@ -429,7 +424,7 @@ const eingabe = createPlanetEingabe({
 });
 const { tasten, stick } = eingabe;
 function drehe(gier, nick) {
-  if (gier || nick) { taldemo?.pause(); hoflauf = null; waldrandMeter = null; }
+  if (gier || nick) { S.taldemo?.pause(); S.hoflauf = null; S.waldrandMeter = null; }
   oben.copy(cam).normalize();
   vorn.applyAxisAngle(oben, gier);
   neigung = THREE.MathUtils.clamp(neigung + nick, -1.55, 1.55);
@@ -491,8 +486,8 @@ const mess = createMessfahrt({
 const hud = createPlanetHud({
   R, SEED, MAX_STUFE, geo, geoMs, renderer, spieler, cam, oben, vorn, rechts, aktionen, natur, streuDa, kz, aufl, mess, schatten, zw, ns, ah,
   inventarText, erwWelt, MENUE, FLUSSKEHRE, bildzeiten, daemmerAnOrt,
-  get planet() { return planet; }, get erw() { return erw; }, get flusskehre() { return flusskehre; },
-  get flussZiel() { return flussZiel; }, set flussZiel(v) { flussZiel = v; },
+  get planet() { return planet; }, get erw() { return erw; }, get flusskehre() { return S.flusskehre; },
+  get flussZiel() { return S.flussZiel; }, set flussZiel(v) { S.flussZiel = v; },
 });
 const { klimaHier } = hud;
 const nullPunkt = new THREE.Vector3();
@@ -509,7 +504,7 @@ const ladeEl = document.getElementById('load');
 function bild() {
   const jetzt = performance.now(), dtMs = jetzt - alt, dt = Math.min(0.1, dtMs / 1000);
   alt = jetzt;
-  if (geladen && bildzeiten && !document.hidden && (!HOFFLUG || (hofFliegt && hoflauf !== null)) && (!WALDRAND.gang || (waldrandLaeuft && waldrandMeter !== null))) bildzeiten.bild(jetzt);
+  if (geladen && bildzeiten && !document.hidden && (!HOFFLUG || (S.hofFliegt && S.hoflauf !== null)) && (!WALDRAND.gang || (S.waldrandLaeuft && S.waldrandMeter !== null))) bildzeiten.bild(jetzt);
   aufl.bild(geladen ? dtMs : 0);   // Bildrate-Ziel: Auflösung anpassen (erst, wenn die Welt steht)
   fpsT += dtMs / 1000; fpsN++; if (fpsT > 0.5) { fps = fpsN / fpsT; fpsT = 0; fpsN = 0; }
 
@@ -534,7 +529,7 @@ function bild() {
   if (tasten.has('ShiftLeft') || tasten.has('KeyQ')) hoch -= 1;
   const me = mess.eingabe(dt);   // Messfahrt fährt eine feste Strecke (Eingaben vom Spieler zählen dann nicht)
   if (me) { vor = me.vor; seit = me.seit; hoch = me.hoch; if (me.dreh) drehe(me.dreh * dt, 0); }
-  if (vor || seit || hoch) { auto = null; taldemo?.pause(); hoflauf = null; waldrandMeter = null; }
+  if (vor || seit || hoch) { auto = null; S.taldemo?.pause(); S.hoflauf = null; S.waldrandMeter = null; }
   const altPos = cam.clone();
   const fallVAnfang = spieler.fallV, warAmBoden = spieler.amBoden;
   let kleben = 0;   // Bergab-Klebedistanz (m): >0 nur, wenn man zu Fuß am Boden lief und nicht springt
@@ -553,18 +548,18 @@ function bild() {
     if (Math.abs(Math.log(neu / ziel)) < 0.04) { auto.pause += dt; if (auto.pause > 0.6) { auto.stufen.shift(); auto.pause = 0; if (!auto.stufen.length) auto = null; } }
   }
   // Nie unter den Boden (Augenhöhe 1,7 m), nie zu weit weg. Zu Fuß: im tiefen Wasser schwimmen (Kopf über Wasser).
-  if (geladen) taldemo?.flug(dt);
-  if (hoflauf !== null && (hofFliegt || (info.angezeigt > 0 && !info.offen && !info.laufend))) {
-    if (!hofFliegt) { hofFliegt = true; bildzeiten?.bereit(jetzt); }
-    hoflauf = Math.min(1, hoflauf + dt / 27);
-    hofBlick(hoflauf);
-    if (hoflauf === 1) hoflauf = null;
+  if (geladen) S.taldemo?.flug(dt);
+  if (S.hoflauf !== null && (S.hofFliegt || (info.angezeigt > 0 && !info.offen && !info.laufend))) {
+    if (!S.hofFliegt) { S.hofFliegt = true; bildzeiten?.bereit(jetzt); }
+    S.hoflauf = Math.min(1, S.hoflauf + dt / 27);
+    hofBlick(S.hoflauf);
+    if (S.hoflauf === 1) S.hoflauf = null;
   }
-  if (waldrandMeter !== null && (waldrandLaeuft || (geladen && info.angezeigt > 50 && info.offen < 8 && streuDa.size >= 8))) {
-    if (!waldrandLaeuft) { waldrandLaeuft = true; bildzeiten?.bereit(jetzt); }
-    waldrandMeter = Math.min(WALDRAND_METER, waldrandMeter + dt * 3);
-    waldrandBlick(waldrandMeter);
-    if (waldrandMeter >= WALDRAND_METER) waldrandMeter = null;
+  if (S.waldrandMeter !== null && (S.waldrandLaeuft || (geladen && info.angezeigt > 50 && info.offen < 8 && streuDa.size >= 8))) {
+    if (!S.waldrandLaeuft) { S.waldrandLaeuft = true; bildzeiten?.bereit(jetzt); }
+    S.waldrandMeter = Math.min(WALDRAND_METER, S.waldrandMeter + dt * 3);
+    waldrandBlick(S.waldrandMeter);
+    if (S.waldrandMeter >= WALDRAND_METER) S.waldrandMeter = null;
   }
   const { hoeheBoden: hoeheNeu, g2 } = gehModul.halteAmBoden(dt, { altPos, kleben, fallVAnfang, warAmBoden });
   hoeheBoden = hoeheNeu;
@@ -586,8 +581,8 @@ function bild() {
 // Bei gemischtem Browser-Cache darf ein fehlender Atlas-Schritt die Bewegungsschleife nicht beenden.
 if (geladen && info.angezeigt > 0 && naturAn) natur.fernAtlasSchritt?.();
 natur.update(cam, naturAn ? streuDa : [], jetzt / 1000, naturAn, hoeheBoden, naturBlick);
-wildgrundClutter?.update(cam,naturAn);
-clutterTasche?.update(cam,naturAn,jetzt / 1000);
+S.wildgrundClutter?.update(cam,naturAn);
+S.clutterTasche?.update(cam,naturAn,jetzt / 1000);
   voxel.update(cam);
   stollen.update(cam, !info.offen && !info.laufend);   // Höhlen erst suchen, wenn die Kacheln fertig sind (gleiche Worker)
   if (!VOXEL_MODUS && (naturRaeumT += dt) > 1.5 && hoeheBoden < 400) { naturRaeumT = 0; hoehleNaturRaeumen(); }
@@ -604,18 +599,18 @@ clutterTasche?.update(cam,naturAn,jetzt / 1000);
   }
   atmo.position.set(-cam.x, -cam.y, -cam.z);
   anker.position.set(-cam.x, -cam.y, -cam.z);
-  hofprobe?.aktualisieren(cam);
-  if (!daemmerLaden && daemmerZentrum && cam.distanceToSquared(daemmerZentrum) < (DAEMMER_FERN+235)**2) ladeDaemmerwald();
-  daemmerwald?.update(cam);
-  if (bergpfad) {
+  S.hofprobe?.aktualisieren(cam);
+  if (!S.daemmerLaden && daemmerZentrum && cam.distanceToSquared(daemmerZentrum) < (DAEMMER_FERN+235)**2) ladeDaemmerwald();
+  S.daemmerwald?.update(cam);
+  if (S.bergpfad) {
     const zuFuss = geladen && spieler.gehen && spieler.amBoden && !spieler.schwimmt;
-    bergpfad.update(cam, dt, zuFuss);
-    if (hoehlenpfad) {
-      hoehlenpfad.update(cam, dt, zuFuss, bergpfad.erreicht);
-      if (zuFuss && hoehlenpfad.erreicht && !hoehleBetreten && stollen.mundAktivBei(berghoehle.hoehle.eingang)) {
+    S.bergpfad.update(cam, dt, zuFuss);
+    if (S.hoehlenpfad) {
+      S.hoehlenpfad.update(cam, dt, zuFuss, S.bergpfad.erreicht);
+      if (zuFuss && S.hoehlenpfad.erreicht && !S.hoehleBetreten && stollen.mundAktivBei(S.berghoehle.hoehle.eingang)) {
         const d=oben;
         if (cam.length()-R < planet.probe(d.x,d.y,d.z,0.5).h-0.35 && stollen.abstand(cam.x,cam.y,cam.z)<0) {
-          hoehleBetreten=true;
+          S.hoehleBetreten=true;
           melde('Gebirgshöhle betreten. Der Rückweg führt durch denselben Eingang.');
         }
       }
@@ -624,18 +619,18 @@ clutterTasche?.update(cam,naturAn,jetzt / 1000);
   const lochZahl = VOXEL_MODUS ? voxel.uniforms.uLochN.value : stollen.mundVersion;
   if (lochZahl !== lochAlt) { lochAlt = lochZahl; grasTeppich.neu(); }   // neue Grabstelle → Gras dort weg
   grasTeppich.update(dt, cam, { an: naturAn, aus: THREE.MathUtils.smoothstep(hoeheBoden, 45, 90), zeit: jetzt / 1000, wind: 0.25 + 1.1 * zw.wetter.wind, windRicht: zw.windWelt });
-  griffprobe?.update(dt);
-  handfeuer?.update(dt);
+  S.griffprobe?.update(dt);
+  S.handfeuer?.update(dt);
   const nahJetzt = `${bodenNetz.stand}/${feld.version}/${eingriffe.version}`;   // Gelände anders → Höhen-Zwischenspeicher der Nahwelt leeren
   if (nahJetzt !== nahStand) { nahStand = nahJetzt; nahwelt.invalidiere(); }
   erw.update(dt);
-  taldemo?.update(dt, renderer.domElement.height);
+  S.taldemo?.update(dt, renderer.domElement.height);
   kamera.update(dt, tempoAnzeige);
 
   // Zeit & Wetter (Klima vom Ort, alle 0,3 s erneuert)
   zw.update(dt, oben, klimaHier);
   nachtAktualisieren();
-  SONNE.copy(kuestenSonne ?? zw.sonne);
+  SONNE.copy(S.kuestenSonne ?? zw.sonne);
   schattenZiel(SONNE);
   natur.setzeWind(0.25 + 1.6 * zw.wetter.wind, zw.windWelt);
   // Himmel, Nebel, Licht nach Höhe und Tageszeit
@@ -653,7 +648,7 @@ clutterTasche?.update(cam,naturAn,jetzt / 1000);
   aktualisiereDunst({ fog: scene.fog, himmel, hs, tag, raum, hoehe: hoeheBoden, W, R });
   // Auch bei klarem Wetter trennen Aerosole die Bergketten. In der Höhe dünnt die Luft aus.
   const talDunst = 1 / (5300 + Math.max(0, ueberMeer) * 4.0);
-  scene.fog.density = (scene.fog.density + (talDunst + (kuestenSonne ? kuestenDunst(ueberMeer) : 0)) * (1 - raum)) * G_OPT.dunst;
+  scene.fog.density = (scene.fog.density + (talDunst + (S.kuestenSonne ? kuestenDunst(ueberMeer) : 0)) * (1 - raum)) * G_OPT.dunst;
   if (daemmer > 0) {
     scene.fog.color.lerp(daemmerLuft, daemmer * (tag * 0.58));
     scene.fog.density += daemmer * 0.0025 * G_OPT.dunst;
@@ -661,7 +656,7 @@ clutterTasche?.update(cam,naturAn,jetzt / 1000);
   // Sonne: im Spiel aus der Uhr, im Küstenvergleich aus derselben festen Kamerabasis.
   sonne.intensity = 2.4 * THREE.MathUtils.smoothstep(hs, -0.03, 0.12) * (1 - 0.7 * wolken) + blitz * 2;
   sonne.color.setRGB(1, 0.95, 0.86).lerp(abend, (1 - THREE.MathUtils.smoothstep(hs, 0.02, 0.3)) * 0.8);
-  if (kuestenSonne) sonne.color.lerp(abend, 0.19);
+  if (S.kuestenSonne) sonne.color.lerp(abend, 0.19);
   if (licht) {
     sonne.intensity = licht.sonne + blitz * 2;
     sonne.color.copy(sonnenWeiss).lerp(sonnenWarm, licht.warm);
@@ -678,7 +673,7 @@ clutterTasche?.update(cam,naturAn,jetzt / 1000);
   { const m = Math.max(himmelLicht.color.r, himmelLicht.color.g, himmelLicht.color.b, 1e-3); himmelLicht.color.multiplyScalar(1 / m); }
   himmelLicht.groundColor.setRGB(0.26, 0.24, 0.15);
   if (licht) himmelLicht.groundColor.lerp(BODEN_REFLEX, 0.85 * licht.reflex);   // G1: Bodenreflex
-  const fuellLicht = kuestenSonne ? 0.45 : 0.5;
+  const fuellLicht = S.kuestenSonne ? 0.45 : 0.5;
   himmelLicht.intensity = 0.12 + (fuellLicht * tag * (1 - 0.3 * wolken) + blitz) * (1 - raum);
   if (licht) {
     // Kühle Himmelsseite neben warmer Sonne, unter dichter Wolkendecke neutrales Streulicht.
@@ -690,7 +685,7 @@ clutterTasche?.update(cam,naturAn,jetzt / 1000);
   // Schatten nur nah am Boden und wenn die Sonne scheint; Wolken machen sie weich/blass
   const schattenStaerke = licht?.schatten ?? (0.85 * (1 - 0.75 * wolken));
   const schattenAn = G_OPT.schatten > 0 && hoeheBoden < 300 && hs > -0.03 && (!licht || schattenStaerke > 0.001) && !stufenFarben;
-  schatten.update(cam, SONNE, schattenAn, `${feld.version}/${eingriffe.version}/${nahZeichen}:${nahN}/${natur.info.anzahl}/${natur.info.dreiecke}/${erwWelt.dienste.bau?.version ?? 0}/${hofprobe?.signatur ?? 0}/${daemmerwald?.signatur ?? 0}`,
+  schatten.update(cam, SONNE, schattenAn, `${feld.version}/${eingriffe.version}/${nahZeichen}:${nahN}/${natur.info.anzahl}/${natur.info.dreiecke}/${erwWelt.dienste.bau?.version ?? 0}/${S.hofprobe?.signatur ?? 0}/${S.daemmerwald?.signatur ?? 0}`,
     schattenStaerke);
   // Bergschatten (bis 1,6 km): solange die Sonne über dem Horizont steht und man nicht hoch im Himmel ist
   const fernSchatten = licht?.fernSchatten ?? (0.8 * (1 - 0.75 * wolken) * THREE.MathUtils.smoothstep(hs, 0, 0.06));
@@ -755,11 +750,11 @@ addEventListener('resize', () => {
   renderer.setSize(innerWidth, innerHeight);
 });
 function hofBlick(t) {
-  hofprobe?.frame(t, cam, vorn, n => { neigung = n; });
+  S.hofprobe?.frame(t, cam, vorn, n => { neigung = n; });
 }
 function waldrandBlick(meter) {
-  const d = oben.fromArray(waldrandRoute(meter));
-  const bergauf = waldrandRoute(meter + 4);
+  const d = oben.fromArray(S.waldrandRoute(meter));
+  const bergauf = S.waldrandRoute(meter + 4);
   cam.copy(d).multiplyScalar(R + fussHoehe(d.x, d.y, d.z, planet.probe(d.x, d.y, d.z, 0.5)) + AUGE);
   vorn.fromArray(bergauf).projectOnPlane(d).normalize();
   neigung = -0.13;
@@ -767,7 +762,7 @@ function waldrandBlick(meter) {
   spieler.amBoden = true;
 }
 // Startorte, Testszenen und Zauberwerkstatt: ausgelagert nach planet-startorte.js (veränderliche let-Variablen gehen als Zugriffsfunktionen hinein)
-await richteStartEin({
+await richteStartEin(Object.defineProperties(S, Object.getOwnPropertyDescriptors({
   AUGE, BERGAUF, BERGHOEHLE, CLUTTER, DAEMMERTEST, ERSTE_STUNDE, ERSTNACHT, FEUERHAND, FLUSSKEHRE, FLUSSRAST, GEBIRGSPILOT, GITTER, GRATBLICK, GRIFFPROBE, HANGAUSSCHNITT, HOFFLUG, HOFTEST, KUESTEN_LICHT, LICHTPROBE, MENUE, P, R, SEED, STREU_L, TALDEMO, VOXEL_MODUS, WALDRAND, WILDSTART, anker, betroffen, blick, boden, cam, daemmerOrt, eingriffe, erwWelt, feld, fussHoehe, geo, grasTeppich, inventar, ladeDaemmerwald, ladeText, landeAufPlanet, loch, melde, menueZeigen, natur, oben, orte, scene, setzeGehen, setzeOrt, sonneZu, speichern, sprungZumTurm, stand, stelleGespeichertenOrt, stollen, streuDa, strom, voxel, vorn, zw, hofBlick, waldrandBlick,
   verforme,
   get planet() { return planet; }, set planet(v) { planet = v; },
@@ -779,28 +774,9 @@ await richteStartEin({
   get amBoden() { return spieler.amBoden; }, set amBoden(v) { spieler.amBoden = v; },
   get auto() { return auto; }, set auto(v) { auto = v; },
   get neigung() { return neigung; }, set neigung(v) { neigung = v; },
-  get taldemo() { return taldemo; }, set taldemo(v) { taldemo = v; },
-  get hofprobe() { return hofprobe; }, set hofprobe(v) { hofprobe = v; },
-  get hoflauf() { return hoflauf; }, set hoflauf(v) { hoflauf = v; },
-  get griffprobe() { return griffprobe; }, set griffprobe(v) { griffprobe = v; },
-  get handfeuer() { return handfeuer; }, set handfeuer(v) { handfeuer = v; },
-  get wildgrundClutter() { return wildgrundClutter; }, set wildgrundClutter(v) { wildgrundClutter = v; },
-  get clutterTasche() { return clutterTasche; }, set clutterTasche(v) { clutterTasche = v; },
   get nachtHerkunft() { return ns.nachtHerkunft; }, set nachtHerkunft(v) { ns.nachtHerkunft = v; },
-  get berghoehle() { return berghoehle; }, set berghoehle(v) { berghoehle = v; },
-  get hoehlenpfad() { return hoehlenpfad; }, set hoehlenpfad(v) { hoehlenpfad = v; },
-  get bergauf() { return bergauf; }, set bergauf(v) { bergauf = v; },
-  get bergpfad() { return bergpfad; }, set bergpfad(v) { bergpfad = v; },
-  get bergFrei() { return bergFrei; }, set bergFrei(v) { bergFrei = v; },
-  get gebirgspilot() { return gebirgspilot; }, set gebirgspilot(v) { gebirgspilot = v; },
-  get flusskehre() { return flusskehre; }, set flusskehre(v) { flusskehre = v; },
-  get flussZiel() { return flussZiel; }, set flussZiel(v) { flussZiel = v; },
-  get wildstartFunde() { return wildstartFunde; }, set wildstartFunde(v) { wildstartFunde = v; },
-  get waldrandRoute() { return waldrandRoute; }, set waldrandRoute(v) { waldrandRoute = v; },
-  get waldrandMeter() { return waldrandMeter; }, set waldrandMeter(v) { waldrandMeter = v; },
-  get kuestenSonne() { return kuestenSonne; }, set kuestenSonne(v) { kuestenSonne = v; },
   get letzterOrt() { return letzterOrt; }, set letzterOrt(v) { letzterOrt = v; },
   get ortBereit() { return ortBereit; }, set ortBereit(v) { ortBereit = v; },
-});
+})));
 aktualisiereMinikarte(performance.now());
 requestAnimationFrame(bild);
