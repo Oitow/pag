@@ -1,0 +1,201 @@
+// Planet-Kacheln (Erde-Labor): Gelände-Kacheln als Meshes (Fernwald-Punkte, Fernmarken), Boden-Netz, Worker-Pool mit
+// Rückfall im Hauptthread, Dispatch und Streu-Kacheln für die Natur (~80 m). Der veränderliche Zustand (Worker, Zähler,
+// Streu-Wunsch …) liegt in `z` und wird von planet.js über die Rückgabe gelesen; späte Bindungen kommen über `k` (Getter).
+import * as THREE from 'three';
+import { streueKachel, streuStufe } from './natur-streu.js?v=20261209-g2';
+import { baueKachel, ZELLEN } from './kachel-bau.js';
+import { createKachelStrom } from './kachel-strom.js';
+import { createKachelDispatch } from './kachel-dispatch.js';
+import { createBodenNetz } from './boden-netz.js';
+import { createGehboden } from './planet-gehboden.js';
+import { GRAS_EBENE } from './gras-teppich.js';
+import { baueFernmarken, createPlanetFernwald } from './planet-fernwald.js';
+import { MARKEN_BLENDE, MARKEN_INDEX, STREU_FERN } from './waldmassstab.js';
+
+/**
+ * k: { scene, R, SEED, geo, MAX_STUFE, WALDERDE, WALDRAND, eingriffe, feld, wasserU, bodenMat, bodenTiefe, stufenMat,
+ *      Getter: planet, massiv, voxel, stollen, grasTeppich, stufenFarben }
+ */
+export function createPlanetKacheln(k) {
+  const { scene, R, SEED, geo, MAX_STUFE, WALDERDE, WALDRAND, eingriffe, feld, wasserU, bodenMat, bodenTiefe, stufenMat } = k;
+  const z = { worker: [], wi: 0, bauMs: 0, bauN: 0, netzNeu: false, netzT: 0, streuWunsch: new Map(), naturNeuSeit: null };   // wi: eigener Rundlauf für Voxel und Stollen
+  let strom = null;
+// ---------- Kacheln ----------
+const welt = new THREE.Group();
+scene.add(welt);
+// ---------- Fernwald: Bäume als Punkte (Silhouette im Shader), hängen an ihrer Gelände-Kachel ----------
+const fernU = { uPixel: { value: 600 }, uNah: { value: 270 }, uMarkeNah: { value: STREU_FERN }, uMarkeBlende: { value: MARKEN_BLENDE }, uLicht: { value: new THREE.Color(1, 1, 1) }, uNebelDichte: { value: 0 }, uNebelFarbe: { value: new THREE.Color() }, uSonneV: { value: new THREE.Vector3(0, 1, 0) }, uSonneFarbe: { value: new THREE.Color() }, uPlanetCam: wasserU.wasserCam };
+const fernMat = createPlanetFernwald(fernU);
+const markenMat = createPlanetFernwald(fernU, { marken: true });
+const markenMeshes = new Set();
+function markenAktualisieren(mesh) {
+  const { keys, hoehen } = mesh.userData;
+  const g = mesh.geometry.attributes.groesse;
+  for (let i = 0; i < keys.length; i++) g.setX(i, eingriffe.istWeg(keys[i], MARKEN_INDEX) ? 0 : hoehen[i]);
+  g.data.needsUpdate = true;
+}
+function erzeuge(d) {
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(d.pos, 3));
+  geo.setAttribute('normal', new THREE.BufferAttribute(d.nor, 3));
+  geo.setAttribute('color', new THREE.BufferAttribute(d.col, 3, true));
+  geo.setAttribute('nass', new THREE.BufferAttribute(d.nass, 1, true));
+  geo.setAttribute('flut', new THREE.BufferAttribute(d.flut, 1));   // Flusspegel-Shader: 0 = kein Fluss, 1 = Fluss, sonst Höhe über Flussspiegel
+  geo.setAttribute('land', new THREE.BufferAttribute(d.land, 3, true));
+  geo.setAttribute('hohl', new THREE.BufferAttribute(d.hohl, 1, true));
+  if (WALDERDE) geo.setAttribute('walderde', new THREE.BufferAttribute(d.walderde ?? new Uint8Array(d.hohl.length), 1, true));
+  geo.setAttribute('gras', new THREE.BufferAttribute(d.gras, 2, true));   // Gras-Teppich: Menge, Trockenheit
+  geo.setIndex(new THREE.BufferAttribute(d.idx, 1));
+  if (d.kugel) geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(d.kugel[0], d.kugel[1], d.kugel[2]), d.kugel[3]); else geo.computeBoundingSphere();
+  const m = new THREE.Mesh(geo, k.stufenFarben ? stufenMat[d.L] : bodenMat);
+  m.receiveShadow = true;
+  m.customDepthMaterial = bodenTiefe;
+  m.layers.enable(GRAS_EBENE);   // Höhenkarte des Gras-Teppichs liest nur die Gelände-Kacheln
+  m.castShadow = true;   // nah: feine Kacheln (Böschungen, Grubenränder); fern: Berge in die Fernschatten-Karte
+  m.userData = { mitte: d.mitte, L: d.L, netz: netzDaten(d) };
+  m.visible = false;
+  if (d.baeume) {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(d.baeume.pos, 3));
+    const ga = new THREE.InterleavedBuffer(d.baeume.groesse, 2);
+    g.setAttribute('groesse', new THREE.InterleavedBufferAttribute(ga, 1, 0));
+    g.setAttribute('art', new THREE.InterleavedBufferAttribute(ga, 1, 1));
+    g.setAttribute('farbe', new THREE.BufferAttribute(d.baeume.farbe, 3, true));
+    g.computeBoundingSphere();
+    const punkte = new THREE.Points(g, fernMat);
+    m.add(punkte);
+  }
+  if (d.marken) {
+    const mMarken = baueFernmarken(d.marken, markenMat);
+    mMarken.userData.keys = d.marken.keys;
+    mMarken.userData.hoehen = d.marken.keys.map((_, i) => d.marken.groesse[i * 2]);
+    markenAktualisieren(mMarken);
+    markenMeshes.add(mMarken);
+    m.add(mMarken);
+  }
+  welt.add(m);
+  return m;
+}
+// Boden-Netz: welche Kachel gerade gezeichnet wird → Natur sitzt genau auf dem sichtbaren Boden (boden-netz.js)
+const bodenNetz = createBodenNetz({ N: ZELLEN, maxStufe: MAX_STUFE + 2 });   // +2: feinere Kacheln an Grabstellen
+const fussHoehe = createGehboden({ planet: k.planet, bodenNetz, minStufe: Math.max(0, MAX_STUFE - 1) });
+function netzDaten(d) {
+  const [f, L, ix, iy] = String(d.key).split('/').map(Number), M = ZELLEN + 1, radien = d.radien ?? new Float32Array(M * M);
+  if (!d.radien) for (let v = 0; v < M * M; v++) radien[v] = Math.hypot(d.pos[v * 3] + d.mitte[0], d.pos[v * 3 + 1] + d.mitte[1], d.pos[v * 3 + 2] + d.mitte[2]);
+  return { key: d.key, k: { f, L, ix, iy }, radien, nass: d.nass.subarray(0, M * M) };
+}
+const zeige = (m, an) => {
+  if (!m) return;
+  m.visible = an;
+  const n = m.userData.netz;
+  if (an) bodenNetz.setze(n.key, n.k, n.radien, n.nass); else bodenNetz.weg(n.key);
+  z.netzNeu = true;
+  if (an) k.grasTeppich?.neu();
+};
+const entsorge = (m) => {
+  if (m.visible) zeige(m, false);
+  welt.remove(m);
+  m.geometry.dispose();
+  for (const c of m.children) {
+    markenMeshes.delete(c);
+    c.geometry.dispose();
+  }
+};
+
+// Worker-Pool; bei file:// oder Fehler: Bau im Hauptthread mit Zeitbudget
+const dispatch = createKachelDispatch();
+function workerVerloren(w) {
+  if (!z.worker.includes(w)) return;
+  z.worker = z.worker.filter(x => x !== w);
+  k.voxel?.verloren(); k.stollen?.verloren();
+  // Auch bei nur einem verlorenen Worker gehen seine Aufträge an die noch lebenden Worker zurück.
+  for (const [key, a] of w.offen) {
+    if (a.art === 'streu' && !z.streuWunsch.has(a.k.key)) streuLaeuft.delete(a.k.key);
+    else dispatch.einfuegen(key, a.k, a.art, true);
+  }
+  w.offen.clear();
+  w.terminate();
+}
+function starteWorker() {
+  const n = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 4) - 1));
+  for (let i = 0; i < n; i++) try {
+    const w = new Worker(new URL('./kachel-worker.js?v=20261209-g2', import.meta.url), { type: 'module' });
+    w.offen = new Map();
+    w.onmessage = ({ data: d }) => {
+      if (!z.worker.includes(w)) return;
+      if (d.typ === 'voxel') { k.voxel.fertig(d); return; }
+      if (d.typ === 'stollen') { k.stollen.fertig(d); return; }
+      if (d.typ === 'hoehle') { k.stollen.hoehleFertig(d.key, d.h); return; }
+      if (d.typ === 'streu') {
+        w.offen.delete('s:' + d.key);
+        streuFertig(d);
+        dispatchBau(0); // freien Slot füllen, auch wenn gerade ein langes Renderbild läuft
+        return;
+      }
+      w.offen.delete(d.key); z.bauMs += d.ms; z.bauN++; strom.fertigGebaut(d.key, d);
+      dispatchBau(0);
+    };
+    w.onerror = () => workerVerloren(w);
+    z.worker.push(w);
+    w.postMessage({ art: 'planet', opts: { seed: SEED, radius: R, geo, massiv: k.massiv }, eingriffe: eingriffe.zustand(), feld: feld.zustand() });
+  } catch { break; }
+}
+function bauen(k) { dispatch.einfuegen(k.key, k, 'bau'); }
+function dispatchBau(budgetMs) {
+  if (z.worker.length) {
+    for (const w of z.worker) {
+      if (w.offen.size) continue;
+      const a = dispatch.nimm();
+      if (!a) break;
+      w.offen.set(a.key, a);
+      try { w.postMessage({ art: a.art, k: a.k, walderde: WALDERDE, waldboden: WALDRAND.neu }); }
+      catch { workerVerloren(w); }
+    }
+    return;
+  }
+  // Ohne Worker wird dieselbe Wunschliste mit einem knappen Bildzeitbudget verarbeitet.
+  const t0 = performance.now();
+  let a;
+  while (performance.now() - t0 < budgetMs && (a = dispatch.nimm())) {
+    if (a.art === 'streu') streuFertig(streueKachel(a.k, k.planet, { waldboden: WALDRAND.neu }));
+    else {
+      const t = performance.now(), d = baueKachel(a.k, k.planet, ZELLEN, WALDERDE);
+      z.bauMs += performance.now() - t; z.bauN++;
+      strom.fertigGebaut(a.k.key, d);
+    }
+  }
+}
+// ---------- Natur: Streu-Kacheln (~80 m) rund um die Kamera ----------
+const STREU_L = streuStufe(R);
+const streuDa = new Map(), streuLaeuft = new Set();
+function streuFertig(d) {
+  streuLaeuft.delete(d.key);
+  if (!z.streuWunsch.has(d.key)) return;
+  streuDa.set(d.key, d);
+  z.naturNeuSeit ??= performance.now();
+}
+function streuen(wunsch) {
+  z.streuWunsch = new Map(wunsch.map(k => [k.key, k]));
+  for (const key of streuLaeuft) {
+    const k = z.streuWunsch.get(key);
+    if (k) dispatch.prioritaet('s:' + key, k);
+    else if (dispatch.streiche('s:' + key)) streuLaeuft.delete(key);
+  }
+  for (const k of wunsch) {
+    if (streuDa.has(k.key) || streuLaeuft.has(k.key)) continue;
+    if (streuLaeuft.size >= 8) break;
+    streuLaeuft.add(k.key);
+    dispatch.einfuegen('s:' + k.key, k, 'streu');
+  }
+  if (streuDa.size > 500) {
+    for (const key of streuDa.keys()) if (!z.streuWunsch.has(key) && streuDa.size > 300) streuDa.delete(key);
+  }
+}
+  /** Worker starten und den Kachel-Strom anlegen (nach dem Gelände-Modul, das Voxel/Stollen-Antworten braucht). */
+  function starte() {
+    starteWorker();
+    strom = createKachelStrom({ bauen, erzeuge, zeige, entsorge, parallel: Math.max(3, z.worker.length * 3), budget: true, storniere: dispatch.streiche, prioritaet: dispatch.prioritaet });   // Meshes je Bild nach Budget (Sinkflug)
+    return strom;
+  }
+  return { z, welt, fernU, fernMat, markenMat, markenMeshes, markenAktualisieren, bodenNetz, fussHoehe, dispatch, STREU_L, streuDa, dispatchBau, streuen, starte };
+}

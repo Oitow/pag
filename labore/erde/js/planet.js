@@ -9,6 +9,7 @@ import { createPlanetEingabe } from './planet-eingabe.js';
 import { richteStartEin } from './planet-startorte.js';
 import { createPlanetGelaende } from './planet-gelaende.js?v=20261209-zauber';
 import { createPlanetMaterialien } from './planet-materialien.js';
+import { createPlanetKacheln } from './planet-kacheln.js';
 import { createGehen } from './planet-gehen.js?v=20261209-ui';
 // Erde-Labor: erfundener Planet mit Detailstufen, nahtlos vom Orbit bis zum Boden – und zu Fuß begehbar.
 // Würfel-Kugel + Quadtree-Kacheln (planet-baum), Geologie/Klima/Gestein einmal beim Start (geologie),
@@ -18,7 +19,7 @@ import * as THREE from 'three';
 import { createPlanetHoehe } from './planet-hoehe.js?v=20261209-g2';
 import { berechneGeologie, GESTEIN_NAME } from './geologie.js';
 import { biom, BIOM_NAME, ortszeit } from './klima.js';
-import { streuKacheln, streueKachel, streuStufe } from './natur-streu.js?v=20261209-g2';
+import { streuKacheln } from './natur-streu.js?v=20261209-g2';
 import { createNatur } from './natur.js?v=20261209-form';
 import { installiereDunst, aktualisiereDunst } from './dunst.js';
 import { DAEMMER_FERN, daemmerFaktor, findeDaemmerHain } from './daemmerwald-ort.js';
@@ -34,9 +35,7 @@ import { kachelMitte } from './planet-baum.js';
 import { createInventar } from '../../../engine/gameplay/inventar.js';
 import { createGeoGitter } from './geo-gitter.js';
 import { waehleKacheln, maxStufeFuer } from './planet-baum.js';
-import { baueKachel, ZELLEN } from './kachel-bau.js';
-import { createKachelStrom } from './kachel-strom.js';
-import { createKachelDispatch } from './kachel-dispatch.js';
+import { ZELLEN } from './kachel-bau.js';
 import { laenge } from './mass.js';
 import { createErweiterungen } from './erweiterungen.js?v=20261209-ui';
 import { createVulkanRauch } from './vulkan-rauch.js';
@@ -45,12 +44,9 @@ import { WERKZEUGE } from './herstellen-daten.js';
 import { createErsteNacht, NACHT_TEMPO } from './erste-nacht.js';
 import { createErsteStunde } from './erste-stunde.js';
 import { createFernSchatten } from './fernschatten.js';
-import { createBodenNetz } from './boden-netz.js';
-import { createGehboden } from './planet-gehboden.js';
-import { createGrasTeppich, GRAS_EBENE } from './gras-teppich.js';
+import { createGrasTeppich } from './gras-teppich.js';
 import { createGrabFeld } from './graben-feld.js';
-import { baueFernmarken, createPlanetFernwald } from './planet-fernwald.js';
-import { MARKEN_BLENDE, MARKEN_INDEX, STREU_FERN } from './waldmassstab.js';
+import { MARKEN_BLENDE, STREU_FERN } from './waldmassstab.js';
 import { WALD_UEBERGANG } from './wald-lod.js';
 import { findeOrte, createOrteWahl } from './planet-orte.js';
 import { createPlanetLicht } from './planet-licht.js';
@@ -178,181 +174,13 @@ const planetLicht = createPlanetLicht(scene, camera);
 const { LOCH_GLSL, bodenMat, wasserU, bodenTiefe, voxelMat, stollenMat, stufenMat } = createPlanetMaterialien({ VOXEL_MODUS, WALDERDE, WALDSTIL, HANGAUSSCHNITT, HANGBILD, R, MAX_STUFE, planetLicht });
 let stufenFarben = false;
 
-// ---------- Kacheln ----------
-const welt = new THREE.Group();
-scene.add(welt);
-// ---------- Fernwald: Bäume als Punkte (Silhouette im Shader), hängen an ihrer Gelände-Kachel ----------
-const fernU = { uPixel: { value: 600 }, uNah: { value: 270 }, uMarkeNah: { value: STREU_FERN }, uMarkeBlende: { value: MARKEN_BLENDE }, uLicht: { value: new THREE.Color(1, 1, 1) }, uNebelDichte: { value: 0 }, uNebelFarbe: { value: new THREE.Color() }, uSonneV: { value: new THREE.Vector3(0, 1, 0) }, uSonneFarbe: { value: new THREE.Color() }, uPlanetCam: wasserU.wasserCam };
-const fernMat = createPlanetFernwald(fernU);
-const markenMat = createPlanetFernwald(fernU, { marken: true });
-const markenMeshes = new Set();
-function markenAktualisieren(mesh) {
-  const { keys, hoehen } = mesh.userData;
-  const g = mesh.geometry.attributes.groesse;
-  for (let i = 0; i < keys.length; i++) g.setX(i, eingriffe.istWeg(keys[i], MARKEN_INDEX) ? 0 : hoehen[i]);
-  g.data.needsUpdate = true;
-}
-function erzeuge(d) {
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.BufferAttribute(d.pos, 3));
-  geo.setAttribute('normal', new THREE.BufferAttribute(d.nor, 3));
-  geo.setAttribute('color', new THREE.BufferAttribute(d.col, 3, true));
-  geo.setAttribute('nass', new THREE.BufferAttribute(d.nass, 1, true));
-  geo.setAttribute('flut', new THREE.BufferAttribute(d.flut, 1));   // Flusspegel-Shader: 0 = kein Fluss, 1 = Fluss, sonst Höhe über Flussspiegel
-  geo.setAttribute('land', new THREE.BufferAttribute(d.land, 3, true));
-  geo.setAttribute('hohl', new THREE.BufferAttribute(d.hohl, 1, true));
-  if (WALDERDE) geo.setAttribute('walderde', new THREE.BufferAttribute(d.walderde ?? new Uint8Array(d.hohl.length), 1, true));
-  geo.setAttribute('gras', new THREE.BufferAttribute(d.gras, 2, true));   // Gras-Teppich: Menge, Trockenheit
-  geo.setIndex(new THREE.BufferAttribute(d.idx, 1));
-  if (d.kugel) geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(d.kugel[0], d.kugel[1], d.kugel[2]), d.kugel[3]); else geo.computeBoundingSphere();
-  const m = new THREE.Mesh(geo, stufenFarben ? stufenMat[d.L] : bodenMat);
-  m.receiveShadow = true;
-  m.customDepthMaterial = bodenTiefe;
-  m.layers.enable(GRAS_EBENE);   // Höhenkarte des Gras-Teppichs liest nur die Gelände-Kacheln
-  m.castShadow = true;   // nah: feine Kacheln (Böschungen, Grubenränder); fern: Berge in die Fernschatten-Karte
-  m.userData = { mitte: d.mitte, L: d.L, netz: netzDaten(d) };
-  m.visible = false;
-  if (d.baeume) {
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.BufferAttribute(d.baeume.pos, 3));
-    const ga = new THREE.InterleavedBuffer(d.baeume.groesse, 2);
-    g.setAttribute('groesse', new THREE.InterleavedBufferAttribute(ga, 1, 0));
-    g.setAttribute('art', new THREE.InterleavedBufferAttribute(ga, 1, 1));
-    g.setAttribute('farbe', new THREE.BufferAttribute(d.baeume.farbe, 3, true));
-    g.computeBoundingSphere();
-    const punkte = new THREE.Points(g, fernMat);
-    m.add(punkte);
-  }
-  if (d.marken) {
-    const mMarken = baueFernmarken(d.marken, markenMat);
-    mMarken.userData.keys = d.marken.keys;
-    mMarken.userData.hoehen = d.marken.keys.map((_, i) => d.marken.groesse[i * 2]);
-    markenAktualisieren(mMarken);
-    markenMeshes.add(mMarken);
-    m.add(mMarken);
-  }
-  welt.add(m);
-  return m;
-}
-// Boden-Netz: welche Kachel gerade gezeichnet wird → Natur sitzt genau auf dem sichtbaren Boden (boden-netz.js)
-const bodenNetz = createBodenNetz({ N: ZELLEN, maxStufe: MAX_STUFE + 2 });   // +2: feinere Kacheln an Grabstellen
-const fussHoehe = createGehboden({ planet, bodenNetz, minStufe: Math.max(0, MAX_STUFE - 1) });
-let netzNeu = false, netzT = 0;
-function netzDaten(d) {
-  const [f, L, ix, iy] = String(d.key).split('/').map(Number), M = ZELLEN + 1, radien = d.radien ?? new Float32Array(M * M);
-  if (!d.radien) for (let v = 0; v < M * M; v++) radien[v] = Math.hypot(d.pos[v * 3] + d.mitte[0], d.pos[v * 3 + 1] + d.mitte[1], d.pos[v * 3 + 2] + d.mitte[2]);
-  return { key: d.key, k: { f, L, ix, iy }, radien, nass: d.nass.subarray(0, M * M) };
-}
-const zeige = (m, an) => {
-  if (!m) return;
-  m.visible = an;
-  const n = m.userData.netz;
-  if (an) bodenNetz.setze(n.key, n.k, n.radien, n.nass); else bodenNetz.weg(n.key);
-  netzNeu = true;
-  if (an) grasTeppich?.neu();
-};
-const entsorge = (m) => {
-  if (m.visible) zeige(m, false);
-  welt.remove(m);
-  m.geometry.dispose();
-  for (const c of m.children) {
-    markenMeshes.delete(c);
-    c.geometry.dispose();
-  }
-};
-
-// Worker-Pool; bei file:// oder Fehler: Bau im Hauptthread mit Zeitbudget
-const dispatch = createKachelDispatch();
-let worker = [], wi = 0; // eigener Rundlauf für Voxel und Stollen
-let bauMs = 0, bauN = 0;
-function workerVerloren(w) {
-  if (!worker.includes(w)) return;
-  worker = worker.filter(x => x !== w);
-  voxel?.verloren(); stollen?.verloren();
-  // Auch bei nur einem verlorenen Worker gehen seine Aufträge an die noch lebenden Worker zurück.
-  for (const [key, a] of w.offen) {
-    if (a.art === 'streu' && !streuWunsch.has(a.k.key)) streuLaeuft.delete(a.k.key);
-    else dispatch.einfuegen(key, a.k, a.art, true);
-  }
-  w.offen.clear();
-  w.terminate();
-}
-function starteWorker() {
-  const n = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 4) - 1));
-  for (let i = 0; i < n; i++) try {
-    const w = new Worker(new URL('./kachel-worker.js?v=20261209-g2', import.meta.url), { type: 'module' });
-    w.offen = new Map();
-    w.onmessage = ({ data: d }) => {
-      if (!worker.includes(w)) return;
-      if (d.typ === 'voxel') { voxel.fertig(d); return; }
-      if (d.typ === 'stollen') { stollen.fertig(d); return; }
-      if (d.typ === 'hoehle') { stollen.hoehleFertig(d.key, d.h); return; }
-      if (d.typ === 'streu') {
-        w.offen.delete('s:' + d.key);
-        streuFertig(d);
-        dispatchBau(0); // freien Slot füllen, auch wenn gerade ein langes Renderbild läuft
-        return;
-      }
-      w.offen.delete(d.key); bauMs += d.ms; bauN++; strom.fertigGebaut(d.key, d);
-      dispatchBau(0);
-    };
-    w.onerror = () => workerVerloren(w);
-    worker.push(w);
-    w.postMessage({ art: 'planet', opts: { seed: SEED, radius: R, geo, massiv }, eingriffe: eingriffe.zustand(), feld: feld.zustand() });
-  } catch { break; }
-}
-function bauen(k) { dispatch.einfuegen(k.key, k, 'bau'); }
-function dispatchBau(budgetMs) {
-  if (worker.length) {
-    for (const w of worker) {
-      if (w.offen.size) continue;
-      const a = dispatch.nimm();
-      if (!a) break;
-      w.offen.set(a.key, a);
-      try { w.postMessage({ art: a.art, k: a.k, walderde: WALDERDE, waldboden: WALDRAND.neu }); }
-      catch { workerVerloren(w); }
-    }
-    return;
-  }
-  // Ohne Worker wird dieselbe Wunschliste mit einem knappen Bildzeitbudget verarbeitet.
-  const t0 = performance.now();
-  let a;
-  while (performance.now() - t0 < budgetMs && (a = dispatch.nimm())) {
-    if (a.art === 'streu') streuFertig(streueKachel(a.k, planet, { waldboden: WALDRAND.neu }));
-    else {
-      const t = performance.now(), d = baueKachel(a.k, planet, ZELLEN, WALDERDE);
-      bauMs += performance.now() - t; bauN++;
-      strom.fertigGebaut(a.k.key, d);
-    }
-  }
-}
-// ---------- Natur: Streu-Kacheln (~80 m) rund um die Kamera ----------
-const STREU_L = streuStufe(R);
-const streuDa = new Map(), streuLaeuft = new Set();
-let streuWunsch = new Map(), naturNeuSeit = null;
-function streuFertig(d) {
-  streuLaeuft.delete(d.key);
-  if (!streuWunsch.has(d.key)) return;
-  streuDa.set(d.key, d);
-  naturNeuSeit ??= performance.now();
-}
-function streuen(wunsch) {
-  streuWunsch = new Map(wunsch.map(k => [k.key, k]));
-  for (const key of streuLaeuft) {
-    const k = streuWunsch.get(key);
-    if (k) dispatch.prioritaet('s:' + key, k);
-    else if (dispatch.streiche('s:' + key)) streuLaeuft.delete(key);
-  }
-  for (const k of wunsch) {
-    if (streuDa.has(k.key) || streuLaeuft.has(k.key)) continue;
-    if (streuLaeuft.size >= 8) break;
-    streuLaeuft.add(k.key);
-    dispatch.einfuegen('s:' + k.key, k, 'streu');
-  }
-  if (streuDa.size > 500) {
-    for (const key of streuDa.keys()) if (!streuWunsch.has(key) && streuDa.size > 300) streuDa.delete(key);
-  }
-}
+// ---------- Kacheln: Meshes, Worker, Streu-Kacheln → planet-kacheln.js ----------
+const kachel = createPlanetKacheln({
+  scene, R, SEED, geo, MAX_STUFE, WALDERDE, WALDRAND, eingriffe, feld, wasserU, bodenMat, bodenTiefe, stufenMat,
+  get planet() { return planet; }, get massiv() { return massiv; }, get voxel() { return voxel; }, get stollen() { return stollen; },
+  get grasTeppich() { return grasTeppich; }, get stufenFarben() { return stufenFarben; },
+});
+const { z: kz, welt, fernU, fernMat, markenMat, markenMeshes, markenAktualisieren, bodenNetz, fussHoehe, dispatch, STREU_L, streuDa, dispatchBau, streuen } = kachel;
 const natur = createNatur(scene, {
   istWeg: eingriffe.istWeg, renderer, bodenNetz, waldboden: WALDRAND.neu, kronenfilter: P.get('kronenfilter') !== 'alt', kronenprobe: WALDSTIL && P.get('kronen') !== 'alt',
   freihalten: HOFTEST || DAEMMER_AN || BERGAUF ? (x,y,z,art) => hofprobe?.frei(x,y,z) || daemmerwald?.frei(x,y,z,art) || bergFrei?.(x,y,z,art) : null,
@@ -389,8 +217,8 @@ let fleckT = 0, naturRaeumT = 0;   // Bildzähler für hoehleFleckenNah / hoehle
 const gelaende = createPlanetGelaende({
   planet, scene, voxelMat, stollenMat, VOXEL_MODUS, stand, P, SEED, R, natur, eingriffe, feld, journal, inventar, wasserU, betroffen, speichern, markenMeshes, markenAktualisieren,
   get cam() { return cam; },   // cam wird erst später angelegt
-  get worker() { return worker; },
-  get wi() { return wi; }, set wi(v) { wi = v; },
+  get worker() { return kz.worker; },
+  get wi() { return kz.wi; }, set wi(v) { kz.wi = v; },
   get strom() { return strom; },
   get grasTeppich() { return grasTeppich; },
   get kachelVersion() { return kachelVersion; }, set kachelVersion(v) { kachelVersion = v; },
@@ -401,8 +229,7 @@ let lochAlt = -1;
 const naturBlick = { dir: new THREE.Vector3(0, 0, 1), cos: 0 };
 var grasTeppich = createGrasTeppich({ renderer, scene, camera, waldboden: WALDRAND.neu, loch: { uniforms: loch.uniforms, glsl: LOCH_GLSL } });
 
-starteWorker();
-const strom = createKachelStrom({ bauen, erzeuge, zeige, entsorge, parallel: Math.max(3, worker.length * 3), budget: true, storniere: dispatch.streiche, prioritaet: dispatch.prioritaet });   // Meshes je Bild nach Budget (Sinkflug)
+const strom = kachel.starte();
 
 // ---------- Lufthülle von außen, Sterne ----------
 const atmo = new THREE.Mesh(new THREE.SphereGeometry(R + ATMO, 160, 80), new THREE.ShaderMaterial({
@@ -743,7 +570,7 @@ setInterval(speichern, 15000); // Uhr/Wetter ab und zu sichern
 const { M: MENUE, zeigen: menueZeigen, sichern: menueSichern } = createPlanetMenue({ P, storage: GRIFFPROBE || WALDRAND.probe || PILOT ? null : undefined });
 const bildzeiten = P.get('messung') === '1' ? createPlanetMessung() : null;
 if (bildzeiten) document.addEventListener('visibilitychange', bildzeiten.pausieren);
-if (P.get('debug') || bildzeiten) window.__erde = { ui, gelaende, journal, natur, erweiterung: (n) => erw?.module.find((m) => m.name === n) ?? null, renderer, scene, grasTeppich, schatten, zw, camera, cam, nahwelt, get loseDinge() { return erw?.module.find((m) => m.name === 'loseDinge') ?? null; }, get kacheln() { return info; }, get dispatch() { return { ...dispatch.bericht(), aktiv: worker.reduce((n,w)=>n+w.offen.size,0), worker:worker.length }; }, get hofprobe() { return hofprobe; }, get daemmerwald() { return daemmerwald?.info ?? null; },
+if (P.get('debug') || bildzeiten) window.__erde = { ui, gelaende, journal, natur, erweiterung: (n) => erw?.module.find((m) => m.name === n) ?? null, renderer, scene, grasTeppich, schatten, zw, camera, cam, nahwelt, get loseDinge() { return erw?.module.find((m) => m.name === 'loseDinge') ?? null; }, get kacheln() { return info; }, get dispatch() { return { ...dispatch.bericht(), aktiv: kz.worker.reduce((n,w)=>n+w.offen.size,0), worker:kz.worker.length }; }, get hofprobe() { return hofprobe; }, get daemmerwald() { return daemmerwald?.info ?? null; },
   hofBlick: wert => { if (Number.isFinite(wert)) { hoflauf = null; hofBlick(wert); } },
   get hangbild() { return wasserU.uHangBild?.value === 1; }, schalteHangbild(neu,bedeckt) {
     if (!HANGAUSSCHNITT) return;
@@ -1130,14 +957,14 @@ function bild() {
     const streuRadius = Math.max(330, STREU_FERN * G_OPT.natur + 10);
     streuen(streuKacheln([cam.x, cam.y, cam.z], R, STREU_L, streuRadius));
   }
-  if (!naturAn && streuWunsch.size) streuen([]);
+  if (!naturAn && kz.streuWunsch.size) streuen([]);
   dispatchBau(geladen ? 8 : 30);
   const neuMeshes = strom.verarbeite(geladen ? 2.5 : 30, geladen ? 3 : 200);   // Kachel-Meshes: Bild-Budget, wichtigste zuerst
   bodenNetz.fokus(oben.x, oben.y, oben.z, 1500 / R);   // nur Netz-Änderungen nahe der Kamera betreffen die Natur
-  netzT += dtMs / 1000;
+  kz.netzT += dtMs / 1000;
   // Natur bevorzugt in freien Bildern aufbauen. Beim dauernden Nachladen das Warten begrenzen.
-  if (naturNeuSeit !== null && (!neuMeshes || jetzt - naturNeuSeit > 500)) { naturNeuSeit = null; natur.neu(); }
-  if (netzNeu && netzT > 0.6 && (!neuMeshes || netzT > 1.3)) { netzNeu = false; netzT = 0; natur.neu(); }
+  if (kz.naturNeuSeit !== null && (!neuMeshes || jetzt - kz.naturNeuSeit > 500)) { kz.naturNeuSeit = null; natur.neu(); }
+  if (kz.netzNeu && kz.netzT > 0.6 && (!neuMeshes || kz.netzT > 1.3)) { kz.netzNeu = false; kz.netzT = 0; natur.neu(); }
   { // Blickkegel für die Natur: halbe Bild-Diagonale + 30° Rand
   const tv = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)), diag = Math.atan(Math.hypot(tv, tv * camera.aspect));
   camera.getWorldDirection(naturBlick.dir);
@@ -1394,7 +1221,7 @@ clutterTasche?.update(cam,naturAn,jetzt / 1000);
     `Meereshöhe  ${laenge(Math.max(0, g2))} Boden · ${laenge(Math.max(0, ueberMeer))} Kamera\n` +
     `Tempo       ${Math.round(tempoAnzeige * 3.6).toLocaleString('de-DE')} km/h\n` +
     `Kacheln     ${info.angezeigt} sichtbar · ${info.gebaut} gebaut · ${info.offen} offen · ${info.eingang} im Eingang\n` +
-    `Bau         ${worker.length ? worker.length + ' Worker' : 'Hauptthread'} · ${(bauMs / Math.max(1, bauN)).toFixed(1)} ms/Kachel\n` +
+    `Bau         ${kz.worker.length ? kz.worker.length + ' Worker' : 'Hauptthread'} · ${(kz.bauMs / Math.max(1, kz.bauN)).toFixed(1)} ms/Kachel\n` +
     `Planet      R ${laenge(R)} · Seed ${SEED} · Stufen 0–${MAX_STUFE}\n` +
     (erwWelt.dienste.physik?.info ? ((i) => `Physik      ${i.ms.toFixed(2)} ms (max ${i.msMax.toFixed(1)}) · wach ${i.wach}/${i.maxWach} · ${i.anzahl} Körper · ${i.hz} Hz\n`)(erwWelt.dienste.physik.info) : '') +
     `Natur       ${natur.info.anzahl.toLocaleString('de-DE')} Stück · ${natur.info.dreiecke.toLocaleString('de-DE')} Dreiecke (${natur.info.top}) · ${streuDa.size} Streu-Kacheln\n` +
@@ -1427,7 +1254,7 @@ await richteStartEin({
   verforme,
   get planet() { return planet; }, set planet(v) { planet = v; },
   get massiv() { return massiv; }, set massiv(v) { massiv = v; },
-  get worker() { return worker; }, set worker(v) { worker = v; },
+  get worker() { return kz.worker; }, set worker(v) { kz.worker = v; },
   get heimat() { return heimat; }, set heimat(v) { heimat = v; },
   get gehen() { return spieler.gehen; }, set gehen(v) { spieler.gehen = v; },
   get schwimmt() { return spieler.schwimmt; }, set schwimmt(v) { spieler.schwimmt = v; },
