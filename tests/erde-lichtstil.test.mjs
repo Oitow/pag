@@ -32,9 +32,13 @@ test('Nur benannte Vergleichsprofile frieren Uhr und Wetter ein', () => {
   for (const url of ['', 'lichtprobe=1', 'lichtprobe=irgendwas'])
     assert.equal(lichtProbe(new URLSearchParams(url)), null);
 });
-test('Tiefe klare Sonne: Schattenseiten bekommen genug Himmelslicht (nie schwarz), Mittag unverändert', () => {
-  const tief = wildgrundLicht(0.12, 0.05, 0, {});
-  assert.ok(tief.himmel / tief.sonne >= 0.22, `Fülllicht/Sonne ${(tief.himmel / tief.sonne).toFixed(2)}`);
-  const mittag = wildgrundLicht(0.7, 0.05, 0, {});
-  assert.ok(Math.abs(mittag.himmel - (0.075 + 0.37 + 0.25 * 0)) < 0.02);
+test('Schattenseiten nie schwarz: Himmelslicht ≥ 30 % der Sonne – mittags und bei tiefer Sonne (G1)', () => {
+  for (const hs of [0.12, 0.4, 0.7]) {
+    const l = wildgrundLicht(hs, 0.05, 0, {});
+    assert.ok(l.himmel / l.sonne >= 0.3, `hs ${hs}: Himmel/Sonne ${(l.himmel / l.sonne).toFixed(2)}`);
+    assert.ok(l.sonne > 1.5 * l.himmel, `hs ${hs}: Sonne muss Hauptlicht bleiben`);
+    assert.ok(l.reflex > 0.5 && l.reflex <= 1, `hs ${hs}: Bodenreflex bei Sonne ${l.reflex}`);
+  }
+  assert.equal(wildgrundLicht(-0.3, 0.05, 0, {}).reflex, 0, 'nachts kein Bodenreflex');
+  assert.equal(wildgrundLicht(0.7, 0.05, 1, {}).reflex, 0, 'in Höhlen kein Bodenreflex');
 });
