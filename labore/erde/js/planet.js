@@ -55,9 +55,9 @@ import { MARKEN_BLENDE, MARKEN_INDEX, STREU_FERN } from './waldmassstab.js';
 import { WALD_UEBERGANG } from './wald-lod.js';
 import { findeKuestenpanorama } from './planet-panoramen.js';
 import { createPlanetLicht } from './planet-licht.js';
-import { lichtProbe, wildgrundLicht } from './planet-lichtstil.js?v=20261209-g1b';
-import { WALDRAND_METER, waldrandSchalter } from './waldrand.js';
-import { kuestenLichtModus, kuestenDunst } from './kuestenlicht.js';
+import { wildgrundLicht } from './planet-lichtstil.js?v=20261209-g1b';
+import { WALDRAND_METER } from './waldrand.js';
+import { kuestenDunst } from './kuestenlicht.js';
 import { BODEN_PER, createPlanetOberflaeche, SCHICHT_PER } from './planet-oberflaeche.js?v=20261208-pegel';
 import { createPlanetMinikarte } from './planet-minikarte.js?v=20261209-ui';
 import { findePlanetSpawn, landepunktVon } from './planet-spawn.js';
@@ -67,59 +67,22 @@ import { createSchattenCache } from './schatten-cache.js';
 import { createAussichtsturm, TURM_HOEHE } from './aussichtsturm.js';
 import { bildPxProMeter } from '../../../engine/render/sichtgroessen-lod.js';
 
-const P = new URLSearchParams(location.search);
-const TALDEMO = P.get('ort') === 'talflug';
-const HOFTEST = P.get('ort') === 'hofprobe';
-const GEBIRGSPILOT = P.get('ort') === 'gebirgspilot';
-const GRAT = GEBIRGSPILOT && P.get('grat') === 'schulter';
-const GRATBLICK = GEBIRGSPILOT && P.get('panorama') === '1' && P.get('gratblick') === '1';
-const BERGAUF = GEBIRGSPILOT && (GRAT || P.get('aufstieg') === '1') && P.get('panorama') !== '1';
-const BERGHOEHLE = BERGAUF && !GRAT && P.get('hoehlenweg') === '1' && P.get('hoehlen') !== 'aus' && P.get('voxel') !== '1';
-const FLUSSKEHRE = P.get('ort') === 'flusskehre';
-const FLUSSRAST = FLUSSKEHRE && P.get('fundort') === 'rastplatz' && P.get('panorama') !== '1';
-// Standardstart (ohne ?ort / ?landung): „Die erste Stunde“ – Wildstart am Boden mit Feuer von Hand, Nacht und Spielstand.
-// Plan: docs/plaene/TASKFORCE-ERSTE-STUNDE.md. Der Turm bleibt über ?ort=turm und das Ortsmenü erreichbar.
-const SZENEN_SCHALTER = ['landung', 'lichtprobe', 'abend', 'feuer', 'panorama', 'grabtest', 'stollentest', 'hoehle', 'zeige', 'ueber',
-  'gleiter', 'bautest', 'feldtest', 'schmiedetest', 'waldpunkt', 'waldgang', 'licht', 'hangwetter', 'mess'];   // Proben, die ihren eigenen Start brauchen
-const ERSTE_STUNDE = (!P.get('ort') || P.get('ort') === 'start') && !SZENEN_SCHALTER.some((k) => P.has(k));
-const WILDSTART = P.get('ort') === 'wildstart' || ERSTE_STUNDE;
-const ERSTNACHT = WILDSTART && P.get('abend') === '1';
-const FEUERHAND = WILDSTART && !ERSTNACHT && (P.get('feuer') === 'hand' || ERSTE_STUNDE);
-document.documentElement.classList.toggle('wildgrund-handfeuer',FEUERHAND);
-document.documentElement.classList.toggle('wildgrund-erste-stunde',ERSTE_STUNDE);
-const GRIFFPROBE = WILDSTART && P.get('physik') === 'griff' && !ERSTNACHT && !FEUERHAND;
+import { P, SCHALTER } from './planet-schalter.js';
+const { TALDEMO, HOFTEST, GEBIRGSPILOT, GRAT, GRATBLICK, BERGAUF, BERGHOEHLE, FLUSSKEHRE, FLUSSRAST, SZENEN_SCHALTER, ERSTE_STUNDE, WILDSTART, ERSTNACHT, FEUERHAND, GRIFFPROBE, CLUTTER, PILOT, DAEMMERTEST, DAEMMER_AN, HOFFLUG, HANGAUSSCHNITT, HANGBILD, KUESTEN_LICHT, LICHTPROBE, WALDRAND, WALDSTIL, WALDERDE, LICHTSTIL, SEED, R, ATMO } = SCHALTER;
 let griffprobe = null;
 let handfeuer=null;
-const CLUTTER = WILDSTART && !ERSTNACHT && P.get('clutter') === '1';
 let wildgrundClutter=null, clutterTasche=null;
 let nachtProbe = ERSTNACHT || ERSTE_STUNDE ? createErsteNacht() : null;
 let nachtTempoVorher = null, nachtHerkunft = null, nachtKnopf = null, nachtStatus = '';
 const ersteStunde = ERSTE_STUNDE ? createErsteStunde() : null;
 let flussBesucht = null, flussNass = null, stundeT = 0;   // erste Stunde: wo der Spieler den Fluss erreicht hat / hineingewatet ist (absolut)
-const PILOT = FLUSSKEHRE || (WILDSTART && !ERSTE_STUNDE) || GEBIRGSPILOT;   // Proben ohne Spielstand; die erste Stunde speichert
 let berghoehle = null, hoehlenpfad = null, hoehleBetreten = false, bergauf = null, bergpfad = null, bergFrei = null, gebirgspilot = null, flusskehre = null, flussZiel = 0, flussHinweis = '', wildstartFunde = null;
-const DAEMMERTEST = P.get('ort') === 'daemmerwald';
-const DAEMMER_AN = P.get('daemmer') !== '0';
 let daemmerwald = null, daemmerLaden = false;
-const HOFFLUG = HOFTEST && P.get('hofflug') === '1';
 let hofprobe = null, hoflauf = null, hofFliegt = false;
-const HANGAUSSCHNITT = GEBIRGSPILOT && P.get('panorama') === '1' && P.get('hangausschnitt') === '1';
-const HANGBILD = HANGAUSSCHNITT && P.get('hangbild') === 'neu';
-const KUESTEN_LICHT = kuestenLichtModus(P);
-const LICHTPROBE = lichtProbe(P);
-const WALDRAND = waldrandSchalter(P);
-const WALDSTIL = WALDRAND.probe && P.get('waldstil') === 'neu';
-const WALDERDE = WALDRAND.probe && (P.get('bodenbild') === 'wald' || WALDSTIL);
-if ((WALDRAND.probe || PILOT) && !P.has('person')) P.set('person', '1');
 let waldrandRoute = null, waldrandMeter = null, waldrandLaeuft = false;
-// Alte Küstenprobe behält ihre eigene Referenz. Für Wildgrund ist die gemeinsame Lichtkurve der Standard.
-const LICHTSTIL = P.get('lichtstil') !== 'alt' && !KUESTEN_LICHT;
 const lichtWerte = {};
 let kuestenSonne = null;
 let taldemo;
-const SEED = +(P.get('seed') || 7);
-const R = (+(P.get('r') || 100)) * 1000;          // Radius in m (Standard 100 km)
-const ATMO = R * 0.25;                             // Dicke der Lufthülle (Himmel wird ab ~6 km dunkler)
 const SONNE = new THREE.Vector3(0.75, 0.45, 0.48).normalize();
 const MAX_STUFE = maxStufeFuer(R, ZELLEN, 1.0);    // feinste Kacheln: ~1 m Punktabstand
 // Geologie einmal beim Start (Platten, Erosion, Flüsse, Seen), danach Feinheiten je Kachel
