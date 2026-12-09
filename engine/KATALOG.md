@@ -226,6 +226,7 @@
 | dorf-plan | `engine/world/dorf-plan.js` | Plan des Startdorfes Erlenwacht (reine Logik, ohne THREE): Platz-Kern, Häuser an Wegen, Gärten, Kleinkram, Gassen, Laternen, Brücke, Felder, Palisade | entwurf |
 | fern-wald | `engine/world/fern-wald.js` | Fernwald als Impostor-Kacheln: Wald-Biome jenseits der Streu-Reichweite (innen … aussen, ~150–1500 m) als grobe Zwei-Kegel-Baumgruppen in EINEM InstancedMesh (1 Draw-Call, ≤ 60 k △), Farbe nach Biom, Nebel über das Szenen-Material; Kacheln (200 m) werden bei Kachelwechsel des Fokus nachgeladen, nie je Bild | entwurf |
 | fluss-mesh | `engine/world/fluss-mesh.js` | Wasserband für Flüsse/Bäche aus Proben {x,z,y,b}: 5 Punkte je Querschnitt (Rand reicht unter die Böschung → keine Lücke), Attribute `ufer` (Schaumsaum für wasser-glanz) und `lauf` (Meter flussab) für fließende Strömungs-Streifen im Shader; ein Mesh für alle Flüsse | entwurf |
+| fundorte | `engine/world/fundorte.js` | Fundorte einer uralten Welt aus dem Seed: Menhire und Steinkreise auf Kuppen, Turmruinen an Pässen, Hausruinen und Riesenknochen in Ebenen, alte Straßen dazwischen – überall auf der Kugel gleich, ohne Speicher (reine Logik) | entwurf |
 | gelaende-journal | `engine/world/gelaende-journal.js` | Eine geordnete Liste aller Eingriffe in die Welt (Graben, Aufschütten, Krater, Stollen, entfernte Natur, Zauber) – ein Weg zum Anwenden, ein Ereignis, ein Speicherformat; Eingriffe mit Dauer laufen ab; unbekannte Arten bleiben beim Speichern erhalten | entwurf |
 | gras-feld | `engine/world/gras-feld.js` | Wogendes Gras um den Fokus: ein InstancedMesh (ein Draw-Call), Halm-Büschel aus gekreuzten, sich verjüngenden Streifen, Wind + Ausblenden (Größe → 0) im Vertex-Shader; Platzierung rein und deterministisch aus der Weltkarte | entwurf |
 | himmel-stand | `engine/world/himmel-stand.js` | Himmel als reine Daten: Sonnen- und Mondbahn aus Stunde/Jahreszeit/Breitengrad, Mondphase, Himmels-, Nebel- und Lichtfarben über den Tag (Nacht, Dämmerung, goldene Stunde, Mittag), Sterne, Einfluss von Wolken/Nebel/Regen/Blitz | entwurf |
@@ -423,6 +424,7 @@
 | erdbeben | grosszauber-riss, grosszauber-riss-ansicht |
 | erdwall | grosszauber-wand-ansicht |
 | ereignis | ereignisse |
+| erkunden | fundorte |
 | erlenwacht | klassen-daten, modul-dorf, modul-kampf, modul-welt, dorf-plan-kern, dorf-plan, fern-wald, welt-regionen, welt-streu |
 | erosion | worldgen-erosion |
 | erschoepft | ausdauer |
@@ -467,6 +469,7 @@
 | frisur | character-parts-haar, character-parts-kopf, figur-haar |
 | fuesse | character-anim-hang, character-gang |
 | fund | fundmodelle |
+| fundort | fundorte |
 | funken | zauber-effekte |
 | fuss | figur-koerper |
 | fähigkeit | faehigkeiten-daten, faehigkeiten, klassen-daten, zauber, modul-kampf |
@@ -590,6 +593,7 @@
 | klein | hase |
 | klettern | ausdauer, klettern, modul-spieler |
 | klima | wetter, worldgen-biomes, worldgen-climate |
+| knochen | fundorte |
 | knoepfe | touch-stick |
 | koerper | koerper, kollision |
 | kollision | follow-camera, raum-gitter, sdf-netz, grosszauber, tueren, bau-basis, modul-teile, bau-instanzen, modul-riesenwald, zauber-gross, kollision, nahwelt, worldgen-adapter |
@@ -611,6 +615,7 @@
 | ladungen | faehigkeiten |
 | lager | behaelter, gegner-lager, modul-gegner |
 | lagerfeuer | bau-licht, licht-pool |
+| landmarke | fundorte |
 | laterne | bau-licht, character-ausruestung, licht-pool |
 | laub | astbaum, laub-klumpen, pflanze-unterwuchs, riesenbaum-krone, gauss-saat, gauss-wolke, laub-karten, modul-riesenwald |
 | laufen | character-animator, character-gang |
@@ -650,6 +655,7 @@
 | mehrspieler | entitaeten, raum-gitter, schnappschuss-puffer, befehle, gelaende-journal |
 | meldung | hud |
 | menge | character-lod |
+| menhir | fundorte |
 | menue | modul-oberflaeche, oberflaeche-fenster, menue |
 | merge | natur-basis, mesh-builder |
 | mesh | sdf-netz, character-model, character-parts-basis, character-parts, figur-haut, mesh-builder, scatter-mesh, terrain-mesh, wege-mesh |
@@ -787,6 +793,7 @@
 | rueckgaengig | welt-aenderung |
 | ruestung | gegenstaende-daten, kampf-werte |
 | ruhe | character-anim-idle |
+| ruine | fundorte |
 | rückstoß | horde |
 | rüstung | character-parts-torso, figur-kleidung-oben |
 | saat | gauss-saat |
@@ -820,7 +827,7 @@
 | schürze | character-parts-becken, character-parts-torso |
 | sdf | sdf-netz, sdf, figur-form, figur-haar, figur-haut, figur-kleidung-basis, figur-kleidung-oben, figur-kleidung-unten, figur-kleidung, figur-koerper-kopf, figur-koerper, riesenbaum-form, riesenbaum-netz, riesenbaum |
 | see | wasser-glanz, worldgen-chunkfluss |
-| seed | rng, beute, wetter |
+| seed | rng, beute, fundorte, wetter |
 | seen | worldgen-hydrology |
 | seerose | pflanze-boden |
 | sekundaer | character-sekundaer |
@@ -861,13 +868,14 @@
 | steering | character-gruppe, character-steering-extra, character-steering |
 | steg | bau-dorf-teile |
 | stein | fels-form, fels |
-| steinkreis | bau-wegbau |
+| steinkreis | bau-wegbau, fundorte |
 | sterne | himmel-stand, himmel |
 | steuerung | move-input |
 | stiefel | figur-kleidung-unten |
 | stil | splat-look |
 | stimmung | psx |
 | strahl | kollision |
+| strasse | fundorte |
 | strassen | worldgen-wege |
 | strauch | pflanze-busch |
 | streaming | modul-welt, chunk-strom, worldgen-chunks |
@@ -931,6 +939,7 @@
 | undo | welt-aenderung |
 | unendlich | chunk-strom, worldgen-chunkfluss, worldgen-chunks |
 | unterholz | pflanze-unterwuchs |
+| uralt | fundorte |
 | urwald | pflanze-unterwuchs, riesenbaum-form, riesenbaum, modul-riesenwald, riesenwald-plan |
 | varianten | natur-assets |
 | variation | character-anim-idle |
@@ -961,7 +970,7 @@
 | wegpunkt | modul-tutorial |
 | wegweiser | bau-wegbau |
 | welle | grosszauber-welle, grosszauber, grosszauber-mesh, grosszauber-welle-ansicht, zauber-gross |
-| welt | noise, rng, sdf-netz, sdf, grosszauber, kampf, welt-dinge, modul-welt, zauber-gross, boden-anpassung, chunk-strom, dorf-plan, fern-wald, fluss-mesh, gelaende-journal, gras-feld, kollision, kugel-region, nahwelt, scatter-mesh, terrain-farben, terrain-mesh, voxel-kugel, wasser-glanz, wege-lage, wege-mesh, welt-aenderung, welt-plan-formen, welt-plan, welt-regionen, welt-streu, worldgen-adapter, worldgen-biomes, worldgen-chunkfluss, worldgen-chunks, worldgen-climate, worldgen-erosion, worldgen-grid, worldgen-height, worldgen-hydrology, worldgen-path, worldgen-presets, worldgen-query, worldgen-rivers, worldgen-scatter, worldgen-shape, worldgen-sites, worldgen-vegetation, worldgen-wege, worldgen |
+| welt | noise, rng, sdf-netz, sdf, grosszauber, kampf, welt-dinge, modul-welt, zauber-gross, boden-anpassung, chunk-strom, dorf-plan, fern-wald, fluss-mesh, fundorte, gelaende-journal, gras-feld, kollision, kugel-region, nahwelt, scatter-mesh, terrain-farben, terrain-mesh, voxel-kugel, wasser-glanz, wege-lage, wege-mesh, welt-aenderung, welt-plan-formen, welt-plan, welt-regionen, welt-streu, worldgen-adapter, worldgen-biomes, worldgen-chunkfluss, worldgen-chunks, worldgen-climate, worldgen-erosion, worldgen-grid, worldgen-height, worldgen-hydrology, worldgen-path, worldgen-presets, worldgen-query, worldgen-rivers, worldgen-scatter, worldgen-shape, worldgen-sites, worldgen-vegetation, worldgen-wege, worldgen |
 | werfen | welt-dinge |
 | werkbank | rezepte, stationen |
 | werkzeug | hand, rohstoffe, character-ausruestung |
@@ -4697,6 +4706,27 @@ const fl = createFlussMesh(karte.fluesse); szene.add(fl.mesh);   // createWasser
 ```
 
 Genutzt von: – · Tags: wasser, fluss, bach, stroemung, schaum, shader, welt · THREE: ja
+
+### fundorte · `engine/world/fundorte.js` · v1.0.0 · entwurf
+Fundorte einer uralten Welt aus dem Seed: Menhire und Steinkreise auf Kuppen, Turmruinen an Pässen, Hausruinen und Riesenknochen in Ebenen, alte Straßen dazwischen – überall auf der Kugel gleich, ohne Speicher (reine Logik)
+
+- `createFundorte({seed,radius,hoehe,wasser,zelle,dichte,wegWeit}) -> {nahe(punkt,umkreis,{maxNeu})->[fundort],wege(punkt,umkreis,{maxNeu})->[{a,b,laenge}],zelle(i,j,k)->fundort|null,info,dispose()}`
+- `ARTEN`
+
+```js
+import { createFundorte } from '../../engine/world/fundorte.js';
+const fo = createFundorte({ seed: 7, radius: R, hoehe: (x, y, z) => planet.oberflaeche(x, y, z, 1) });
+for (const f of fo.nahe(cam.toArray(), 600, { maxNeu: 2 })) zeige(f);   // { id, typ, form, d, h, dreh, groesse, seed }
+for (const w of fo.wege(cam.toArray(), 600)) pflaster(w.a, w.b);       // alte Straße zwischen zwei Fundorten
+```
+
+Genutzt von: – · Tags: welt, fundort, ruine, menhir, steinkreis, knochen, strasse, landmarke, erkunden, seed, uralt · THREE: nein
+Zellen: Würfel (zelle m) im Raum; ein Fundort je Zelle höchstens, nur wenn ihr Kandidat (auf die Kugel gezogen) in der Zelle liegt
+→ ohne Pole/Nähte, jede Stelle der Kugel gleich dicht. id = "i,j,k" (stabil, für Spielstand/Entdeckt-Liste).
+Gelände: hoehe(dx,dy,dz) → m über radius (Einheitsrichtung), wasser?(dx,dy,dz) → true = kein Fundort. Vom höchsten von 3×3 Proben
+der Zelle klettert er bis 200 m bergauf; Form: 'kuppe' (höchster Punkt ringsum), 'sattel' (Pass), 'ebene', 'hang'. Zu steil (> ~35°) oder nass → leer.
+Art je Form gewürfelt (ARTEN). Die Zelle merkt sich ihr Ergebnis (Cache); maxNeu begrenzt neue Zellen je Aufruf (Bildbudget).
+Gelände-Eingriffe (Gruben) sollen Fundorte nicht verschieben: hoehe ohne Eingriffe übergeben (unberührter Planet).
 
 ### gelaende-journal · `engine/world/gelaende-journal.js` · v1.0.0 · entwurf
 Eine geordnete Liste aller Eingriffe in die Welt (Graben, Aufschütten, Krater, Stollen, entfernte Natur, Zauber) – ein Weg zum Anwenden, ein Ereignis, ein Speicherformat; Eingriffe mit Dauer laufen ab; unbekannte Arten bleiben beim Speichern erhalten

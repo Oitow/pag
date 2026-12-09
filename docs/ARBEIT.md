@@ -6,7 +6,7 @@
 
 | Bereich / Modul | KI | Branch | Seit | Ziel |
 |---|---|---|---|---|
-| Wildgrund-Fundament F3: Leichtphysik (`engine/gameplay/kippkoerper.js`, `koerper.js`; `labore/erde/js/baumfall.js`, `lose-dinge.js`, `natur.js`; Plan `docs/plaene/FUNDAMENT.md`) | Claude | `claude/procedural-fantasy-foundation-x769nh` | 09.12. | Engine-Bausteine laufen auf der Kugel, `planet.js` schlank |
+| Wildgrund-Fundament F5: Uralte Welt (`engine/world/fundorte.js`; `engine/models/bau/ruine.js`, `menhir.js`; `engine/models/natur/riesenknochen.js`, `kleinzeug.js`; `labore/erde/js/fundorte.js`; Plan `docs/plaene/FUNDAMENT.md`) | Claude | `claude/procedural-fantasy-foundation-x769nh` | 09.12. | Seed 7 + 1337: ≥ 3 Fundorte in 10 min Laufen, Kleinzeug billig |
 | Asset-Baukasten P2: Bauplan-Generator (`engine/world/bauplan.js`) | Claude | `claude/bau-bauplan` | 06.12. | Plan `docs/plaene/ASSET-BAUKASTEN.md` P2 |
 | Lebende Welt Nebenprojekt (`labore/lebende-welt/`, Plan `docs/plaene/LEBENDE-WELT.md`) | Claude (+ Agents je Phase) | `claude/lebende-welt-*` | 30.11. | Kern zerlegen, dann parallel Schönheit, Materialien, Partikel, Größe |
 
