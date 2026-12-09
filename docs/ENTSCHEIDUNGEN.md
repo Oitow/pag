@@ -30,6 +30,7 @@
 - UI-Module: alle Stile inline, keine Timer – alles über `update(dt)`
 
 ## Arbeitsweise
+- Claude darf eigene PRs direkt mergen, wenn Tests grün sind und der Bericht „Was / Geprüft / Nicht geprüft“ im PR steht – Goi testet danach selbst am Handy und gibt Feedback (09.12.2026)
 - Harte Regeln (nie auf `main`, `dist/`/Katalog nicht von Hand) erzwingen Claude-Hooks in `tools/ki/` (Hooks in `.claude/settings.json`), nicht nur Text; der Startstand kommt per SessionStart-Hook – Goi soll sich keine Befehle merken müssen (07.12.2026)
 - Im Repo zählen nur Spiele und Tests (02.11.2026)
 - PAG ist die Werkstatt, `Oitow/Erlenwacht` das spätere MMO-Repo – Umzug erst mit einem spielbaren Gebiet, damit nicht zwei halbe Engines entstehen (16.11.2026)
