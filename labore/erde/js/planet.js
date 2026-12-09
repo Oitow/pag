@@ -17,17 +17,16 @@ import { createGehen } from './planet-gehen.js?v=20261209-ui';
 // Kachelbau + Streuung im Worker (kachel-worker, Rückfall: Hauptthread), Kamera bleibt im Ursprung (Floating Origin).
 import * as THREE from 'three';
 import { createPlanetHoehe } from './planet-hoehe.js?v=20261209-g2';
-import { berechneGeologie } from './geologie.js';
+import { ladeGeologie, sucheGratMassiv, spieleStandNach } from './planet-welt.js';
 import { createNatur } from './natur.js?v=20261209-form';
 import { installiereDunst, aktualisiereDunst } from './dunst.js';
 import { DAEMMER_FERN, daemmerFaktor, findeDaemmerHain } from './daemmerwald-ort.js';
 import { createMond } from '../../../engine/render/mond.js';
 import { createEingriffe } from './eingriffe.js';
-import { verbindeGelaende, altesGelaende } from './gelaende-arten.js';
+import { verbindeGelaende } from './gelaende-arten.js';
 import { createZeitWetter } from './zeit-wetter.js';
 import { kachelMitte } from './planet-baum.js';
 import { createInventar } from '../../../engine/gameplay/inventar.js';
-import { createGeoGitter } from './geo-gitter.js';
 import { maxStufeFuer } from './planet-baum.js';
 import { ZELLEN } from './kachel-bau.js';
 import { createErweiterungen } from './erweiterungen.js?v=20261209-ui';
@@ -67,14 +66,7 @@ const S = { griffprobe: null, handfeuer: null, wildgrundClutter: null, clutterTa
 const SONNE = new THREE.Vector3(0.75, 0.45, 0.48).normalize();
 const MAX_STUFE = maxStufeFuer(R, ZELLEN, 1.0);    // feinste Kacheln: ~1 m Punktabstand
 // Geologie einmal beim Start (Platten, Erosion, Flüsse, Seen), danach Feinheiten je Kachel
-const ladeText = document.querySelector('#load div');
-ladeText.textContent = 'Berechne Geologie…';
-await new Promise((r) => setTimeout(r, 30));
-const tGeo = performance.now();
-const GITTER = createGeoGitter(192);
-const geo = berechneGeologie({ seed: SEED, radius: R, G: GITTER });
-const geoMs = performance.now() - tGeo;
-ladeText.textContent = 'Erschaffe Planet…';
+const { ladeText, GITTER, geo, geoMs } = await ladeGeologie({ SEED, R });
 // Spielstand (Graben, Gefälltes, Inventar, Uhr) je Seed im Browser – ?neu=1 fängt frisch an
 // Testflug und automatische Tests sind temporär (aus). Speichern: planet-speicher.js (engine/core/speicher, sofort beim App-Wechsel).
 const spielstand = createPlanetSpeicher({
@@ -94,25 +86,10 @@ const journal = verbindeGelaende({ eingriffe, feld });
 planet = createPlanetHoehe({ seed: SEED, radius: R, geo, G: GITTER, eingriffe, feld });
 let massiv = null;
 if (GRAT) {
-  const { findeGebirgspilot } = await import('./S.gebirgspilot.js');
-  S.gebirgspilot = findeGebirgspilot({planet, geo, gitter: GITTER});
-  if (S.gebirgspilot) {
-    const { beschreibeMassiv } = await import('./gratmassiv.js');
-    massiv = beschreibeMassiv(S.gebirgspilot,R,planet);
-    planet = createPlanetHoehe({ seed: SEED, radius: R, geo, G: GITTER, eingriffe, feld, massiv });
-  }
+  const grat = await sucheGratMassiv({ planet, geo, GITTER, SEED, R, eingriffe, feld });
+  ({ planet, massiv } = grat); S.gebirgspilot = grat.gebirgspilot;
 }
-// Spielstand nachspielen: neues Feld `gelaende`; sonst die alten getrennten Felder (eingriffe/feld/stollen, ganz alt: Voxel-Gruben → Höhenfeld)
-if (stand?.gelaende) journal.import(stand.gelaende);
-else if (stand) {
-  let fz = stand.feld;
-  if (!fz && stand?.voxel?.ops?.length && !VOXEL_MODUS) fz = { ops: stand.voxel.ops.flatMap((o) => {
-    const l = Math.hypot(o.x, o.y, o.z), h = l - R, d = [o.x / l, o.y / l, o.z / l];
-    if (h < planet.oberflaeche(d[0], d[1], d[2], 1) - 3.5) return [];   // tief im Berg (Tunnel): geht im Höhenfeld nicht
-    return [{ typ: o.typ, d, r: o.r * 1.15, ziel: o.typ === 'weg' ? h - o.r * 0.8 : h + o.r * 0.8 }];
-  }) };
-  journal.import(altesGelaende(stand, fz?.ops));
-}
+spieleStandNach({ stand, journal, planet, VOXEL_MODUS, R });
 
 // ---------- Renderer ----------
 const renderer = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: P.get('logtiefe') !== 'aus' });   // ?logtiefe=aus nur zum Messen (Tiefenfehler!)
