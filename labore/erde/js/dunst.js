@@ -7,6 +7,10 @@ import * as THREE from 'three';
 
 // Gemeinsamer GLSL-Teil für Fernwald-Punkte (eigener Shader): Sonnenglanz im Dunst
 export const DUNST_GLSL = `
+// Anteil des Dunsts: klare Luft deckt höchstens 62 % (G3), erst Wetter-Nebel deckt ganz. Gelände UND Fernwald nutzen dieselbe Kurve.
+float dunstAnteil(float dichte, float tiefe) {
+  return (1.0 - exp(-dichte * tiefe)) * mix(0.62, 1.0, smoothstep(6e-5, 6e-4, dichte));
+}
 vec3 dunstGlanz(vec3 richtung, vec3 sonneRicht, vec3 sonneFarbe, float anteil) {
   float s = max(dot(normalize(richtung), sonneRicht), 0.0);
   return sonneFarbe * (0.05 * pow(s, 3.0) + 0.09 * pow(s, 14.0)) * anteil;
@@ -31,7 +35,7 @@ ${DUNST_GLSL}
 #ifdef FOG_EXP2
 // Klare Luft: nur leichte Luftperspektive, die nie ganz zudeckt (Berge bleiben bis zum Horizont sichtbar).
 // Erst echter Wetter-Nebel/Regen (hohe Dichte) darf alles verschlucken.
-float fogFactor = (1.0 - exp(-fogDensity * vFogDepth)) * mix(0.62, 1.0, smoothstep(6e-5, 6e-4, fogDensity));   // G3: 0.42 → 0.62, ferne Ketten heben sich ab
+float fogFactor = dunstAnteil(fogDensity, vFogDepth);
 #else
 float fogFactor = smoothstep(fogNear, fogFar, vFogDepth);
 #endif

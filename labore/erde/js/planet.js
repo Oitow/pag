@@ -16,7 +16,7 @@ import { createGehen } from './planet-gehen.js?v=20261209-ui';
 // Höhe/Farbe je Punkt (planet-hoehe), Natur aus dem Naturfundus (natur-streu → natur),
 // Kachelbau + Streuung im Worker (kachel-worker, Rückfall: Hauptthread), Kamera bleibt im Ursprung (Floating Origin).
 import * as THREE from 'three';
-import { createPlanetHoehe } from './planet-hoehe.js?v=20261209-g2';
+import { createPlanetHoehe } from './planet-hoehe.js?v=20261210-formen';
 import { ladeGeologie, sucheGratMassiv, spieleStandNach } from './planet-welt.js';
 import { createNatur } from './natur.js?v=20261209-form';
 import { installiereDunst, aktualisiereDunst } from './dunst.js';
@@ -216,8 +216,9 @@ const sterne = (() => {
 scene.add(sterne);
 // ---------- Besondere Orte aus der Geologie (Berg, Küste, Fluss, See, Vulkan) ----------
 const orte = findeOrte({ geo, GITTER, R });
+// Goi 10.12.: Region auf dem Gelände OHNE Geländeformen suchen – sonst wandert der Dämmerwald (Seed 7) mitten auf den Spielstart.
 const daemmerOrt = DAEMMER_AN || DAEMMERTEST ? findeDaemmerHain(
-  journal.anzahl ? createPlanetHoehe({ seed: SEED, radius: R, geo, G: GITTER }) : planet,
+  createPlanetHoehe({ seed: SEED, radius: R, geo, G: GITTER, formen: false }),
   orte.wald.toArray(),
 ) : null;
 const daemmerZentrum = daemmerOrt ? new THREE.Vector3(...daemmerOrt.mitte).multiplyScalar(R+planet.oberflaeche(...daemmerOrt.mitte,1)) : null;
