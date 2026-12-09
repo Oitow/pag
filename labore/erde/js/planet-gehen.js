@@ -23,8 +23,9 @@ export function createGehen(k) {
   function setzeGehen(an) {
     if (an) { k.taldemo?.pause(); k.hoflauf = null; }
     spieler.gehen = an; spieler.fallV = 0;
-    document.getElementById('aktionen').style.display = an ? 'flex' : 'none';
-    bGehen.textContent = an ? '🕊 Fliegen' : '🚶 Gehen';
+    document.body.classList.toggle('zuFuss', an);   // wildgrund-ui.css: zu Fuß = Leiste + ✋, im Flug = ▲▼ + Tempo
+    bGehen.textContent = an ? '🕊' : '🚶';
+    bGehen.setAttribute('aria-label', an ? 'Fliegen' : 'Gehen');
     bGehen.classList.toggle('on', an);
     if (an) { k.auto = null; k.neigung = THREE.MathUtils.clamp(k.neigung, -0.6, 0.6); }
   }
