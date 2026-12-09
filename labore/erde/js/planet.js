@@ -41,7 +41,7 @@ import { createErweiterungen } from './erweiterungen.js?v=20261209-ui';
 import { createVulkanRauch } from './vulkan-rauch.js';
 import { createWolken } from './wolken.js';
 import { WERKZEUGE } from './herstellen-daten.js';
-import { createErsteNacht, NACHT_TEMPO } from './erste-nacht.js';
+import { createPlanetNacht } from './planet-nacht.js';
 import { createErsteStunde } from './erste-stunde.js';
 import { createFernSchatten } from './fernschatten.js';
 import { createGrasTeppich } from './gras-teppich.js';
@@ -67,10 +67,7 @@ const { TALDEMO, HOFTEST, GEBIRGSPILOT, GRAT, GRATBLICK, BERGAUF, BERGHOEHLE, FL
 let griffprobe = null;
 let handfeuer=null;
 let wildgrundClutter=null, clutterTasche=null;
-let nachtProbe = ERSTNACHT || ERSTE_STUNDE ? createErsteNacht() : null;
-let nachtTempoVorher = null, nachtHerkunft = null, nachtKnopf = null, nachtStatus = '';
 const ersteStunde = ERSTE_STUNDE ? createErsteStunde() : null;
-let flussBesucht = null, flussNass = null, stundeT = 0;   // erste Stunde: wo der Spieler den Fluss erreicht hat / hineingewatet ist (absolut)
 let berghoehle = null, hoehlenpfad = null, hoehleBetreten = false, bergauf = null, bergpfad = null, bergFrei = null, gebirgspilot = null, flusskehre = null, flussZiel = 0, flussHinweis = '', wildstartFunde = null;
 let daemmerwald = null, daemmerLaden = false;
 let hofprobe = null, hoflauf = null, hofFliegt = false;
@@ -203,7 +200,7 @@ function ortJetzt() {
 // Daten erst liefern, wenn alle Teile stehen (sonst würde ein früher App-Wechsel halbe Stände sichern)
 function spielstandDaten() {
   if (!speicherBereit) return null;
-  return { gelaende: journal.export(), voxel: VOXEL_MODUS ? voxel.zustand() : stand?.voxel, inventar: inventar.zustand(), zeit: zw.zustand(), erw: erw?.zustand(), stunde: ersteStunde && { ...ersteStunde.zustand(), fluss: flussBesucht?.toArray(), nass: flussNass?.toArray() }, ort: ERSTE_STUNDE ? ortJetzt() : undefined };
+  return { gelaende: journal.export(), voxel: VOXEL_MODUS ? voxel.zustand() : stand?.voxel, inventar: inventar.zustand(), zeit: zw.zustand(), erw: erw?.zustand(), stunde: ersteStunde && { ...ersteStunde.zustand(), fluss: ns.flussBesucht?.toArray(), nass: ns.flussNass?.toArray() }, ort: ERSTE_STUNDE ? ortJetzt() : undefined };
 }
 const speichern = () => spielstand.merke();
 /** Kachel vom Eingriff e betroffen? (Mitte näher als halbe Diagonale + Radius) */
@@ -400,87 +397,19 @@ erwWelt.verformeViele = verformeViele;   // [[d, r, dh], …] auf einmal (Großz
 erwWelt.ebne = ebne;   // (d, r m, ziel m über R): ebene Fläche (feines Grabfeld, abtragen + aufschütten) – Fundament am Hang
 erwWelt.werkzeug = () => aktionen.werkzeug();   // { axt: Stufe 0…3, schaufel, hacke } – für Ernte-Regeln (ernte.js)
 let nahStand = '';
-function nachtLage() {
-  return { gehen: spieler.gehen, tot: !!erwWelt.dienste.ueberleben?.tot, feuer: Math.max(erwWelt.dienste.bau?.waermeBei(cam) ?? 0, handfeuer?.waermeBei(cam) ?? 0),
-    sonne: zw.sonne.dot(nachtHerkunft ?? oben), zeit: zw.uhr.tag * 24 + zw.uhr.stunde };
-}
-// Erste Stunde: Lage aus Inventar, Feuer, Sonne und Fluss → ein Ziel-Satz (Tagebuch-Zeile liest dienste.ersteStunde)
-function stundeAktualisieren() {
-  if (!ersteStunde || !nachtHerkunft) return;
-  const w = erwWelt.dienste.wasserAmSpieler;
-  if ((stundeT += 1) % 15 === 0 && !flussBesucht) {   // ~4×/s: steht man in einer Flusszelle (auch trocken am Ufer)?
-    const l = cam.length(), pr = planet.probe(cam.x / l, cam.y / l, cam.z / l, 1);
-    if (pr.fluss) flussBesucht = cam.clone();
-  }
-  if (w && !flussBesucht) flussBesucht = cam.clone();
-  if (w && w.tiefe >= 0.3 && !flussNass) { flussNass = cam.clone(); }
-  const weg = flussBesucht ? cam.distanceTo(flussBesucht) : 0;
-  // gequert: nach dem Waten an Land, weiter vom Lager weg als die Einstiegsstelle (nicht zurück zum Ausgangsufer)
-  const gequert = !!flussNass && !w && cam.distanceTo(flussNass) > 15 && cam.distanceTo(heimat.clone().multiplyScalar(cam.length())) > flussNass.distanceTo(heimat.clone().multiplyScalar(cam.length())) + 10;
-  const r = ersteStunde.bild({
-    steine: inventar.zaehle('steine'), stoecke: inventar.zaehle('stoecke'), holz: inventar.zaehle('holz'), hatAxt: inventar.hat('axt', 1),
-    feuerBrennt: ['flamme', 'glut'].includes(handfeuer?.info.phase) || (erwWelt.dienste.bau?.waermeBei(cam) ?? 0) > 0,
-    sonne: zw.sonne.dot(oben), tot: !!erwWelt.dienste.ueberleben?.tot,
-    amFluss: !!flussBesucht, flussGequert: gequert, flussUmgangen: !flussNass && weg > 400,
-  });
-  erwWelt.dienste.ersteStunde = r;
-  if (r.neu) { melde(r.ziel); speichern(); }
-  // Standort merken: zu Fuß, lebend, auf festem Boden; gesichert alle ~10 s, wenn man sich > 5 m bewegt hat
-  if (stundeT % 600 === 0 && spieler.gehen && spieler.amBoden && !spieler.schwimmt) {
-    const alt = letzterOrt && new THREE.Vector3().fromArray(letzterOrt.cam);
-    if (!alt || alt.distanceTo(cam) > 5) speichern();   // spielstandDaten() liest den Standort frisch (ortJetzt)
-  }
-}
-// Gespeicherten Standort wiederherstellen (nach dem Wildstart, damit Feuerplatz und Uhr schon stehen)
-function stelleGespeichertenOrt(o) {
-  if (!o || !Array.isArray(o.cam) || o.cam.length !== 3 || !o.cam.every(Number.isFinite)) return false;
-  const d = new THREE.Vector3().fromArray(o.cam).normalize();
-  oben.copy(d);
-  cam.copy(d).multiplyScalar(R + boden(d) + AUGE);   // auf den heutigen Boden setzen (Eingriffe, Kacheln)
-  if (Array.isArray(o.heimat) && o.heimat.every(Number.isFinite)) heimat.fromArray(o.heimat).normalize();
-  const v = Array.isArray(o.vorn) ? new THREE.Vector3().fromArray(o.vorn).projectOnPlane(d) : null;
-  if (v && v.lengthSq() > 1e-8) vorn.copy(v.normalize()); else vorn.projectOnPlane(d).normalize();
-  neigung = -0.07;
-  setzeGehen(true);
-  spieler.amBoden = true;
-  sonneZu(d);
-  return true;
-}
-function nachtAktualisieren() {
-  stundeAktualisieren();
-  if (!nachtProbe || !nachtHerkunft) return;
-  if (ERSTE_STUNDE && nachtProbe.status === 'gescheitert') nachtProbe = createErsteNacht();   // Standardspiel: nach dem Tod neue Chance
-  const lage = nachtLage(), vorher = nachtProbe.status, status = nachtProbe.bild(lage);
-  if (!nachtProbe.wartet && nachtTempoVorher !== null) { zw.tempo = nachtTempoVorher; nachtTempoVorher = null; }
-  if (nachtKnopf) {
-    const text = nachtProbe.wartet ? 'Warten beenden' : 'Am Feuer warten';
-    if (nachtKnopf.textContent !== text) { nachtKnopf.textContent = text; nachtKnopf.classList.toggle('on', nachtProbe.wartet); }
-    nachtKnopf.hidden = !(nachtProbe.wartet || (lage.feuer >= 12 && nachtProbe.status === 'offen'));   // nur am warmen Feuer zeigen
-  }
-  if (status !== vorher) melde(status === 'geschafft' ? 'Die erste Nacht ist überstanden.' : ERSTE_STUNDE ? 'Die Nacht hat dich erwischt. Mach ein Feuer, bevor es dunkel wird.' : 'Erste Nacht gescheitert. Neu laden zum Wiederholen.', status === 'geschafft');
-  if (ERSTE_STUNDE) { nachtStatus = ''; return; }   // im Standardspiel spricht nur die Ziel-Zeile
-  nachtStatus =status === 'geschafft' ? 'Erste Nacht überstanden' : status === 'gescheitert' ? 'Erste Nacht gescheitert' :
-    nachtProbe.wartet ? 'Warten am Feuer bis zum Morgen …' : lage.feuer >= 12 ? 'Am Feuer: warm · „Am Feuer warten“' :
-    inventar.hat('holz', 3) ? 'Erste Nacht: 5 Steine + 3 Holz fürs Feuer' : 'Erste Nacht: sammeln → Steinaxt → Holz';
-}
+// Erste Stunde / erste Nacht, gespeicherter Standort → planet-nacht.js
+const nachtModul = createPlanetNacht({
+  spieler, cam, oben, vorn, boden, R, zw, inventar, erwWelt, ersteStunde, ERSTE_STUNDE, ERSTNACHT, melde, speichern, sonneZu,
+  setzeGehen: (an) => setzeGehen(an),   // kommt erst weiter unten (planet-gehen.js)
+  get handfeuer() { return handfeuer; }, get heimat() { return heimat; }, get planet() { return planet; }, get AUGE() { return AUGE; }, get letzterOrt() { return letzterOrt; },
+  get neigung() { return neigung; }, set neigung(v) { neigung = v; },
+});
+const { n: ns, nachtLage, nachtAktualisieren, stelleGespeichertenOrt } = nachtModul;
 erw = createErweiterungen(erwWelt, stand?.erw);
-if (nachtProbe) nachtKnopf = erwWelt.knopf('aNacht', 'Am Feuer warten', () => {
-  if (nachtProbe.wartet) { nachtProbe.stop(); nachtAktualisieren(); return; }
-  if (!nachtHerkunft || !erwWelt.dienste.ueberleben || !nachtProbe.warte(nachtLage())) {
-    melde(nachtProbe.status === 'offen' ? 'Geh zu Fuß näher an ein Lagerfeuer.' : 'Diese Nacht ist beendet.', false);
-    return;
-  }
-  nachtTempoVorher = zw.tempo;
-  zw.tempo = NACHT_TEMPO;
-}, { gruppe: 'kontext' });
-if (nachtKnopf) nachtKnopf.hidden = true;   // erscheint am warmen Feuer (nachtAktualisieren)
+nachtModul.richteKnopfEin();
 
 if (WILDSTART && !(ERSTE_STUNDE && stand?.inventar)) inventar.leere();   // Startgeschenke weg – aber einen gespeicherten Rucksack behalten
-if (ersteStunde && stand?.stunde) {
-  ersteStunde.lade(stand.stunde);
-  if (stand.stunde.fluss) flussBesucht = new THREE.Vector3().fromArray(stand.stunde.fluss);
-  if (stand.stunde.nass) flussNass = new THREE.Vector3().fromArray(stand.stunde.nass);
-}
+nachtModul.ladeStunde(stand);
 speicherBereit = true;
 
 // ---------- Aktionen zu Fuß: Blickstrahl findet Natur-Stück oder Boden ----------
@@ -553,7 +482,7 @@ addEventListener('keydown', (e) => {
 });
 const ZEITRAFFER = [1, 20, 200];
 document.getElementById('bZeit').onclick = (e) => {
-  if (nachtProbe?.wartet) { nachtProbe.stop(); nachtAktualisieren(); }
+  if (ns.nachtProbe?.wartet) { ns.nachtProbe.stop(); nachtAktualisieren(); }
   zw.tempo = ZEITRAFFER[(ZEITRAFFER.indexOf(zw.tempo) + 1) % ZEITRAFFER.length];
   e.currentTarget.textContent = `⏩ Zeit ${zw.tempo}×`;
 };
@@ -576,7 +505,7 @@ if (P.get('debug') || bildzeiten) window.__erde = { ui, gelaende, journal, natur
     if (!HANGAUSSCHNITT) return;
     wasserU.uHangBild.value = neu ? 1 : 0;
     zw.wetter.setze(bedeckt ? 'bewoelkt' : 'klar',true);
-  }, get handfeuer() { return handfeuer?.info; }, get clutter() { return wildgrundClutter && { ...wildgrundClutter.info, tasche: clutterTasche?.info }; }, get gebirgspilot() { return gebirgspilot; }, get berghoehle() { return berghoehle && { ...berghoehle, marke: hoehlenpfad.ziel, amEingang: hoehlenpfad.erreicht, aktiv: stollen.mundAktivBei(berghoehle.hoehle.eingang), betreten: hoehleBetreten }; }, get bergauf() { return bergauf && { ...bergauf, marken: bergpfad.ziel, erreicht: bergpfad.erreicht }; }, get flusskehre() { return flusskehre; }, get ersteNacht() { return nachtProbe ? { status: nachtProbe.status, wartet: nachtProbe.wartet, lage: nachtLage() } : null; }, get wildstart() { return WILDSTART ? { funde: wildstartFunde, inventar: inventar.zustand() } : null; },
+  }, get handfeuer() { return handfeuer?.info; }, get clutter() { return wildgrundClutter && { ...wildgrundClutter.info, tasche: clutterTasche?.info }; }, get gebirgspilot() { return gebirgspilot; }, get berghoehle() { return berghoehle && { ...berghoehle, marke: hoehlenpfad.ziel, amEingang: hoehlenpfad.erreicht, aktiv: stollen.mundAktivBei(berghoehle.hoehle.eingang), betreten: hoehleBetreten }; }, get bergauf() { return bergauf && { ...bergauf, marken: bergpfad.ziel, erreicht: bergpfad.erreicht }; }, get flusskehre() { return flusskehre; }, get ersteNacht() { return ns.nachtProbe ? { status: ns.nachtProbe.status, wartet: ns.nachtProbe.wartet, lage: nachtLage() } : null; }, get wildstart() { return WILDSTART ? { funde: wildstartFunde, inventar: inventar.zustand() } : null; },
   get messwerte() { return bildzeiten?.bericht(); }, schalteWalderde(an) { if (WALDERDE) wasserU.uWalderde.value = an ? 1 : 0; }, get waldrand() { return { meter: waldrandMeter, gefunden: !!waldrandRoute, aktiv: waldrandLaeuft, neu: WALDRAND.neu }; }, get lichtwerte() { return { neu: LICHTSTIL, sonne: sonne.intensity, himmel: himmelLicht.intensity, schatten: sonne.shadow.intensity }; },
   // Durchlauf-Test der ersten Stunde (tools/durchlauf-erste-stunde.mjs): Lage lesen und gezielt setzen
   inventar, orte, planet, get stunde() { return erwWelt.dienste.ersteStunde ?? null; }, get stundeZustand() { return ersteStunde?.zustand() ?? null; },
@@ -1227,7 +1156,7 @@ clutterTasche?.update(cam,naturAn,jetzt / 1000);
     `Natur       ${natur.info.anzahl.toLocaleString('de-DE')} Stück · ${natur.info.dreiecke.toLocaleString('de-DE')} Dreiecke (${natur.info.top}) · ${streuDa.size} Streu-Kacheln\n` +
     `Geologie    ${geo.platten.length} Platten · Land ${(geo.stat.land * 100).toFixed(0)} % · ${geo.stat.flussZellen} Fluss- · ${geo.stat.seeZellen} See-Zellen · ${(geoMs / 1000).toFixed(1)} s\n` +
     `Dreiecke    ${r.triangles.toLocaleString('de-DE')} · ${r.calls} Draw-Calls · ${fps.toFixed(0)} fps\n` +
-    `Bildrate    ${aufl.text()} · Bildschirm ${aufl.takt} Hz · Schatten neu ${schattenQuote}`) + messwertText + (flussHinweis ? '\n' + flussHinweis : '') + (nachtStatus ? '\n' + nachtStatus : '');
+    `Bildrate    ${aufl.text()} · Bildschirm ${aufl.takt} Hz · Schatten neu ${schattenQuote}`) + messwertText + (flussHinweis ? '\n' + flussHinweis : '') + (ns.nachtStatus ? '\n' + ns.nachtStatus : '');
   }, mess.laeuft || MENUE.info !== 'aus');   // Text 4×/s statt jedes Bild
   requestAnimationFrame(bild);
 }
@@ -1268,7 +1197,7 @@ await richteStartEin({
   get handfeuer() { return handfeuer; }, set handfeuer(v) { handfeuer = v; },
   get wildgrundClutter() { return wildgrundClutter; }, set wildgrundClutter(v) { wildgrundClutter = v; },
   get clutterTasche() { return clutterTasche; }, set clutterTasche(v) { clutterTasche = v; },
-  get nachtHerkunft() { return nachtHerkunft; }, set nachtHerkunft(v) { nachtHerkunft = v; },
+  get nachtHerkunft() { return ns.nachtHerkunft; }, set nachtHerkunft(v) { ns.nachtHerkunft = v; },
   get berghoehle() { return berghoehle; }, set berghoehle(v) { berghoehle = v; },
   get hoehlenpfad() { return hoehlenpfad; }, set hoehlenpfad(v) { hoehlenpfad = v; },
   get bergauf() { return bergauf; }, set bergauf(v) { bergauf = v; },
