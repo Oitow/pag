@@ -93,6 +93,11 @@ langsamster Schlag 20,6 ms (Median 0,2 ms); Stollen nach Neuladen gleich. **Abwe
 reicht localStorage (5 MB) lange; erst nötig, wenn Bauten/Zauber den Stand über ~1 MB treiben. Eingriffe mit Dauer haben in
 Wildgrund noch keine Spieluhr (`jetzt`) – kommt mit den ersten befristeten Zaubern (F6).
 
+**F3 (09.12.):** Baum fällen = Kippkörper: Axt → Baum kippt vom Spieler weg, schlägt auf, prallt, liegt (über Kuppen kippt er weiter);
+Nehmen am Stamm → Holz (Birke: +6 Holz +2 Rinde), Späne fliegen. Physik-Dienst: Handy 30 Hz / 24 wach, PC 60 Hz / 96; `?einschlag=1`
+Testknopf (Krater + 20 Brocken). Abnahme headless Seed 7 (`physik=handy`): 20 Brocken ruhen alle, nie > 24 wach, Physik ≤ 0,9 ms je Bild
+(Mittel 0,1 ms); Neuladen: liegender Baum + 20 Steine gleich. Bilder `docs/bilder/fundament-f3-*.png`. **Nicht gemessen:** echtes Handy.
+
 **F3 Verträge (09.12.):** Engine fertig: `engine/gameplay/kippkoerper.js` (Baum kippt um den Stumpf, Bodenproben, Abprallen, liegt;
 3 Tests) · `koerper` 1.1.0 `maxWach` (Budget). Wildgrund:
 - `welt.dienste.physik` (aus `lose-dinge.js`): `brocken(lokalPos, vel, { art: 'stein'|'span', vergeht? s }) → id|null`,
