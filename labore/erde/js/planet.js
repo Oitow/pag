@@ -28,7 +28,6 @@ import { createNahwelt } from '../../../engine/world/nahwelt.js';
 import { createEingriffe } from './eingriffe.js';
 import { verbindeGelaende, altesGelaende } from './gelaende-arten.js';
 import { createZeitWetter } from './zeit-wetter.js';
-import { gegenstandName, GRAB_RADIUS } from './aktionen.js';
 import { waechstHier } from './wachstum.js';
 import { STOFFE } from './boden.js';
 import { kachelMitte } from './planet-baum.js';
@@ -40,8 +39,8 @@ import { laenge } from './mass.js';
 import { createErweiterungen } from './erweiterungen.js?v=20261209-ui';
 import { createVulkanRauch } from './vulkan-rauch.js';
 import { createWolken } from './wolken.js';
-import { WERKZEUGE } from './herstellen-daten.js';
 import { createPlanetNacht } from './planet-nacht.js';
+import { createPlanetAktionen } from './planet-aktionen.js';
 import { createErsteStunde } from './erste-stunde.js';
 import { createFernSchatten } from './fernschatten.js';
 import { createGrasTeppich } from './gras-teppich.js';
@@ -413,87 +412,19 @@ nachtModul.ladeStunde(stand);
 speicherBereit = true;
 
 // ---------- Aktionen zu Fuß: Blickstrahl findet Natur-Stück oder Boden ----------
-let invText = '';
-function inventarText() {
-  const z = new Map();
-  for (const p of inventar.plaetze) if (p && !WERKZEUGE.has(p.id)) z.set(p.id, (z.get(p.id) || 0) + p.anzahl);
-  return z.size ? [...z].map(([id, n]) => `${gegenstandName(id)} ${n}`).join(' · ') : 'leer (graben, fällen, pflücken …)';
-}
-const zielP = new THREE.Vector3();
-/** Was liegt im Blick (bis 7 m)? → { art: 'natur', o } | { art: 'boden', p } | null */
-function zielSuchen() {
-  const treffer = loch.strahl(cam, blick, 7);   // Stollenwände/Voxel an Grabstellen, sonst Höhenfeld
-  const bis = treffer ? treffer.p.distanceTo(cam) : 7;
-  for (let t = 0.4; t <= bis; t += 0.15) {
-    zielP.copy(cam).addScaledVector(blick, t);
-    if (t <= 4.5 && clutterTasche?.finde(zielP)) return { art: 'fundtasche' };
-    const o = natur.finde(zielP, 0.05);
-    if (o) return { art: 'natur', o, p: zielP.clone() };
-  }
-  return treffer ? { art: 'boden', p: treffer.p, richtung: blick.clone() } : null;
-}
-const meldungEl = document.getElementById('meldung'), zielEl = document.getElementById('ziel');
+// ---------- Aktionen zu Fuß (Blickstrahl, Nehmen/Graben/Bauen, Zeitraffer, Reset) → planet-aktionen.js ----------
+const meldungEl = document.getElementById('meldung');
 let meldungT = null;
 function melde(text, gut = true) {
   meldungEl.textContent = text; meldungEl.style.opacity = 1; meldungEl.classList.toggle('schlecht', !gut);
   clearTimeout(meldungT); meldungT = setTimeout(() => { meldungEl.style.opacity = 0; }, 2200);
 }
-function handle(was) {
-  if (!spieler.gehen) { melde('Erst „Gehen“ – dann graben, fällen, bauen', false); return; }
-  const z = zielSuchen();
-  if (z?.art === 'fundtasche') {
-    if (was !== 'nehmen') { melde('Fundtasche: mit „Nehmen“ aufnehmen.',false); return; }
-    const ok=clutterTasche.nehmen();
-    melde(ok ? clutterTasche.info.meldung : 'Kein Platz in der Tasche.',ok);
-    invText=inventarText();
-    return;
-  }
-  const re = erw.aktion(was, z);
-  if (re) { melde(re.text, re.ok); invText = inventarText(); speichern(); return; }
-  if (!z) { melde('Nichts in Reichweite', false); return; }
-  let r;
-  if (was === 'nehmen') r = z.art === 'natur' ? aktionen.nehmen(z.o) : { ok: false, text: 'Hier ist nichts zum Nehmen – graben?' };
-  else if (was === 'graben') r = z.art === 'natur' ? aktionen.nehmen(z.o) : aktionen.graben(z.p, z.richtung);
-  else r = aktionen.bauen(z.p, z.richtung ?? blick.clone());
-  melde(r.text, r.ok);
-  invText = inventarText();
-}
-const nehmenEl = document.getElementById('aNehmen');
-let zielT = 0;
-function zielAnzeigen() {
-  zielEl.style.display = spieler.gehen ? 'block' : 'none';
-  if (!spieler.gehen || (zielT += 1) % 6) return; // nicht jedes Bild
-  const z = zielSuchen();
-  nehmenEl.classList.toggle('zielbar', z?.art === 'natur' || z?.art === 'fundtasche' || spieler.schwimmt);
-  zielEl.classList.toggle('treffer', !!z);
-  // Ziel-Text: zeigt vorab, ob ⛏ hier einen Stollen gräbt (waagerecht auf eine Wand mit Fels darüber) oder eine Grube
-  let bodenText = 'Boden';
-  if (z?.art === 'boden' && !VOXEL_MODUS) { const plan = stollen.plane(z.p, blick); if (plan) bodenText = plan.zuWeit ? 'Stollen – näher ran' : 'Stollen'; }
-  zielEl.dataset.text = handfeuer?.zielt() ? 'Feuerstelle' : z ? (z.art === 'natur' ? z.o.art : z.art === 'fundtasche' ? 'Fundtasche' : bodenText) : '';
-}
-document.getElementById('aNehmen').onclick = () => handle('nehmen');
-document.getElementById('aGraben').onclick = () => handle('graben');
-document.getElementById('aBauen').onclick = () => handle('bauen');
-addEventListener('keydown', (e) => {
-  if (e.repeat) return;
-  if (e.code === 'KeyF') handle('nehmen');
-  if (e.code === 'KeyG') handle('graben');
-  if (e.code === 'KeyB') handle('bauen');
+const aktionenHud = createPlanetAktionen({
+  spieler, cam, blick, loch, natur, stollen, aktionen, inventar, zw, ns, spielstand, melde, speichern, nachtAktualisieren, VOXEL_MODUS, TALDEMO, PILOT,
+  get erw() { return erw; }, get clutterTasche() { return clutterTasche; }, get handfeuer() { return handfeuer; },
+  set speicherBereit(v) { speicherBereit = v; },
 });
-const ZEITRAFFER = [1, 20, 200];
-document.getElementById('bZeit').onclick = (e) => {
-  if (ns.nachtProbe?.wartet) { ns.nachtProbe.stop(); nachtAktualisieren(); }
-  zw.tempo = ZEITRAFFER[(ZEITRAFFER.indexOf(zw.tempo) + 1) % ZEITRAFFER.length];
-  e.currentTarget.textContent = `⏩ Zeit ${zw.tempo}×`;
-};
-document.getElementById('bReset').onclick = () => {
-  if (TALDEMO || PILOT) { location.reload(); return; }
-  if (!confirm('Gegrabenes, Gefälltes und Tasche zurücksetzen?')) return;
-  spielstand.loesche();
-  speicherBereit = false;   // beim Neuladen (pagehide) nicht wieder sichern
-  location.reload();
-};
-setInterval(speichern, 15000); // Uhr/Wetter ab und zu sichern
+const { h: ah, inventarText, zielAnzeigen } = aktionenHud;
 
 // ---------- Menü: auf/zu, Größe, Info-Box (alles gespeichert) ----------
 const { M: MENUE, zeigen: menueZeigen, sichern: menueSichern } = createPlanetMenue({ P, storage: GRIFFPROBE || WALDRAND.probe || PILOT ? null : undefined });
@@ -1118,7 +1049,7 @@ clutterTasche?.update(cam,naturAn,jetzt / 1000);
 
   const r = renderer.info.render;
   ortT += dt;
-  if (ortT > 0.3) { ortT = 0; ortText = ortsInfo(oben); invText = inventarText(); schattenQuote = Math.round(100 * schatten.quote()) + ' %'; if (FLUSSKEHRE) flussHinweis = flussWegweiser(); }
+  if (ortT > 0.3) { ortT = 0; ortText = ortsInfo(oben); ah.invText = inventarText(); schattenQuote = Math.round(100 * schatten.quote()) + ' %'; if (FLUSSKEHRE) flussHinweis = flussWegweiser(); }
   const kompakt = MENUE.info === 'kurz';
   const leben = erwWelt.dienste.ueberleben;
   vital.classList.toggle('aktiv', spieler.gehen && !!leben);
@@ -1145,7 +1076,7 @@ clutterTasche?.update(cam,naturAn,jetzt / 1000);
     kurzText :
     `Hier        ${ortText}\n` +
     `Zeit        ${zeitText} · Tempo ${zw.tempo}×\n` +
-    (spieler.gehen ? `Boden       ${bodenText}\nWächst      ${waechstText}\nTasche      ${invText}\n` + erw.hud().map((z) => z + '\n').join('') : '') +
+    (spieler.gehen ? `Boden       ${bodenText}\nWächst      ${waechstText}\nTasche      ${ah.invText}\n` + erw.hud().map((z) => z + '\n').join('') : '') +
     `Höhe        ${laenge(Math.max(0, hoeheBoden))} über Boden\n` +
     `Meereshöhe  ${laenge(Math.max(0, g2))} Boden · ${laenge(Math.max(0, ueberMeer))} Kamera\n` +
     `Tempo       ${Math.round(tempoAnzeige * 3.6).toLocaleString('de-DE')} km/h\n` +
