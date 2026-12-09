@@ -230,6 +230,7 @@
 | himmel | `engine/world/himmel.js` | Zeichnet den Himmel aus einem himmel-stand: Himmelskuppel mit Farbverlauf, Sonnenscheibe mit Schein, Mond mit Phase, ziehende Wolken, Sterne; steuert Sonnen-/Mondlicht mit mitlaufendem Schatten, Umgebungslicht und Nebel der Szene | entwurf |
 | kollision | `engine/world/kollision.js` | Kollisions-Welt über einem Welt-Adapter: bewegliche und entfernbare Körper (Zylinder, gedrehte Kästen) mit Höhe – man kann draufsteigen, drüberspringen, sich aneinander vorbeischieben; dazu ein Strahl-Test gegen Gelände und Körper (Zielen, Sichtlinie, Ablegen) | entwurf |
 | kugel-region | `engine/world/kugel-region.js` | Verbindet einen Ausschnitt auf der Kugel mit lokalen Metern: x nach Osten, z nach Süden, Entfernung zum Mittelpunkt entlang der Kugel; funktioniert auch an Polen und Längengrenzen. | entwurf |
+| nahwelt | `engine/world/nahwelt.js` | Flache Karte um den Spieler auf einem Kugelplaneten: lokale Meter (x Ost, y Höhe über dem Meer radial, z Süd) ↔ Planetenkoordinaten. Erfüllt den Welt-Vertrag (bodenHoehe, wasserHoehe, hindernisse, strahl), damit kollision, koerper, character-motor und grosszauber unverändert auf der Kugel laufen; der Mittelpunkt wandert mit dem Spieler mit | entwurf |
 | riesenwald-plan | `engine/world/riesenwald-plan.js` | Plan eines Riesenwalds als reine Daten (ohne THREE): Urwald-Riesen in Reihen entlang von Wegen (Weg bleibt frei), Tor-Paar links/rechts am Waldeingang, Kranz um eine Lichtung, Hinterland bis zu einer Tiefe aufgefüllt – deterministisch per Seed | entwurf |
 | scatter-mesh | `engine/world/scatter-mesh.js` | Zeichnet die Objekte einer erzeugten Welt (welt.objekte) als InstancedMesh je (Typ, Variante): mit Asset-Cache prozedurale Natur-Assets in Metern (Bäume, Felsen, Büsche, Bodendecker …) mit Wind, sonst einfache Low-Poly-FORMEN; unbekannte Typen → Ersatz nach Art oder weglassen; Seerosen auf dem Wasser | entwurf |
 | terrain-farben | `engine/world/terrain-farben.js` | Geländefarben je Gitterzelle aus einer erzeugten Welt: weiche Biom-Übergänge mit ausgefransten Grenzen, Wiesenflecken und trockene Grastöne, Mikrovariation, Hangfels mit Gesteinsbändern, nasser Sand, Flusskies und Seeschlamm, festgetretene Wege (FLAG.WEG), Meeresgrund nach Tiefe, Schnee mit Rauschgrenze (an Nordhängen tiefer), Mulden dunkler | entwurf |
@@ -281,7 +282,7 @@
 | abstandsfeld | sdf |
 | accessoire | character-parts-zubehoer |
 | accessoires | character-look |
-| adapter | kollision, wege-lage, worldgen-adapter |
+| adapter | kollision, nahwelt, wege-lage, worldgen-adapter |
 | adaptiv | qualitaet |
 | aendern | welt-aenderung |
 | aeste | astbaum |
@@ -450,6 +451,7 @@
 | flackern | licht-pool |
 | flechte | riesenbaum-krone |
 | fleck | zauber-anzeige |
+| floating-origin | nahwelt |
 | fluss | fluss-mesh, wasser-glanz, worldgen-chunkfluss, worldgen-rivers |
 | flut | grosszauber-welle, grosszauber-welle-ansicht |
 | flächenschaden | grosszauber-riss, grosszauber-sturm, grosszauber-welle, grosszauber, zauber-daten, zauber |
@@ -584,10 +586,10 @@
 | klima | wetter, worldgen-biomes, worldgen-climate |
 | knoepfe | touch-stick |
 | koerper | koerper, kollision |
-| kollision | follow-camera, raum-gitter, sdf-netz, grosszauber, tueren, bau-basis, modul-teile, bau-instanzen, modul-riesenwald, zauber-gross, kollision, worldgen-adapter |
+| kollision | follow-camera, raum-gitter, sdf-netz, grosszauber, tueren, bau-basis, modul-teile, bau-instanzen, modul-riesenwald, zauber-gross, kollision, nahwelt, worldgen-adapter |
 | kombo | nahkampf-daten, nahkampf |
 | kommando | befehle |
-| koordinaten | kugel-region |
+| koordinaten | kugel-region, nahwelt |
 | kopf | character-anim-blick, character-parts-haar, character-parts-hut, character-parts-kopf, figur-koerper-kopf |
 | korb | character-ausruestung |
 | kreatur | hase, irrlicht, keiler, ratte, reh, wolf |
@@ -596,7 +598,7 @@
 | krit | kampf-werte |
 | krone | character-parts-hut, character-parts-kopf, laub-klumpen, riesenbaum-krone, laub-karten |
 | kronen | kronen-lichtkarte |
-| kugel | voxel-kugel |
+| kugel | nahwelt, voxel-kugel |
 | körper | character-parts, figur-form, figur-haut, figur-koerper |
 | l-system | baum-skelett |
 | labor | module-register |
@@ -621,6 +623,7 @@
 | locken | character-parts-haar, figur-haar |
 | lod | character-lod, astbaum, laub-klumpen, nadelbaum, baum-impostor, lod-budget, sichtgroessen-lod, ueberblenden, modul-bewohner, modul-riesenwald, modul-welt, riesenwald-teile, chunk-strom, fern-wald |
 | logik | pflanze-formen, bauplan |
+| lokal | nahwelt |
 | look | character-look, figur-material, psx, splat-look, figur-editor |
 | loop | schleife |
 | loot | beute |
@@ -669,6 +672,7 @@
 | nachwachsen | rohstoffe |
 | nadeln | astbaum, nadelbaum, natur-oberflaeche |
 | nahkampf | nahkampf-daten, nahkampf, modul-kampf |
+| nahzone | nahwelt |
 | namensschild | modul-bewohner, figur-schild |
 | nass | element-reaktionen |
 | natur | astbaum, baum-arten, baum-skelett, baum, fels-basis, fels-form, fels, landschaftsgruppen, laub-klumpen, nadelbaum, natur-assets, natur-basis, naturfundus, pflanze-basis, pflanze-blume, pflanze-boden, pflanze-busch, pflanze-formen, pflanze-unterwuchs, pflanze-wueste, riesenbaum-form, riesenbaum-krone, riesenbaum-netz, riesenbaum, totholz-form, totholz, laub-karten, natur-material, natur-oberflaeche, scatter-mesh |
@@ -701,13 +705,13 @@
 | pfeil | aufgaben-anzeige |
 | pflanze | landschaftsgruppen, naturfundus, pflanze-basis, pflanze-blume, pflanze-boden, pflanze-busch, pflanze-formen, pflanze-unterwuchs, pflanze-wueste |
 | phasen | boss |
-| physik | character-motor, koerper, kollision |
+| physik | character-motor, koerper, kollision, nahwelt |
 | pilz | pflanze-blume, pflanze-boden |
 | pinch | touch-stick |
 | pinsel | welt-aenderung |
 | pixel | psx |
 | plan | dorf-plan-kern, dorf-plan, riesenwald-plan, welt-plan-formen, welt-plan |
-| planet | kugel-region, voxel-kugel |
+| planet | kugel-region, nahwelt, voxel-kugel |
 | plateau | welt-plan |
 | platzierung | riesenwald-plan |
 | plugin | modul-kern |
@@ -949,7 +953,7 @@
 | wegpunkt | modul-tutorial |
 | wegweiser | bau-wegbau |
 | welle | grosszauber-welle, grosszauber, grosszauber-mesh, grosszauber-welle-ansicht, zauber-gross |
-| welt | noise, rng, sdf-netz, sdf, grosszauber, kampf, welt-dinge, modul-welt, zauber-gross, boden-anpassung, chunk-strom, dorf-plan, fern-wald, fluss-mesh, gras-feld, kollision, kugel-region, scatter-mesh, terrain-farben, terrain-mesh, voxel-kugel, wasser-glanz, wege-lage, wege-mesh, welt-aenderung, welt-plan-formen, welt-plan, welt-regionen, welt-streu, worldgen-adapter, worldgen-biomes, worldgen-chunkfluss, worldgen-chunks, worldgen-climate, worldgen-erosion, worldgen-grid, worldgen-height, worldgen-hydrology, worldgen-path, worldgen-presets, worldgen-query, worldgen-rivers, worldgen-scatter, worldgen-shape, worldgen-sites, worldgen-vegetation, worldgen-wege, worldgen |
+| welt | noise, rng, sdf-netz, sdf, grosszauber, kampf, welt-dinge, modul-welt, zauber-gross, boden-anpassung, chunk-strom, dorf-plan, fern-wald, fluss-mesh, gras-feld, kollision, kugel-region, nahwelt, scatter-mesh, terrain-farben, terrain-mesh, voxel-kugel, wasser-glanz, wege-lage, wege-mesh, welt-aenderung, welt-plan-formen, welt-plan, welt-regionen, welt-streu, worldgen-adapter, worldgen-biomes, worldgen-chunkfluss, worldgen-chunks, worldgen-climate, worldgen-erosion, worldgen-grid, worldgen-height, worldgen-hydrology, worldgen-path, worldgen-presets, worldgen-query, worldgen-rivers, worldgen-scatter, worldgen-shape, worldgen-sites, worldgen-vegetation, worldgen-wege, worldgen |
 | werfen | welt-dinge |
 | werkbank | rezepte, stationen |
 | werkzeug | hand, rohstoffe, character-ausruestung |
@@ -4740,6 +4744,30 @@ const punkt = region.richtung(120, -40);
 ```
 
 Genutzt von: erde · Tags: planet, welt, regionen, koordinaten, projizierung · THREE: nein
+
+### nahwelt · `engine/world/nahwelt.js` · v1.0.0 · entwurf
+Flache Karte um den Spieler auf einem Kugelplaneten: lokale Meter (x Ost, y Höhe über dem Meer radial, z Süd) ↔ Planetenkoordinaten. Erfüllt den Welt-Vertrag (bodenHoehe, wasserHoehe, hindernisse, strahl), damit kollision, koerper, character-motor und grosszauber unverändert auf der Kugel laufen; der Mittelpunkt wandert mit dem Spieler mit
+
+- `createNahwelt({radius,mitte,hoehe,wasser?,boden?,hindernisse?,zelle,stufe,umsetzenAb}) -> {zuLokal(wx,wy,wz,aus?)->{x,y,z},zuWelt(x,y,z,aus?)->[wx,wy,wz],oben(x,z,aus?)->[ux,uy,uz],bodenHoehe(x,z,y?),wasserHoehe(x,z)->m|null,normale(x,z,aus?)->{x,y,z},hindernisse(x,z,r,filter?)->{x,z}|null,strahl(von,richtung,weite)->{distanz,x,y,z}|null,folge(wx,wy,wz)->bool,umsetzen(wx,wy,wz),onUmsetzen(fn)->ab(),invalidiere(),mitte,version,dispose()}`
+
+```js
+import { createNahwelt } from '../../engine/world/nahwelt.js';
+import { createKoerperWelt } from '../../engine/gameplay/koerper.js';
+const nah = createNahwelt({ radius: 100_000, mitte: [0, 1, 0], hoehe: (dx, dy, dz) => planet.oberflaeche(dx, dy, dz, 0.5) });
+const physik = createKoerperWelt({ welt: nah });                 // rechnet flach, liegt aber auf der Kugel
+const stein = physik.neu({ pos: { x: 3, z: -2 }, radius: 0.2 });
+// je Bild: nah.folge(...spielerWelt); physik.update(dt); mesh.position.fromArray(nah.zuWelt(stein.pos.x, stein.pos.y, stein.pos.z));
+nah.onUmsetzen((neu) => { for (const k of physik.alle()) neu(k.pos); });   // Mittelpunkt gewandert → Lagen umrechnen
+```
+
+Genutzt von: – · Tags: welt, planet, kugel, koordinaten, adapter, physik, kollision, lokal, floating-origin, nahzone · THREE: nein
+Quellen (alle in Planetenkoordinaten, Meter, Planetenmitte = 0):
+hoehe(dx,dy,dz)        Pflicht: Bodenhöhe über dem Meer (m) in Einheitsrichtung d
+wasser(dx,dy,dz)       Wasserspiegel über dem Meer (m) oder null/−Infinity
+boden(wx,wy,wz)        begehbare Fläche (Bau, Deck) unter dem Fußpunkt w → Höhe über dem Meer oder null
+hindernisse(wx,wy,wz,r) → Liste von Listen mit { x, y, z, r, h? } (Fußpunkt absolut). Gleiche Liste (Identität) = gleiche Umrechnung.
+Höhe und Wasser werden in einem Raster (`zelle` m, 0 = aus) zwischengespeichert und bilinear gelesen → invalidiere() nach Graben/Kachelwechsel.
+Abweichung durch die Krümmung: Abstände bis 1,5 km auf wenige cm genau; Höhe ist radial, also exakt.
 
 ### riesenwald-plan · `engine/world/riesenwald-plan.js` · v1.0.0 · entwurf
 Plan eines Riesenwalds als reine Daten (ohne THREE): Urwald-Riesen in Reihen entlang von Wegen (Weg bleibt frei), Tor-Paar links/rechts am Waldeingang, Kranz um eine Lichtung, Hinterland bis zu einer Tiefe aufgefüllt – deterministisch per Seed
