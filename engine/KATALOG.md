@@ -55,6 +55,7 @@
 | inventar | `engine/gameplay/inventar.js` | Inventar mit festen Plätzen, Stapeln, Gewichtsgrenze, Speichern/Laden und Änderungs-Meldung | entwurf |
 | kampf-werte | `engine/gameplay/kampf-werte.js` | Kämpfer (Leben, Schild, Haltung, Werte, Mods) und reine Schadensformel mit Rüstung, Krit, Parade, Block | entwurf |
 | kampf | `engine/gameplay/kampf.js` | Kampf-Welt (Befehlsschicht): Kämpfer + Zustände + Bedrohung verbinden, schade/heile/gibZustand, DoT-Takte, DPS, Ereignisse | entwurf |
+| kippkoerper | `engine/gameplay/kippkoerper.js` | Kippender Körper ohne THREE: ein langer Stab (Baum, Pfosten, Säule) kippt um seinen Fuß in eine Richtung, schlägt auf dem echten Boden auf, prallt etwas zurück und bleibt liegen – fester Zeitschritt, deterministisch | entwurf |
 | klassen-daten | `engine/gameplay/klassen-daten.js` | Die drei Erlenwacht-Klassen (Krieger/Wut, Magier/Mana, Waldläufer/Energie) mit je Fähigkeiten und Freischalt-Stufen – reine Daten | entwurf |
 | klettern | `engine/gameplay/klettern.js` | Klettern an sehr steilen Hängen (Gelände steiler als hangGrad) und hohen Hindernissen (Stämme, Felsen, Mauern): erkennt die Wand vor der Figur, steuert den Motor über absicht.klettern (hoch/runter/seitlich, Hochziehen oben, Absprung), kostet Ausdauer – leer = abrutschen | entwurf |
 | koerper | `engine/gameplay/koerper.js` | Leichte Physik für lose Dinge (Gegenstände, Beute, Bälle, Kisten-Trümmer) ohne THREE: Kugeln mit Schwerkraft, Abprallen, Reibung, Haften am flachen Hang, Rutschen am steilen, Schwimmen/Sinken, Hindernisse, Einschlafen – fester Zeitschritt, deterministisch | entwurf |
@@ -338,7 +339,7 @@
 | bau | bau-basis, bau-pruefung, bau-teile, bau-dorf-teile, gebaeude-pruefen, haus, bau-licht, bau-markt, mauer, modul-teile, schmiede, taverne, tempel, bau-uebung, bau-vorrat, wachturm, bau-wegbau, bau-instanzen, bauplan |
 | bauen | welt-aenderung |
 | baukasten | modul-kern, spiel |
-| baum | klettern, astbaum, baum-arten, baum-skelett, baum, laub-klumpen, nadelbaum, natur-assets, natur-basis, naturfundus, riesenbaum-form, riesenbaum-krone, riesenbaum-netz, riesenbaum, baum-impostor, natur-oberflaeche |
+| baum | kippkoerper, klettern, astbaum, baum-arten, baum-skelett, baum, laub-klumpen, nadelbaum, natur-assets, natur-basis, naturfundus, riesenbaum-form, riesenbaum-krone, riesenbaum-netz, riesenbaum, baum-impostor, natur-oberflaeche |
 | baumstumpf | totholz |
 | bauplan | bauplan |
 | beben | grosszauber-riss, grosszauber-wand, grosszauber-welle, grosszauber, grosszauber-mesh |
@@ -411,6 +412,7 @@
 | effekt | grosszauber-mesh, zauber-effekte, zauber-anzeige |
 | eingabe | move-input, touch-stick |
 | eingriffe | gelaende-journal |
+| einsturz | kippkoerper |
 | eis | zauber-anzeige |
 | element | element-reaktionen, modul-zauber, zauber-anzeige, zauber-gross |
 | emote | character-clips-mehr, character-clips |
@@ -431,7 +433,7 @@
 | export | speicher |
 | fachwerk | bau-teile, haus, taverne |
 | fackel | bau-licht, character-ausruestung |
-| faellen | rohstoffe |
+| faellen | kippkoerper, rohstoffe |
 | farbe | character-parts-basis |
 | farben | bau-basis, figur-editor, himmel-stand, terrain-farben |
 | farn | pflanze-boden, pflanze-unterwuchs |
@@ -469,7 +471,7 @@
 | fuss | figur-koerper |
 | fähigkeit | faehigkeiten-daten, faehigkeiten, klassen-daten, zauber, modul-kampf |
 | gamepad | move-input |
-| gameplay | entitaeten, ereignisse, aufgaben, ausdauer, befehle, behaelter, boss, character-brain, character-gruppe, character-motor-tuning, character-motor, character-sinne, character-steering-extra, character-steering, gegner-lager, hand, horde, interaktion, inventar, klettern, koerper, rezepte, rohstoffe, stationen, tueren, welt-dinge |
+| gameplay | entitaeten, ereignisse, aufgaben, ausdauer, befehle, behaelter, boss, character-brain, character-gruppe, character-motor-tuning, character-motor, character-sinne, character-steering-extra, character-steering, gegner-lager, hand, horde, interaktion, inventar, kippkoerper, klettern, koerper, rezepte, rohstoffe, stationen, tueren, welt-dinge |
 | gang | character-animator, character-gang |
 | gauss | riesenbaum-krone, riesenbaum, gauss-saat, gauss-sortierung, gauss-wolke, splat-look |
 | gaussian | gauss-saat, gauss-sortierung, gauss-wolke, splat-look |
@@ -580,6 +582,7 @@
 | kette | character-parts-zubehoer |
 | keyframe | character-clips-mehr, character-clips-zauber, character-clips |
 | ki | bedrohung, character-brain, character-gruppe, character-sinne, character-steering-extra, character-steering, horde |
+| kippen | kippkoerper |
 | kiste | bau-vorrat |
 | klang | klang |
 | klasse | klassen-daten, progression, modul-kampf |
@@ -708,7 +711,7 @@
 | pfeil | aufgaben-anzeige |
 | pflanze | landschaftsgruppen, naturfundus, pflanze-basis, pflanze-blume, pflanze-boden, pflanze-busch, pflanze-formen, pflanze-unterwuchs, pflanze-wueste |
 | phasen | boss |
-| physik | character-motor, koerper, kollision, nahwelt |
+| physik | character-motor, kippkoerper, koerper, kollision, nahwelt |
 | pilz | pflanze-blume, pflanze-boden |
 | pinch | touch-stick |
 | pinsel | welt-aenderung |
@@ -787,6 +790,7 @@
 | rückstoß | horde |
 | rüstung | character-parts-torso, figur-kleidung-oben |
 | saat | gauss-saat |
+| saeule | kippkoerper |
 | salto | character-anim-zustand |
 | saum | figur-kleidung-basis |
 | schaden | kampf-werte, kampf, modul-entitaeten, treffer-zahlen |
@@ -848,7 +852,7 @@
 | sprint | ausdauer, modul-spieler |
 | sprung | character-motor |
 | stamina | ausdauer |
-| stamm | totholz-form, totholz |
+| stamm | kippkoerper, totholz-form, totholz |
 | stapel | inventar |
 | start | worldgen-sites |
 | station | stationen |
@@ -909,6 +913,7 @@
 | transparenz | gauss-sortierung, gauss-wolke |
 | treffer | character-reaktion, modul-entitaeten, treffer-zahlen |
 | treffpunkt | modul-dorf |
+| truemmer | kippkoerper |
 | truhe | behaelter, inventar-ansicht |
 | tuer | interaktion, tueren |
 | tuning | character-motor-tuning |
@@ -1874,6 +1879,28 @@ for (const ev of k.update(1)) console.log(ev.typ); // kampf:treffer, kampf:tot, 
 
 Genutzt von: figuren · Tags: kampf, schaden, leben, buff, debuff, aggro, mmo, welt · THREE: nein
 
+### kippkoerper · `engine/gameplay/kippkoerper.js` · v1.0.0 · entwurf
+Kippender Körper ohne THREE: ein langer Stab (Baum, Pfosten, Säule) kippt um seinen Fuß in eine Richtung, schlägt auf dem echten Boden auf, prallt etwas zurück und bleibt liegen – fester Zeitschritt, deterministisch
+
+- `createKippkoerper({welt,fuss,richtung,laenge,dicke,krone,stumpf,schwerpunkt,traegheit,schwerkraft,start,stoss,sprung,ruhe,schritt,winkel,onAufschlag}) -> {update(dt)->'faellt'|'liegt',winkel,omega,zeit,liegt,drehpunkt,richtung,drehachse,achse(out?),punkt(f,out?),ursprung(out?),zustand(),dispose()}`
+
+```js
+import { createKippkoerper } from '../../engine/gameplay/kippkoerper.js';
+const baum = createKippkoerper({ welt: nahwelt, fuss: { x, y, z }, richtung: { x: dx, z: dz }, laenge: 14, dicke: 0.3, krone: 1.2,
+onAufschlag: (tempo, p) => staub(p, tempo) });
+// je Bild: baum.update(dt); mesh.quaternion = Drehung(baum.drehachse, baum.winkel) · aufrecht
+```
+
+Genutzt von: – · Tags: physik, baum, faellen, kippen, stamm, saeule, einsturz, truemmer, gameplay · THREE: nein
+welt: { bodenHoehe(x, z, y?) } (z. B. nahwelt, kollision). Lokale Meter, y oben. richtung = waagerechte Kipprichtung (wird normiert).
+Drehpunkt = fuss + stumpf (Standard dicke) nach oben: so liegt der Stamm am Ende mit seiner Dicke auf, statt im Boden zu stecken.
+Bild: Netz um den Drehpunkt drehen → sein Fuß liegt bei ursprung().
+Bewegung: starrer Stab mit Drehpunkt: θ'' = g · schwerpunkt · sin θ / (L · traegheit) (dünner Stab: 0.5 und 1/3).
+winkel θ: 0 aufrecht … π/2 waagerecht (> π/2 = über die Waagerechte hinaus, hangab). Drehung: um drehachse (rz, 0, −rx) um θ.
+Boden: Proben entlang des Stabs, Abstand dicke (Fuß) … krone (Spitze) – die Krone setzt früher auf als der dünne Stamm.
+onAufschlag(tempo, punkt) bei jeder Bodenberührung mit tempo > 0.5 m/s (tempo an der Spitze, punkt = Kronenmitte).
+Liegt: |ω| nach dem Abprallen < ruhe → bleibt so liegen (kein Rutschen am Hang). Laden: winkel = gespeicherter Winkel → liegt sofort.
+
 ### klassen-daten · `engine/gameplay/klassen-daten.js` · v1.0.0 · entwurf
 Die drei Erlenwacht-Klassen (Krieger/Wut, Magier/Mana, Waldläufer/Energie) mit je Fähigkeiten und Freischalt-Stufen – reine Daten
 
@@ -1915,10 +1942,10 @@ Wand: { art: 'gelaende'|'hindernis', nx, nz (waagerechte Normale, zeigt von der 
 Start: Stick ≥ 60 % in die Wand, anlauf Sekunden lang, Ausdauer nicht erschöpft. Hindernisse zählen nur, wenn sie
 auch auf Kopfhöhe + minHoehe noch da sind (keine Figuren/Kisten). Springen = Absprung von der Wand, Ducken = loslassen.
 
-### koerper · `engine/gameplay/koerper.js` · v1.0.0 · entwurf
+### koerper · `engine/gameplay/koerper.js` · v1.1.0 · entwurf
 Leichte Physik für lose Dinge (Gegenstände, Beute, Bälle, Kisten-Trümmer) ohne THREE: Kugeln mit Schwerkraft, Abprallen, Reibung, Haften am flachen Hang, Rutschen am steilen, Schwimmen/Sinken, Hindernisse, Einschlafen – fester Zeitschritt, deterministisch
 
-- `createKoerperWelt({welt,schwerkraft,schritt,maxSchritte,ruheTempo,ruheZeit,onAufprall}) -> {neu(opts)->koerper,entferne(koerper|id),hole(id),impuls(koerper,x,y,z),wecke(koerper),weckeUmkreis(x,z,radius),schiebe(x,z,radius,vx,vz,y?,hoehe?),update(dt)->wach,alle(),anzahl,dispose()}`
+- `createKoerperWelt({welt,schwerkraft,schritt,maxSchritte,ruheTempo,ruheZeit,onAufprall,maxWach}) -> {neu(opts)->koerper,entferne(koerper|id),hole(id),impuls(koerper,x,y,z),wecke(koerper),weckeUmkreis(x,z,radius),schiebe(x,z,radius,vx,vz,y?,hoehe?),update(dt)->wach,alle(),anzahl,dispose()}`
 
 ```js
 import { createKoerperWelt } from '../../engine/gameplay/koerper.js';
@@ -1935,6 +1962,8 @@ reibung = 8 (1/s Bremsen am Boden; klein = rollt weit), haftung = 0.8 (Boden-Nor
 Körper (lebendes Objekt): { id, pos, vel, radius, amBoden, imWasser, ruht, daten } – pos/vel dürfen gelesen und gesetzt werden
 (nach dem Setzen wecke(k) rufen). Körper stoßen nicht untereinander zusammen (billig, reicht für Beute und Kleinkram).
 onAufprall(koerper, tempo, 'boden' | 'wand' | 'wasser') ab ~1 m/s – für Klang und Staub.
+maxWach (Budget, z. B. Handy 24 / PC 96): sind mehr Körper wach, schlafen die am längsten wachen sofort ein (auf den Boden gelegt).
+Zur Laufzeit änderbar (physik.maxWach = n); physik.wach = Zahl wacher Körper nach dem letzten update.
 
 ### nahkampf-daten · `engine/gameplay/nahkampf-daten.js` · v1.0.0 · entwurf
 Waffen-Tabelle für den Action-Nahkampf (Kombo-Ketten, schwerer Schlag, Tempo) – reine Daten

@@ -100,3 +100,15 @@ test('impuls, weckeUmkreis, entfernen, eigene id, deterministisch', () => {
   assert.ok(Math.abs(a.x - b.x) < 1e-9 && Math.abs(a.y - b.y) < 1e-9, 'gleiches Ergebnis bei anderer Bildrate');
   assert.throws(() => createKoerperWelt({}));
 });
+
+test('maxWach: über dem Budget schlafen die am längsten wachen sofort ein, auf dem Boden', () => {
+  const p = createKoerperWelt({ welt: flach, maxWach: 4 });
+  const alt = Array.from({ length: 6 }, (_, i) => p.neu({ pos: { x: i, y: 5, z: 0 }, radius: 0.2 }));
+  assert.equal(p.update(1 / 60), 4);
+  assert.ok(alt[0].ruht && alt[1].ruht && !alt[5].ruht);
+  assert.equal(alt[0].pos.y, 0.2);                                   // nicht in der Luft eingefroren
+  p.wecke(alt[0]); p.update(1 / 60);                                 // frisch Geweckte bleiben wach, dafür schläft der nächst-älteste
+  assert.ok(!alt[0].ruht && alt[2].ruht);
+  p.maxWach = Infinity; p.weckeUmkreis(2, 0, 10); assert.equal(p.update(1 / 60), 6);
+  assert.equal(p.wach, 6);
+});
