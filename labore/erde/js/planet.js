@@ -53,6 +53,7 @@ import { createMessfahrt } from './messfahrt.js';
 import { createSchattenCache } from './schatten-cache.js';
 import { createPlanetTurm } from './planet-turm.js';
 import { createPlanetKamera } from './planet-kamera.js';
+import { createPlanetProben } from './planet-proben.js';
 import { createPlanetSteuerung } from './planet-steuerung.js';
 
 import { P, SCHALTER } from './planet-schalter.js';
@@ -549,18 +550,7 @@ function bild() {
   }
   // Nie unter den Boden (Augenhöhe 1,7 m), nie zu weit weg. Zu Fuß: im tiefen Wasser schwimmen (Kopf über Wasser).
   if (geladen) S.taldemo?.flug(dt);
-  if (S.hoflauf !== null && (S.hofFliegt || (info.angezeigt > 0 && !info.offen && !info.laufend))) {
-    if (!S.hofFliegt) { S.hofFliegt = true; bildzeiten?.bereit(jetzt); }
-    S.hoflauf = Math.min(1, S.hoflauf + dt / 27);
-    hofBlick(S.hoflauf);
-    if (S.hoflauf === 1) S.hoflauf = null;
-  }
-  if (S.waldrandMeter !== null && (S.waldrandLaeuft || (geladen && info.angezeigt > 50 && info.offen < 8 && streuDa.size >= 8))) {
-    if (!S.waldrandLaeuft) { S.waldrandLaeuft = true; bildzeiten?.bereit(jetzt); }
-    S.waldrandMeter = Math.min(WALDRAND_METER, S.waldrandMeter + dt * 3);
-    waldrandBlick(S.waldrandMeter);
-    if (S.waldrandMeter >= WALDRAND_METER) S.waldrandMeter = null;
-  }
+  probenLauf(dt, jetzt, geladen, info);
   const { hoeheBoden: hoeheNeu, g2 } = gehModul.halteAmBoden(dt, { altPos, kleben, fallVAnfang, warAmBoden });
   hoeheBoden = hoeheNeu;
   tempoAnzeige = THREE.MathUtils.lerp(tempoAnzeige, cam.distanceTo(altPos) / Math.max(dt, 1e-3), 0.1);
@@ -602,20 +592,7 @@ S.clutterTasche?.update(cam,naturAn,jetzt / 1000);
   S.hofprobe?.aktualisieren(cam);
   if (!S.daemmerLaden && daemmerZentrum && cam.distanceToSquared(daemmerZentrum) < (DAEMMER_FERN+235)**2) ladeDaemmerwald();
   S.daemmerwald?.update(cam);
-  if (S.bergpfad) {
-    const zuFuss = geladen && spieler.gehen && spieler.amBoden && !spieler.schwimmt;
-    S.bergpfad.update(cam, dt, zuFuss);
-    if (S.hoehlenpfad) {
-      S.hoehlenpfad.update(cam, dt, zuFuss, S.bergpfad.erreicht);
-      if (zuFuss && S.hoehlenpfad.erreicht && !S.hoehleBetreten && stollen.mundAktivBei(S.berghoehle.hoehle.eingang)) {
-        const d=oben;
-        if (cam.length()-R < planet.probe(d.x,d.y,d.z,0.5).h-0.35 && stollen.abstand(cam.x,cam.y,cam.z)<0) {
-          S.hoehleBetreten=true;
-          melde('Gebirgshöhle betreten. Der Rückweg führt durch denselben Eingang.');
-        }
-      }
-    }
-  }
+  probenBerg(dt, geladen);
   const lochZahl = VOXEL_MODUS ? voxel.uniforms.uLochN.value : stollen.mundVersion;
   if (lochZahl !== lochAlt) { lochAlt = lochZahl; grasTeppich.neu(); }   // neue Grabstelle → Gras dort weg
   grasTeppich.update(dt, cam, { an: naturAn, aus: THREE.MathUtils.smoothstep(hoeheBoden, 45, 90), zeit: jetzt / 1000, wind: 0.25 + 1.1 * zw.wetter.wind, windRicht: zw.windWelt });
@@ -749,18 +726,10 @@ addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight);
 });
-function hofBlick(t) {
-  S.hofprobe?.frame(t, cam, vorn, n => { neigung = n; });
-}
-function waldrandBlick(meter) {
-  const d = oben.fromArray(S.waldrandRoute(meter));
-  const bergauf = S.waldrandRoute(meter + 4);
-  cam.copy(d).multiplyScalar(R + fussHoehe(d.x, d.y, d.z, planet.probe(d.x, d.y, d.z, 0.5)) + AUGE);
-  vorn.fromArray(bergauf).projectOnPlane(d).normalize();
-  neigung = -0.13;
-  spieler.fallV = 0;
-  spieler.amBoden = true;
-}
+const { hofBlick, waldrandBlick, lauf: probenLauf, berg: probenBerg } = createPlanetProben({
+  S, cam, vorn, oben, R, AUGE, spieler, fussHoehe, stollen, bildzeiten, melde, streuDa, WALDRAND_METER,
+  get planet() { return planet; }, get neigung() { return neigung; }, set neigung(v) { neigung = v; },
+});
 // Startorte, Testszenen und Zauberwerkstatt: ausgelagert nach planet-startorte.js (veränderliche let-Variablen gehen als Zugriffsfunktionen hinein)
 await richteStartEin(Object.defineProperties(S, Object.getOwnPropertyDescriptors({
   AUGE, BERGAUF, BERGHOEHLE, CLUTTER, DAEMMERTEST, ERSTE_STUNDE, ERSTNACHT, FEUERHAND, FLUSSKEHRE, FLUSSRAST, GEBIRGSPILOT, GITTER, GRATBLICK, GRIFFPROBE, HANGAUSSCHNITT, HOFFLUG, HOFTEST, KUESTEN_LICHT, LICHTPROBE, MENUE, P, R, SEED, STREU_L, TALDEMO, VOXEL_MODUS, WALDRAND, WILDSTART, anker, betroffen, blick, boden, cam, daemmerOrt, eingriffe, erwWelt, feld, fussHoehe, geo, grasTeppich, inventar, ladeDaemmerwald, ladeText, landeAufPlanet, loch, melde, menueZeigen, natur, oben, orte, scene, setzeGehen, setzeOrt, sonneZu, speichern, sprungZumTurm, stand, stelleGespeichertenOrt, stollen, streuDa, strom, voxel, vorn, zw, hofBlick, waldrandBlick,
