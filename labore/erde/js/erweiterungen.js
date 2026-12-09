@@ -39,11 +39,12 @@ import { createKlangKulisse } from './klang.js';
 import { createVoegel } from './voegel.js';
 import { createGluehen } from './gluehen.js';
 import { createFlussFurt } from './fluss-furt.js';
-import { createLoseDinge } from './lose-dinge.js?v=20261209-werfen';
+import { createBaumfall } from './baumfall.js?v=20261209-baumfall';
+import { createLoseDinge } from './lose-dinge.js?v=20261209-physik';
 
 // Reihenfolge = Reihenfolge bei aktion(): wer zuerst kommt, darf zuerst übernehmen
 // flussFurt vor Überleben: wasserAmSpieler steht so schon im selben Bild bereit.
-const LISTE = [createTiere, createLoseDinge, createBauen, createFelder, createHerstellen, createFlussFurt, createUeberleben, createGleiter, createTagebuch, createSpielerfigur, createKlangKulisse, createVoegel, createGluehen];
+const LISTE = [createTiere, createBaumfall, createLoseDinge, createBauen, createFelder, createHerstellen, createFlussFurt, createUeberleben, createGleiter, createTagebuch, createSpielerfigur, createKlangKulisse, createVoegel, createGluehen];
 
 export function createErweiterungen(welt, stand = {}) {
   const module = [];

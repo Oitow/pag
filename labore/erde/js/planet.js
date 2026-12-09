@@ -17,7 +17,7 @@ import { createPlanetHoehe } from './planet-hoehe.js?v=20261208-pegel';
 import { berechneGeologie, GESTEIN_NAME } from './geologie.js';
 import { biom, BIOM_NAME, tempAm, waldDichte } from './klima.js';
 import { streuKacheln, streueKachel, streuStufe } from './natur-streu.js';
-import { createNatur } from './natur.js?v=20261206-weltkern';
+import { createNatur } from './natur.js?v=20261209-form';
 import { installiereDunst, aktualisiereDunst } from './dunst.js';
 import { DAEMMER_FERN, daemmerFaktor, findeDaemmerHain } from './daemmerwald-ort.js';
 import { createMond } from '../../../engine/render/mond.js';
@@ -38,7 +38,7 @@ import { baueKachel, ZELLEN } from './kachel-bau.js';
 import { createKachelStrom } from './kachel-strom.js';
 import { createKachelDispatch } from './kachel-dispatch.js';
 import { laenge } from './mass.js';
-import { createErweiterungen } from './erweiterungen.js?v=20261209-werfen';
+import { createErweiterungen } from './erweiterungen.js?v=20261209-physik';
 import { createVulkanRauch } from './vulkan-rauch.js';
 import { createWolken } from './wolken.js';
 import { WERKZEUGE } from './herstellen-daten.js';
@@ -753,6 +753,8 @@ const nahwelt = createNahwelt({
 });
 erwWelt.nahwelt = nahwelt;
 erwWelt.journal = journal;   // Gelände-Journal für Erweiterungen (Zauber, Bauen): journal.setze(typ, daten) / registriere(typ, art)
+erwWelt.verforme = verforme;   // (d Einheitsrichtung [x,y,z], r m, dh m): grobe Mulde/Hügel über das Journal + Kacheln/Gras neu
+erwWelt.werkzeug = () => aktionen.werkzeug();   // { axt: Stufe 0…3, schaufel, hacke } – für Ernte-Regeln (ernte.js)
 let nahStand = '';
 function nachtLage() {
   return { gehen: spieler.gehen, tot: !!erwWelt.dienste.ueberleben?.tot, feuer: Math.max(erwWelt.dienste.bau?.waermeBei(cam) ?? 0, handfeuer?.waermeBei(cam) ?? 0),
@@ -931,7 +933,7 @@ setInterval(speichern, 15000); // Uhr/Wetter ab und zu sichern
 const { M: MENUE, zeigen: menueZeigen, sichern: menueSichern } = createPlanetMenue({ P, storage: GRIFFPROBE || WALDRAND.probe || PILOT ? null : undefined });
 const bildzeiten = P.get('messung') === '1' ? createPlanetMessung() : null;
 if (bildzeiten) document.addEventListener('visibilitychange', bildzeiten.pausieren);
-if (P.get('debug') || bildzeiten) window.__erde = { gelaende, journal, natur, renderer, scene, grasTeppich, schatten, zw, camera, cam, nahwelt, get loseDinge() { return erw?.module.find((m) => m.name === 'loseDinge') ?? null; }, get kacheln() { return info; }, get dispatch() { return { ...dispatch.bericht(), aktiv: worker.reduce((n,w)=>n+w.offen.size,0), worker:worker.length }; }, get hofprobe() { return hofprobe; }, get daemmerwald() { return daemmerwald?.info ?? null; },
+if (P.get('debug') || bildzeiten) window.__erde = { gelaende, journal, natur, erweiterung: (n) => erw?.module.find((m) => m.name === n) ?? null, renderer, scene, grasTeppich, schatten, zw, camera, cam, nahwelt, get loseDinge() { return erw?.module.find((m) => m.name === 'loseDinge') ?? null; }, get kacheln() { return info; }, get dispatch() { return { ...dispatch.bericht(), aktiv: worker.reduce((n,w)=>n+w.offen.size,0), worker:worker.length }; }, get hofprobe() { return hofprobe; }, get daemmerwald() { return daemmerwald?.info ?? null; },
   hofBlick: wert => { if (Number.isFinite(wert)) { hoflauf = null; hofBlick(wert); } },
   get hangbild() { return wasserU.uHangBild?.value === 1; }, schalteHangbild(neu,bedeckt) {
     if (!HANGAUSSCHNITT) return;
@@ -1590,6 +1592,7 @@ clutterTasche?.update(cam,naturAn,jetzt / 1000);
     `Kacheln     ${info.angezeigt} sichtbar · ${info.gebaut} gebaut · ${info.offen} offen · ${info.eingang} im Eingang\n` +
     `Bau         ${worker.length ? worker.length + ' Worker' : 'Hauptthread'} · ${(bauMs / Math.max(1, bauN)).toFixed(1)} ms/Kachel\n` +
     `Planet      R ${laenge(R)} · Seed ${SEED} · Stufen 0–${MAX_STUFE}\n` +
+    (erwWelt.dienste.physik?.info ? ((i) => `Physik      ${i.ms.toFixed(2)} ms (max ${i.msMax.toFixed(1)}) · wach ${i.wach}/${i.maxWach} · ${i.anzahl} Körper · ${i.hz} Hz\n`)(erwWelt.dienste.physik.info) : '') +
     `Natur       ${natur.info.anzahl.toLocaleString('de-DE')} Stück · ${natur.info.dreiecke.toLocaleString('de-DE')} Dreiecke (${natur.info.top}) · ${streuDa.size} Streu-Kacheln\n` +
     `Geologie    ${geo.platten.length} Platten · Land ${(geo.stat.land * 100).toFixed(0)} % · ${geo.stat.flussZellen} Fluss- · ${geo.stat.seeZellen} See-Zellen · ${(geoMs / 1000).toFixed(1)} s\n` +
     `Dreiecke    ${r.triangles.toLocaleString('de-DE')} · ${r.calls} Draw-Calls · ${fps.toFixed(0)} fps\n` +

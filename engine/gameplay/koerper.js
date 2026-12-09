@@ -1,7 +1,7 @@
 /**
  * @modul    koerper
  * @zweck    Leichte Physik für lose Dinge (Gegenstände, Beute, Bälle, Kisten-Trümmer) ohne THREE: Kugeln mit Schwerkraft, Abprallen, Reibung, Haften am flachen Hang, Rutschen am steilen, Schwimmen/Sinken, Hindernisse, Einschlafen – fester Zeitschritt, deterministisch
- * @api      createKoerperWelt({welt,schwerkraft,schritt,maxSchritte,ruheTempo,ruheZeit,onAufprall}) -> {neu(opts)->koerper,entferne(koerper|id),hole(id),impuls(koerper,x,y,z),wecke(koerper),weckeUmkreis(x,z,radius),schiebe(x,z,radius,vx,vz,y?,hoehe?),update(dt)->wach,alle(),anzahl,dispose()}
+ * @api      createKoerperWelt({welt,schwerkraft,schritt,maxSchritte,ruheTempo,ruheZeit,onAufprall,maxWach}) -> {neu(opts)->koerper,entferne(koerper|id),hole(id),impuls(koerper,x,y,z),wecke(koerper),weckeUmkreis(x,z,radius),schiebe(x,z,radius,vx,vz,y?,hoehe?),update(dt)->wach,alle(),anzahl,dispose()}
  * @beispiel
  *   import { createKoerperWelt } from '../../engine/gameplay/koerper.js';
  *   const physik = createKoerperWelt({ welt });                       // welt: Adapter oder Kollisions-Welt
@@ -9,7 +9,7 @@
  *   // je Bild: physik.update(dt); mesh.position.copy(apfel.pos);
  *   physik.schiebe(held.x, held.z, 0.3, held.vx, held.vz, held.y, 1.75);   // Figur kickt lose Dinge weg
  * @tags     physik, koerper, gegenstand, schwerkraft, abprallen, schwimmen, rollen, gameplay
- * @version  1.0.0
+ * @version  1.1.0
  * @status   entwurf
  * @three    nein
  *
@@ -19,15 +19,17 @@
  * Körper (lebendes Objekt): { id, pos, vel, radius, amBoden, imWasser, ruht, daten } – pos/vel dürfen gelesen und gesetzt werden
  *   (nach dem Setzen wecke(k) rufen). Körper stoßen nicht untereinander zusammen (billig, reicht für Beute und Kleinkram).
  * onAufprall(koerper, tempo, 'boden' | 'wand' | 'wasser') ab ~1 m/s – für Klang und Staub.
+ * maxWach (Budget, z. B. Handy 24 / PC 96): sind mehr Körper wach, schlafen die am längsten wachen sofort ein (auf den Boden gelegt).
+ *   Zur Laufzeit änderbar (physik.maxWach = n); physik.wach = Zahl wacher Körper nach dem letzten update.
  */
 import { numOr } from '../core/math.js';
 
 const NORMAL_E = 0.2, WASSER_BREMSE = 3.5, AUFPRALL_AB = 1, ABPRALL_AB = 1.2;
 
-export function createKoerperWelt({ welt, schwerkraft = 24, schritt = 1 / 60, maxSchritte = 6, ruheTempo = 0.12, ruheZeit = 0.4, onAufprall = null } = {}) {
+export function createKoerperWelt({ welt, schwerkraft = 24, schritt = 1 / 60, maxSchritte = 6, ruheTempo = 0.12, ruheZeit = 0.4, onAufprall = null, maxWach = Infinity } = {}) {
   if (!welt || typeof welt.bodenHoehe !== 'function') throw new Error('createKoerperWelt: welt.bodenHoehe fehlt');
   const liste = [], nachId = new Map();
-  let naechsteId = 1, akku = 0;
+  let naechsteId = 1, akku = 0, wachNr = 0, wachZuletzt = 0;
   const filter = { y: 0, hoehe: 0 };
   const boden = (x, z, y) => numOr(welt.bodenHoehe(x, z, y), 0);
 
@@ -38,7 +40,7 @@ export function createKoerperWelt({ welt, schwerkraft = 24, schritt = 1 / 60, ma
       vel: { x: numOr(o.vel?.x, 0), y: numOr(o.vel?.y, 0), z: numOr(o.vel?.z, 0) },
       radius: Math.max(0.01, numOr(o.radius, 0.15)), sprung: Math.min(1, Math.max(0, numOr(o.sprung, 0.35))),
       reibung: Math.max(0, numOr(o.reibung, 8)), haftung: numOr(o.haftung, 0.8), auftrieb: Math.max(0, numOr(o.auftrieb, 1.4)),
-      amBoden: false, imWasser: false, ruht: false, still: 0, daten: o.daten,
+      amBoden: false, imWasser: false, ruht: false, still: 0, wachNr: ++wachNr, daten: o.daten,
     };
     if (!Number.isFinite(k.pos.y)) k.pos.y = boden(k.pos.x, k.pos.z) + k.radius;
     if (nachId.has(k.id)) entferne(k.id);
@@ -54,7 +56,18 @@ export function createKoerperWelt({ welt, schwerkraft = 24, schritt = 1 / 60, ma
     return true;
   }
 
-  function wecke(k) { if (k) { k.ruht = false; k.still = 0; } }
+  function wecke(k) { if (!k) return; if (k.ruht) k.wachNr = ++wachNr; k.ruht = false; k.still = 0; }
+  // Budget: die am längsten wachen Körper sofort schlafen legen (auf den Boden, außer im Wasser)
+  function budget() {
+    const wache = liste.filter((k) => !k.ruht);
+    if (wache.length <= maxWach) return;
+    wache.sort((a, b) => a.wachNr - b.wachNr);
+    for (let i = 0; i < wache.length - maxWach; i++) {
+      const k = wache[i];
+      k.ruht = true; k.vel.x = k.vel.y = k.vel.z = 0;
+      if (!k.imWasser) k.pos.y = Math.min(k.pos.y, boden(k.pos.x, k.pos.z, k.pos.y) + k.radius);
+    }
+  }
 
   function einSchritt(k, h) {
     const p = k.pos, v = k.vel, r = k.radius;
@@ -127,12 +140,14 @@ export function createKoerperWelt({ welt, schwerkraft = 24, schritt = 1 / 60, ma
   /** Simulation um dt weiterführen (intern feste Schritte). Liefert die Zahl wacher Körper. */
   function update(dt) {
     akku += Math.min(Math.max(numOr(dt, 0), 0), schritt * maxSchritte);
-    let wach = 0;
+    if (liste.length > maxWach) budget();
     while (akku >= schritt - 1e-9) {
-      akku -= schritt; wach = 0;
-      for (let i = 0; i < liste.length; i++) { const k = liste[i]; if (!k.ruht) { einSchritt(k, schritt); wach++; } }
+      akku -= schritt;
+      for (let i = 0; i < liste.length; i++) { const k = liste[i]; if (!k.ruht) einSchritt(k, schritt); }
     }
-    return wach;
+    let wach = 0;
+    for (let i = 0; i < liste.length; i++) if (!liste[i].ruht) wach++;
+    return (wachZuletzt = wach);
   }
 
   /** Stoß in m/s (weckt auf). */
@@ -171,6 +186,8 @@ export function createKoerperWelt({ welt, schwerkraft = 24, schritt = 1 / 60, ma
     hole: (id) => nachId.get(id),
     alle: () => liste,
     get anzahl() { return liste.length; },
+    get wach() { return wachZuletzt; },
+    get maxWach() { return maxWach; }, set maxWach(n) { maxWach = Math.max(0, numOr(n, Infinity)); },
     dispose() { liste.length = 0; nachId.clear(); },
   };
 }
