@@ -10,10 +10,9 @@ const ORTSSPRUNG = /^b(All|Berg|Kueste|Fjord|Boden|Fluss|See|Vulkan|Wald|Orbit)$
 
 export function createPlanetMenue({ P = new URLSearchParams(), doc = document, storage } = {}) {
   if (storage === undefined) { try { storage = globalThis.localStorage; } catch { storage = null; } }
-  const handy = navigator.maxTouchPoints > 0 || innerWidth < 700;
   let M = null;
   try { M = JSON.parse(storage?.getItem(SCHLUESSEL) || 'null'); } catch { M = null; }
-  M ||= { auf: !handy, groesse: 1, info: innerWidth < 640 ? 'kurz' : 'voll' };
+  M ||= { auf: false, groesse: 1, info: 'kurz' };   // Menü zu, Info kurz: überall Standard (UI-NEU.md)
   if (P.get('info')) M.info = P.get('info');
   if (P.get('person')) M.person = +P.get('person') === 1 ? 1 : 3;
   else if (M.person == null) M.person = 3;
@@ -32,8 +31,7 @@ export function createPlanetMenue({ P = new URLSearchParams(), doc = document, s
     $('bTempoFix').classList.toggle('on', !!M.tempoFix);
     hudEl.classList.toggle('kurz', M.info === 'kurz');
     hudEl.classList.toggle('aus', M.info === 'aus');
-    $('bInfo').textContent = 'Info: ' + M.info;
-  }
+    $('bInfo').textContent = 'Info: ' + M.info;  }
   const aendern = (f) => () => { f(); zeigen(); sichern(); };
   $('bMenue').onclick = aendern(() => { M.auf = !M.auf; });
   $('bTempoFix').onclick = aendern(() => { M.tempoFix = !M.tempoFix; });

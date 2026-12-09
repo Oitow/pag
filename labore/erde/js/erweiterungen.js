@@ -24,7 +24,8 @@
 //   spieler()    → { gehen, schwimmt, amBoden, fallV }, setzeFall(v) (senkrechte Geschwindigkeit m/s beim Zurückgeben),
 //                drehe(w) (Blick um die Ortsnormale drehen, Bogenmaß, + = links)
 //   inventar (engine/gameplay/inventar), zw (Uhr, Wetter, tJetzt °C), natur, eingriffe
-//   melde(text, gut), knopf(id, text, onklick) → Element in der Aktionsleiste, speichern()
+//   melde(text, gut), knopf(id, text, onklick, { gruppe }?) → Element in der Werkzeug-Leiste ('zauber' → Zauber-Fächer), speichern()
+//   verforme(d, r, dh) / verformeViele([[d, r, dh], …]) / ebne(d, r, ziel): Gelände übers Journal ändern (dauerhaft)
 //   dienste      {} – gemeinsames Brett der Module
 
 import { createUeberleben } from './ueberleben.js?v=20261206-handfeuer';
@@ -33,7 +34,7 @@ import { createTiere } from './tiere.js';
 import { createHerstellen } from './herstellen.js';
 import { createGleiter } from './gleiter.js';
 import { createFelder } from './felder.js';
-import { createTagebuch } from './tagebuch.js';
+import { createTagebuch } from './tagebuch.js?v=20261209-ui';
 import { createSpielerfigur } from './spielerfigur.js';
 import { createKlangKulisse } from './klang.js';
 import { createVoegel } from './voegel.js';
@@ -43,10 +44,11 @@ import { createBaumfall } from './baumfall.js?v=20261209-baumfall';
 import { createLoseDinge } from './lose-dinge.js?v=20261209-einsturz';
 import { createKleinzeug } from './kleinzeug.js?v=20261209-fundorte';
 import { createFundorteErw } from './fundorte.js?v=20261209-fundorte';
+import { createGrosszauberErw } from './grosszauber.js?v=20261209-zauber2';
 
 // Reihenfolge = Reihenfolge bei aktion(): wer zuerst kommt, darf zuerst übernehmen
 // flussFurt vor Überleben: wasserAmSpieler steht so schon im selben Bild bereit.
-const LISTE = [createTiere, createBaumfall, createLoseDinge, createKleinzeug, createFundorteErw, createBauen, createFelder, createHerstellen, createFlussFurt, createUeberleben, createGleiter, createTagebuch, createSpielerfigur, createKlangKulisse, createVoegel, createGluehen];
+const LISTE = [createTiere, createBaumfall, createLoseDinge, createKleinzeug, createFundorteErw, createGrosszauberErw, createBauen, createFelder, createHerstellen, createFlussFurt, createUeberleben, createGleiter, createTagebuch, createSpielerfigur, createKlangKulisse, createVoegel, createGluehen];
 
 export function createErweiterungen(welt, stand = {}) {
   const module = [];

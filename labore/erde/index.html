@@ -2,182 +2,87 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Wildgrund</title>
-<style>
-/* VOICE: ruhiges Flug-Labor  IDEA: ein Planet, den man von oben bis unten anfassen kann
-   PICTURE: der Planet selbst, Vollbild  COLOUR: Nachtblau-Glas, warmes Gelb für Aktionen
-   TYPE: System-UI + Monospace für Messwerte  LAYOUT: Messwerte oben links, Orte rechts, Tempo unten, Daumen-Steuerung */
-html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;background:#01030a;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#e8eef6}
-canvas{display:block}
-canvas.spiel-flaeche{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
-#hud{position:fixed;left:8px;top:8px;font:11px/1.45 ui-monospace,Menlo,Consolas,monospace;background:rgba(6,10,20,.6);padding:7px 9px;border-radius:10px;pointer-events:none;white-space:pre;z-index:5;max-width:calc(100vw - 120px);overflow:hidden}
-@media (max-width:640px){#hud{white-space:pre-wrap;font-size:10.5px}}
-#rechts{position:fixed;right:8px;top:8px;display:flex;flex-direction:column;align-items:flex-end;gap:6px;z-index:6;max-height:calc(100vh - 200px);pointer-events:none}
-#rechts .kopf{display:flex;gap:6px}
-#rechts .kopf .b,#menue{pointer-events:auto}
-#bMenue{min-width:44px;font-size:18px;padding:4px 10px}
-#menue{display:none;background:rgba(6,10,20,.72);border:1px solid rgba(255,255,255,.14);border-radius:14px;padding:6px 8px 8px;overflow-y:auto;-webkit-overflow-scrolling:touch}
-#menue.auf{display:block}
-#menue .titel{font-size:10px;letter-spacing:.08em;text-transform:uppercase;opacity:.55;margin:6px 2px 4px}
-#menue .raster{display:grid;grid-template-columns:1fr 1fr;gap:5px}
-#menue .b{min-width:0;font-size:12.5px;padding:6px 6px}
-.ui{zoom:var(--ui,1)}
-#hud.aus{display:none}
-body.menueAuf #hud{max-width:calc(100vw - 250px)}
-.b{background:rgba(6,10,20,.6);color:#eef3fa;border:1px solid rgba(255,255,255,.18);border-radius:12px;padding:6px 10px;font-size:13px;min-width:86px;min-height:32px;flex:none;box-sizing:border-box;text-align:center;user-select:none;-webkit-user-select:none;cursor:pointer}
-.b:active,.b.on{background:rgba(70,110,170,.8)}
-.b.gelb{background:rgba(200,150,50,.45)}
-#unten{position:fixed;left:50%;bottom:10px;transform:translateX(-50%);width:min(70vw,360px);display:flex;gap:8px;align-items:center;background:rgba(6,10,20,.6);border-radius:14px;padding:7px 10px;z-index:6;box-sizing:border-box;font-size:12px}
-#unten input{flex:1}
-#hochrunter{position:fixed;right:10px;bottom:64px;display:flex;flex-direction:column;gap:10px;z-index:6}
-#hochrunter .b{min-width:58px;min-height:52px;font-size:20px;padding:0;display:flex;align-items:center;justify-content:center}
-#joy{position:fixed;left:calc(12px + env(safe-area-inset-left));bottom:calc(12px + env(safe-area-inset-bottom));box-sizing:border-box;width:110px;height:110px;border-radius:50%;border:2px solid rgba(255,255,255,.38);background:rgba(6,10,20,.32);display:none;z-index:5;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
-#joy.aktiv{display:block;border-color:rgba(255,255,255,.68)}
-@media (any-pointer:coarse){#joy{display:block}body #hilfe{bottom:calc(130px + env(safe-area-inset-bottom))}}
-body.menueAuf #joy,body.tempoFix #joy{bottom:calc(54px + env(safe-area-inset-bottom))}
-#knob{pointer-events:none;position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px;border-radius:50%;background:rgba(255,255,255,.35)}
-#hilfe{position:fixed;left:8px;bottom:58px;font-size:11px;opacity:.6;pointer-events:none;z-index:4;max-width:55vw}
-#load{position:fixed;inset:0;display:flex;flex-direction:column;gap:8px;align-items:center;justify-content:center;background:#01030a;z-index:20}
-#load i{font-style:normal;font-size:12px;opacity:.7}
-a.b{text-decoration:none}
-#aktionen{position:fixed;left:50%;bottom:58px;transform:translateX(-50%);display:none;gap:6px;z-index:6;flex-wrap:wrap;justify-content:center;width:max-content;max-width:calc(100vw - 150px)}
-#aktionen .b{min-width:92px;min-height:44px;font-size:14px;display:flex;align-items:center;justify-content:center}
-@media (max-width:600px){#aktionen .b{min-width:0;padding:6px 10px;font-size:13px}}
-#meldung{position:fixed;left:50%;top:38%;transform:translateX(-50%);background:rgba(6,10,20,.7);padding:6px 12px;border-radius:10px;font-size:14px;opacity:0;transition:opacity .4s;pointer-events:none;z-index:8;white-space:nowrap}
-#meldung.schlecht{color:#ffb4a0}
-#ziel{position:fixed;left:50%;top:50%;width:10px;height:10px;margin:-5px;border:2px solid rgba(255,255,255,.55);border-radius:50%;pointer-events:none;z-index:5;display:none}
-#ziel.treffer{border-color:#ffd04a}
-#ziel.treffer::after{content:attr(data-text);position:absolute;left:16px;top:-4px;font-size:11px;color:#ffd04a;white-space:nowrap}
-#grafikBox{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(88vw,340px);max-height:80vh;overflow-y:auto;touch-action:pan-y;display:none;z-index:9;background:rgba(6,10,20,.88);border:1px solid rgba(255,255,255,.18);border-radius:14px;padding:8px 10px 10px}
-#grafikBox.auf{display:block}
-#grafikBox .titel{font-size:10px;letter-spacing:.08em;text-transform:uppercase;opacity:.55;margin:6px 2px 4px}
-#grafikBox .raster4{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
-#grafikBox .raster4 .b{min-width:0;font-size:12px;padding:6px 2px}
-#grafikBox .zeile{display:flex;justify-content:space-between;align-items:center;padding:9px 6px;border-bottom:1px solid rgba(255,255,255,.08);font-size:13px;cursor:pointer;user-select:none}
-#grafikBox .zeile b{color:#ffd04a;font-weight:600}
-#grafikBox .zeile:active{background:rgba(70,110,170,.5)}
-#werkzeuge{display:contents}
-#bWerkzeuge,#aktionen #aBenutzen{display:none}
-#vital{display:none;gap:8px;margin-top:4px}
-#hud.kurz #vital.aktiv{display:flex}
-#vital label{display:grid;gap:2px;font:10px system-ui}
-#vital meter{width:3em;height:8px}
-@media(max-width:640px){
-  #hud,body.menueAuf #hud{box-sizing:border-box;max-width:calc(100vw / var(--ui,1) - 154px);max-height:48vh;overflow:auto;pointer-events:auto;touch-action:pan-y}
-  #hud.kurz{font:600 12px/1.4 system-ui;white-space:normal;pointer-events:none}
-  #bGehen{min-width:76px}
-  body #tbZeile{max-width:min(340px,calc(100vw / var(--ui,1) - 134px))}
-  body.menueAuf #tbZeile{visibility:hidden}
-  #rechts{max-height:82dvh}
-  #menue{touch-action:pan-y;background:#14202aee}
-  #unten{display:none;bottom:max(8px,env(safe-area-inset-bottom))}
-  body.menueAuf #unten,body.tempoFix #unten{display:flex}
-  #hochrunter{bottom:calc(12px + env(safe-area-inset-bottom))}
-  #hochrunter .b{min-width:46px;min-height:44px}
-  #aktionen{left:auto;right:64px;bottom:calc(12px + env(safe-area-inset-bottom));transform:none;max-width:calc(100vw / var(--ui,1) - 78px);justify-content:flex-end}
-  body.tempoFix #aktionen,body.tempoFix #hochrunter,body.menueAuf #aktionen,body.menueAuf #hochrunter{bottom:calc(54px + env(safe-area-inset-bottom))}
-  #aktionen #bWerkzeuge{display:flex}
-  #werkzeuge{display:none;position:absolute;right:0;bottom:calc(100% + 6px);grid-template-columns:1fr 1fr;gap:5px;width:min(210px,65vw);max-height:38dvh;overflow-y:auto;touch-action:pan-y;padding:7px;border:1px solid #ffffff30;border-radius:14px;background:#14202af5}
-  #werkzeuge.auf{display:grid}
-  #aktionen #aBenutzen{display:flex}
-  #aktionen #aNehmen:not(.zielbar){display:none}
-}
-@media(max-width:480px){body #tbZeile{transform:none}}
-@media(min-width:641px){#aktionen #bWerkzeuge,#bTempoFix{display:none}}
-#minikarte{position:fixed;top:calc(max(8px,env(safe-area-inset-top)) + 48px);right:8px;width:128px;z-index:5;color:#f7f1de;text-align:center}
-#minikarte[hidden],#minikarte [hidden]{display:none}
-body.menueAuf #minikarte{visibility:hidden}
-#minikarte button{min-width:0;min-height:44px;width:100%;font:600 12px system-ui;background:#132b2aeb}
-.minikarte-inhalt{padding:4px 8px 6px;background:#101d1ee0;border:1px solid #ffffff38;border-radius:0 0 12px 12px}
-.minikarte-ausschnitt{position:relative;width:100%;aspect-ratio:1;overflow:hidden;border:1px solid #c4d4b088;border-radius:50%;box-sizing:border-box;background:#385649}
-.minikarte-ausschnitt canvas{width:100%;height:100%}
-.minikarte-norden{position:absolute;left:50%;top:2px;transform:translateX(-50%);font:700 11px system-ui;text-shadow:0 1px 3px #071717}
-.minikarte-pfeil{position:absolute;width:15px;height:18px;left:50%;top:50%;transform:translate(-50%,-50%) rotate(var(--winkel,0rad));filter:drop-shadow(0 0 1px #071717)}
-.minikarte-pfeil::before{content:"";position:absolute;inset:0;background:#fff1bd;clip-path:polygon(50% 0,100% 100%,50% 77%,0 100%)}
-.minikarte-massstab{display:block;margin:4px auto 0;border-bottom:1px solid #f7f1de;white-space:nowrap;font:10px system-ui;text-align:center}
-@media(max-width:640px){#minikarte{width:108px;top:calc(max(8px,env(safe-area-inset-top)) + 45px)}}
-#sichttest{position:fixed;left:50%;bottom:calc(118px + env(safe-area-inset-bottom));transform:translateX(-50%);width:min(360px,calc(100vw - 20px));z-index:9;box-sizing:border-box;padding:10px 12px;border:1px solid #e8c38b65;border-radius:12px;background:#101b22f2;color:#edf2f2}
-#sichttest[hidden]{display:none}
-#sichttest header{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:8px}
-#sichttest .b{min-width:0;min-height:44px}
-#sichttest .vergleich{margin-top:5px;width:100%}
-#sichttest .weiten{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
-#sichtMessung{white-space:pre-line;font:12px/1.5 ui-monospace,monospace;margin:8px 0 0;color:#d9e3e3}
-body.menueAuf #sichttest{visibility:hidden}
-
-#taldemo[hidden],#talpanel[hidden],#talvisier[hidden]{display:none}
-#taldemo{position:fixed;z-index:9;left:8px;top:calc(7.5rem + env(safe-area-inset-top));width:min(21rem,calc(100vw - 130px));padding:.55rem;border:1px solid #bbb38866;border-radius:12px;background:#172422ee;color:#f8eddb;font:13px/1.35 system-ui;box-sizing:border-box;touch-action:manipulation}
-#taldemo button,#taldemo select{min-width:0;min-height:36px;padding:4px 6px;border:1px solid #5b6b60;border-radius:6px;color:inherit;background:#253932;font:inherit;cursor:pointer}
-#taldemo button:hover,#taldemo button:focus-visible,#taldemo select:focus-visible{border-color:#e7bf81}
-#taldemo a{color:#d7e8d0}
-.taldemo-kopf,.talreihe{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
-.taldemo-kopf strong{margin-right:auto;letter-spacing:.04em}
-.talreihe{margin-top:5px}
-.talzauber{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin-top:5px}
-#talinfo,#talmeldung{margin:5px 0 0;font-size:12px}
-#talmeldung{color:#eace98;min-height:2.7em}
-#talvisier{position:fixed;top:50%;left:50%;width:14px;height:14px;border:1.5px solid #fff3d4;transform:translate(-50%,-50%);border-radius:50%;box-shadow:0 0 1px 1px #18201d;pointer-events:none;z-index:6}
-body.menueAuf #taldemo{visibility:hidden}
-body.taldemo-aktiv #tbZeile{display:none}
-@media(min-width:641px){#taldemo{top:auto;bottom:75px;width:21rem}}
-@media(max-width:640px){#taldemo{top:auto;bottom:calc(10px + env(safe-area-inset-bottom));width:min(20rem,calc(100vw - 68px))}#taldemo button,#taldemo select{min-height:44px}}
-@media(max-height:460px){#taldemo{bottom:42px;width:min(21rem,44vw);max-height:calc(100dvh - 54px);overflow:auto}}
-.wildgrund-handfeuer:not(.wildgrund-erste-stunde) #tbZeile{display:none!important}
-#aktionen #bHandfeuer[hidden]{display:none}
-#bHandfeuer{touch-action:none;--funk:0;background:linear-gradient(90deg,rgba(164,93,42,.86) calc(var(--funk) * 100%),rgba(46,27,19,.94) 0)}
-</style>
-<link rel="stylesheet" href="wildgrund-optionen.css?v=20261206-clutter-fokus">
-<link rel="stylesheet" href="wildgrund-hud-kompakt.css?v=20261206-clutter">
+<link rel="stylesheet" href="wildgrund-ui.css?v=20261209-ui">
 </head>
 <body>
 <div id="load"><div><b style="font-size:22px;letter-spacing:.12em">WILDGRUND</b><br>Erschaffe Planet…</div><i></i></div>
-<div id="hud" class="ui"><span id="ortInfo"></span><div id="vital" aria-label="Überleben">
-  <label>Leben<meter id="vLeben" min="0" max="100"></meter></label>
-  <label>Satt<meter id="vSatt" min="0" max="100"></meter></label>
-  <label>Wasser<meter id="vWasser" min="0" max="100"></meter></label>
-</div></div>
+
+<!-- Oben links: Status (Biom · °C · Uhr, Balken), darunter die Ziel-Zeile (kommt aus tagebuch.js) -->
+<div id="status" class="ui">
+  <div id="hud"><span id="ortInfo"></span><div id="vital" aria-label="Überleben">
+    <label class="v" style="--f:var(--schlecht)" title="Leben"><i>❤️</i><meter id="vLeben" min="0" max="100"></meter></label>
+    <label class="v" style="--f:var(--bern)" title="Sattheit"><i>🍖</i><meter id="vSatt" min="0" max="100"></meter></label>
+    <label class="v" style="--f:#7cc4e8" title="Wasser"><i>💧</i><meter id="vWasser" min="0" max="100"></meter></label>
+  </div></div>
+</div>
+
+<!-- Oben rechts: Fliegen/Gehen + Menü, darunter die runde Karte -->
 <div id="rechts" class="ui">
-  <div class="kopf"><button type="button" class="b" id="bMenue" aria-label="Menü" aria-controls="menue" aria-expanded="false">☰</button><button type="button" class="b gelb" id="bGehen">🚶 Gehen</button></div>
-  <div id="menue">
-    <div class="titel">Orte</div>
-    <div class="raster">
-      <button class="b gelb" id="bTurm" type="button">Aussichtsturm</button><button class="b" id="bTurmFuss" type="button">Turmfuß</button>
-      <button class="b" id="bSichttest" type="button" aria-controls="sichttest" aria-expanded="false" style="grid-column:1/-1">Sichtweite testen</button>
-      <div class="b gelb" id="bOrbit">▶ Orbit-Test</div><div class="b" id="bAll">Weltall</div>
-      <div class="b" id="bBerg">Berg</div><div class="b" id="bKueste">Küste</div>
-      <button class="b" id="bFjord" type="button" style="grid-column:1/-1">Küstenpanorama</button>
-      <div class="b" id="bBoden">Boden</div><div class="b" id="bFluss">Fluss</div>
-      <div class="b" id="bSee">See</div><div class="b" id="bVulkan">Vulkan</div>
-      <div class="b" id="bWald">Wald</div><div class="b" id="bBiom">Biom ▸</div>
-    </div>
-    <div class="titel">Ansicht</div>
-    <div class="raster">
-      <div class="b" id="bZeit">⏩ Zeit 1×</div>
-      <div class="b" id="bGrafik">Grafik</div><div class="b" id="bInfo">Info: voll</div>
-      <div class="b" id="bKleiner">A−</div><div class="b" id="bGroesser">A+</div>
-      <div class="b" id="bLod">LOD-Farben</div><div class="b" id="bPerson">3. Person</div>
-      <button type="button" class="b" id="bTempoFix">Tempo anheften</button><div class="b gelb" id="bGrafikMehr">Grafik ⚙</div>
-    </div>
-    <div class="titel">Welt</div>
-    <div class="raster">
-      <div class="b" id="bSeed">Neuer Seed</div><a class="b" href="kugel.html">Echte Erde</a>
-      <a class="b" id="bFundgruppen" href="?ort=wildstart&amp;clutter=1">Fundgruppen testen</a><a class="b" id="bFlussrast" href="?ort=flusskehre&amp;fundort=rastplatz">Rastplatz am Fluss</a><a class="b" id="bHandfeuerTest" href="?ort=wildstart&amp;feuer=hand">Feuer von Hand</a><button class="b" id="bZauber">Zauberwerkstatt</button><div class="b" id="bReset">↺ Spielstand</div><a class="b" id="bTalflug" href="?ort=talflug">Talflug &amp; Zauber</a>
-    </div>
+  <div class="kopf">
+    <button type="button" class="b rund" id="bGehen" aria-label="Fliegen">🕊</button>
+    <button type="button" class="b rund" id="bMenue" aria-label="Menü" aria-controls="menue" aria-expanded="false">☰</button>
   </div>
 </div>
-<div id="hochrunter" class="ui"><div class="b" id="hoch">▲</div><div class="b" id="runter">▼</div></div>
-<aside id="minikarte" aria-label="Umgebung" hidden>
-  <button type="button" class="b" aria-expanded="true" aria-controls="minikarte-inhalt">Karte ▴</button>
-  <div id="minikarte-inhalt" class="minikarte-inhalt">
-    <div class="minikarte-ausschnitt">
-      <canvas aria-label="Gelände und Wasser um die Spielfigur" role="img"></canvas>
-      <span class="minikarte-norden" aria-hidden="true">N</span><span class="minikarte-pfeil" aria-hidden="true"></span>
-    </div>
-    <span class="minikarte-massstab"></span>
-  </div>
+<aside id="minikarte" class="ui" aria-label="Umgebung" hidden>
+  <button type="button" class="minikarte-ausschnitt" aria-expanded="false" aria-label="Karte vergrößern">
+    <canvas aria-label="Gelände und Wasser um die Spielfigur" role="img"></canvas>
+    <span class="minikarte-norden" aria-hidden="true">N</span><span class="minikarte-pfeil" aria-hidden="true"></span>
+  </button>
+  <span class="minikarte-massstab"></span>
 </aside>
-<div id="aktionen" class="ui"><button type="button" class="b" id="aNehmen">✋ Nehmen</button><button class="b" id="bHandfeuer" type="button" hidden>Feuerstelle</button><button class="b" id="bWerkzeuge" aria-expanded="false" aria-controls="werkzeuge">Werkzeuge</button><div id="werkzeuge"><button class="b" id="aBenutzen" type="button">Benutzen</button><div class="b" id="aGraben">⛏ Graben</div><div class="b" id="aBauen">⛰ Aufschütten</div></div></div>
+
+<!-- Menü-Blatt von rechts -->
+<nav id="menue" aria-label="Menü">
+  <header><b>Wildgrund</b><button type="button" class="b rund" id="menueZu" aria-label="Menü schließen">✕</button></header>
+  <details class="abschnitt" open>
+    <summary>Spiel</summary>
+    <div class="raster">
+      <button type="button" class="b" id="bZeit">⏩ Zeit 1×</button><button type="button" class="b" id="bSeed">Neuer Seed</button>
+      <button type="button" class="b" id="bReset">↺ Spielstand</button><button type="button" class="b" id="bZauber">Zauberwerkstatt</button>
+    </div>
+  </details>
+  <details class="abschnitt" open>
+    <summary>Ansicht</summary>
+    <div class="raster">
+      <button type="button" class="b" id="bGrafik">Grafik</button><button type="button" class="b" id="bInfo">Info: kurz</button>
+      <button type="button" class="b" id="bKleiner" aria-label="Oberfläche verkleinern">A−</button><button type="button" class="b" id="bGroesser" aria-label="Oberfläche vergrößern">A+</button>
+      <button type="button" class="b" id="bPerson">3. Person</button><button type="button" class="b" id="bLod">LOD-Farben</button>
+      <button type="button" class="b" id="bTempoFix">Tempo anheften</button><button type="button" class="b gelb" id="bGrafikMehr" aria-controls="grafikBox" aria-expanded="false">Grafik ⚙</button>
+    </div>
+  </details>
+  <details class="abschnitt">
+    <summary>Orte &amp; Tests</summary>
+    <div class="raster">
+      <button type="button" class="b gelb" id="bTurm">Aussichtsturm</button><button type="button" class="b" id="bTurmFuss">Turmfuß</button>
+      <button type="button" class="b" id="bWald">Wald</button><button type="button" class="b" id="bBiom">Biom ▸</button>
+      <button type="button" class="b" id="bBoden">Boden</button><button type="button" class="b" id="bFluss">Fluss</button>
+      <button type="button" class="b" id="bBerg">Berg</button><button type="button" class="b" id="bKueste">Küste</button>
+      <button type="button" class="b" id="bSee">See</button><button type="button" class="b" id="bVulkan">Vulkan</button>
+      <button type="button" class="b breit" id="bFjord">Küstenpanorama</button>
+      <button type="button" class="b gelb" id="bOrbit">▶ Orbit-Test</button><button type="button" class="b" id="bAll">Weltall</button>
+      <button type="button" class="b breit" id="bSichttest" aria-controls="sichttest" aria-expanded="false">Sichtweite testen</button>
+      <a class="b" href="kugel.html">Echte Erde</a><a class="b" id="bTalflug" href="?ort=talflug">Talflug &amp; Zauber</a>
+      <a class="b" id="bFundgruppen" href="?ort=wildstart&amp;clutter=1">Fundgruppen testen</a><a class="b" id="bFlussrast" href="?ort=flusskehre&amp;fundort=rastplatz">Rastplatz am Fluss</a>
+      <a class="b breit" id="bHandfeuerTest" href="?ort=wildstart&amp;feuer=hand">Feuer von Hand</a>
+    </div>
+  </details>
+</nav>
+
+<!-- Unten: Daumen-Steuerung. Stick links, ✋ rechts, darunter die Werkzeug-Leiste; im Flug ▲▼ und Tempo statt Leiste -->
+<div id="hochrunter" class="ui"><button type="button" class="b rund gross" id="hoch" aria-label="Hoch / Springen">▲</button><button type="button" class="b rund gross" id="runter" aria-label="Runter">▼</button></div>
+<div id="aktionen" class="ui">
+  <div id="kontext"><button class="b gelb" id="bHandfeuer" type="button" hidden>Feuerstelle</button></div>
+  <button type="button" id="aNehmen" aria-label="Nehmen">✋</button>
+</div>
+<div id="zauberFach" class="ui" role="group" aria-label="Zauber"></div>
+<nav id="leiste" class="ui" aria-label="Werkzeuge">
+  <button class="feld" id="aGraben" type="button" aria-label="Graben"><b class="s">⛏</b><span class="l">Graben</span></button>
+  <button class="feld" id="aBauen" type="button" aria-label="Aufschütten"><b class="s">⛰</b><span class="l">Schütten</span></button>
+</nav>
+<div id="unten" class="ui"><span>Tempo</span><input id="tempo" type="range" min="-3" max="3" step="0.5" value="0" aria-label="Tempo"></div>
+
 <div id="grafikBox" class="ui"></div>
 <section id="sichttest" aria-labelledby="sichtTitel" hidden>
   <header><strong id="sichtTitel">Sichtweite testen</strong><button class="b" id="sichtZu" type="button">Schließen</button></header>
@@ -193,8 +98,7 @@ body.taldemo-aktiv #tbZeile{display:none}
 <div id="meldung"></div>
 <div id="ziel"></div>
 <div id="joy" role="group" aria-label="Joystick zum Bewegen"><div id="knob"></div></div>
-<div id="hilfe">Links am Stick ziehen: bewegen · rechts ziehen: umsehen · ▲ springt · PC: WASD, Leertaste, F nehmen, G graben, B aufschütten</div>
-<div id="unten">Tempo<input id="tempo" type="range" min="-3" max="3" step="0.5" value="0"></div>
+<div id="hilfe">Maus ziehen: umsehen · WASD gehen · Leertaste springt · F nehmen · G graben · B aufschütten</div>
 <section id="taldemo" hidden aria-label="Talflug und Zauberprobe">
   <div class="taldemo-kopf">
     <strong>Zauberwerkstatt</strong>
@@ -229,7 +133,6 @@ body.taldemo-aktiv #tbZeile{display:none}
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}
 </script>
-<script type="module" src="js/planet.js?v=20261209-einsturz"></script>
+<script type="module" src="js/planet.js?v=20261209-ui"></script>
 </body>
 </html>
-
