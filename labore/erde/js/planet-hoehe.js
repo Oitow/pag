@@ -5,8 +5,8 @@ import { massivHoehe } from './gratmassiv.js';
 // `feinste` = kleinste Wellenlänge in Metern, die noch berechnet wird (grobe Kacheln sparen Arbeit).
 import { createNoise3D } from '../../../engine/core/noise.js';
 import { createGeoGitter } from './geo-gitter.js';
-import { GESTEIN_FARBE } from './geologie.js';
-import { tempAm, bodenFarbe } from './klima.js';
+import { GESTEIN_FARBE } from './geologie.js?v=20261209-g2';
+import { tempAm, bodenFarbe } from './klima.js?v=20261209-g2';
 import { kuestenProfil, kuestenRelief } from './kuestenprofil.js';
 
 const glatt = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -275,7 +275,7 @@ export function createPlanetHoehe({ seed = 1, radius = 100_000, geo, G: gitter, 
     bodenFarbe(p.temp, p.feuchte, v, out);
     let r = out[0], g = out[1], b = out[2];
     const sand = p.meer ? 1 - glatt(1.5, 6 + v * 5, h) : 0;            // Strand nur am Meer
-    r += (0.78 - r) * sand; g += (0.71 - g) * sand; b += (0.52 - b) * sand;
+    r += (0.62 - r) * sand; g += (0.55 - g) * sand; b += (0.41 - b) * sand;   // G2: Sand gedämpft (war 0.78/0.71/0.52)
     const kies = p.ufer * (1 - sand);                                  // Flussufer: Kies/Schlamm
     const trocken = glatt(0.4, 0.18, p.feuchte - 0.25 * p.ufer) * glatt(6, 14, p.temp);   // Steppe/Halbwüste: Canyon-Ufer in Gesteinsfarbe
     const kr = 0.47 + (p.fr * 0.85 - 0.47) * trocken, kg = 0.43 + (p.fg * 0.8 - 0.43) * trocken, kb = 0.34 + (p.fb * 0.75 - 0.34) * trocken;

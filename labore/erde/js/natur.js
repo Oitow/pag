@@ -17,7 +17,7 @@ import { createAssetCache } from '../../../engine/models/natur/natur-assets.js';
 import { baueAstbaum, baueAstbaumFern, kannAstbaum } from '../../../engine/models/natur/astbaum.js';
 import { createBaumImpostor } from '../../../engine/render/baum-impostor.js?v=20261206-kronenfilter';
 import { UEBER_ZONE_VERT_KOPF, UEBER_FRAG_KOPF, UEBER_FRAG, ueberZone } from '../../../engine/render/ueberblenden.js';
-import { STREU_ARTEN, STRIDE } from './natur-streu.js';
+import { STREU_ARTEN, STRIDE } from './natur-streu.js?v=20261209-g2';
 import { kugelZuWuerfel } from './boden-netz.js';
 import { bildPxProMeter, sichtgroessenStufe } from '../../../engine/render/sichtgroessen-lod.js';
 import { planeLodBudget } from '../../../engine/render/lod-budget.js';

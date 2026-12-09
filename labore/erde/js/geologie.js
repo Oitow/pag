@@ -12,8 +12,8 @@ import { createGeoGitter } from './geo-gitter.js';
 /** Gesteinsarten an der Oberfläche (Index in geo.gestein). */
 export const GESTEIN = Object.freeze({ SANDSTEIN: 0, KALK: 1, GRANIT: 2, SCHIEFER: 3, BASALT: 4 });
 export const GESTEIN_NAME = ['Sandstein', 'Kalkstein', 'Granit', 'Schiefer', 'Basalt'];
-/** Felsfarbe je Gestein (0…1). */
-export const GESTEIN_FARBE = [[0.64, 0.49, 0.36], [0.76, 0.73, 0.64], [0.56, 0.51, 0.49], [0.34, 0.39, 0.45], [0.22, 0.22, 0.24]];
+/** Felsfarbe je Gestein (0…1). G2: lineare Albedo, Spanne 0.22…0.62 – Kalk/Sandstein gedämpft (waren 0.76 bzw. 0.64 → in der Sonne weiß). */
+export const GESTEIN_FARBE = [[0.58, 0.44, 0.33], [0.64, 0.62, 0.55], [0.56, 0.51, 0.49], [0.35, 0.38, 0.42], [0.22, 0.22, 0.24]];   // Schiefer weniger blau: mit blauem Himmelslicht sonst nachtblau
 
 const glatt = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
