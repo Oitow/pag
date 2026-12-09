@@ -11,7 +11,7 @@ const { freierPort } = await import('./freier-port.mjs');
 const name = process.argv[2];
 if (!name || name.startsWith('--')) { console.log('Aufruf: node tools/bildsatz-wildgrund.mjs <name> [--query "&x=y"]'); process.exit(2); }
 const qi = process.argv.indexOf('--query'), extra = qi > 0 ? process.argv[qi + 1] : '';
-const SEEDS = [1337, 7], LICHT = { mittag: '&uhr=12', abend: '&lichtprobe=abend', bedeckt: '&lichtprobe=bedeckt' };
+const SEEDS = [1337, 7], LICHT = { mittag: [12, 'klar'], abend: [17.5, 'klar'], bedeckt: [13, 'bewoelkt'] };   // [Ortszeit, Wetter]
 const tmp = path.join(process.env.CLAUDE_SCRATCH || os.tmpdir(), 'bildsatz-' + name); fs.mkdirSync(tmp, { recursive: true });
 
 const port = await freierPort();
@@ -32,18 +32,19 @@ const warte = (ms) => new Promise((r) => setTimeout(r, ms));
 const bereit = async () => { for (let i = 0; i < 400 && !(await E(() => { try { return !!window.__erde?.stunde && window.__erde.kacheln.offen < 4; } catch { return false; } })); i++) await warte(300); };
 
 // Gegenhang: Kamera 13 m Ost / 4 m Süd vom Start, Blick auf den Punkt 55 m Ost (lokale Nahwelt-Meter)
-const gegenhang = () => E(() => {
+const gegenhang = (uhr) => E((uhr) => {
   const W = window.__erde, n = W.nahwelt, c = W.cam, p = n.zuLokal(c.x, c.y, c.z);
   const sx = p.x + 13, sz = p.z - 4, zx = p.x + 55, zz = p.z;
   const a = n.zuWelt(sx, n.bodenHoehe(sx, sz), sz), b = n.zuWelt(zx, n.bodenHoehe(zx, zz), zz);
   W.springe(a, b.map((v, i) => v - a[i]));
-});
+  const l = Math.hypot(...a); W.zw.stelleOrtszeit(a.map((v) => v / l), uhr);   // Sprung setzt die Uhr zurück → gleiche Ortszeit wie am Start
+}, uhr);
 const bilder = [];
-for (const seed of SEEDS) for (const [licht, q] of Object.entries(LICHT)) {
-  await page.goto(`http://127.0.0.1:${port}/labore/erde/index.html?neu=1&debug=1&seed=${seed}${q}${extra}`, { waitUntil: 'load', timeout: 120000 });
+for (const seed of SEEDS) for (const [licht, [uhr, wetter]] of Object.entries(LICHT)) {
+  await page.goto(`http://127.0.0.1:${port}/labore/erde/index.html?neu=1&debug=1&seed=${seed}&uhr=${uhr}&wetter=${wetter}${extra}`, { waitUntil: 'load', timeout: 120000 });
   await bereit(); await warte(3500);
   for (const szene of ['start', 'gegenhang']) {
-    if (szene === 'gegenhang') { await gegenhang(); await warte(4500); }
+    if (szene === 'gegenhang') { await gegenhang(uhr); await warte(4500); }
     const datei = path.join(tmp, `${seed}-${szene}-${licht}.png`);
     await page.screenshot({ path: datei });
     bilder.push({ seed, szene, licht, datei });

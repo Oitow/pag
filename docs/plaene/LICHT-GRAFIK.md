@@ -7,8 +7,8 @@ Bildsatz**, Kosten auf „Niedrig“ gemessen, Goi schaut am Handy.
 ## Bildsatz (fest, für alle Runden)
 `node tools/bildsatz-wildgrund.mjs <name>` → `docs/bilder/licht/<name>.png` (Kontaktbogen) + Einzelbilder im Scratchpad.
 Seeds 1337 (Steppe am Fluss) und 7 (Laubwald) · Szenen **Start** (Blick wie beim Spielstart) und **Gegenhang** (Kamera 13 m Ost / 4 m Süd
-vom Start, Blick 55 m nach Ost – bei 1337 ein steiler, sonnenabgewandter Talhang) · Licht **Mittag** (`uhr=12`), **Abend** (`lichtprobe=abend`),
-**Bedeckt** (`lichtprobe=bedeckt`). Hochformat 390 × 700.
+vom Start, Blick 55 m nach Ost – bei 1337 ein steiler, sonnenabgewandter Talhang) · Licht **Mittag** (`uhr=12&wetter=klar`), **Abend** (`uhr=17.5&wetter=klar`),
+**Bedeckt** (`uhr=13&wetter=bewoelkt`); nach dem Sprung wird die Ortszeit neu gesetzt. Hochformat 390 × 700.
 
 ## Befund (09.12.)
 Sonnenabgewandte Hänge sind fast schwarz – auch mittags und ohne Schatten (gemessen: N·L −0,15…0,02, Fels-Grundfarbe 63/63/68).
