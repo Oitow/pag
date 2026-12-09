@@ -753,6 +753,8 @@ const nahwelt = createNahwelt({
 });
 erwWelt.nahwelt = nahwelt;
 erwWelt.journal = journal;   // Gelände-Journal für Erweiterungen (Zauber, Bauen): journal.setze(typ, daten) / registriere(typ, art)
+erwWelt.verforme = verforme;   // (d Einheitsrichtung [x,y,z], r m, dh m): grobe Mulde/Hügel über das Journal + Kacheln/Gras neu
+erwWelt.werkzeug = () => aktionen.werkzeug();   // { axt: Stufe 0…3, schaufel, hacke } – für Ernte-Regeln (ernte.js)
 let nahStand = '';
 function nachtLage() {
   return { gehen: spieler.gehen, tot: !!erwWelt.dienste.ueberleben?.tot, feuer: Math.max(erwWelt.dienste.bau?.waermeBei(cam) ?? 0, handfeuer?.waermeBei(cam) ?? 0),
@@ -931,7 +933,7 @@ setInterval(speichern, 15000); // Uhr/Wetter ab und zu sichern
 const { M: MENUE, zeigen: menueZeigen, sichern: menueSichern } = createPlanetMenue({ P, storage: GRIFFPROBE || WALDRAND.probe || PILOT ? null : undefined });
 const bildzeiten = P.get('messung') === '1' ? createPlanetMessung() : null;
 if (bildzeiten) document.addEventListener('visibilitychange', bildzeiten.pausieren);
-if (P.get('debug') || bildzeiten) window.__erde = { gelaende, journal, natur, renderer, scene, grasTeppich, schatten, zw, camera, cam, nahwelt, get loseDinge() { return erw?.module.find((m) => m.name === 'loseDinge') ?? null; }, get kacheln() { return info; }, get dispatch() { return { ...dispatch.bericht(), aktiv: worker.reduce((n,w)=>n+w.offen.size,0), worker:worker.length }; }, get hofprobe() { return hofprobe; }, get daemmerwald() { return daemmerwald?.info ?? null; },
+if (P.get('debug') || bildzeiten) window.__erde = { gelaende, journal, natur, erweiterung: (n) => erw?.module.find((m) => m.name === n) ?? null, renderer, scene, grasTeppich, schatten, zw, camera, cam, nahwelt, get loseDinge() { return erw?.module.find((m) => m.name === 'loseDinge') ?? null; }, get kacheln() { return info; }, get dispatch() { return { ...dispatch.bericht(), aktiv: worker.reduce((n,w)=>n+w.offen.size,0), worker:worker.length }; }, get hofprobe() { return hofprobe; }, get daemmerwald() { return daemmerwald?.info ?? null; },
   hofBlick: wert => { if (Number.isFinite(wert)) { hoflauf = null; hofBlick(wert); } },
   get hangbild() { return wasserU.uHangBild?.value === 1; }, schalteHangbild(neu,bedeckt) {
     if (!HANGAUSSCHNITT) return;

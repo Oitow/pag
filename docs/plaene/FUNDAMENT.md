@@ -93,6 +93,15 @@ langsamster Schlag 20,6 ms (Median 0,2 ms); Stollen nach Neuladen gleich. **Abwe
 reicht localStorage (5 MB) lange; erst nötig, wenn Bauten/Zauber den Stand über ~1 MB treiben. Eingriffe mit Dauer haben in
 Wildgrund noch keine Spieluhr (`jetzt`) – kommt mit den ersten befristeten Zaubern (F6).
 
+**F3 Verträge (09.12.):** Engine fertig: `engine/gameplay/kippkoerper.js` (Baum kippt um den Stumpf, Bodenproben, Abprallen, liegt;
+3 Tests) · `koerper` 1.1.0 `maxWach` (Budget). Wildgrund:
+- `welt.dienste.physik` (aus `lose-dinge.js`): `brocken(lokalPos, vel, { art: 'stein'|'span', vergeht? s }) → id|null`,
+  `einschlag(weltPunkt, { brocken = 20, r = 6, dh = -1.5 }) → anzahl`, `weckeUmkreis(x, z, r)`, `info → { ms, wach, maxWach, anzahl, hz }`.
+  Handy (grober Zeiger): 30 Hz, 24 wach · PC: 60 Hz, 96 wach. Späne vergehen nach dem Liegen. Messzeile „Physik“ im Debug-Panel.
+- `baumfall.js` (Erweiterung vor `loseDinge`): Axt auf Baum → Natur-Stück weg (Journal `weg`), Kippkörper in Blickrichtung, Netz aus
+  `natur.form({ art, v })`; Aufschlag → Späne; liegender Baum: Nehmen/Graben → Holz (`ernte.js`), Späne. Spielstand: liegende Bäume.
+- `erwWelt.verforme(d, r, dh)`, `erwWelt.werkzeug()`, `__erde.erweiterung(name)`.
+
 **`planet.js` aufteilen – Schnittkarte** (je Schritt Verhalten gleich, `npm test` + `npm run durchlauf` grün):
 1. ✅ Startorte/Testszenen → `planet-startorte.js` (Kontext-Objekt, 31 Accessoren; 2158 → 1785 Zeilen, Durchlauf GRÜN).
 2. ✅ Spieler-Zustand als ein Objekt `spieler = { gehen, fallV, amBoden, schwimmt }` + Gehphysik aus `bild()` → `planet-gehen.js`
