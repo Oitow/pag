@@ -225,6 +225,7 @@
 | dorf-plan | `engine/world/dorf-plan.js` | Plan des Startdorfes Erlenwacht (reine Logik, ohne THREE): Platz-Kern, Häuser an Wegen, Gärten, Kleinkram, Gassen, Laternen, Brücke, Felder, Palisade | entwurf |
 | fern-wald | `engine/world/fern-wald.js` | Fernwald als Impostor-Kacheln: Wald-Biome jenseits der Streu-Reichweite (innen … aussen, ~150–1500 m) als grobe Zwei-Kegel-Baumgruppen in EINEM InstancedMesh (1 Draw-Call, ≤ 60 k △), Farbe nach Biom, Nebel über das Szenen-Material; Kacheln (200 m) werden bei Kachelwechsel des Fokus nachgeladen, nie je Bild | entwurf |
 | fluss-mesh | `engine/world/fluss-mesh.js` | Wasserband für Flüsse/Bäche aus Proben {x,z,y,b}: 5 Punkte je Querschnitt (Rand reicht unter die Böschung → keine Lücke), Attribute `ufer` (Schaumsaum für wasser-glanz) und `lauf` (Meter flussab) für fließende Strömungs-Streifen im Shader; ein Mesh für alle Flüsse | entwurf |
+| gelaende-journal | `engine/world/gelaende-journal.js` | Eine geordnete Liste aller Eingriffe in die Welt (Graben, Aufschütten, Krater, Stollen, entfernte Natur, Zauber) – ein Weg zum Anwenden, ein Ereignis, ein Speicherformat; Eingriffe mit Dauer laufen ab; unbekannte Arten bleiben beim Speichern erhalten | entwurf |
 | gras-feld | `engine/world/gras-feld.js` | Wogendes Gras um den Fokus: ein InstancedMesh (ein Draw-Call), Halm-Büschel aus gekreuzten, sich verjüngenden Streifen, Wind + Ausblenden (Größe → 0) im Vertex-Shader; Platzierung rein und deterministisch aus der Weltkarte | entwurf |
 | himmel-stand | `engine/world/himmel-stand.js` | Himmel als reine Daten: Sonnen- und Mondbahn aus Stunde/Jahreszeit/Breitengrad, Mondphase, Himmels-, Nebel- und Lichtfarben über den Tag (Nacht, Dämmerung, goldene Stunde, Mittag), Sterne, Einfluss von Wolken/Nebel/Regen/Blitz | entwurf |
 | himmel | `engine/world/himmel.js` | Zeichnet den Himmel aus einem himmel-stand: Himmelskuppel mit Farbverlauf, Sonnenscheibe mit Schein, Mond mit Phase, ziehende Wolken, Sterne; steuert Sonnen-/Mondlicht mit mitlaufendem Schatten, Umgebungslicht und Nebel der Szene | entwurf |
@@ -394,7 +395,7 @@
 | debuff | kampf, zustaende, ziel-rahmen |
 | delta | entitaeten |
 | detailstufen | chunk-strom |
-| deterministisch | nahkampf, welt-streu |
+| deterministisch | nahkampf, gelaende-journal, welt-streu |
 | dialog | modul-tutorial, tutorial-daten, figur-schild, menue |
 | dither | ueberblenden |
 | dithering | psx |
@@ -409,6 +410,7 @@
 | editor | character-look, character-model, figur-editor, welt-aenderung |
 | effekt | grosszauber-mesh, zauber-effekte, zauber-anzeige |
 | eingabe | move-input, touch-stick |
+| eingriffe | gelaende-journal |
 | eis | zauber-anzeige |
 | element | element-reaktionen, modul-zauber, zauber-anzeige, zauber-gross |
 | emote | character-clips-mehr, character-clips |
@@ -480,7 +482,7 @@
 | gegenstand | register, beute, gegenstaende-daten, inventar, koerper, welt-dinge |
 | gegner | boss, gegner-lager, horde, irrlicht, keiler, ratte, wolf, horde-mesh, modul-gegner, minikarte |
 | geist | irrlicht |
-| gelaende | character-anim-hang, modul-welt, boden-anpassung, chunk-strom, terrain-farben, terrain-mesh, welt-aenderung |
+| gelaende | character-anim-hang, modul-welt, boden-anpassung, chunk-strom, gelaende-journal, terrain-farben, terrain-mesh, welt-aenderung |
 | gelenke | character-rig |
 | generator | worldgen |
 | geometrie | fels-basis, fels-form, nadelbaum, natur-basis, pflanze-basis, totholz-form, mesh-builder, welt-plan-formen |
@@ -496,7 +498,7 @@
 | glanz | wasser-glanz |
 | gleiten | character-motor, character-anim-zustand |
 | glut | grosszauber-riss-ansicht |
-| graben | grosszauber-riss, fundmodelle, voxel-kugel, welt-aenderung |
+| graben | grosszauber-riss, fundmodelle, gelaende-journal, voxel-kugel, welt-aenderung |
 | grading | psx |
 | gras | pflanze-boden, gras-feld |
 | groesse | riesenbaum |
@@ -557,6 +559,7 @@
 | irrlicht | irrlicht |
 | jagd | hase, reh |
 | jahreszeit | zeit, baum |
+| journal | gelaende-journal |
 | joystick | move-input, touch-stick |
 | kachel | welt-streu |
 | kacheln | chunk-strom, fern-wald |
@@ -641,7 +644,7 @@
 | mauer | mauer, welt-plan-formen |
 | maus | move-input |
 | meer | terrain-mesh, wasser-glanz |
-| mehrspieler | entitaeten, raum-gitter, schnappschuss-puffer, befehle |
+| mehrspieler | entitaeten, raum-gitter, schnappschuss-puffer, befehle, gelaende-journal |
 | meldung | hud |
 | menge | character-lod |
 | menue | modul-oberflaeche, oberflaeche-fenster, menue |
@@ -831,11 +834,11 @@
 | sonnentupfer | kronen-lichtkarte |
 | sortierung | gauss-sortierung |
 | sound | klang |
-| speichern | speicher, zeit, behaelter, inventar, character-look, welt-aenderung |
+| speichern | speicher, zeit, behaelter, inventar, character-look, gelaende-journal, welt-aenderung |
 | spell | zauber-daten, zauber |
 | spiel | modul-kern, modul-bewohner, modul-dorf, modul-entitaeten, modul-fortschritt, modul-gegner, modul-himmel, modul-kampf, modul-oberflaeche, modul-riesenwald, modul-spieler, modul-tutorial, modul-welt, modul-zauber, module-register, module, riesenwald-teile, spiel, tutorial-daten, zauber-anzeige, zauber-gross |
 | spieler | character, character-animator, character-look, character-model, modul-spieler |
-| spielstand | speicher, menue |
+| spielstand | speicher, menue, gelaende-journal |
 | splat | gauss-saat, gauss-sortierung, gauss-wolke, splat-look |
 | splats | riesenbaum-krone, riesenbaum-netz, riesenbaum |
 | spline | welt-plan-formen |
@@ -953,7 +956,7 @@
 | wegpunkt | modul-tutorial |
 | wegweiser | bau-wegbau |
 | welle | grosszauber-welle, grosszauber, grosszauber-mesh, grosszauber-welle-ansicht, zauber-gross |
-| welt | noise, rng, sdf-netz, sdf, grosszauber, kampf, welt-dinge, modul-welt, zauber-gross, boden-anpassung, chunk-strom, dorf-plan, fern-wald, fluss-mesh, gras-feld, kollision, kugel-region, nahwelt, scatter-mesh, terrain-farben, terrain-mesh, voxel-kugel, wasser-glanz, wege-lage, wege-mesh, welt-aenderung, welt-plan-formen, welt-plan, welt-regionen, welt-streu, worldgen-adapter, worldgen-biomes, worldgen-chunkfluss, worldgen-chunks, worldgen-climate, worldgen-erosion, worldgen-grid, worldgen-height, worldgen-hydrology, worldgen-path, worldgen-presets, worldgen-query, worldgen-rivers, worldgen-scatter, worldgen-shape, worldgen-sites, worldgen-vegetation, worldgen-wege, worldgen |
+| welt | noise, rng, sdf-netz, sdf, grosszauber, kampf, welt-dinge, modul-welt, zauber-gross, boden-anpassung, chunk-strom, dorf-plan, fern-wald, fluss-mesh, gelaende-journal, gras-feld, kollision, kugel-region, nahwelt, scatter-mesh, terrain-farben, terrain-mesh, voxel-kugel, wasser-glanz, wege-lage, wege-mesh, welt-aenderung, welt-plan-formen, welt-plan, welt-regionen, welt-streu, worldgen-adapter, worldgen-biomes, worldgen-chunkfluss, worldgen-chunks, worldgen-climate, worldgen-erosion, worldgen-grid, worldgen-height, worldgen-hydrology, worldgen-path, worldgen-presets, worldgen-query, worldgen-rivers, worldgen-scatter, worldgen-shape, worldgen-sites, worldgen-vegetation, worldgen-wege, worldgen |
 | werfen | welt-dinge |
 | werkbank | rezepte, stationen |
 | werkzeug | hand, rohstoffe, character-ausruestung |
@@ -976,7 +979,7 @@
 | xp | progression, modul-fortschritt |
 | zaehlsortierung | gauss-sortierung |
 | zahlen | treffer-zahlen |
-| zauber | klang, element-reaktionen, grosszauber-riss, grosszauber-sturm, grosszauber-wand, grosszauber-welle, grosszauber, zauber-daten, zauber, character-clips-zauber, grosszauber-mesh, grosszauber-riss-ansicht, grosszauber-sturm-ansicht, grosszauber-wand-ansicht, grosszauber-welle-ansicht, zauber-effekte, modul-zauber, zauber-anzeige, zauber-gross, zauber-leiste |
+| zauber | klang, element-reaktionen, grosszauber-riss, grosszauber-sturm, grosszauber-wand, grosszauber-welle, grosszauber, zauber-daten, zauber, character-clips-zauber, grosszauber-mesh, grosszauber-riss-ansicht, grosszauber-sturm-ansicht, grosszauber-wand-ansicht, grosszauber-welle-ansicht, zauber-effekte, modul-zauber, zauber-anzeige, zauber-gross, zauber-leiste, gelaende-journal |
 | zauberhut | character-parts-hut |
 | zaun | bau-wegbau |
 | zeit | schnappschuss-puffer, zeit |
@@ -4663,6 +4666,31 @@ const fl = createFlussMesh(karte.fluesse); szene.add(fl.mesh);   // createWasser
 ```
 
 Genutzt von: – · Tags: wasser, fluss, bach, stroemung, schaum, shader, welt · THREE: ja
+
+### gelaende-journal · `engine/world/gelaende-journal.js` · v1.0.0 · entwurf
+Eine geordnete Liste aller Eingriffe in die Welt (Graben, Aufschütten, Krater, Stollen, entfernte Natur, Zauber) – ein Weg zum Anwenden, ein Ereignis, ein Speicherformat; Eingriffe mit Dauer laufen ab; unbekannte Arten bleiben beim Speichern erhalten
+
+- `createGelaendeJournal({arten,jetzt,max}) -> {registriere(typ,art),setze(typ,daten,{dauer})->{id,ergebnis},merke(typ,daten,{dauer})->id,entferne(id)->bool,update()->abgelaufen,export()->{v,ops},import(z)->anzahl,onAenderung(fn)->ab,ops,anzahl,version,dispose()}`
+
+```js
+import { createGelaendeJournal } from '../../engine/world/gelaende-journal.js';
+const journal = createGelaendeJournal({ arten: {
+grube: { anwenden: (d, { laden }) => feld.setze(d), packe: (d) => [d.x, d.z, d.r], entpacke: ([x, z, r]) => ({ x, z, r }) },
+}, jetzt: () => uhr.tag });
+journal.import(stand?.gelaende);                                   // Spielstand nachspielen (laden: true)
+journal.onAenderung(({ art, op }) => nahwelt.invalidiere());
+journal.setze('grube', { x: 3, z: 4, r: 1.2 });                    // anwenden + merken + melden
+speicher.gelaende = journal.export();
+```
+
+Genutzt von: erde · Tags: welt, gelaende, graben, eingriffe, journal, spielstand, speichern, zauber, mehrspieler, deterministisch · THREE: nein
+Art = { anwenden(daten, { laden }) → ergebnis, aufheben?(daten), packe?(daten) → Array, entpacke?(Array) → daten }.
+laden = true beim Nachspielen eines Spielstands (keine Effekte, kein Neubau je Eingriff – der Aufrufer baut einmal am Ende).
+Ohne packe/entpacke wird `daten` so gespeichert, wie es ist (muss JSON-tauglich sein).
+Reihenfolge zählt: Nachspielen wendet in der gespeicherten Reihenfolge an. Arten, die beim Laden noch fehlen, warten:
+registriere(typ, art) holt sie in Reihenfolge nach. Was nie registriert wird, bleibt im Export unverändert erhalten.
+Eingriffe mit Dauer (Spielzeit aus `jetzt()`): update() hebt abgelaufene auf (art.aufheben) und meldet { art: 'weg' }.
+Gleiche Ops in gleicher Reihenfolge → gleiche Welt (Spielstand, später Mehrspieler).
 
 ### gras-feld · `engine/world/gras-feld.js` · v1.0.0 · entwurf
 Wogendes Gras um den Fokus: ein InstancedMesh (ein Draw-Call), Halm-Büschel aus gekreuzten, sich verjüngenden Streifen, Wind + Ausblenden (Größe → 0) im Vertex-Shader; Platzierung rein und deterministisch aus der Weltkarte
