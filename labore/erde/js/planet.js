@@ -55,7 +55,7 @@ import { MARKEN_BLENDE, MARKEN_INDEX, STREU_FERN } from './waldmassstab.js';
 import { WALD_UEBERGANG } from './wald-lod.js';
 import { findeKuestenpanorama } from './planet-panoramen.js';
 import { createPlanetLicht } from './planet-licht.js';
-import { lichtProbe, wildgrundLicht } from './planet-lichtstil.js';
+import { lichtProbe, wildgrundLicht } from './planet-lichtstil.js?v=20261209-g1';
 import { WALDRAND_METER, waldrandSchalter } from './waldrand.js';
 import { kuestenLichtModus, kuestenDunst } from './kuestenlicht.js';
 import { BODEN_PER, createPlanetOberflaeche, SCHICHT_PER } from './planet-oberflaeche.js?v=20261208-pegel';
