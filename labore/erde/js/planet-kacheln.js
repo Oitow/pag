@@ -2,7 +2,10 @@
 // Rückfall im Hauptthread, Dispatch und Streu-Kacheln für die Natur (~80 m). Der veränderliche Zustand (Worker, Zähler,
 // Streu-Wunsch …) liegt in `z` und wird von planet.js über die Rückgabe gelesen; späte Bindungen kommen über `k` (Getter).
 import * as THREE from 'three';
-import { streueKachel, streuStufe } from './natur-streu.js?v=20261209-g2';
+import { streuKacheln, streueKachel, streuStufe } from './natur-streu.js?v=20261209-g2';
+import { waehleKacheln } from './planet-baum.js';
+import { bildPxProMeter } from '../../../engine/render/sichtgroessen-lod.js';
+import { P } from './planet-schalter.js';
 import { baueKachel, ZELLEN } from './kachel-bau.js';
 import { createKachelStrom } from './kachel-strom.js';
 import { createKachelDispatch } from './kachel-dispatch.js';
@@ -18,8 +21,12 @@ import { MARKEN_BLENDE, MARKEN_INDEX, STREU_FERN } from './waldmassstab.js';
  */
 export function createPlanetKacheln(k) {
   const { scene, R, SEED, geo, MAX_STUFE, WALDERDE, WALDRAND, eingriffe, feld, wasserU, bodenMat, bodenTiefe, stufenMat } = k;
-  const z = { worker: [], wi: 0, bauMs: 0, bauN: 0, netzNeu: false, netzT: 0, streuWunsch: new Map(), naturNeuSeit: null };   // wi: eigener Rundlauf für Voxel und Stollen
+  const z = { worker: [], wi: 0, bauMs: 0, bauN: 0, netzNeu: false, netzT: 0, streuWunsch: new Map(), naturNeuSeit: null, kachelVersion: '', kachelSicht: '' };   // wi: eigener Rundlauf für Voxel und Stollen
   let strom = null;
+  // Kachelwahl hängt nur von Position, Geländehöhe und Einstellungen ab, auch beim Drehen im Stand.
+  let wahlT = 1, kachelWunsch = [];
+  const kachelFokus = new THREE.Vector3(Infinity, 0, 0);
+  const suchOptionen = { R, maxStufe: MAX_STUFE, hBoden: 0, teilung: 0, fein: (kk) => feld.inFleck(kk.f, kk.L, kk.ix, kk.iy) };
 // ---------- Kacheln ----------
 const welt = new THREE.Group();
 scene.add(welt);
@@ -191,11 +198,69 @@ function streuen(wunsch) {
     for (const key of streuDa.keys()) if (!z.streuWunsch.has(key) && streuDa.size > 300) streuDa.delete(key);
   }
 }
+
+  /**
+   * Je Bild: Kacheln wählen (10×/s), Natur-Streuung, Bau, Kachel-Strom, Naturaufbau und Blickkegel.
+   * v: { dt, dtMs, jetzt, hoeheBoden, g2, effektiveWeite, fernEbene, sichtSignatur, geladen, info, cam, oben, tmp, camera, naturBlick, G_OPT, natur, stufenFarben }
+   * → { info, naturAn }
+   */
+  function waehle(v) {
+    const { dt, dtMs, jetzt, hoeheBoden, g2, effektiveWeite, fernEbene, sichtSignatur, geladen, cam, oben, tmp, camera, naturBlick, G_OPT, natur, stufenFarben } = v;
+    let info = v.info;
+    // Kacheln wählen (10× pro Sekunde reicht)
+    wahlT += dt;
+    if (wahlT > 0.1) {
+      wahlT = 0;
+      const schritt = THREE.MathUtils.clamp(hoeheBoden * 0.03, 0.8, 20);
+      const bodenHoehe = Math.max(0, g2);
+      const version = `${feld.version}/${eingriffe.version}`;
+      // Blickrichtung → Priorität je Kachel (was man sieht, kommt zuerst). Nur beim Neuwählen übernommen – nur fürs Umsehen neu
+      // wählen kostete bei jedem 20°-Schwenk 1–3 ms (Handy), das bringt die Reihenfolge nicht wieder rein.
+      const neuWaehlen = cam.distanceToSquared(kachelFokus) > schritt * schritt
+        || Math.abs(bodenHoehe - suchOptionen.hBoden) > schritt || suchOptionen.teilung !== G_OPT.teilung || z.kachelSicht !== sichtSignatur || z.kachelVersion !== version;
+      if (neuWaehlen) {
+        kachelFokus.copy(cam);
+        camera.getWorldDirection(tmp);
+        suchOptionen.blick = [tmp.x, tmp.y, tmp.z];
+        z.kachelVersion = version;
+        z.kachelSicht = sichtSignatur;
+        suchOptionen.hBoden = bodenHoehe;
+        suchOptionen.teilung = G_OPT.teilung;
+        suchOptionen.sichtweite = effektiveWeite ? fernEbene * Math.hypot(1, Math.tan(THREE.MathUtils.degToRad(75 / 2)) * Math.hypot(1, camera.aspect)) : Infinity;
+        kachelWunsch = waehleKacheln([cam.x, cam.y, cam.z], suchOptionen).filter(k => !k.verdeckt);
+      }
+      if (neuWaehlen || info.laufend || info.offen) info = strom.update(kachelWunsch);
+    }
+    // Natur nur nah am Boden
+    const naturAn = hoeheBoden < 1200 && !stufenFarben;
+    if (wahlT === 0 && naturAn) {
+      const streuRadius = Math.max(330, STREU_FERN * G_OPT.natur + 10);
+      streuen(streuKacheln([cam.x, cam.y, cam.z], R, STREU_L, streuRadius));
+    }
+    if (!naturAn && z.streuWunsch.size) streuen([]);
+    dispatchBau(geladen ? 8 : 30);
+    const neuMeshes = strom.verarbeite(geladen ? 2.5 : 30, geladen ? 3 : 200);   // Kachel-Meshes: Bild-Budget, wichtigste zuerst
+    bodenNetz.fokus(oben.x, oben.y, oben.z, 1500 / R);   // nur Netz-Änderungen nahe der Kamera betreffen die Natur
+    z.netzT += dtMs / 1000;
+    // Natur bevorzugt in freien Bildern aufbauen. Beim dauernden Nachladen das Warten begrenzen.
+    if (z.naturNeuSeit !== null && (!neuMeshes || jetzt - z.naturNeuSeit > 500)) { z.naturNeuSeit = null; natur.neu(); }
+    if (z.netzNeu && z.netzT > 0.6 && (!neuMeshes || z.netzT > 1.3)) { z.netzNeu = false; z.netzT = 0; natur.neu(); }
+    { // Blickkegel für die Natur: halbe Bild-Diagonale + 30° Rand
+    const tv = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)), diag = Math.atan(Math.hypot(tv, tv * camera.aspect));
+    camera.getWorldDirection(naturBlick.dir);
+    naturBlick.cos = Math.cos(Math.min(Math.PI * 0.95, diag + 0.52));
+    if (P.get('waldpixel') !== '0') {
+      naturBlick.projektion = bildPxProMeter(innerHeight, camera.fov);
+      naturBlick.waldBudget = Math.round(300_000 * G_OPT.natur ** 2);
+    }
+  }
+    return { info, naturAn };
+  }
   /** Worker starten und den Kachel-Strom anlegen (nach dem Gelände-Modul, das Voxel/Stollen-Antworten braucht). */
   function starte() {
     starteWorker();
     strom = createKachelStrom({ bauen, erzeuge, zeige, entsorge, parallel: Math.max(3, z.worker.length * 3), budget: true, storniere: dispatch.streiche, prioritaet: dispatch.prioritaet });   // Meshes je Bild nach Budget (Sinkflug)
     return strom;
   }
-  return { z, welt, fernU, fernMat, markenMat, markenMeshes, markenAktualisieren, bodenNetz, fussHoehe, dispatch, STREU_L, streuDa, dispatchBau, streuen, starte };
+  return { z, welt, fernU, fernMat, markenMat, markenMeshes, markenAktualisieren, bodenNetz, fussHoehe, dispatch, STREU_L, streuDa, dispatchBau, streuen, starte, waehle };
 }

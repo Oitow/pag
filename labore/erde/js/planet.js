@@ -18,7 +18,6 @@ import { createGehen } from './planet-gehen.js?v=20261209-ui';
 import * as THREE from 'three';
 import { createPlanetHoehe } from './planet-hoehe.js?v=20261209-g2';
 import { berechneGeologie } from './geologie.js';
-import { streuKacheln } from './natur-streu.js?v=20261209-g2';
 import { createNatur } from './natur.js?v=20261209-form';
 import { installiereDunst, aktualisiereDunst } from './dunst.js';
 import { DAEMMER_FERN, daemmerFaktor, findeDaemmerHain } from './daemmerwald-ort.js';
@@ -30,7 +29,7 @@ import { createZeitWetter } from './zeit-wetter.js';
 import { kachelMitte } from './planet-baum.js';
 import { createInventar } from '../../../engine/gameplay/inventar.js';
 import { createGeoGitter } from './geo-gitter.js';
-import { waehleKacheln, maxStufeFuer } from './planet-baum.js';
+import { maxStufeFuer } from './planet-baum.js';
 import { ZELLEN } from './kachel-bau.js';
 import { createErweiterungen } from './erweiterungen.js?v=20261209-ui';
 import { createVulkanRauch } from './vulkan-rauch.js';
@@ -56,7 +55,6 @@ import { createSchattenCache } from './schatten-cache.js';
 import { createPlanetTurm } from './planet-turm.js';
 import { createPlanetKamera } from './planet-kamera.js';
 import { createPlanetSteuerung } from './planet-steuerung.js';
-import { bildPxProMeter } from '../../../engine/render/sichtgroessen-lod.js';
 
 import { P, SCHALTER } from './planet-schalter.js';
 const { TALDEMO, HOFTEST, GEBIRGSPILOT, GRAT, GRATBLICK, BERGAUF, BERGHOEHLE, FLUSSKEHRE, FLUSSRAST, SZENEN_SCHALTER, ERSTE_STUNDE, WILDSTART, ERSTNACHT, FEUERHAND, GRIFFPROBE, CLUTTER, PILOT, DAEMMERTEST, DAEMMER_AN, HOFFLUG, HANGAUSSCHNITT, HANGBILD, KUESTEN_LICHT, LICHTPROBE, WALDRAND, WALDSTIL, WALDERDE, LICHTSTIL, SEED, R, ATMO } = SCHALTER;
@@ -173,7 +171,7 @@ const kachel = createPlanetKacheln({
   get planet() { return planet; }, get massiv() { return massiv; }, get voxel() { return voxel; }, get stollen() { return stollen; },
   get grasTeppich() { return grasTeppich; }, get stufenFarben() { return stufenFarben; },
 });
-const { z: kz, welt, fernU, fernMat, markenMat, markenMeshes, markenAktualisieren, bodenNetz, fussHoehe, dispatch, STREU_L, streuDa, dispatchBau, streuen } = kachel;
+const { z: kz, welt, fernU, fernMat, markenMat, markenMeshes, markenAktualisieren, bodenNetz, fussHoehe, dispatch, STREU_L, streuDa } = kachel;
 const natur = createNatur(scene, {
   istWeg: eingriffe.istWeg, renderer, bodenNetz, waldboden: WALDRAND.neu, kronenfilter: P.get('kronenfilter') !== 'alt', kronenprobe: WALDSTIL && P.get('kronen') !== 'alt',
   freihalten: HOFTEST || DAEMMER_AN || BERGAUF ? (x,y,z,art) => hofprobe?.frei(x,y,z) || daemmerwald?.frei(x,y,z,art) || bergFrei?.(x,y,z,art) : null,
@@ -214,7 +212,7 @@ const gelaende = createPlanetGelaende({
   get wi() { return kz.wi; }, set wi(v) { kz.wi = v; },
   get strom() { return strom; },
   get grasTeppich() { return grasTeppich; },
-  get kachelVersion() { return kachelVersion; }, set kachelVersion(v) { kachelVersion = v; },
+  get kachelVersion() { return kz.kachelVersion; }, set kachelVersion(v) { kz.kachelVersion = v; },
 });
 const { voxel, stollen, loch, aktionen, feldGeaendert, hoehleFleckenNah, hoehleNaturRaeumen, stollenFlecken, verforme, verformeViele, ebne, fleckWarte } = gelaende;
 // Gras-Teppich: Gras überall (GPU), liest Höhe/Menge aus einer Höhenkarte der gezeichneten Kacheln; Grabstellen bleiben frei
@@ -548,11 +546,7 @@ const kamera = createPlanetKamera({
 });
 const grau = new THREE.Color(), abend = new THREE.Color(1, 0.55, 0.3);
 const blau = new THREE.Color(0x8fbfea), nacht = new THREE.Color(0x0a1020), schwarz = new THREE.Color(0x01030a), himmel = new THREE.Color();
-let alt = performance.now(), fpsT = 0, fpsN = 0, fps = 0, wahlT = 1, info = { angezeigt: 0, gebaut: 0, laufend: 0, offen: 0 };
-// Die Kachelwahl hängt nur von Position, Geländehöhe und Einstellungen ab, auch beim Drehen im Stand.
-const kachelFokus = new THREE.Vector3(Infinity, 0, 0);
-const suchOptionen = { R, maxStufe: MAX_STUFE, hBoden: 0, teilung: 0, fein: (k) => feld.inFleck(k.f, k.L, k.ix, k.iy) };
-let kachelWunsch = [], kachelVersion = '', kachelSicht = '';
+let alt = performance.now(), fpsT = 0, fpsN = 0, fps = 0, info = { angezeigt: 0, gebaut: 0, laufend: 0, offen: 0 };
 let geladen = false, tempoAnzeige = 0;
 const ladeEl = document.getElementById('load');
 
@@ -630,53 +624,9 @@ function bild() {
     sterne.scale.setScalar(effektiveWeite ? fernEbene / 6e8 : 1);
   }
 
-  // Kacheln wählen (10× pro Sekunde reicht)
-  wahlT += dt;
-  if (wahlT > 0.1) {
-    wahlT = 0;
-    const schritt = THREE.MathUtils.clamp(hoeheBoden * 0.03, 0.8, 20);
-    const bodenHoehe = Math.max(0, g2);
-    const version = `${feld.version}/${eingriffe.version}`;
-    // Blickrichtung → Priorität je Kachel (was man sieht, kommt zuerst). Nur beim Neuwählen übernommen – nur fürs Umsehen neu
-    // wählen kostete bei jedem 20°-Schwenk 1–3 ms (Handy), das bringt die Reihenfolge nicht wieder rein.
-    const neuWaehlen = cam.distanceToSquared(kachelFokus) > schritt * schritt
-      || Math.abs(bodenHoehe - suchOptionen.hBoden) > schritt || suchOptionen.teilung !== G_OPT.teilung || kachelSicht !== sichtSignatur || kachelVersion !== version;
-    if (neuWaehlen) {
-      kachelFokus.copy(cam);
-      camera.getWorldDirection(tmp);
-      suchOptionen.blick = [tmp.x, tmp.y, tmp.z];
-      kachelVersion = version;
-      kachelSicht = sichtSignatur;
-      suchOptionen.hBoden = bodenHoehe;
-      suchOptionen.teilung = G_OPT.teilung;
-      suchOptionen.sichtweite = effektiveWeite ? fernEbene * Math.hypot(1, Math.tan(THREE.MathUtils.degToRad(75 / 2)) * Math.hypot(1, camera.aspect)) : Infinity;
-      kachelWunsch = waehleKacheln([cam.x, cam.y, cam.z], suchOptionen).filter(k => !k.verdeckt);
-    }
-    if (neuWaehlen || info.laufend || info.offen) info = strom.update(kachelWunsch);
-  }
-  // Natur nur nah am Boden
-  const naturAn = hoeheBoden < 1200 && !stufenFarben;
-  if (wahlT === 0 && naturAn) {
-    const streuRadius = Math.max(330, STREU_FERN * G_OPT.natur + 10);
-    streuen(streuKacheln([cam.x, cam.y, cam.z], R, STREU_L, streuRadius));
-  }
-  if (!naturAn && kz.streuWunsch.size) streuen([]);
-  dispatchBau(geladen ? 8 : 30);
-  const neuMeshes = strom.verarbeite(geladen ? 2.5 : 30, geladen ? 3 : 200);   // Kachel-Meshes: Bild-Budget, wichtigste zuerst
-  bodenNetz.fokus(oben.x, oben.y, oben.z, 1500 / R);   // nur Netz-Änderungen nahe der Kamera betreffen die Natur
-  kz.netzT += dtMs / 1000;
-  // Natur bevorzugt in freien Bildern aufbauen. Beim dauernden Nachladen das Warten begrenzen.
-  if (kz.naturNeuSeit !== null && (!neuMeshes || jetzt - kz.naturNeuSeit > 500)) { kz.naturNeuSeit = null; natur.neu(); }
-  if (kz.netzNeu && kz.netzT > 0.6 && (!neuMeshes || kz.netzT > 1.3)) { kz.netzNeu = false; kz.netzT = 0; natur.neu(); }
-  { // Blickkegel für die Natur: halbe Bild-Diagonale + 30° Rand
-  const tv = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)), diag = Math.atan(Math.hypot(tv, tv * camera.aspect));
-  camera.getWorldDirection(naturBlick.dir);
-  naturBlick.cos = Math.cos(Math.min(Math.PI * 0.95, diag + 0.52));
-  if (P.get('waldpixel') !== '0') {
-    naturBlick.projektion = bildPxProMeter(innerHeight, camera.fov);
-    naturBlick.waldBudget = Math.round(300_000 * G_OPT.natur ** 2);
-  }
-}
+  const wk = kachel.waehle({ dt, dtMs, jetzt, hoeheBoden, g2, effektiveWeite, fernEbene, sichtSignatur, geladen, info, cam, oben, tmp, camera, naturBlick, G_OPT, natur, stufenFarben });
+  info = wk.info;
+  const naturAn = wk.naturAn;
 // Bei gemischtem Browser-Cache darf ein fehlender Atlas-Schritt die Bewegungsschleife nicht beenden.
 if (geladen && info.angezeigt > 0 && naturAn) natur.fernAtlasSchritt?.();
 natur.update(cam, naturAn ? streuDa : [], jetzt / 1000, naturAn, hoeheBoden, naturBlick);
@@ -823,7 +773,7 @@ clutterTasche?.update(cam,naturAn,jetzt / 1000);
   mess.nachRender(dtMs, rendert);
   if (!sichtPanel.hidden && MENUE.auf === false && jetzt - sv.sichtMesszeit >= 300) {
     sv.sichtMesszeit = jetzt;
-    const bereit = kachelSicht === sichtSignatur && info.laufend + info.offen === 0;
+    const bereit = kz.kachelSicht === sichtSignatur && info.laufend + info.offen === 0;
     sichtMessung.textContent = [
       `${fps.toFixed(0)} FPS · ${rendert.calls} Draw Calls · ${rendert.triangles.toLocaleString('de-DE')} Dreiecke`,
       `${info.angezeigt} Geländekacheln · ${aufl.pixel.toFixed(2)}× Auflösung`,
