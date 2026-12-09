@@ -230,7 +230,7 @@
 | himmel | `engine/world/himmel.js` | Zeichnet den Himmel aus einem himmel-stand: Himmelskuppel mit Farbverlauf, Sonnenscheibe mit Schein, Mond mit Phase, ziehende Wolken, Sterne; steuert Sonnen-/Mondlicht mit mitlaufendem Schatten, Umgebungslicht und Nebel der Szene | entwurf |
 | kollision | `engine/world/kollision.js` | Kollisions-Welt über einem Welt-Adapter: bewegliche und entfernbare Körper (Zylinder, gedrehte Kästen) mit Höhe – man kann draufsteigen, drüberspringen, sich aneinander vorbeischieben; dazu ein Strahl-Test gegen Gelände und Körper (Zielen, Sichtlinie, Ablegen) | entwurf |
 | kugel-region | `engine/world/kugel-region.js` | Verbindet einen Ausschnitt auf der Kugel mit lokalen Metern: x nach Osten, z nach Süden, Entfernung zum Mittelpunkt entlang der Kugel; funktioniert auch an Polen und Längengrenzen. | entwurf |
-| nahwelt | `engine/world/nahwelt.js` | Flache Karte um den Spieler auf einem Kugelplaneten: lokale Meter (x Ost, y Höhe über dem Meer radial, z Süd) ↔ Planetenkoordinaten. Erfüllt den Welt-Vertrag (bodenHoehe, wasserHoehe, hindernisse, strahl), damit kollision, koerper, character-motor und grosszauber unverändert auf der Kugel laufen; der Mittelpunkt wandert mit dem Spieler mit | entwurf |
+| nahwelt | `engine/world/nahwelt.js` | Flache Karte um den Spieler auf einem Kugelplaneten: lokale Meter (x Ost, y Höhe über dem Meer radial, z Nord – rechtshändig wie three.js) ↔ Planetenkoordinaten. Erfüllt den Welt-Vertrag (bodenHoehe, wasserHoehe, hindernisse, strahl), damit kollision, koerper, character-motor und grosszauber unverändert auf der Kugel laufen; der Mittelpunkt wandert mit dem Spieler mit | entwurf |
 | riesenwald-plan | `engine/world/riesenwald-plan.js` | Plan eines Riesenwalds als reine Daten (ohne THREE): Urwald-Riesen in Reihen entlang von Wegen (Weg bleibt frei), Tor-Paar links/rechts am Waldeingang, Kranz um eine Lichtung, Hinterland bis zu einer Tiefe aufgefüllt – deterministisch per Seed | entwurf |
 | scatter-mesh | `engine/world/scatter-mesh.js` | Zeichnet die Objekte einer erzeugten Welt (welt.objekte) als InstancedMesh je (Typ, Variante): mit Asset-Cache prozedurale Natur-Assets in Metern (Bäume, Felsen, Büsche, Bodendecker …) mit Wind, sonst einfache Low-Poly-FORMEN; unbekannte Typen → Ersatz nach Art oder weglassen; Seerosen auf dem Wasser | entwurf |
 | terrain-farben | `engine/world/terrain-farben.js` | Geländefarben je Gitterzelle aus einer erzeugten Welt: weiche Biom-Übergänge mit ausgefransten Grenzen, Wiesenflecken und trockene Grastöne, Mikrovariation, Hangfels mit Gesteinsbändern, nasser Sand, Flusskies und Seeschlamm, festgetretene Wege (FLAG.WEG), Meeresgrund nach Tiefe, Schnee mit Rauschgrenze (an Nordhängen tiefer), Mulden dunkler | entwurf |
@@ -4745,10 +4745,10 @@ const punkt = region.richtung(120, -40);
 
 Genutzt von: erde · Tags: planet, welt, regionen, koordinaten, projizierung · THREE: nein
 
-### nahwelt · `engine/world/nahwelt.js` · v1.0.0 · entwurf
-Flache Karte um den Spieler auf einem Kugelplaneten: lokale Meter (x Ost, y Höhe über dem Meer radial, z Süd) ↔ Planetenkoordinaten. Erfüllt den Welt-Vertrag (bodenHoehe, wasserHoehe, hindernisse, strahl), damit kollision, koerper, character-motor und grosszauber unverändert auf der Kugel laufen; der Mittelpunkt wandert mit dem Spieler mit
+### nahwelt · `engine/world/nahwelt.js` · v2.0.0 · entwurf
+Flache Karte um den Spieler auf einem Kugelplaneten: lokale Meter (x Ost, y Höhe über dem Meer radial, z Nord – rechtshändig wie three.js) ↔ Planetenkoordinaten. Erfüllt den Welt-Vertrag (bodenHoehe, wasserHoehe, hindernisse, strahl), damit kollision, koerper, character-motor und grosszauber unverändert auf der Kugel laufen; der Mittelpunkt wandert mit dem Spieler mit
 
-- `createNahwelt({radius,mitte,hoehe,wasser?,boden?,hindernisse?,zelle,stufe,umsetzenAb}) -> {zuLokal(wx,wy,wz,aus?)->{x,y,z},zuWelt(x,y,z,aus?)->[wx,wy,wz],oben(x,z,aus?)->[ux,uy,uz],bodenHoehe(x,z,y?),wasserHoehe(x,z)->m|null,normale(x,z,aus?)->{x,y,z},hindernisse(x,z,r,filter?)->{x,z}|null,strahl(von,richtung,weite)->{distanz,x,y,z}|null,folge(wx,wy,wz)->bool,umsetzen(wx,wy,wz),onUmsetzen(fn)->ab(),invalidiere(),mitte,version,dispose()}`
+- `createNahwelt({radius,mitte,hoehe,wasser?,boden?,hindernisse?,zelle,stufe,umsetzenAb}) -> {zuLokal(wx,wy,wz,aus?)->{x,y,z},zuWelt(x,y,z,aus?)->[wx,wy,wz],oben(x,z,aus?)->[ux,uy,uz],rahmen()->{ursprung,x,y,z},bodenHoehe(x,z,y?),wasserHoehe(x,z)->m|null,normale(x,z,aus?)->{x,y,z},hindernisse(x,z,r,filter?)->{x,z}|null,strahl(von,richtung,weite)->{distanz,x,y,z}|null,folge(wx,wy,wz)->bool,umsetzen(wx,wy,wz),onUmsetzen(fn)->ab(),invalidiere(),mitte,version,dispose()}`
 
 ```js
 import { createNahwelt } from '../../engine/world/nahwelt.js';
@@ -4768,6 +4768,8 @@ boden(wx,wy,wz)        begehbare Fläche (Bau, Deck) unter dem Fußpunkt w → H
 hindernisse(wx,wy,wz,r) → Liste von Listen mit { x, y, z, r, h? } (Fußpunkt absolut). Gleiche Liste (Identität) = gleiche Umrechnung.
 Höhe und Wasser werden in einem Raster (`zelle` m, 0 = aus) zwischengespeichert und bilinear gelesen → invalidiere() nach Graben/Kachelwechsel.
 Abweichung durch die Krümmung: Abstände bis 1,5 km auf wenige cm genau; Höhe ist radial, also exakt.
+Rahmen: x, y, z sind rechtshändig in Weltkoordinaten (x × y = z) → `makeBasis(r.x, r.y, r.z)` ist eine echte Drehung, kein Spiegel.
+2.0.0: z zeigt nach Norden (1.0.0: Süd → linkshändig, gespiegelte Würfe/Drehungen).
 
 ### riesenwald-plan · `engine/world/riesenwald-plan.js` · v1.0.0 · entwurf
 Plan eines Riesenwalds als reine Daten (ohne THREE): Urwald-Riesen in Reihen entlang von Wegen (Weg bleibt frei), Tor-Paar links/rechts am Waldeingang, Kranz um eine Lichtung, Hinterland bis zu einer Tiefe aufgefüllt – deterministisch per Seed

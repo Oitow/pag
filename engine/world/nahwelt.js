@@ -1,7 +1,7 @@
 /**
  * @modul    nahwelt
- * @zweck    Flache Karte um den Spieler auf einem Kugelplaneten: lokale Meter (x Ost, y Höhe über dem Meer radial, z Süd) ↔ Planetenkoordinaten. Erfüllt den Welt-Vertrag (bodenHoehe, wasserHoehe, hindernisse, strahl), damit kollision, koerper, character-motor und grosszauber unverändert auf der Kugel laufen; der Mittelpunkt wandert mit dem Spieler mit
- * @api      createNahwelt({radius,mitte,hoehe,wasser?,boden?,hindernisse?,zelle,stufe,umsetzenAb}) -> {zuLokal(wx,wy,wz,aus?)->{x,y,z},zuWelt(x,y,z,aus?)->[wx,wy,wz],oben(x,z,aus?)->[ux,uy,uz],bodenHoehe(x,z,y?),wasserHoehe(x,z)->m|null,normale(x,z,aus?)->{x,y,z},hindernisse(x,z,r,filter?)->{x,z}|null,strahl(von,richtung,weite)->{distanz,x,y,z}|null,folge(wx,wy,wz)->bool,umsetzen(wx,wy,wz),onUmsetzen(fn)->ab(),invalidiere(),mitte,version,dispose()}
+ * @zweck    Flache Karte um den Spieler auf einem Kugelplaneten: lokale Meter (x Ost, y Höhe über dem Meer radial, z Nord – rechtshändig wie three.js) ↔ Planetenkoordinaten. Erfüllt den Welt-Vertrag (bodenHoehe, wasserHoehe, hindernisse, strahl), damit kollision, koerper, character-motor und grosszauber unverändert auf der Kugel laufen; der Mittelpunkt wandert mit dem Spieler mit
+ * @api      createNahwelt({radius,mitte,hoehe,wasser?,boden?,hindernisse?,zelle,stufe,umsetzenAb}) -> {zuLokal(wx,wy,wz,aus?)->{x,y,z},zuWelt(x,y,z,aus?)->[wx,wy,wz],oben(x,z,aus?)->[ux,uy,uz],rahmen()->{ursprung,x,y,z},bodenHoehe(x,z,y?),wasserHoehe(x,z)->m|null,normale(x,z,aus?)->{x,y,z},hindernisse(x,z,r,filter?)->{x,z}|null,strahl(von,richtung,weite)->{distanz,x,y,z}|null,folge(wx,wy,wz)->bool,umsetzen(wx,wy,wz),onUmsetzen(fn)->ab(),invalidiere(),mitte,version,dispose()}
  * @beispiel
  *   import { createNahwelt } from '../../engine/world/nahwelt.js';
  *   import { createKoerperWelt } from '../../engine/gameplay/koerper.js';
@@ -11,7 +11,7 @@
  *   // je Bild: nah.folge(...spielerWelt); physik.update(dt); mesh.position.fromArray(nah.zuWelt(stein.pos.x, stein.pos.y, stein.pos.z));
  *   nah.onUmsetzen((neu) => { for (const k of physik.alle()) neu(k.pos); });   // Mittelpunkt gewandert → Lagen umrechnen
  * @tags     welt, planet, kugel, koordinaten, adapter, physik, kollision, lokal, floating-origin, nahzone
- * @version  1.0.0
+ * @version  2.0.0
  * @status   entwurf
  * @three    nein
  *
@@ -22,6 +22,8 @@
  *   hindernisse(wx,wy,wz,r) → Liste von Listen mit { x, y, z, r, h? } (Fußpunkt absolut). Gleiche Liste (Identität) = gleiche Umrechnung.
  * Höhe und Wasser werden in einem Raster (`zelle` m, 0 = aus) zwischengespeichert und bilinear gelesen → invalidiere() nach Graben/Kachelwechsel.
  * Abweichung durch die Krümmung: Abstände bis 1,5 km auf wenige cm genau; Höhe ist radial, also exakt.
+ * Rahmen: x, y, z sind rechtshändig in Weltkoordinaten (x × y = z) → `makeBasis(r.x, r.y, r.z)` ist eine echte Drehung, kein Spiegel.
+ * 2.0.0: z zeigt nach Norden (1.0.0: Süd → linkshändig, gespiegelte Würfe/Drehungen).
  */
 import { createKugelRegion } from './kugel-region.js';
 
@@ -48,25 +50,33 @@ export function createNahwelt({
   }
   setzeMitte(mitte[0], mitte[1], mitte[2]);
 
-  // --- Koordinaten ---
+  // --- Koordinaten (kugel-region zählt z nach Süden → hier umgedreht, damit der Rahmen rechtshändig ist) ---
+  const richtung = (x, z, aus) => region.richtung(x, -z, aus);
   function zuLokal(wx, wy, wz, aus = { x: 0, y: 0, z: 0 }) {
     const r = Math.hypot(wx, wy, wz) || 1;
     d0[0] = wx / r; d0[1] = wy / r; d0[2] = wz / r;
-    const p = region.position(d0) ?? { x: 0, z: Math.PI * R };
-    aus.x = p.x; aus.y = r - R; aus.z = p.z;
+    const p = region.position(d0) ?? { x: 0, z: -Math.PI * R };
+    aus.x = p.x; aus.y = r - R; aus.z = -p.z;
     return aus;
   }
   function zuWelt(x, y, z, aus = [0, 0, 0]) {
-    region.richtung(x, z, aus);
+    richtung(x, z, aus);
     const s = R + y;
     aus[0] *= s; aus[1] *= s; aus[2] *= s;
     return aus;
   }
-  const oben = (x, z, aus = [0, 0, 0]) => region.richtung(x, z, aus);
+  const oben = (x, z, aus = [0, 0, 0]) => richtung(x, z, aus);
+  /** Achsen am Mittelpunkt (Einheitsvektoren in Weltkoordinaten) + Ursprung (Meereshöhe) – für Meshes in lokalen Metern. */
+  function rahmen() {
+    const o = zuWelt(0, 0, 0), ax = zuWelt(1, 0, 0), y = M.slice();
+    const c = ax.map((k, i) => k - o[i]), cy = c[0] * y[0] + c[1] * y[1] + c[2] * y[2];   // Sehne → Tangente (senkrecht zu y)
+    const t = c.map((k, i) => k - cy * y[i]), l = Math.hypot(...t), x = t.map((k) => k / l);
+    return { ursprung: o, x, y, z: [x[1] * y[2] - x[2] * y[1], x[2] * y[0] - x[0] * y[2], x[0] * y[1] - x[1] * y[0]] };
+  }
 
   // --- Höhe und Wasser (Raster-Zwischenspeicher, bilinear) ---
   function roh(x, z, wasserFrage) {
-    region.richtung(x, z, d0);
+    richtung(x, z, d0);
     if (!wasserFrage) return +hoehe(d0[0], d0[1], d0[2]) || 0;
     const w = wasser ? wasser(d0[0], d0[1], d0[2]) : null;
     return w === null || w === undefined || !Number.isFinite(w) ? NaN : w;
@@ -188,7 +198,7 @@ export function createNahwelt({
   }
 
   return {
-    zuLokal, zuWelt, oben, bodenHoehe, wasserHoehe, normale, hindernisse: hindernisseLokal, strahl,
+    zuLokal, zuWelt, oben, rahmen, bodenHoehe, wasserHoehe, normale, hindernisse: hindernisseLokal, strahl,
     folge, umsetzen, invalidiere,
     onUmsetzen(fn) { hoerer.add(fn); return () => hoerer.delete(fn); },
     get mitte() { return M.slice(); },

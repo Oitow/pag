@@ -5,7 +5,8 @@
 import { createKoerperWelt } from '../../../engine/gameplay/koerper.js';
 import { rng, hashSeed } from '../../../engine/core/rng.js';
 
-const MAX = 48, RADIUS = 0.16, WURF = 11, AUGE = 1.7, GREIF = 1.3, SIM_WEIT = 250;
+// Wurf: 6,5 m/s + 3 m/s nach oben → landet bei flachem Blick ~5 m vor dir (sichtbar), am Hang rollt er weiter
+const MAX = 48, RADIUS = 0.2, WURF = 6.5, HUB = 3, AUGE = 1.7, GREIF = 1.3, SIM_WEIT = 250;
 
 export function createLoseDinge(welt) {
   const { THREE, anker, nahwelt: nah, inventar } = welt;
@@ -20,12 +21,12 @@ export function createLoseDinge(welt) {
   anker.add(mesh);
   welt.bewegt?.(mesh);
 
-  // Rahmen der Nahwelt (Ost, Oben, Süd) als Drehung; Mittelpunkt O absolut (Mesh-Lage) → Instanzen relativ dazu
+  // Rahmen der Nahwelt (Ost, Oben, Nord) als Drehung; Mittelpunkt O absolut (Mesh-Lage) → Instanzen relativ dazu
   const O = new THREE.Vector3(), E = new THREE.Vector3(), U = new THREE.Vector3(), S = new THREE.Vector3();
   const Q = new THREE.Quaternion(), m4 = new THREE.Matrix4(), w = [0, 0, 0];
   function rahmen() {
-    O.fromArray(nah.zuWelt(0, 0, 0, w)); E.fromArray(nah.zuWelt(1, 0, 0, w)).sub(O).normalize();
-    U.fromArray(nah.oben(0, 0, w)); S.crossVectors(E, U);
+    const r = nah.rahmen();   // rechtshändig (x Ost, y oben, z Nord) → echte Drehung
+    O.fromArray(r.ursprung); E.fromArray(r.x); U.fromArray(r.y); S.fromArray(r.z);
     Q.setFromRotationMatrix(m4.makeBasis(E, U, S));
     mesh.position.copy(O);
   }
@@ -47,22 +48,24 @@ export function createLoseDinge(welt) {
 
   function werfe() {
     if (physik.anzahl >= MAX) return { ok: false, text: 'Hier liegen schon genug Steine.' };
-    if (!inventar.hat('steine', 1)) return { ok: false, text: 'Keine Steine im Rucksack.' };
+    if (!inventar.hat('steine', 1)) return { ok: false, text: 'Keine Steine – heb welche auf (✋ Nehmen).' };
     inventar.nimm('steine', 1);
     const p = nah.zuLokal(welt.cam.x, welt.cam.y, welt.cam.z), b = lokal(welt.blick);
     neu({ x: p.x + b.x * 0.6, y: p.y - 0.25 + b.y * 0.6, z: p.z + b.z * 0.6 },
-      { x: b.x * WURF, y: b.y * WURF + 2.5, z: b.z * WURF });
-    return { ok: true, text: 'Stein geworfen' };
+      { x: b.x * WURF, y: b.y * WURF + HUB, z: b.z * WURF });
+    return { ok: true, text: `Stein geworfen · noch ${inventar.zaehle('steine')}` };
   }
   const knopf = welt.knopf('aWerfen', '🪨 Werfen', () => { const r = werfe(); welt.melde(r.text, r.ok); if (r.ok) welt.speichern(); });
 
   // Hand: sanft drehen, so wie der Stein rollt (Achse ⟂ Bewegung, Winkel = Weg / Radius)
   const dq = new THREE.Quaternion(), achse = new THREE.Vector3(), lage = new THREE.Vector3(), qw = new THREE.Quaternion();
-  let wach = 0, knopfAn = null, stand = -1;
+  let wach = 0, knopfAn = null, knopfText = '', stand = -1;
   function update(dt) {
     const sp = welt.spieler();
-    const an = sp.gehen && inventar.hat('steine', 1);
-    if (an !== knopfAn) { knopfAn = an; knopf.style.display = an ? '' : 'none'; }
+    // Knopf immer zu Fuß sichtbar, mit Zahl der Steine (ohne Steine sagt er, wo es welche gibt)
+    if (sp.gehen !== knopfAn) { knopfAn = sp.gehen; knopf.style.display = sp.gehen ? '' : 'none'; }
+    const text = `🪨 Werfen · ${inventar.zaehle('steine')}`;
+    if (text !== knopfText) { knopfText = text; knopf.textContent = text; }
     nah.folge(welt.cam.x, welt.cam.y, welt.cam.z);
     if (!physik.anzahl) return;
     if (nah.version !== stand) {   // Gelände neu (feinere Kachel, Grube, umgesetzt): liegende Steine auf den Boden von jetzt legen
