@@ -1451,7 +1451,8 @@ clutterTasche?.update(cam,naturAn,jetzt / 1000);
   scene.background = himmel;
   aktualisiereDunst({ fog: scene.fog, himmel, hs, tag, raum, hoehe: hoeheBoden, W, R });
   // Auch bei klarem Wetter trennen Aerosole die Bergketten. In der Höhe dünnt die Luft aus.
-  const talDunst = 1 / (5300 + Math.max(0, ueberMeer) * 4.0);
+  // G3: dichter (5300 → 2600 m), damit Nah (< 300 m klar), Mitte (1–3 km) und Ferne (> 5 km) als Ebenen lesbar werden.
+  const talDunst = 1 / (2600 + Math.max(0, ueberMeer) * 3.0);
   scene.fog.density = (scene.fog.density + (talDunst + (kuestenSonne ? kuestenDunst(ueberMeer) : 0)) * (1 - raum)) * G_OPT.dunst;
   if (daemmer > 0) {
     scene.fog.color.lerp(daemmerLuft, daemmer * (tag * 0.58));

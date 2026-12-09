@@ -31,7 +31,7 @@ ${DUNST_GLSL}
 #ifdef FOG_EXP2
 // Klare Luft: nur leichte Luftperspektive, die nie ganz zudeckt (Berge bleiben bis zum Horizont sichtbar).
 // Erst echter Wetter-Nebel/Regen (hohe Dichte) darf alles verschlucken.
-float fogFactor = (1.0 - exp(-fogDensity * vFogDepth)) * mix(0.42, 1.0, smoothstep(6e-5, 6e-4, fogDensity));
+float fogFactor = (1.0 - exp(-fogDensity * vFogDepth)) * mix(0.62, 1.0, smoothstep(6e-5, 6e-4, fogDensity));   // G3: 0.42 → 0.62, ferne Ketten heben sich ab
 #else
 float fogFactor = smoothstep(fogNear, fogFar, vFogDepth);
 #endif
