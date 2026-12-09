@@ -1,7 +1,7 @@
 // Bauen-Regeln (labore/erde/js/bauen-regeln.js): Einrasten, Statik, Abriss, begehbare Flächen
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { einrasten, pruefe, statik, abriss, oberflaeche, dachUeber, huelle, WAND_H, DACH_HUB, TEILE } from '../labore/erde/js/bauen-regeln.js';
+import { einrasten, pruefe, statik, abriss, oberflaeche, dachUeber, huelle, WAND_H, DACH_HUB, TEILE, truemmer } from '../labore/erde/js/bauen-regeln.js';
 
 const flach = () => 0;
 let n = 0;
@@ -43,13 +43,27 @@ test('Statik: ohne Fundament höchstens 3 Teile hoch, mit Fundament höher', () 
   assert.ok(mit.every((t) => s2.get(t.id).ok), 'mit Fundament stehen 4 Wände übereinander');
 });
 
-test('Abriss: was keinen Halt mehr hat, fällt mit; zurück gibt es die Hälfte', () => {
-  const a = teil('wand', 0, 0, -1), b = teil('wand', 0, WAND_H, -1), c = teil('dach', 0, 2 * WAND_H, 0);
-  const r = abriss([a, b, c], a.id, flach);
-  assert.deepEqual(r.weg.sort(), [a.id, b.id, c.id].sort());
-  assert.equal(r.zurueck.holz, 2 + 2 + 1);
-  assert.equal(r.zurueck.fasern, 1);
-  assert.equal(r.rest.length, 0);
+test('Abriss: was keinen Halt mehr hat, stürzt ein (Trümmer statt Rucksack); zurück gibt es die Hälfte vom abgerissenen Teil', () => {
+  const a = teil('wand', 0, 0, -1), b = teil('wand', 0, WAND_H, -1), p1 = teil('pfosten', 1, 0, 1), p2 = teil('pfosten', 1, WAND_H, 1);
+  const c = teil('dach', 0, 2 * WAND_H, 0);
+  assert.ok(statik([a, b, p1, p2, c], flach).get(c.id).ok, 'Dach auf Wand + Pfosten steht');
+  const r = abriss([a, b, p1, p2, c], a.id, flach);
+  assert.deepEqual(r.eingestuerzt.sort(), [b.id, c.id].sort());
+  assert.deepEqual(r.zurueck, { holz: 2 });
+  assert.deepEqual(r.rest.map((t) => t.id).sort(), [p1.id, p2.id].sort());
+  assert.deepEqual(truemmer('wand'), { bretter: 2, steine: 0, spaene: 6 });
+});
+
+test('Pfosten: Dach braucht zwei Auflager – Pfosten weg → Dach stürzt ein; Altbau nach alter Regel bleibt stehen', () => {
+  const ecke = einrasten('pfosten', 0.7, 1.4, 0, [], { boden: flach });
+  assert.deepEqual([ecke.x, ecke.z], [1, 1]);
+  const p = [[-1, -1], [1, 1]].map(([x, z]) => teil('pfosten', x, 0, z)), d = teil('dach', 0, WAND_H, 0);
+  assert.ok(statik([...p, d], flach).get(d.id).ok);
+  assert.deepEqual(abriss([...p, d], p[0].id, flach).eingestuerzt, [d.id]);
+  assert.equal(pruefe(teil('dach', 4, WAND_H, 0), [teil('pfosten', 5, 0, 1)], flach).ok, false, 'ein Pfosten allein trägt kein Dach');
+  // Dach auf nur einer Wand (früher erlaubt): Abriss von etwas anderem reißt es nicht mit
+  const w = teil('wand', 10, 0, -1), alt = teil('dach', 10, WAND_H, 0), x = teil('wand', 20, 0, -1);
+  assert.deepEqual(abriss([w, alt, x], x.id, flach).eingestuerzt, []);
 });
 
 test('Begehbar: Treppe als Rampe, Boden oben, Dach über Kopf', () => {

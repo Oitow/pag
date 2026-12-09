@@ -6,7 +6,7 @@
 export const RASTER = 2, WAND_H = 2.4, DACH_HUB = 1.5, FUND_TIEFE = 2;
 const EPS = 0.05;
 
-// box = [x0, x1, y0, y1, z0, z1] im Teil-Rahmen (vor der Drehung). platz: zelle | kante | frei
+// box = [x0, x1, y0, y1, z0, z1] im Teil-Rahmen (vor der Drehung). platz: zelle | kante | ecke | frei
 export const TEILE = {
   fundament: { name: 'Fundament', platz: 'zelle', kosten: { steine: 6 }, box: [-1, 1, -FUND_TIEFE, 0, -1, 1], begehbar: true },
   boden: { name: 'Boden', platz: 'zelle', kosten: { holz: 4 }, box: [-1, 1, -0.2, 0, -1, 1], begehbar: true },
@@ -15,6 +15,8 @@ export const TEILE = {
   eisentuer: { name: 'Verstärkte Tür', platz: 'kante', kosten: { holz: 4, naegel: 6, eisenbarren: 1 }, box: [-1, 1, 0, WAND_H, -0.1, 0.1], tuer: 0.55 },
   dach: { name: 'Dach', platz: 'zelle', kosten: { holz: 2, fasern: 3 }, box: [-1, 1, 0, DACH_HUB, -1, 1], dach: true },
   treppe: { name: 'Treppe', platz: 'zelle', kosten: { holz: 4 }, box: [-1, 1, 0, WAND_H, -1, 1], begehbar: true, rampe: true },
+  // Pfosten an der Rasterecke: trägt Dach/Boden darüber wie eine Wand, ohne die Seite zu schließen (Vordach, offene Halle)
+  pfosten: { name: 'Pfosten', platz: 'ecke', kosten: { holz: 2 }, box: [-0.12, 0.12, 0, WAND_H, -0.12, 0.12] },
   lagerfeuer: { name: 'Lagerfeuer', platz: 'frei', kosten: { steine: 5, holz: 3 }, box: [-0.65, 0.65, 0, 0.5, -0.65, 0.65], station: true },
   werkbank: { name: 'Werkbank', platz: 'frei', kosten: { holz: 6, steine: 2 }, box: [-0.8, 0.8, 0, 0.95, -0.4, 0.4], station: true },
   // Fortschritt Kupfer/Eisen: Schmelzofen (Erz → Barren, glüht = Feuer wie das Lagerfeuer) und Steinamboss (Metall-Werkzeug)
@@ -51,7 +53,7 @@ function ueberlappt(a, b) {
 function angebote(t) {
   const a = t.art;
   if (a === 'fundament' || a === 'boden') return [t.y];
-  if (a === 'wand' || a === 'tuerwand' || a === 'eisentuer' || a === 'treppe') return [t.y, t.y + WAND_H];
+  if (a === 'wand' || a === 'tuerwand' || a === 'eisentuer' || a === 'treppe' || a === 'pfosten') return [t.y, t.y + WAND_H];
   if (a === 'dach') return [t.y, t.y + DACH_HUB];
   return [];
 }
@@ -60,6 +62,7 @@ function rasterLage(art, ax, az, rot) {
   const p = TEILE[art].platz, q = (v) => Math.round(v / RASTER) * RASTER + 0;   // + 0: kein −0
   if (p === 'zelle') return [q(ax), q(az)];
   if (p === 'kante') return rot % 2 === 0 ? [q(ax), q(az - 1) + 1] : [q(ax - 1) + 1, q(az)];
+  if (p === 'ecke') return [q(ax - 1) + 1, q(az - 1) + 1];
   return [ax, az];
 }
 
@@ -108,11 +111,16 @@ export function statik(teile, boden = () => 0) {
       if (H[j][2] < H[i][2] - 0.01 || seit) traeger[i].push(j);
     }
   }
+  // Flache Teile (Boden, Dach) ohne eigenen Bodenkontakt brauchen ZWEI Auflager (Wand, Pfosten, Nachbar-Dach …), alles andere eines
+  const zwei = teile.map((t) => t.art === 'boden' || t.art === 'dach');
+  const stufe = (tr, a, z) => { let m1 = Infinity, m2 = Infinity; for (const j of tr) { const v = a[j]; if (v < m1) { m2 = m1; m1 = v; } else if (v < m2) m2 = v; } return (z ? m2 : m1) + 1; };
   for (let runde = 0, neu = true; neu && runde < n + 2; runde++) {
     neu = false;
-    for (let i = 0; i < n; i++) for (const j of traeger[i]) {
-      if (f[j] + 1 < f[i]) { f[i] = f[j] + 1; neu = true; }
-      if (g[j] + 1 < g[i]) { g[i] = g[j] + 1; neu = true; }
+    for (let i = 0; i < n; i++) {
+      if (!traeger[i].length) continue;
+      const nf = stufe(traeger[i], f, zwei[i]), ng = stufe(traeger[i], g, zwei[i]);
+      if (nf < f[i]) { f[i] = nf; neu = true; }
+      if (ng < g[i]) { g[i] = ng; neu = true; }
     }
   }
   const m = new Map();
@@ -135,16 +143,30 @@ export function pruefe(neu, teile, boden = () => 0) {
   return { ok: true, grund: '' };
 }
 
-/** Abreißen: Teil weg; was danach keinen Halt mehr hat, fällt mit. Rückgabe = halbe Kosten (abgerundet) aller Teile. */
+/** Was ohne die Teile `ohne` (ids) und mit dem heutigen Boden einstürzt: nur Teile, die VORHER standen (alte Bauten
+ *  nach strengeren Regeln bleiben stehen). vorher = Boden/Teile von davor (Standard: gleich). → ids */
+export function einsturz(teile, ohne = [], boden = () => 0, vorherBoden = boden) {
+  const weg = new Set(ohne), rest = teile.filter((t) => !weg.has(t.id));
+  const alt = statik(teile, vorherBoden), neu = statik(rest, boden);
+  return rest.filter((t) => alt.get(t.id).ok && !neu.get(t.id).ok).map((t) => t.id);
+}
+
+/** Abreißen: Teil weg; was danach keinen Halt mehr hat, stürzt ein (eingestuerzt → Trümmer, bauen.js).
+ *  zurueck = halbe Kosten (abgerundet) NUR des abgerissenen Teils. */
 export function abriss(teile, id, boden = () => 0) {
-  const rest = teile.filter((t) => t.id !== id);
-  const weg = teile.filter((t) => t.id === id).map((t) => t.id);
-  if (!weg.length) return { weg: [], zurueck: {}, rest: teile };
-  const s = statik(rest, boden);
-  for (const t of rest) if (!s.get(t.id).ok) weg.push(t.id);
+  const teil = teile.find((t) => t.id === id);
+  if (!teil) return { weg: [], eingestuerzt: [], zurueck: {}, rest: teile };
+  const eingestuerzt = einsturz(teile, [id], boden), weg = [id, ...eingestuerzt];
   const zurueck = {};
-  for (const t of teile) if (weg.includes(t.id)) for (const [k, n] of Object.entries(TEILE[t.art].kosten)) zurueck[k] = (zurueck[k] || 0) + Math.floor(n / 2);
-  return { weg, zurueck, rest: teile.filter((t) => !weg.includes(t.id)) };
+  for (const [k, n] of Object.entries(TEILE[teil.art].kosten)) zurueck[k] = Math.floor(n / 2);
+  return { weg, eingestuerzt, zurueck, rest: teile.filter((t) => !weg.includes(t.id)) };
+}
+
+/** Trümmer eines eingestürzten Teils: die Hälfte der Kosten als aufhebbare Stücke (Holz → Bretter, Steine → Steine),
+ *  dazu Späne, die vergehen. → { bretter, steine, spaene } */
+export function truemmer(art) {
+  const k = TEILE[art]?.kosten ?? {}, holz = k.holz ?? 0;
+  return { bretter: Math.floor(holz / 2), steine: Math.floor((k.steine ?? 0) / 2), spaene: holz ? Math.min(8, 2 + holz) : 0 };
 }
 
 /** Höchste begehbare Oberseite unter (x, z) mit Höhe ≤ maxY (Treppe als Rampe) → y oder null. */

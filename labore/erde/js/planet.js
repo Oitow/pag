@@ -6,7 +6,7 @@ import { createPlanetMenue } from './planet-menue.js';
 import { createPlanetGrafik } from './planet-grafik.js';
 import { createPlanetEingabe } from './planet-eingabe.js';
 import { richteStartEin } from './planet-startorte.js';
-import { createPlanetGelaende } from './planet-gelaende.js?v=20261209-journal';
+import { createPlanetGelaende } from './planet-gelaende.js?v=20261209-ebnen';
 import { createGehen } from './planet-gehen.js?v=20261209-fundorte';
 // Erde-Labor: erfundener Planet mit Detailstufen, nahtlos vom Orbit bis zum Boden – und zu Fuß begehbar.
 // Würfel-Kugel + Quadtree-Kacheln (planet-baum), Geologie/Klima/Gestein einmal beim Start (geologie),
@@ -38,7 +38,7 @@ import { baueKachel, ZELLEN } from './kachel-bau.js';
 import { createKachelStrom } from './kachel-strom.js';
 import { createKachelDispatch } from './kachel-dispatch.js';
 import { laenge } from './mass.js';
-import { createErweiterungen } from './erweiterungen.js?v=20261209-fundorte';
+import { createErweiterungen } from './erweiterungen.js?v=20261209-einsturz';
 import { createVulkanRauch } from './vulkan-rauch.js';
 import { createWolken } from './wolken.js';
 import { WERKZEUGE } from './herstellen-daten.js';
@@ -472,7 +472,7 @@ const gelaende = createPlanetGelaende({
   get grasTeppich() { return grasTeppich; },
   get kachelVersion() { return kachelVersion; }, set kachelVersion(v) { kachelVersion = v; },
 });
-const { voxel, stollen, loch, aktionen, feldGeaendert, hoehleFleckenNah, hoehleNaturRaeumen, stollenFlecken, verforme, fleckWarte } = gelaende;
+const { voxel, stollen, loch, aktionen, feldGeaendert, hoehleFleckenNah, hoehleNaturRaeumen, stollenFlecken, verforme, ebne, fleckWarte } = gelaende;
 // Gras-Teppich: Gras überall (GPU), liest Höhe/Menge aus einer Höhenkarte der gezeichneten Kacheln; Grabstellen bleiben frei
 let lochAlt = -1;
 const naturBlick = { dir: new THREE.Vector3(0, 0, 1), cos: 0 };
@@ -759,6 +759,7 @@ const nahwelt = createNahwelt({
 erwWelt.nahwelt = nahwelt;
 erwWelt.journal = journal;   // Gelände-Journal für Erweiterungen (Zauber, Bauen): journal.setze(typ, daten) / registriere(typ, art)
 erwWelt.verforme = verforme;   // (d Einheitsrichtung [x,y,z], r m, dh m): grobe Mulde/Hügel über das Journal + Kacheln/Gras neu
+erwWelt.ebne = ebne;   // (d, r m, ziel m über R): ebene Fläche (feines Grabfeld, abtragen + aufschütten) – Fundament am Hang
 erwWelt.werkzeug = () => aktionen.werkzeug();   // { axt: Stufe 0…3, schaufel, hacke } – für Ernte-Regeln (ernte.js)
 let nahStand = '';
 function nachtLage() {

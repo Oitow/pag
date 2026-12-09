@@ -8,7 +8,7 @@ import { createKoerperWelt } from '../../../engine/gameplay/koerper.js';
 import { rng, hashSeed } from '../../../engine/core/rng.js';
 
 // Wurf: 6,5 m/s + 3 m/s nach oben → landet bei flachem Blick ~5 m vor dir (sichtbar), am Hang rollt er weiter
-const MAX = 96, MAX_SPAN = 64, MAX_WERFEN = 72, RADIUS = 0.2, WURF = 6.5, HUB = 3, AUGE = 1.7, GREIF = 1.3, SIM_WEIT = 250;
+const MAX = 96, MAX_SPAN = 96, MAX_BRETT = 40, MAX_WERFEN = 72, RADIUS = 0.2, WURF = 6.5, HUB = 3, AUGE = 1.7, GREIF = 1.3, SIM_WEIT = 250;
 
 export function createLoseDinge(welt) {
   const { THREE, anker, nahwelt: nah, inventar } = welt;
@@ -33,7 +33,7 @@ export function createLoseDinge(welt) {
   spanMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   anker.add(spanMesh);
   welt.bewegt?.(spanMesh);
-  let nSteine = 0, nSpaene = 0;
+  let nSteine = 0, nSpaene = 0, nBretter = 0;   // Bretter (Einsturz-Trümmer): flach wie Späne, bleiben liegen, aufhebbar → Holz
 
   // Rahmen der Nahwelt (Ost, Oben, Nord) als Drehung; Mittelpunkt O absolut (Mesh-Lage) → Instanzen relativ dazu
   const O = new THREE.Vector3(), E = new THREE.Vector3(), U = new THREE.Vector3(), S = new THREE.Vector3();
@@ -60,25 +60,30 @@ export function createLoseDinge(welt) {
     return k;
   }
 
-  function neuSpan(pos, vel, vergeht) {
-    if (nSpaene >= MAX_SPAN) {   // älteste weg
+  function neuSpan(pos, vel, vergeht, brett = false, ruht = false, yaw = zufall() * 6.28) {
+    if (!brett && nSpaene >= MAX_SPAN - MAX_BRETT) {   // älteste weg
       const alt = physik.alle().find((k) => k.daten.art === 'span');
       if (alt) { physik.entferne(alt); nSpaene--; }
     }
-    const r = 0.08 + zufall() * 0.04;
+    const r = brett ? 0.11 : 0.08 + zufall() * 0.04;
     const k = physik.neu({ pos, vel, radius: r, sprung: 0.25, reibung: 5, haftung: 0.9, auftrieb: 0.5,
-      daten: { art: 'span', vergeht, ruhtSeit: -1,
+      daten: { art: brett ? 'brett' : 'span', vergeht, ruhtSeit: -1,
         dreh: new THREE.Quaternion().setFromEuler(new THREE.Euler(zufall() * 6, zufall() * 6, zufall() * 6)),
-        yaw: zufall() * 6.28,
-        form: new THREE.Vector3(0.25, 0.06, 0.1).multiplyScalar(0.8 + zufall() * 0.4),
-        farbe: new THREE.Color().setHSL(0.07 + zufall() * 0.04, 0.4 + zufall() * 0.2, 0.3 + zufall() * 0.22) } });
-    nSpaene++; schmutzig = true;
+        yaw,
+        form: brett ? new THREE.Vector3(0.22, 0.06, 1.1).multiplyScalar(0.9 + zufall() * 0.2) : new THREE.Vector3(0.25, 0.06, 0.1).multiplyScalar(0.8 + zufall() * 0.4),
+        farbe: brett ? new THREE.Color().setHSL(0.07 + zufall() * 0.03, 0.3 + zufall() * 0.1, 0.24 + zufall() * 0.1)
+          : new THREE.Color().setHSL(0.07 + zufall() * 0.04, 0.4 + zufall() * 0.2, 0.3 + zufall() * 0.22) } });
+    if (ruht) k.ruht = true;
+    if (brett) nBretter++; else nSpaene++;
+    schmutzig = true;
     return k;
   }
-  /** Gemeinsamer Dienst: lose Brocken an lokaler Stelle (Nahwelt-Meter). art 'stein' (aufhebbar, gespeichert) | 'span' (vergeht). */
+  /** Gemeinsamer Dienst: lose Brocken an lokaler Stelle (Nahwelt-Meter).
+   *  art 'stein' (aufhebbar → Steine, gespeichert) | 'brett' (aufhebbar → Holz, gespeichert) | 'span' (vergeht). */
   function brocken(pos, vel, { art = 'stein', vergeht = 6 } = {}) {
     const p = { x: pos.x, y: pos.y, z: pos.z }, v = { x: vel?.x ?? 0, y: vel?.y ?? 0, z: vel?.z ?? 0 };
     if (art === 'span') return neuSpan(p, v, vergeht).id;
+    if (art === 'brett') return nBretter >= MAX_BRETT ? null : neuSpan(p, v, Infinity, true).id;
     if (nSteine >= MAX) return null;
     return neu(p, v).id;
   }
@@ -158,7 +163,7 @@ export function createLoseDinge(welt) {
     if (wach || schmutzig) {
       let i = 0, j = 0;
       for (const k of physik.alle()) {
-        const v = k.vel, sp2 = Math.hypot(v.x, v.z), d = k.daten, span = d.art === 'span';
+        const v = k.vel, sp2 = Math.hypot(v.x, v.z), d = k.daten, span = d.art !== 'stein';   // Span + Brett: flach
         if (!k.ruht && k.amBoden && sp2 > 0.05) {
           achse.set(v.z / sp2, 0, -v.x / sp2);
           d.dreh.premultiply(dq.setFromAxisAngle(achse, sp2 * h / k.radius));
@@ -198,10 +203,10 @@ export function createLoseDinge(welt) {
     let best = null, bd = GREIF;
     for (const k of physik.alle()) { if (k.daten.art === 'span') continue; const d = Math.hypot(k.pos.x - z.x, k.pos.y - z.y, k.pos.z - z.z); if (d < bd) { bd = d; best = k; } }
     if (!best) return null;
-    if (inventar.gib('steine', 1) > 0) return { ok: false, text: 'Kein Platz im Rucksack.' };
-    if (best.daten.art === 'span') return null;
-    physik.entferne(best); nSteine--; schmutzig = true;
-    return { ok: true, text: 'Stein aufgehoben' };
+    const brett = best.daten.art === 'brett';
+    if (inventar.gib(brett ? 'holz' : 'steine', 1) > 0) return { ok: false, text: 'Kein Platz im Rucksack.' };
+    physik.entferne(best); if (brett) nBretter--; else nSteine--; schmutzig = true;
+    return { ok: true, text: brett ? 'Brett aufgehoben (+1 Holz)' : 'Stein aufgehoben' };
   }
 
   welt.dienste.physik = { brocken, einschlag, weckeUmkreis, get info() { return api.info; } };
@@ -212,13 +217,22 @@ export function createLoseDinge(welt) {
     /** Stein an lokaler Stelle (Nahwelt-Meter) mit Geschwindigkeit erzeugen – für Zauber-Trümmer und Prüfungen. */
     stein(pos, vel = { x: 0, y: 0, z: 0 }) { return brocken(pos, vel, { art: 'stein' }); },
     brocken, einschlag, weckeUmkreis,
-    get info() { return { ms: msMit, msMax: msSpitze, wach, maxWach, anzahl: physik.anzahl, steine: nSteine, spaene: nSpaene, hz: Math.round(1 / schritt), lagen: physik.alle().map((k) => ({ ...k.pos, ruht: k.ruht, art: k.daten.art, radius: k.radius, tempo: Math.hypot(k.vel.x, k.vel.y, k.vel.z), imWasser: k.imWasser })) }; },
-    zustand: () => ({ steine: physik.alle().filter((k) => k.daten.art !== 'span').map((k) => nah.zuWelt(k.pos.x, k.pos.y, k.pos.z).map((x) => Math.round(x * 100) / 100)) }),
+    get info() { return { ms: msMit, msMax: msSpitze, wach, maxWach, anzahl: physik.anzahl, steine: nSteine, spaene: nSpaene, bretter: nBretter, hz: Math.round(1 / schritt), lagen: physik.alle().map((k) => ({ ...k.pos, ruht: k.ruht, art: k.daten.art, radius: k.radius, tempo: Math.hypot(k.vel.x, k.vel.y, k.vel.z), imWasser: k.imWasser })) }; },
+    zustand: () => {
+      const rund = (k) => nah.zuWelt(k.pos.x, k.pos.y, k.pos.z).map((x) => Math.round(x * 100) / 100);
+      return { steine: physik.alle().filter((k) => k.daten.art === 'stein').map(rund),
+        bretter: physik.alle().filter((k) => k.daten.art === 'brett').map((k) => [...rund(k), Math.round(k.daten.yaw * 100) / 100]) };
+    },
     lade(z) {
       for (const a of z?.steine ?? []) {
         if (!Array.isArray(a) || a.length !== 3 || !a.every(Number.isFinite)) continue;
         const p = nah.zuLokal(a[0], a[1], a[2]);
         neu({ x: p.x, y: NaN, z: p.z }, { x: 0, y: 0, z: 0 }, true);   // y: NaN → auf den heutigen Boden
+      }
+      for (const a of z?.bretter ?? []) {
+        if (!Array.isArray(a) || a.length !== 4 || !a.every(Number.isFinite)) continue;
+        const p = nah.zuLokal(a[0], a[1], a[2]);
+        neuSpan({ x: p.x, y: NaN, z: p.z }, { x: 0, y: 0, z: 0 }, Infinity, true, true, a[3]);
       }
     },
     dispose() { anker.remove(mesh); anker.remove(spanMesh); geo.dispose(); mat.dispose(); spanGeo.dispose(); spanMat.dispose(); physik.dispose(); knopf.remove(); },

@@ -126,6 +126,26 @@ Modelle `engine/models/bau/ruine.js` (bekommt `bauplan` hereingereicht: models u
   `genommen(id)`; Spielstand `{ weg: [ids] }` (höchstens 6000). Streu-Zellen 8 m, Inhalt nach Biom.
 - `fundorte.js` (Erweiterung): Spielstand `{ entdeckt: [ids] }`; Beigaben-ids `<ort>#n`, Straßen `weg:<a>|<b>:<abschnitt>#n`.
 
+**F4 (09.12.):** Bauen auf dem Fundament. Neues Bauteil **Pfosten** (2 Holz, rastet auf Rasterecken). Fundament **ebnet den Boden** darunter
+übers Journal (`feld` weg + fest, r 2,6 m). **Statik-Regel neu:** Boden und Dach brauchen **zwei** Träger (Wand, Pfosten, Fundament …), sonst
+hält es nicht – ein Dach auf einem Pfosten wird abgelehnt. **Einsturz:** Abreißen oder Untergraben (Graben, Krater, Grube unter dem
+Fundament) → was vorher hielt und jetzt nicht mehr, kippt als Ganzes, schlägt auf und zerfällt in Trümmer (F3-Körper): Bretter (bleiben
+liegen, Nehmen → +1 Holz), Steine, Späne. Rückgabe beim Abreißen = halbe Kosten nur des abgerissenen Teils. Neuladen: Bau + Trümmer gleich.
+Abnahme headless (Seed 1337, `?bautest=4`): Hütte am Hang + Unterstand 3,8 m höher, Boden unter den Fundamenten 0,14 m unter Oberkante geebnet;
+Pfosten weg → Dach stürzt ein (1 Brett, 4 Späne); Grube unter der Hütte → alle Teile stürzen ein (25 Bretter, 18 Steine); Neuladen gleich,
+keine Seitenfehler. Bilder `docs/bilder/fundament-f4-pfosten.png`, `-untergraben.png`. **Nicht gebaut:** Baustoffe aus `boden.js`
+(Lehm/Fels je Untergrund) und Einheit mit `engine/world/bauplan.js` (anderer belegter Bereich) – Wildgrund-Statik bleibt kastenbasiert.
+**Nicht gemessen:** echtes Handy. **Achtung Verhalten:** alte Dächer auf nur einer Wand bleiben stehen, neue brauchen 2 Träger.
+
+**F4 Verträge (09.12.):** alles in Wildgrund (`labore/erde/js/`):
+- `bauen-regeln.js`: `TEILE.pfosten` (`platz: 'ecke'`) · `statik(teile, boden)` mit 2-Träger-Regel für boden/dach ·
+  `einsturz(teile, ohne, boden, vorherBoden) → [ids]` (nur Teile, die vorher hielten) · `abriss(teile, id, boden) → { weg, eingestuerzt, zurueck, rest }` ·
+  `truemmer(art) → { bretter, steine, spaene }`.
+- `einsturz.js`: `createEinsturz(welt, { absolut }) → { starte(platz, teile, rest), update(dt), anzahl, dispose }`; Trümmer über
+  `welt.dienste.physik.brocken(…, { art: 'brett'|'stein'|'span' })`. `lose-dinge.js`: Art `brett` (bleibt liegen, Spielstand `bretter`).
+- `welt.ebne(d, r, ziel)` (aus `planet-gelaende.js`) · `bauen.js` hört auf `welt.journal`: jede Geländeänderung prüft die Plätze im Umkreis
+  (r der Op + Platzradius + 20 m) neu → untergrabene Teile stürzen ein. Test-Haken `__erde.erweiterung('bauen').reisseAb(id)`, `.info`.
+
 **`planet.js` aufteilen – Schnittkarte** (je Schritt Verhalten gleich, `npm test` + `npm run durchlauf` grün):
 1. ✅ Startorte/Testszenen → `planet-startorte.js` (Kontext-Objekt, 31 Accessoren; 2158 → 1785 Zeilen, Durchlauf GRÜN).
 2. ✅ Spieler-Zustand als ein Objekt `spieler = { gehen, fallV, amBoden, schwimmt }` + Gehphysik aus `bild()` → `planet-gehen.js`
