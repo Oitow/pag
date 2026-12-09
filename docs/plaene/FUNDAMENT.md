@@ -1,0 +1,77 @@
+# Bauplan: Wildgrund-Fundament (Vorschlag, wartet auf Gois Ja)
+
+> Ziel (Goi, 09.12.): eine **uralte Fantasy-Welt zum Erkunden und Bebauen**. Zuerst das Fundament – Engine, Weltgenerator,
+> Logik, Graben, Bauen, viel Kleinzeug, leichte Physik fürs Handy, eigene Low-Poly-Modelle, Großzauber, die das Gelände
+> verändern. Grafik-Feinschliff später.
+> **Achtung:** Der Kurzbrief sagt heute „zuerst Licht/Grafik/LOD, kein Ausbau des Bausystems“. Dieser Plan dreht das um.
+> Erst nach Gois Ja: Kurzbrief + `ENTSCHEIDUNGEN.md` anpassen (Regel 6).
+
+## 1 · Bestandsaufnahme (Stand 09.12.)
+**Stark – bleibt, wird nicht neu gebaut:**
+- Weltgenerator: Platten, Erosion, Flüsse, Seen, Klima, Biome, Höhlen aus dem Seed (`geologie.js`, `planet-hoehe.js`, `hoehlen.js`).
+- Streaming: Quadtree-Kacheln im Worker mit Bild-Budget (`kachel-strom.js`, `kachel-bau.js`), Natur-Streuung mit ~40 Arten.
+- Graben als feines Höhenfeld 0,2 m (`graben-feld.js`) + Stollen als Kapseln (`stollen.js`). Gespeichert wird nur die Op-Liste.
+- Bodenschichten und Stoffe mit Härte (`boden.js`), Überleben, Herstellen, Feuer, Felder, Tiere, Gleiter.
+- Eigene Low-Poly-Generatoren: Bäume, Felsen, Pflanzen, Gebäude, Figuren, Tiere (`engine/models/`), Bauplan mit Stützgraph
+  und Einsturz (`engine/world/bauplan.js`), Großzauber Welle/Wand/Sturm/Riss (`engine/gameplay/grosszauber*.js`).
+
+**Schwach – hier fehlt das Fundament:**
+1. **Zwei Welten, keine Brücke.** Die Engine rechnet flach (`x, z`), Wildgrund auf der Kugel. Darum nutzt Wildgrund fast nichts von
+   `kollision`, `koerper`, `character-motor`, `grosszauber`, `welt-dinge`, `interaktion` – und baut Ähnliches im Labor nach.
+2. **`planet.js` hat 2140 Zeilen.** Jedes Feature fasst diese Datei an → langsam, Konflikte zwischen KIs.
+3. **Vier Gelände-Änderungs-Wege nebeneinander:** `eingriffe.js` (Zauber-Krater), `graben-feld.js` (Graben), `stollen.js`,
+   `voxel-erde.js` (alt, wird trotzdem noch angelegt). Ein Krater und eine Grube gehen verschiedene Wege.
+4. **Physik für lose Dinge fehlt in Wildgrund** (Bäume fallen nicht, Brocken fliegen nicht). `koerper.js` nur in `griffprobe.js`.
+5. **Zwei Bauraster:** Spielerbau 2 m (`bauen-regeln.js`), Asset-Baukasten 3 m (`bauplan.js`), je eigene Statik.
+6. **Kleinzeug und „uralt“ fehlen:** Pflanzen ja, aber kaum Steine, Äste, Laub, Knochen; keine Ruinen, Menhire, alten Straßen.
+7. **Aufräumen:** 10 offene PRs (bis 09.11.), 185 Branches, `ARBEIT.md` mit erledigten Einträgen.
+8. **Keine Handy-Messung** (`STAND.md`: echte Bildrate fehlt). Ohne Grundlinie können wir Physik/Kleinzeug nicht budgetieren.
+
+## 2 · Leitidee
+**Eine Welt-Schnittstelle, ein Änderungs-Journal, ein Bauteil-System.** Alles, was die Welt verändert (Schaufel, Fundament,
+Meteor, Erdwall), schreibt Ops in dasselbe Journal. Alles, was die Welt abfragt (Füße, Brocken, Gras, Bäume, Minikarte),
+fragt dieselbe Nahwelt. Dann wirkt jedes neue Feature automatisch mit allen anderen zusammen.
+
+## 3 · Feste Verträge (vor dem Bauen, danach nur additiv ändern)
+**`engine/world/nahwelt.js` (neu, ohne THREE)** – flache Karte um den Spieler auf der Kugel (baut auf `kugel-region.js`):
+`createNahwelt({ planet, radius, umsetzenAb = 1500 })` →
+`{ zuLokal(d)→{x,y,z}, zuWelt(x,y,z)→d, bodenHoehe(x,z,y?), wasserHoehe(x,z), normale(x,z), stoff(x,y,z), biom(x,z),
+hindernisse(x,z,r,filter?), strahl(von,richtung,weite), umsetzen(neuerMittelpunkt)→verschiebung, onUmsetzen(fn), dispose() }`.
+`y` = Höhe radial über dem Meer, `x/z` = Meter entlang der Kugel → die Krümmung steckt in der Abbildung, nicht in der Physik
+(Abstände bis 1,5 km auf wenige cm genau). Beim Umsetzen wandert der Mittelpunkt mit, lokale Dinge werden verschoben.
+Erfüllt den Welt-Vertrag von `kollision.js` → `koerper`, `character-motor`, `grosszauber`, `horde`, `welt-dinge` laufen unverändert.
+
+**`gelaende-journal` (neu, ohne THREE)** – eine Op-Liste für alles:
+`op = { id, art: 'grube'|'huegel'|'glaetten'|'einebnen'|'stollen'|'krater'|'wall'|'riss'|'wasser', d, r, dh, …, dauer? }`.
+`{ setze(op)→id, entferne(id), bereich(op)→kacheln, probe(d)→dh, imBereich(kachel)→ops, export()/import(), onAenderung(fn) }`.
+Klein (r ≤ 20 m) → `graben-feld`, groß → grobe Fern-Op; Stollen → Kapseln. Ein Weg zum Neubau: Kacheln, Gras, Natur, Kollision, Physik wecken.
+
+**Bauteil-Katalog** – Spielerbau und erzeugte Gebäude/Ruinen teilen Teile-Beschreibung, Stützgraph und Einsturz.
+
+## 4 · Phasen (je ein spielbarer Schnitt · höchstens 6 Tests + 2 Bilder + 1 Messzeile · Goi testet am Handy)
+| # | Was | Abnahme |
+|---|---|---|
+| **F0** | Aufräumen + Grundlinie: alte PRs schließen (Goi entscheidet), `ARBEIT.md` säubern, Kurzbrief anpassen. Goi: Messfahrt „Niedrig“ am Handy. | Messwerte in `docs/TESTEN.md`; nur noch laufende Einträge in `ARBEIT.md` |
+| **F1** | **Kern + Nahwelt:** `nahwelt.js` bauen; `planet.js` in Kern (≤ 500 Z.) + Dienste zerlegen; Gehphysik bleibt gleich. | Ein Stein (`koerper`) rollt den echten Hang hinab und bleibt liegen; Messfahrt ±5 %; `npm run durchlauf` grün |
+| **F2** | **Ein Gelände-Journal:** Graben, Aufschütten, Krater, Stollen über `gelaende-journal`; `voxel-erde` ruht (nur `?voxel=1`). Speichern in IndexedDB (Fallback localStorage). | 200 Schläge + 10 Krater → Neuladen gleich; Spielstand < 1 MB; kein Hänger > 50 ms beim Graben |
+| **F3** | **Leichtphysik fürs Handy:** `koerper` + Kippkörper (Baum fällt in Schlagrichtung → Stamm), Trümmer, Schlafen, 30-Hz-Schritt, Budget wache Körper (Handy 24 / PC 96). | Baum fällt und wird Holz; Meteor wirft 20 Brocken, alle kommen zur Ruhe; Physik ≤ 2 ms je Bild (Messzeile) |
+| **F4** | **Bauen auf dem Fundament:** Fundament ebnet Boden über das Journal, ein Stützgraph, Einsturz → Trümmer (F3), Baustoffe aus `boden.js`. | Hütte am Hang; Pfosten weg → Dach stürzt ein; Neuladen gleich |
+| **F5** | **Uralte Welt:** Kleinzeug-Schicht (Steine, Äste, Laub, Knochen, Scherben; aufhebbar, stabile IDs) + Fundorte aus dem Seed (Menhire auf Kuppen, Turmruinen an Pässen, alte Straßen, Riesenknochen, Bannsteine). Ruine = Bauplan + Verfall. | Seed 1337 und 7: in 10 min Laufen ≥ 3 Fundorte; Kleinzeug kostet auf „Niedrig“ < 10 % FPS |
+| **F6** | **Großzauber verändern die Welt:** Meteor, Erdwall, Erdriss, Berg heben, Senke fluten, Steinbrücke – als Journal-Ops + Physik; Engine-`grosszauber` über die Nahwelt. | 3 Zauber verändern dauerhaft das Gelände, Neuladen gleich; Spitze beim Wirken < 100 ms am Handy |
+
+Reihenfolge: F0 → F1 → F2 → (F3 ∥ F5) → F4 → F6. Grob 1–2 Sitzungen je Phase.
+
+## 5 · Arbeitsteilung
+- **Hauptmodell selbst:** Nahwelt (F1), Journal (F2), Zerlegen von `planet.js`, Physik-Löser (F3), Leistungsprobleme.
+- **bauer:** Kleinzeug-Modelle, Ruinen-Teile, Zauber-Ops nach Vertrag, UI. **tester:** vor jedem Commit. **gucker:** 2 Bilder je Phase.
+- Parallel erst ab F3 (Verträge stehen): Physik (`engine/gameplay/`), Kleinzeug/Fundorte (`labore/erde/js/`), Ruinen (`engine/models/`).
+
+## 6 · Vorschläge für Gois Entscheidung (erst nach Ja in `ENTSCHEIDUNGEN.md`)
+1. **Fundament vor Grafik** – Kurzbrief-Priorität umdrehen (siehe oben).
+2. **Eigene Leichtphysik statt Physik-Engine (Rapier/Ammo):** kein 2-MB-Download, läuft per Doppelklick, deterministisch,
+   reicht für Brocken, Stämme, Trümmer. Kein Stapeln von Kisten-Türmen, keine Gelenke.
+3. **Höhenfeld + Stollen bleiben, keine Voll-Voxel** (Entscheidung 26.11. bestätigen): Überhänge/Brücken entstehen als Bauteile aus Fels.
+4. **Bauraster:** Spielerbau 2 m, erzeugte Gebäude/Ruinen 3 m – gleicher Teile-Katalog, gleicher Stützgraph.
+
+## 7 · Bewusst nicht jetzt
+Grafik-/Shader-Feinschliff, Voll-Voxel, Mehrspieler-Netz, Raumfahrt, Umzug von Wildgrund aus `labore/erde/` (Links bleiben).
