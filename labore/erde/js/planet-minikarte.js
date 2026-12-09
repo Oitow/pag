@@ -32,8 +32,7 @@ function zeichneKarte(ctx, { daten, abstand, n }) {
 export function createPlanetMinikarte({ container, planet }) {
   const canvas = container.querySelector('canvas');
   const pfeil = container.querySelector('.minikarte-pfeil');
-  const knopf = container.querySelector('button');
-  const inhalt = container.querySelector('.minikarte-inhalt');
+  const knopf = container.querySelector('.minikarte-ausschnitt');   // Antippen: groß/klein (Klasse „gross“, Größe in wildgrund-ui.css)
   const weite = Math.min(220, planet.radius);
   const halbeWeite = weite / 2;
   canvas.width = AUFLOESUNG;
@@ -45,15 +44,14 @@ export function createPlanetMinikarte({ container, planet }) {
 
   let region = null, zuletzt = -Infinity, karteVersion = -1;
   knopf.addEventListener('click', () => {
-    inhalt.hidden = !inhalt.hidden;
-    knopf.setAttribute('aria-expanded', String(!inhalt.hidden));
-    knopf.textContent = inhalt.hidden ? 'Karte' : 'Karte ▴';
-    if (!inhalt.hidden) zuletzt = -Infinity;
+    const gross = container.classList.toggle('gross');
+    knopf.setAttribute('aria-expanded', String(gross));
+    knopf.setAttribute('aria-label', gross ? 'Karte verkleinern' : 'Karte vergrößern');
   });
 
   function update({ sichtbar, oben, vorn, jetzt, version }) {
     if (container.hidden === sichtbar) container.hidden = !sichtbar;
-    if (!sichtbar || inhalt.hidden || jetzt - zuletzt < 80) return;
+    if (!sichtbar || jetzt - zuletzt < 80) return;
     zuletzt = jetzt;
 
     let p = region?.position([oben.x, oben.y, oben.z]);

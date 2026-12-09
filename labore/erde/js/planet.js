@@ -3,6 +3,7 @@ import { createPlanetSpeicher } from './planet-speicher.js';
 import { createKontextWache } from './planet-kontext.js';
 import { createHudTakt } from './planet-hud.js';
 import { createPlanetMenue } from './planet-menue.js';
+import { createPlanetUi } from './planet-ui.js?v=20261209-ui';
 import { createPlanetGrafik } from './planet-grafik.js';
 import { createPlanetEingabe } from './planet-eingabe.js';
 import { richteStartEin } from './planet-startorte.js';
@@ -15,7 +16,7 @@ import { createGehen } from './planet-gehen.js?v=20261209-fundorte';
 import * as THREE from 'three';
 import { createPlanetHoehe } from './planet-hoehe.js?v=20261208-pegel';
 import { berechneGeologie, GESTEIN_NAME } from './geologie.js';
-import { biom, BIOM_NAME, tempAm, waldDichte } from './klima.js';
+import { biom, BIOM_NAME, tempAm, waldDichte, ortszeit } from './klima.js';
 import { streuKacheln, streueKachel, streuStufe } from './natur-streu.js';
 import { createNatur } from './natur.js?v=20261209-form';
 import { installiereDunst, aktualisiereDunst } from './dunst.js';
@@ -67,8 +68,6 @@ import { createAussichtsturm, TURM_HOEHE } from './aussichtsturm.js';
 import { bildPxProMeter } from '../../../engine/render/sichtgroessen-lod.js';
 
 const P = new URLSearchParams(location.search);
-const UI_NEU = P.get('ui') !== 'alt' && P.get('ort') !== 'talflug';
-document.documentElement.classList.toggle('wildgrund-hud-kompakt',UI_NEU || P.get('hud') === 'kompakt');
 const TALDEMO = P.get('ort') === 'talflug';
 const HOFTEST = P.get('ort') === 'hofprobe';
 const GEBIRGSPILOT = P.get('ort') === 'gebirgspilot';
@@ -709,6 +708,7 @@ let turm, turmBasis, turmHeimat = false;
 const rauch = createVulkanRauch(anker, { vulkane: geo.vulkane, planet, R });
 const wolkenDecke = P.get('wolken') === 'aus' ? null : createWolken(scene, { R });
 let urPlanet = null;
+const ui = createPlanetUi();
 const erwWelt = {
   THREE, scene, R, seed: SEED, anker, cam, oben, vorn, blick, planet, inventar, zw, natur, eingriffe, dienste: {}, ohneStartgeschenke: WILDSTART,
   bodenHoehe: (d) => boden(d),
@@ -734,13 +734,7 @@ const erwWelt = {
     cam.copy(d).multiplyScalar(R + boden(d) + AUGE); spieler.fallV = 0;
     if (!spieler.gehen) setzeGehen(true);
   },
-  knopf(id, text, onklick) {
-    const el = document.createElement('div');
-    el.className = 'b'; el.id = id; el.textContent = text;
-    el.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); onklick(); });
-    document.getElementById('werkzeuge').appendChild(el);
-    return el;
-  },
+  knopf: (id, text, onklick, opt) => ui.knopf(id, text, onklick, opt),   // Leistenfeld / Zauber-Fächer / Kontext-Knopf (planet-ui.js)
 };
 // Nahwelt: flache Karte um den Spieler → Engine-Physik und -Kollision laufen auf der Kugel (docs/plaene/FUNDAMENT.md F1)
 const nahAuge = new THREE.Vector3();
@@ -833,7 +827,7 @@ if (nachtProbe) nachtKnopf = erwWelt.knopf('aNacht', 'Am Feuer warten', () => {
   }
   nachtTempoVorher = zw.tempo;
   zw.tempo = NACHT_TEMPO;
-});
+}, { gruppe: 'kontext' });
 
 if (WILDSTART && !(ERSTE_STUNDE && stand?.inventar)) inventar.leere();   // Startgeschenke weg – aber einen gespeicherten Rucksack behalten
 if (ersteStunde && stand?.stunde) {
@@ -890,14 +884,6 @@ function handle(was) {
   invText = inventarText();
 }
 const nehmenEl = document.getElementById('aNehmen');
-const werkzeuge = document.getElementById('werkzeuge');
-const werkzeugTaste = document.getElementById('bWerkzeuge');
-function werkzeugeZeigen(auf) {
-  werkzeuge.classList.toggle('auf', auf);
-  werkzeugTaste.setAttribute('aria-expanded', String(auf));
-}
-werkzeugTaste.onclick = () => werkzeugeZeigen(!werkzeuge.classList.contains('auf'));
-werkzeuge.addEventListener('click', () => werkzeugeZeigen(false));
 let zielT = 0;
 function zielAnzeigen() {
   zielEl.style.display = spieler.gehen ? 'block' : 'none';
@@ -910,7 +896,6 @@ function zielAnzeigen() {
   if (z?.art === 'boden' && !VOXEL_MODUS) { const plan = stollen.plane(z.p, blick); if (plan) bodenText = plan.zuWeit ? 'Stollen – näher ran' : 'Stollen'; }
   zielEl.dataset.text = handfeuer?.zielt() ? 'Feuerstelle' : z ? (z.art === 'natur' ? z.o.art : z.art === 'fundtasche' ? 'Fundtasche' : bodenText) : '';
 }
-document.getElementById('aBenutzen').onclick = () => handle('nehmen');
 document.getElementById('aNehmen').onclick = () => handle('nehmen');
 document.getElementById('aGraben').onclick = () => handle('graben');
 document.getElementById('aBauen').onclick = () => handle('bauen');
@@ -939,7 +924,7 @@ setInterval(speichern, 15000); // Uhr/Wetter ab und zu sichern
 const { M: MENUE, zeigen: menueZeigen, sichern: menueSichern } = createPlanetMenue({ P, storage: GRIFFPROBE || WALDRAND.probe || PILOT ? null : undefined });
 const bildzeiten = P.get('messung') === '1' ? createPlanetMessung() : null;
 if (bildzeiten) document.addEventListener('visibilitychange', bildzeiten.pausieren);
-if (P.get('debug') || bildzeiten) window.__erde = { gelaende, journal, natur, erweiterung: (n) => erw?.module.find((m) => m.name === n) ?? null, renderer, scene, grasTeppich, schatten, zw, camera, cam, nahwelt, get loseDinge() { return erw?.module.find((m) => m.name === 'loseDinge') ?? null; }, get kacheln() { return info; }, get dispatch() { return { ...dispatch.bericht(), aktiv: worker.reduce((n,w)=>n+w.offen.size,0), worker:worker.length }; }, get hofprobe() { return hofprobe; }, get daemmerwald() { return daemmerwald?.info ?? null; },
+if (P.get('debug') || bildzeiten) window.__erde = { ui, gelaende, journal, natur, erweiterung: (n) => erw?.module.find((m) => m.name === n) ?? null, renderer, scene, grasTeppich, schatten, zw, camera, cam, nahwelt, get loseDinge() { return erw?.module.find((m) => m.name === 'loseDinge') ?? null; }, get kacheln() { return info; }, get dispatch() { return { ...dispatch.bericht(), aktiv: worker.reduce((n,w)=>n+w.offen.size,0), worker:worker.length }; }, get hofprobe() { return hofprobe; }, get daemmerwald() { return daemmerwald?.info ?? null; },
   hofBlick: wert => { if (Number.isFinite(wert)) { hoflauf = null; hofBlick(wert); } },
   get hangbild() { return wasserU.uHangBild?.value === 1; }, schalteHangbild(neu,bedeckt) {
     if (!HANGAUSSCHNITT) return;
@@ -980,14 +965,6 @@ const grafikWahl = createPlanetGrafik({ P, storage: GRIFFPROBE ? null : undefine
 } });
 const G_OPT = grafikWahl.opt;   // dasselbe Objekt für immer, Werte ändern sich
 grafikWahl.anwenden(!P.get('grafik'));
-if (UI_NEU) {
-  try {
-    const {richteWildgrundOptionenEin}=await import('./wildgrund-optionen.js?v=20261206-clutter');
-    richteWildgrundOptionenEin();
-  } catch (fehler) {
-    console.warn('Wildgrund verwendet das bisherige Menü:',fehler);
-  }
-}
 
 // ---------- Steuerung → planet-eingabe.js ----------
 const eingabe = createPlanetEingabe({
@@ -1144,9 +1121,6 @@ function sprungZumTurmfuss() {
 }
 
 const minikarte = createPlanetMinikarte({ container: document.getElementById('minikarte'), planet });
-if (!TALDEMO && document.documentElement.classList.contains('wildgrund-hud-kompakt') && matchMedia('(max-width:640px) and (any-pointer:coarse)').matches) {
-  document.querySelector('#minikarte button[aria-expanded="true"]')?.click();
-}
 function aktualisiereMinikarte(jetzt) {
   minikarte.update({ sichtbar: spieler.gehen, oben, vorn, jetzt, version: feld.version + eingriffe.version });
 }
@@ -1571,8 +1545,8 @@ clutterTasche?.update(cam,naturAn,jetzt / 1000);
   if (ortT > 0.3) { ortT = 0; ortText = ortsInfo(oben); invText = inventarText(); schattenQuote = Math.round(100 * schatten.quote()) + ' %'; if (FLUSSKEHRE) flussHinweis = flussWegweiser(); }
   const kompakt = MENUE.info === 'kurz';
   const leben = erwWelt.dienste.ueberleben;
-  vital.classList.toggle('aktiv', kompakt && spieler.gehen && !!leben);
-  if (kompakt && spieler.gehen && leben) {
+  vital.classList.toggle('aktiv', spieler.gehen && !!leben);
+  if (spieler.gehen && leben) {
     const werte = [leben.leben, 100 * leben.satt, 100 * leben.wasser];
     for (let i = 0; i < werte.length; i++) {
       const wert = Math.round(werte[i]);
@@ -1587,8 +1561,12 @@ clutterTasche?.update(cam,naturAn,jetzt / 1000);
   hudTakt.bild(jetzt, () => {
   const fpsText = MENUE.fps ? ` · ${fps.toFixed(0)} fps` : '';
   const zeitText = kompakt ? '' : zw.text(oben);
+  const stunde = ortszeit(zw.uhr.stunde, [oben.x, oben.y, oben.z]);
+  const uhrText = `${String(Math.floor(stunde)).padStart(2, '0')}:${String(Math.floor((stunde % 1) * 60)).padStart(2, '0')}`;
+  // „kurz“ = Biom · °C · Uhr; Höhe und fps nur mit ?debug=1 (Info „voll“ zeigt alles)
+  const kurzText = `${ortText.split(' · ', 1)[0]} · ${zw.tJetzt.toFixed(0)} °C · ${uhrText}` + (P.get('debug') ? ` · ${laenge(Math.max(0, hoeheBoden))}${fpsText}` : '');
   return (mess.laeuft ? `${mess.text()}${fpsText}` : kompakt ?
-    `${ortText.split(' · ', 1)[0]} · ${zw.tJetzt.toFixed(0)} °C · ${laenge(Math.max(0, hoeheBoden))}${fpsText}` :
+    kurzText :
     `Hier        ${ortText}\n` +
     `Zeit        ${zeitText} · Tempo ${zw.tempo}×\n` +
     (spieler.gehen ? `Boden       ${bodenText}\nWächst      ${waechstText}\nTasche      ${invText}\n` + erw.hud().map((z) => z + '\n').join('') : '') +
