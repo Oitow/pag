@@ -44,7 +44,7 @@ import { createBaumfall } from './baumfall.js?v=20261209-baumfall';
 import { createLoseDinge } from './lose-dinge.js?v=20261209-einsturz';
 import { createKleinzeug } from './kleinzeug.js?v=20261209-fundorte';
 import { createFundorteErw } from './fundorte.js?v=20261209-fundorte';
-import { createGrosszauberErw } from './grosszauber.js?v=20261209-zauber2';
+import { createGrosszauberErw } from './grosszauber.js?v=20261209-zauber4';
 
 // Reihenfolge = Reihenfolge bei aktion(): wer zuerst kommt, darf zuerst übernehmen
 // flussFurt vor Überleben: wasserAmSpieler steht so schon im selben Bild bereit.

@@ -99,7 +99,7 @@ export function createMeteorEffekt({ eltern, seed = 1 } = {}) {
     const rund = (s, h) => { const w = zuf() * 6.2832; return [a.x * Math.cos(w) * s + b.x * Math.sin(w) * s + o[0] * h, a.y * Math.cos(w) * s + b.y * Math.sin(w) * s + o[1] * h, a.z * Math.cos(w) * s + b.z * Math.sin(w) * s + o[2] * h]; };
     const rundPunkt = (s, h) => { const q = rund(s, h); return [P[0] + q[0], P[1] + q[1], P[2] + q[2]]; };
     // kurzer Blitz (keine Kuppel: kleines, schnell verglühendes Leuchten) + Schockring(e) am Boden
-    emit(add, rundPunkt(0, 2), [0, 0, 0], o, 0.12 + 0.12 * g, 8 + 30 * g, 14 + 16 * g, BLITZ);
+    emit(add, rundPunkt(0, 4 + 5 * g), [0, 0, 0], o, 0.08 + 0.10 * g, 3 + 12 * g, 6 + 14 * g, BLITZ);   // hoch + klein: der Boden schneidet keine Halbkugel heraus
     stelleRing(punkt, oben, 9 + 26 * g, 0.9 + 0.6 * g);
     if (g > 0.6) stelleRing(punkt, oben, 6 + 16 * g, 1.3);
     // glühende Brocken/Funken im Bogen

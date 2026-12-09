@@ -4,7 +4,7 @@
 // über den Journal-Abhorcher von bauen.js selbst (Einsturz). Brocken über welt.dienste.physik (F3), Meteor-Einschlag = physik.einschlag.
 // Kein eigener Spielstand: alles Bleibende steckt im Journal bzw. in lose-dinge.
 import { GROSSZAUBER, ARTEN, METEOR_FLUG, planeZauber } from './grosszauber-plan.js?v=20261209-zauber3';
-import { createMeteorEffekt } from './meteor-effekt.js?v=20261209-zauber3';
+import { createMeteorEffekt } from './meteor-effekt.js?v=20261209-zauber4';
 
 const ABKLINGEN = 1.2, MAX_LAUFEND = 2;
 
