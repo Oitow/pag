@@ -7,6 +7,7 @@ import { createPlanetGrafik } from './planet-grafik.js';
 import { createPlanetEingabe } from './planet-eingabe.js';
 import { richteStartEin } from './planet-startorte.js';
 import { createPlanetGelaende } from './planet-gelaende.js';
+import { createGehen } from './planet-gehen.js';
 // Erde-Labor: erfundener Planet mit Detailstufen, nahtlos vom Orbit bis zum Boden – und zu Fuß begehbar.
 // Würfel-Kugel + Quadtree-Kacheln (planet-baum), Geologie/Klima/Gestein einmal beim Start (geologie),
 // Höhe/Farbe je Punkt (planet-hoehe), Natur aus dem Naturfundus (natur-streu → natur),
@@ -440,7 +441,7 @@ let erw = null, speicherBereit = false;
 let letzterOrt = ERSTE_STUNDE ? stand?.ort ?? null : null, ortBereit = false;
 // Beim Speichern frisch lesen (App-Wechsel sichert sofort) – erst nach dem Wiederherstellen, sonst ginge der alte Standort verloren
 function ortJetzt() {
-  if (ortBereit && gehen && amBoden && !schwimmt && !erwWelt.dienste.ueberleben?.tot) letzterOrt = { cam: cam.toArray(), vorn: vorn.toArray(), heimat: heimat.toArray() };
+  if (ortBereit && spieler.gehen && spieler.amBoden && !spieler.schwimmt && !erwWelt.dienste.ueberleben?.tot) letzterOrt = { cam: cam.toArray(), vorn: vorn.toArray(), heimat: heimat.toArray() };
   return letzterOrt ?? undefined;
 }
 // Daten erst liefern, wenn alle Teile stehen (sonst würde ein früher App-Wechsel halbe Stände sichern)
@@ -611,16 +612,7 @@ const cam = new THREE.Vector3();
 const vorn = new THREE.Vector3();
 let neigung = 0;
 const oben = new THREE.Vector3(), blick = new THREE.Vector3(), rechts = new THREE.Vector3(), tmp = new THREE.Vector3();
-const wandAlt = new THREE.Vector3(), schrittV = new THREE.Vector3();
 const boden = (v) => { tmp.copy(v).normalize(); return Math.max(0, planet.oberflaeche(tmp.x, tmp.y, tmp.z, 0.5)); };
-function gehOberflaeche(v) {
-  if (VOXEL_MODUS) return boden(v);
-  const sb = stollen.boden(v, AUGE);   // im/am Stollen: dessen flacher Boden
-  if (sb !== null) return sb;
-  tmp.copy(v).normalize();
-  const probe = planet.probe(tmp.x, tmp.y, tmp.z, 0.5);
-  return Math.max(0, probe.wasser, fussHoehe(tmp.x, tmp.y, tmp.z, probe));
-}
 
 
 const ORTE = {
@@ -685,26 +677,25 @@ function setzeOrt(name) {
   setzeGehen(!!o.gehen);
 }
 
-// ---------- Geh-Modus: Schwerkraft, Springen, Schwimmen, Bäume/Felsen sind fest ----------
-let gehen = false, fallV = 0, amBoden = false, schwimmt = false;
-const AUGE = 1.7, GEH_TEMPO = 4.2, SPRUNG = 5.2, G_ERDE = 9.81;
-const bGehen = document.getElementById('bGehen');
-function setzeGehen(an) {
-  if (an) { taldemo?.pause(); hoflauf = null; }
-  gehen = an; fallV = 0;
-  document.getElementById('aktionen').style.display = an ? 'flex' : 'none';
-  bGehen.textContent = an ? '🕊 Fliegen' : '🚶 Gehen';
-  bGehen.classList.toggle('on', an);
-  if (an) { auto = null; neigung = THREE.MathUtils.clamp(neigung, -0.6, 0.6); }
-}
-bGehen.onclick = () => {
-  setzeGehen(!gehen);
-  if (gehen) {
-    const d = cam.clone().normalize();
-    cam.setLength(R + (turm?.aufDeck(cam, AUGE) ?? boden(d)) + AUGE);
-    amBoden = true;
-  }
-};
+// ---------- Geh-Modus: Zustand hier, Physik (Schwerkraft, Springen, Schwimmen, Hindernisse) in planet-gehen.js ----------
+const spieler = { gehen: false, fallV: 0, amBoden: false, schwimmt: false };
+const AUGE = 1.7, GEH_TEMPO = 4.2;
+let landeAmp = 0, landeT = 1;   // Landestoß der Kamera (Werte lebt hier, planet-gehen.js setzt sie über k)
+const gehModul = createGehen({
+  spieler, cam, oben, vorn, rechts, tmp, boden, fussHoehe, natur, loch, stollen, VOXEL_MODUS, R, AUGE,
+  get planet() { return planet; },
+  get erw() { return erw; },
+  get erwWelt() { return erwWelt; },
+  get turm() { return turm; },
+  get hofprobe() { return hofprobe; },
+  get daemmerwald() { return daemmerwald; },
+  get taldemo() { return taldemo; }, set taldemo(v) { taldemo = v; },
+  get hoflauf() { return hoflauf; }, set hoflauf(v) { hoflauf = v; },
+  get auto() { return auto; }, set auto(v) { auto = v; },
+  get neigung() { return neigung; }, set neigung(v) { neigung = v; },
+  set landeAmp(v) { landeAmp = v; }, set landeT(v) { landeT = v; },
+});
+const { setzeGehen } = gehModul;
 
 // ---------- Erweiterungen (Überleben, Bauen, Tiere, Herstellen): Vertrag in erweiterungen.js ----------
 const anker = new THREE.Group();
@@ -720,10 +711,10 @@ const erwWelt = {
     const pr = planet.probe(out.x, out.y, out.z, 0.5);
     return out.multiplyScalar(R + Math.max(pr.h, pr.wasser));
   },
-  spieler: () => ({ gehen, schwimmt, amBoden, fallV }),
+  spieler: () => ({ gehen: spieler.gehen, schwimmt: spieler.schwimmt, amBoden: spieler.amBoden, fallV: spieler.fallV }),
   bewegt: (obj) => schatten.bewegt(obj),   // Figur, Tiere: kommen jedes Bild frisch in die Sonnenschattenkarte
   ansicht: () => (MENUE.person === 1 ? 1 : 3),
-  setzeFall: (v) => { fallV = v; },
+  setzeFall: (v) => { spieler.fallV = v; },
   drehe: (w) => { vorn.applyAxisAngle(oben, w); },   // Blick um die Ortsnormale drehen (Bogenmaß, + = links)
   melde: (t, gut = true) => melde(t, gut),
   speichern: () => speichern(),
@@ -731,8 +722,8 @@ const erwWelt = {
   aufwachen() {
     if (turmHeimat && sprungZumTurm()) return;
     const d = heimat.clone();
-    cam.copy(d).multiplyScalar(R + boden(d) + AUGE); fallV = 0;
-    if (!gehen) setzeGehen(true);
+    cam.copy(d).multiplyScalar(R + boden(d) + AUGE); spieler.fallV = 0;
+    if (!spieler.gehen) setzeGehen(true);
   },
   knopf(id, text, onklick) {
     const el = document.createElement('div');
@@ -758,7 +749,7 @@ const nahwelt = createNahwelt({
 erwWelt.nahwelt = nahwelt;
 let nahStand = '';
 function nachtLage() {
-  return { gehen, tot: !!erwWelt.dienste.ueberleben?.tot, feuer: Math.max(erwWelt.dienste.bau?.waermeBei(cam) ?? 0, handfeuer?.waermeBei(cam) ?? 0),
+  return { gehen: spieler.gehen, tot: !!erwWelt.dienste.ueberleben?.tot, feuer: Math.max(erwWelt.dienste.bau?.waermeBei(cam) ?? 0, handfeuer?.waermeBei(cam) ?? 0),
     sonne: zw.sonne.dot(nachtHerkunft ?? oben), zeit: zw.uhr.tag * 24 + zw.uhr.stunde };
 }
 // Erste Stunde: Lage aus Inventar, Feuer, Sonne und Fluss → ein Ziel-Satz (Tagebuch-Zeile liest dienste.ersteStunde)
@@ -783,7 +774,7 @@ function stundeAktualisieren() {
   erwWelt.dienste.ersteStunde = r;
   if (r.neu) { melde(r.ziel); speichern(); }
   // Standort merken: zu Fuß, lebend, auf festem Boden; gesichert alle ~10 s, wenn man sich > 5 m bewegt hat
-  if (stundeT % 600 === 0 && gehen && amBoden && !schwimmt) {
+  if (stundeT % 600 === 0 && spieler.gehen && spieler.amBoden && !spieler.schwimmt) {
     const alt = letzterOrt && new THREE.Vector3().fromArray(letzterOrt.cam);
     if (!alt || alt.distanceTo(cam) > 5) speichern();   // spielstandDaten() liest den Standort frisch (ortJetzt)
   }
@@ -799,7 +790,7 @@ function stelleGespeichertenOrt(o) {
   if (v && v.lengthSq() > 1e-8) vorn.copy(v.normalize()); else vorn.projectOnPlane(d).normalize();
   neigung = -0.07;
   setzeGehen(true);
-  amBoden = true;
+  spieler.amBoden = true;
   sonneZu(d);
   return true;
 }
@@ -865,7 +856,7 @@ function melde(text, gut = true) {
   clearTimeout(meldungT); meldungT = setTimeout(() => { meldungEl.style.opacity = 0; }, 2200);
 }
 function handle(was) {
-  if (!gehen) { melde('Erst „Gehen“ – dann graben, fällen, bauen', false); return; }
+  if (!spieler.gehen) { melde('Erst „Gehen“ – dann graben, fällen, bauen', false); return; }
   const z = zielSuchen();
   if (z?.art === 'fundtasche') {
     if (was !== 'nehmen') { melde('Fundtasche: mit „Nehmen“ aufnehmen.',false); return; }
@@ -895,10 +886,10 @@ werkzeugTaste.onclick = () => werkzeugeZeigen(!werkzeuge.classList.contains('auf
 werkzeuge.addEventListener('click', () => werkzeugeZeigen(false));
 let zielT = 0;
 function zielAnzeigen() {
-  zielEl.style.display = gehen ? 'block' : 'none';
-  if (!gehen || (zielT += 1) % 6) return; // nicht jedes Bild
+  zielEl.style.display = spieler.gehen ? 'block' : 'none';
+  if (!spieler.gehen || (zielT += 1) % 6) return; // nicht jedes Bild
   const z = zielSuchen();
-  nehmenEl.classList.toggle('zielbar', z?.art === 'natur' || z?.art === 'fundtasche' || schwimmt);
+  nehmenEl.classList.toggle('zielbar', z?.art === 'natur' || z?.art === 'fundtasche' || spieler.schwimmt);
   zielEl.classList.toggle('treffer', !!z);
   // Ziel-Text: zeigt vorab, ob ⛏ hier einen Stollen gräbt (waagerecht auf eine Wand mit Fels darüber) oder eine Grube
   let bodenText = 'Boden';
@@ -944,7 +935,7 @@ if (P.get('debug') || bildzeiten) window.__erde = { gelaende, natur, renderer, s
   get messwerte() { return bildzeiten?.bericht(); }, schalteWalderde(an) { if (WALDERDE) wasserU.uWalderde.value = an ? 1 : 0; }, get waldrand() { return { meter: waldrandMeter, gefunden: !!waldrandRoute, aktiv: waldrandLaeuft, neu: WALDRAND.neu }; }, get lichtwerte() { return { neu: LICHTSTIL, sonne: sonne.intensity, himmel: himmelLicht.intensity, schatten: sonne.shadow.intensity }; },
   // Durchlauf-Test der ersten Stunde (tools/durchlauf-erste-stunde.mjs): Lage lesen und gezielt setzen
   inventar, orte, planet, get stunde() { return erwWelt.dienste.ersteStunde ?? null; }, get stundeZustand() { return ersteStunde?.zustand() ?? null; },
-  get spieler() { return { gehen, amBoden, schwimmt, tot: !!erwWelt.dienste.ueberleben?.tot, oben: oben.toArray(), vorn: vorn.toArray(), heimat: heimat.toArray(), wasser: erwWelt.dienste.wasserAmSpieler ?? null, flussAnstieg: erwWelt.dienste.flussAnstieg ?? 0 }; },
+  get spieler() { return { gehen: spieler.gehen, amBoden: spieler.amBoden, schwimmt: spieler.schwimmt, tot: !!erwWelt.dienste.ueberleben?.tot, oben: oben.toArray(), vorn: vorn.toArray(), heimat: heimat.toArray(), wasser: erwWelt.dienste.wasserAmSpieler ?? null, flussAnstieg: erwWelt.dienste.flussAnstieg ?? 0 }; },
   springe(richtung, blickRichtung) { return stelleGespeichertenOrt({ cam: richtung, vorn: blickRichtung }); },
   sichere: () => spielstand.jetzt() };
 // Hilfe-Text nur am Anfang
@@ -1119,8 +1110,8 @@ function sprungZumTurm() {
   vorn.copy(turm.blick);
   neigung = -0.12;
   turmHeimat = true;
-  amBoden = true;
-  schwimmt = false;
+  spieler.amBoden = true;
+  spieler.schwimmt = false;
   return true;
 }
 function sprungZumTurmfuss() {
@@ -1134,8 +1125,8 @@ function sprungZumTurmfuss() {
     return;
   }
   landeAufPlanet(platz);
-  amBoden = true;
-  schwimmt = false;
+  spieler.amBoden = true;
+  spieler.schwimmt = false;
 }
 
 const minikarte = createPlanetMinikarte({ container: document.getElementById('minikarte'), planet });
@@ -1143,7 +1134,7 @@ if (!TALDEMO && document.documentElement.classList.contains('wildgrund-hud-kompa
   document.querySelector('#minikarte button[aria-expanded="true"]')?.click();
 }
 function aktualisiereMinikarte(jetzt) {
-  minikarte.update({ sichtbar: gehen, oben, vorn, jetzt, version: feld.version + eingriffe.version });
+  minikarte.update({ sichtbar: spieler.gehen, oben, vorn, jetzt, version: feld.version + eingriffe.version });
 }
 
 // ---------- Messfahrt (Benchmark): feste Strecke ab dem Startplatz, danach zurück wie vorher ----------
@@ -1151,7 +1142,7 @@ let messVorher = null, messAuto = P.get('mess') === '1' ? 1 : 0;
 const mess = createMessfahrt({
   renderer,
   start() {
-    messVorher = { cam: cam.clone(), vorn: vorn.clone(), neigung, gehen, uhr: zw.uhr.zustand(), tempo: tempoEl.value, heimat: heimat.clone() };
+    messVorher = { cam: cam.clone(), vorn: vorn.clone(), neigung, gehen: spieler.gehen, uhr: zw.uhr.zustand(), tempo: tempoEl.value, heimat: heimat.clone() };
     tempoEl.value = 0;
     aufl.pausiere(true);   // feste, schärfste Auflösung: Ergebnisse bleiben vergleichbar
     landeAufPlanet({ richtung: heimat.toArray(), hoehe: boden(heimat) });   // Startplatz, Blick wie beim Spielstart
@@ -1181,7 +1172,7 @@ const kamOff = new THREE.Vector3(), kamAbs = new THREE.Vector3(), kamZiel = new 
 // Kamera-Lebendigkeit (nur Darstellung, die Physik-Position `cam` bleibt unberührt)
 const WACKELN = P.get('wackeln') !== 'aus';
 const FOV_BASIS = 65;
-let wackelPhase = 0, wackelAmp = 0, landeAmp = 0, landeT = 1, fovExtra = 0, kamGlatt = null;
+let wackelPhase = 0, wackelAmp = 0, fovExtra = 0, kamGlatt = null;
 const daempf = (rate, dt) => 1 - Math.exp(-rate * dt);   // bildratenunabhängige Glättung
 const grau = new THREE.Color(), abend = new THREE.Color(1, 0.55, 0.3);
 const blau = new THREE.Color(0x8fbfea), nacht = new THREE.Color(0x0a1020), schwarz = new THREE.Color(0x01030a), himmel = new THREE.Color();
@@ -1197,7 +1188,7 @@ let bodenText = '', waechstText = '';
 function ortsInfo(d) {
   const p = planet.probe(d.x, d.y, d.z, 2);
   klimaHier.tMittel = p.temp; klimaHier.feuchte = p.feuchte;
-  if (gehen) {
+  if (spieler.gehen) {
     const u = aktionen.untergrund(d.clone().multiplyScalar(R + p.h));
     let t = 0;
     bodenText = u.schichten.map((x) => { const s = `${STOFFE[x.stoff].name}${x.dicke < 1e9 ? ' ' + x.dicke.toFixed(1) + ' m' : ''}`; t += x.dicke; return s; }).join(' · ') + (u.tiefe > 0.05 ? ` (gegraben ${u.tiefe.toFixed(1)} m)` : '');
@@ -1208,7 +1199,7 @@ function ortsInfo(d) {
   if (p.wasser > p.h + 0.05) was = p.meer ? 'Meer' : p.fluss ? 'Fluss' : 'See';
   else was = daemmerAnOrt(d, cam.length() - R - p.h) > 0.60 ? 'Dämmerwald' : BIOM_NAME[biom(p.temp, p.feuchte)];
   const tiefe = p.wasser > p.h ? ` · ${Math.round(p.wasser - p.h)} m tief` : '';
-  return `${was} · ${GESTEIN_NAME[p.gestein]} · ${p.temp.toFixed(0)} °C · Feuchte ${Math.round(p.feuchte * 100)} %${tiefe}${gehen ? (schwimmt ? ' · schwimmt' : ' · zu Fuß') : ''}`;
+  return `${was} · ${GESTEIN_NAME[p.gestein]} · ${p.temp.toFixed(0)} °C · Feuchte ${Math.round(p.feuchte * 100)} %${tiefe}${spieler.gehen ? (spieler.schwimmt ? ' · spieler.schwimmt' : ' · zu Fuß') : ''}`;
 }
 const ladeEl = document.getElementById('load');
 let messwertText = '', letzteMessanzeige = 0;
@@ -1243,8 +1234,8 @@ function bild() {
   vorn.projectOnPlane(oben).normalize();
   blick.copy(vorn).multiplyScalar(Math.cos(neigung)).addScaledVector(oben, Math.sin(neigung));
   rechts.crossVectors(vorn, oben).normalize();
-  const imWasser = gehen && !schwimmt ? erwWelt.dienste.wasserAmSpieler : null;   // Furt: langsamer + Abdrift (fluss-furt.js)
-  const tempo = gehen ? GEH_TEMPO * (schwimmt ? 0.45 : imWasser?.furt.tempo ?? 1) * 2 ** (+tempoEl.value) : Math.max(3, hoeheBoden * 1.2) * 2 ** (+tempoEl.value);
+  const imWasser = spieler.gehen && !spieler.schwimmt ? erwWelt.dienste.wasserAmSpieler : null;   // Furt: langsamer + Abdrift (fluss-furt.js)
+  const tempo = spieler.gehen ? GEH_TEMPO * (spieler.schwimmt ? 0.45 : imWasser?.furt.tempo ?? 1) * 2 ** (+tempoEl.value) : Math.max(3, hoeheBoden * 1.2) * 2 ** (+tempoEl.value);
   let vor = -stick.y, seit = stick.x, hoch = eingabe.hochRunter;
   if (tasten.has('KeyW') || tasten.has('ArrowUp')) vor += 1;
   if (tasten.has('KeyS') || tasten.has('ArrowDown')) vor -= 1;
@@ -1258,39 +1249,10 @@ function bild() {
   if (me) { vor = me.vor; seit = me.seit; hoch = me.hoch; if (me.dreh) drehe(me.dreh * dt, 0); }
   if (vor || seit || hoch) { auto = null; taldemo?.pause(); hoflauf = null; waldrandMeter = null; }
   const altPos = cam.clone();
-  const fallVAnfang = fallV, warAmBoden = amBoden;
+  const fallVAnfang = spieler.fallV, warAmBoden = spieler.amBoden;
   let kleben = 0;   // Bergab-Klebedistanz (m): >0 nur, wenn man zu Fuß am Boden lief und nicht springt
-  if (gehen && erw.bewegung(dt, { vor, seit, hoch, tempo: 2 ** (+tempoEl.value) })) {
-    // ein Modul (z. B. Gleiter) bewegt den Spieler selbst; Boden-Grenze unten gilt weiter
-  } else if (gehen) {
-    // waagerecht laufen (Blick hoch/runter ändert die Richtung nicht), Sprung mit ▲/Leertaste
-    const l = Math.hypot(vor, seit);
-    const schritt = schrittV.set(0, 0, 0).addScaledVector(vorn, vor).addScaledVector(rechts, seit);   // eigener Vektor: boden() benutzt tmp
-    if (l > 1) schritt.multiplyScalar(1 / l);
-    // Steile Wände (Grubenrand, Klippe) kann man nicht hinauflaufen: Schritt verwerfen, wenn der Boden vorn zu steil steigt
-    if (amBoden && !schwimmt && l > 0) {
-      wandAlt.copy(cam);
-      const hAlt = gehOberflaeche(cam), weit = tempo * dt;
-      cam.addScaledVector(schritt, weit);
-      if ((gehOberflaeche(cam) - hAlt) / Math.max(weit, 0.02) > 2.4) cam.copy(wandAlt);   // steiler als ~67°: Wand (springen geht, Rampe graben auch)
-    } else cam.addScaledVector(schritt, tempo * dt);
-    if (amBoden && !schwimmt && hoch <= 0) kleben = 0.6 + tempo * dt * Math.min(l, 1) * 1.5;
-    if (imWasser?.drift) cam.addScaledVector(imWasser.drift, imWasser.furt.abdrift * dt);   // vor der Kollision: Stämme/Ufer schieben zurück
-    if (hoch > 0 && (amBoden || schwimmt)) { fallV = schwimmt ? 2.5 : SPRUNG; amBoden = false; }
-    fallV -= G_ERDE * dt;
-    cam.addScaledVector(oben, fallV * dt);
-    // Kollision mit Stämmen und Felsen (waagerecht hinausschieben)
-    for (const h of [...natur.naheHindernisse(), ...(erwWelt.dienste.bau?.hindernisse?.(cam, 12) ?? []), ...(daemmerwald?.hindernisse ?? [])]) {
-      tmp.set(cam.x - h.x, cam.y - h.y, cam.z - h.z);
-      const hoehe = tmp.dot(oben);
-      if (hoehe > 12 || hoehe < -2) continue;
-      tmp.addScaledVector(oben, -hoehe);
-      const d = tmp.length(), r = h.r + 0.3;
-      if (d < r && d > 1e-4) cam.addScaledVector(tmp, (r - d) / d);
-    }
-    hofprobe?.schiebe(cam, AUGE);
-    // Grabstellen: Tunnelwände schieben, Decke stoppt den Sprung
-    if (loch.schiebe(cam, oben, AUGE).decke && fallV > 0) fallV = 0;
+  if (spieler.gehen) {
+    kleben = gehModul.zuFuss(dt, { vor, seit, hoch, tempo, imWasser, tempoFaktor: 2 ** (+tempoEl.value) });
   } else {
     const schritt = tmp.set(0, 0, 0).addScaledVector(blick, vor).addScaledVector(rechts, seit).addScaledVector(oben, hoch);
     cam.addScaledVector(schritt, tempo * dt);
@@ -1317,29 +1279,8 @@ function bild() {
     waldrandBlick(waldrandMeter);
     if (waldrandMeter >= WALDRAND_METER) waldrandMeter = null;
   }
-  oben.copy(cam).normalize();
-  const turmDeck = gehen ? turm?.aufDeck(cam, AUGE, altPos) ?? null : null;
-  if (turmDeck !== null) oben.copy(cam).normalize();
-  const pr = planet.probe(oben.x, oben.y, oben.z, 0.5);
-  const gebauteHoehe = gehen ? erwWelt.dienste.bau?.bodenUnter?.(cam) ?? null : null;
-  const hofHoehe = gehen ? hofprobe?.bodenUnter(cam, AUGE) ?? null : null;
-  const fertigBau = hofHoehe === null ? gebauteHoehe : Math.max(hofHoehe, gebauteHoehe ?? -Infinity);
-  const bau = turmDeck ?? fertigBau;   // Fundament, Boden, Treppe
-  const vb = loch.boden(cam, AUGE);   // im Stollen (bzw. ?voxel=1 in einer Grabstelle): dessen Boden, sonst null
-  const hG = vb ?? (gehen && !VOXEL_MODUS ? fussHoehe(oben.x, oben.y, oben.z, pr) : pr.h);
-  const wasserH = !VOXEL_MODUS && vb !== null && cam.length() - R < pr.h ? -Infinity : pr.wasser;   // im Stollen unter dem Meeresspiegel: trocken
-  const g2 = Math.max(vb === null ? 0 : -Infinity, hG, wasserH, fertigBau ?? -Infinity);
-  schwimmt = gehen && bau === null && wasserH > hG + AUGE - 0.3 && cam.length() < R + wasserH + AUGE + 0.5;   // nicht hoch in der Luft über dem Meer
-  const minR = R + (schwimmt ? wasserH + 0.3 : Math.max(hG, wasserH, bau ?? -Infinity) + AUGE), maxR = R + 3e7;
-  const lc = cam.length();
-  if (lc < minR) { cam.setLength(minR); if (fallV < 0) fallV = 0; amBoden = true; }
-  else if (lc > maxR) cam.setLength(maxR);
-  else if (gehen && kleben > 0 && !schwimmt && lc > minR + 0.05 && lc <= minR + kleben) { cam.setLength(minR); fallV = 0; amBoden = true; }   // bergab am Boden bleiben statt hüpfen
-  else if (gehen && lc > minR + 0.05) amBoden = false;
-  if (gehen && schwimmt && fallV < 0) fallV = Math.max(fallV, -1);
-  hoeheBoden = cam.length() - R - g2;
-  // Landestoß: Aufprallgeschwindigkeit merken (nur wenn man vorher in der Luft war)
-  if (gehen && amBoden && !warAmBoden && !schwimmt && fallVAnfang < -3.5) { landeAmp = Math.min(0.28, -fallVAnfang * 0.014); landeT = 0; }
+  const { hoeheBoden: hoeheNeu, g2 } = gehModul.halteAmBoden(dt, { altPos, kleben, fallVAnfang, warAmBoden });
+  hoeheBoden = hoeheNeu;
   tempoAnzeige = THREE.MathUtils.lerp(tempoAnzeige, cam.distanceTo(altPos) / Math.max(dt, 1e-3), 0.1);
 
   // Die manuelle Grenze gilt beim Erkunden, der Orbit nutzt immer den natürlichen Horizont.
@@ -1424,7 +1365,7 @@ clutterTasche?.update(cam,naturAn,jetzt / 1000);
   if (!daemmerLaden && daemmerZentrum && cam.distanceToSquared(daemmerZentrum) < (DAEMMER_FERN+235)**2) ladeDaemmerwald();
   daemmerwald?.update(cam);
   if (bergpfad) {
-    const zuFuss = geladen && gehen && amBoden && !schwimmt;
+    const zuFuss = geladen && spieler.gehen && spieler.amBoden && !spieler.schwimmt;
     bergpfad.update(cam, dt, zuFuss);
     if (hoehlenpfad) {
       hoehlenpfad.update(cam, dt, zuFuss, bergpfad.erreicht);
@@ -1448,7 +1389,7 @@ clutterTasche?.update(cam,naturAn,jetzt / 1000);
   taldemo?.update(dt, renderer.domElement.height);
   camera.position.set(0, 0, 0);
   camera.up.copy(oben);
-  if (gehen && MENUE.person !== 1) {
+  if (spieler.gehen && MENUE.person !== 1) {
     // 3. Person: Kamera hinter und etwas über der Figur (über die rechte Schulter), nie im Boden
     const fliegt = !!erwWelt.dienste.gleiter?.fliegt?.();   // im Gleiter weiter weg, damit Schirm + Figur ins Bild passen
     kamOff.copy(blick).multiplyScalar(fliegt ? -9 : -4.6).addScaledVector(oben, fliegt ? 2.2 : 1.0).addScaledVector(rechts, fliegt ? 0 : 0.6);
@@ -1482,7 +1423,7 @@ clutterTasche?.update(cam,naturAn,jetzt / 1000);
     kamGlatt = null;
     // 1. Person: Kopfwippen beim Gehen am Boden + Landestoß, nur als Darstellungsversatz
     const gleitet = !!erwWelt.dienste.gleiter?.fliegt?.();
-    const laeuft = WACKELN && gehen && amBoden && !schwimmt && !gleitet && !auto;
+    const laeuft = WACKELN && spieler.gehen && spieler.amBoden && !spieler.schwimmt && !gleitet && !auto;
     const v = Math.min(tempoAnzeige, GEH_TEMPO * 2.5);
     wackelAmp += ((laeuft && v > 0.6 ? 1 : 0) - wackelAmp) * daempf(8, dt);
     wackelPhase += dt * v * 1.9;   // ≈ 2 Schritte/s bei Gehtempo
@@ -1494,7 +1435,7 @@ clutterTasche?.update(cam,naturAn,jetzt / 1000);
   }
   // Blickfeld: schneller Gleitflug / Sprint weitet leicht, sonst normal
   const gl = !!erwWelt.dienste.gleiter?.fliegt?.();
-  const fovZiel = !gehen ? 0 : gl ? 9 * THREE.MathUtils.smoothstep(tempoAnzeige, 14, 40) : 7 * THREE.MathUtils.smoothstep(tempoAnzeige, GEH_TEMPO * 1.25, GEH_TEMPO * 2);
+  const fovZiel = !spieler.gehen ? 0 : gl ? 9 * THREE.MathUtils.smoothstep(tempoAnzeige, 14, 40) : 7 * THREE.MathUtils.smoothstep(tempoAnzeige, GEH_TEMPO * 1.25, GEH_TEMPO * 2);
   fovExtra += (fovZiel - fovExtra) * daempf(3, dt);
   if (Math.abs(camera.fov - (FOV_BASIS + fovExtra)) > 0.01) { camera.fov = FOV_BASIS + fovExtra; camera.updateProjectionMatrix(); }
 
@@ -1616,8 +1557,8 @@ clutterTasche?.update(cam,naturAn,jetzt / 1000);
   if (ortT > 0.3) { ortT = 0; ortText = ortsInfo(oben); invText = inventarText(); schattenQuote = Math.round(100 * schatten.quote()) + ' %'; if (FLUSSKEHRE) flussHinweis = flussWegweiser(); }
   const kompakt = MENUE.info === 'kurz';
   const leben = erwWelt.dienste.ueberleben;
-  vital.classList.toggle('aktiv', kompakt && gehen && !!leben);
-  if (kompakt && gehen && leben) {
+  vital.classList.toggle('aktiv', kompakt && spieler.gehen && !!leben);
+  if (kompakt && spieler.gehen && leben) {
     const werte = [leben.leben, 100 * leben.satt, 100 * leben.wasser];
     for (let i = 0; i < werte.length; i++) {
       const wert = Math.round(werte[i]);
@@ -1636,7 +1577,7 @@ clutterTasche?.update(cam,naturAn,jetzt / 1000);
     `${ortText.split(' · ', 1)[0]} · ${zw.tJetzt.toFixed(0)} °C · ${laenge(Math.max(0, hoeheBoden))}${fpsText}` :
     `Hier        ${ortText}\n` +
     `Zeit        ${zeitText} · Tempo ${zw.tempo}×\n` +
-    (gehen ? `Boden       ${bodenText}\nWächst      ${waechstText}\nTasche      ${invText}\n` + erw.hud().map((z) => z + '\n').join('') : '') +
+    (spieler.gehen ? `Boden       ${bodenText}\nWächst      ${waechstText}\nTasche      ${invText}\n` + erw.hud().map((z) => z + '\n').join('') : '') +
     `Höhe        ${laenge(Math.max(0, hoeheBoden))} über Boden\n` +
     `Meereshöhe  ${laenge(Math.max(0, g2))} Boden · ${laenge(Math.max(0, ueberMeer))} Kamera\n` +
     `Tempo       ${Math.round(tempoAnzeige * 3.6).toLocaleString('de-DE')} km/h\n` +
@@ -1664,8 +1605,8 @@ function waldrandBlick(meter) {
   cam.copy(d).multiplyScalar(R + fussHoehe(d.x, d.y, d.z, planet.probe(d.x, d.y, d.z, 0.5)) + AUGE);
   vorn.fromArray(bergauf).projectOnPlane(d).normalize();
   neigung = -0.13;
-  fallV = 0;
-  amBoden = true;
+  spieler.fallV = 0;
+  spieler.amBoden = true;
 }
 // Startorte, Testszenen und Zauberwerkstatt: ausgelagert nach planet-startorte.js (veränderliche let-Variablen gehen als Zugriffsfunktionen hinein)
 await richteStartEin({
@@ -1675,9 +1616,9 @@ await richteStartEin({
   get massiv() { return massiv; }, set massiv(v) { massiv = v; },
   get worker() { return worker; }, set worker(v) { worker = v; },
   get heimat() { return heimat; }, set heimat(v) { heimat = v; },
-  get gehen() { return gehen; }, set gehen(v) { gehen = v; },
-  get schwimmt() { return schwimmt; }, set schwimmt(v) { schwimmt = v; },
-  get amBoden() { return amBoden; }, set amBoden(v) { amBoden = v; },
+  get gehen() { return spieler.gehen; }, set gehen(v) { spieler.gehen = v; },
+  get schwimmt() { return spieler.schwimmt; }, set schwimmt(v) { spieler.schwimmt = v; },
+  get amBoden() { return spieler.amBoden; }, set amBoden(v) { spieler.amBoden = v; },
   get auto() { return auto; }, set auto(v) { auto = v; },
   get neigung() { return neigung; }, set neigung(v) { neigung = v; },
   get taldemo() { return taldemo; }, set taldemo(v) { taldemo = v; },
