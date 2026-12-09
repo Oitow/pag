@@ -4760,7 +4760,7 @@ const stein = physik.neu({ pos: { x: 3, z: -2 }, radius: 0.2 });
 nah.onUmsetzen((neu) => { for (const k of physik.alle()) neu(k.pos); });   // Mittelpunkt gewandert → Lagen umrechnen
 ```
 
-Genutzt von: – · Tags: welt, planet, kugel, koordinaten, adapter, physik, kollision, lokal, floating-origin, nahzone · THREE: nein
+Genutzt von: erde · Tags: welt, planet, kugel, koordinaten, adapter, physik, kollision, lokal, floating-origin, nahzone · THREE: nein
 Quellen (alle in Planetenkoordinaten, Meter, Planetenmitte = 0):
 hoehe(dx,dy,dz)        Pflicht: Bodenhöhe über dem Meer (m) in Einheitsrichtung d
 wasser(dx,dy,dz)       Wasserspiegel über dem Meer (m) oder null/−Infinity

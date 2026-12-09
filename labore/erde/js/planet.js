@@ -18,6 +18,7 @@ import { createNatur, ZIEL_HOEHE } from './natur.js?v=20261206-weltkern';
 import { installiereDunst, aktualisiereDunst } from './dunst.js';
 import { DAEMMER_FERN, daemmerFaktor, findeDaemmerHain } from './daemmerwald-ort.js';
 import { createMond } from '../../../engine/render/mond.js';
+import { createNahwelt } from '../../../engine/world/nahwelt.js';
 import { createEingriffe } from './eingriffe.js';
 import { createVoxelErde, LOCH_MAX } from './voxel-erde.js';
 import { createStollen, STOLLEN_GLSL } from './stollen.js?v=20261206-gebirgshoehle';
@@ -33,7 +34,7 @@ import { baueKachel, ZELLEN } from './kachel-bau.js';
 import { createKachelStrom } from './kachel-strom.js';
 import { createKachelDispatch } from './kachel-dispatch.js';
 import { laenge } from './mass.js';
-import { createErweiterungen } from './erweiterungen.js?v=20261206-handfeuer';
+import { createErweiterungen } from './erweiterungen.js?v=20261209-nahwelt';
 import { createVulkanRauch } from './vulkan-rauch.js';
 import { createWolken } from './wolken.js';
 import { WERKZEUGE } from './herstellen-daten.js';
@@ -819,6 +820,21 @@ const erwWelt = {
     return el;
   },
 };
+// Nahwelt: flache Karte um den Spieler → Engine-Physik und -Kollision laufen auf der Kugel (docs/plaene/FUNDAMENT.md F1)
+const nahAuge = new THREE.Vector3();
+const nahwelt = createNahwelt({
+  radius: R, mitte: (cam.lengthSq() > 0 ? cam : heimat).toArray(),
+  hoehe: (dx, dy, dz) => fussHoehe(dx, dy, dz, planet.probe(dx, dy, dz, 0.5)),
+  wasser: (dx, dy, dz) => { const pr = planet.probe(dx, dy, dz, 0.5); return pr.wasser > pr.h + 0.02 ? pr.wasser : null; },
+  // Bau-Dienste fragen mit dem Augenpunkt (Fuß + 1,7 m)
+  boden: (wx, wy, wz) => { const bau = erwWelt.dienste.bau; if (!bau?.bodenUnter) return null; nahAuge.set(wx, wy, wz); return bau.bodenUnter(nahAuge.setLength(nahAuge.length() + AUGE)); },
+  hindernisse: (wx, wy, wz) => {
+    const bau = erwWelt.dienste.bau; nahAuge.set(wx, wy, wz);
+    return [natur.naheHindernisse(), bau?.hindernisse ? bau.hindernisse(nahAuge.setLength(nahAuge.length() + AUGE), 12) : null, daemmerwald?.hindernisse ?? null];
+  },
+});
+erwWelt.nahwelt = nahwelt;
+let nahStand = '';
 function nachtLage() {
   return { gehen, tot: !!erwWelt.dienste.ueberleben?.tot, feuer: Math.max(erwWelt.dienste.bau?.waermeBei(cam) ?? 0, handfeuer?.waermeBei(cam) ?? 0),
     sonne: zw.sonne.dot(nachtHerkunft ?? oben), zeit: zw.uhr.tag * 24 + zw.uhr.stunde };
@@ -996,7 +1012,7 @@ setInterval(speichern, 15000); // Uhr/Wetter ab und zu sichern
 const { M: MENUE, zeigen: menueZeigen, sichern: menueSichern } = createPlanetMenue({ P, storage: GRIFFPROBE || WALDRAND.probe || PILOT ? null : undefined });
 const bildzeiten = P.get('messung') === '1' ? createPlanetMessung() : null;
 if (bildzeiten) document.addEventListener('visibilitychange', bildzeiten.pausieren);
-if (P.get('debug') || bildzeiten) window.__erde = { natur, renderer, scene, grasTeppich, schatten, zw, camera, cam, get kacheln() { return info; }, get dispatch() { return { ...dispatch.bericht(), aktiv: worker.reduce((n,w)=>n+w.offen.size,0), worker:worker.length }; }, get hofprobe() { return hofprobe; }, get daemmerwald() { return daemmerwald?.info ?? null; },
+if (P.get('debug') || bildzeiten) window.__erde = { natur, renderer, scene, grasTeppich, schatten, zw, camera, cam, nahwelt, get loseDinge() { return erw?.module.find((m) => m.name === 'loseDinge') ?? null; }, get kacheln() { return info; }, get dispatch() { return { ...dispatch.bericht(), aktiv: worker.reduce((n,w)=>n+w.offen.size,0), worker:worker.length }; }, get hofprobe() { return hofprobe; }, get daemmerwald() { return daemmerwald?.info ?? null; },
   hofBlick: wert => { if (Number.isFinite(wert)) { hoflauf = null; hofBlick(wert); } },
   get hangbild() { return wasserU.uHangBild?.value === 1; }, schalteHangbild(neu,bedeckt) {
     if (!HANGAUSSCHNITT) return;
@@ -1504,6 +1520,8 @@ clutterTasche?.update(cam,naturAn,jetzt / 1000);
   grasTeppich.update(dt, cam, { an: naturAn, aus: THREE.MathUtils.smoothstep(hoeheBoden, 45, 90), zeit: jetzt / 1000, wind: 0.25 + 1.1 * zw.wetter.wind, windRicht: zw.windWelt });
   griffprobe?.update(dt);
   handfeuer?.update(dt);
+  const nahJetzt = `${bodenNetz.stand}/${feld.version}/${eingriffe.version}`;   // Gelände anders → Höhen-Zwischenspeicher der Nahwelt leeren
+  if (nahJetzt !== nahStand) { nahStand = nahJetzt; nahwelt.invalidiere(); }
   erw.update(dt);
   taldemo?.update(dt, renderer.domElement.height);
   camera.position.set(0, 0, 0);
