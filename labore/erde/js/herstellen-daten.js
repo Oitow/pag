@@ -10,7 +10,7 @@ import { FELD_NAMEN } from './felder-regeln.js';
 export const NAMEN = {
   ...FELD_NAMEN,
   brot: 'Brot', gebackeneKartoffel: 'Gebackene Kartoffel', geroesteterMais: 'Gerösteter Mais', reisbrei: 'Reisbrei', hirsebrei: 'Hirsebrei',
-  fleisch: 'Fleisch', fell: 'Fell', knochen: 'Knochen',
+  fleisch: 'Fleisch', fell: 'Fell', knochen: 'Knochen', scherbe: 'Tonscherbe', muenze: 'Alte Münze',
   seil: 'Seil', speer: 'Speer', fackel: 'Fackel', bogen: 'Bogen', pfeil: 'Pfeil',
   fellmantel: 'Fellmantel', fellstiefel: 'Fellstiefel',
   gebratenesFleisch: 'Gebratenes Fleisch', gebratenerFisch: 'Gebratener Fisch', beerenbrei: 'Beerenbrei',

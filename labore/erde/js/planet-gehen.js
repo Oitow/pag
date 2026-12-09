@@ -59,7 +59,7 @@ export function createGehen(k) {
     spieler.fallV -= G_ERDE * dt;
     cam.addScaledVector(oben, spieler.fallV * dt);
     // Kollision mit Stämmen und Felsen (waagerecht hinausschieben)
-    for (const h of [...natur.naheHindernisse(), ...(erwWelt.dienste.bau?.hindernisse?.(cam, 12) ?? []), ...(k.daemmerwald?.hindernisse ?? [])]) {
+    for (const h of [...natur.naheHindernisse(), ...(erwWelt.dienste.bau?.hindernisse?.(cam, 12) ?? []), ...(k.daemmerwald?.hindernisse ?? []), ...erwWelt.hindernisQuellen.flatMap((q) => q(cam, 12))]) {
       tmp.set(cam.x - h.x, cam.y - h.y, cam.z - h.z);
       const hoehe = tmp.dot(oben);
       if (hoehe > 12 || hoehe < -2) continue;

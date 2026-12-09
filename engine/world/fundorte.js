@@ -15,7 +15,8 @@
  * Zellen: Würfel (zelle m) im Raum; ein Fundort je Zelle höchstens, nur wenn ihr Kandidat (auf die Kugel gezogen) in der Zelle liegt
  *   → ohne Pole/Nähte, jede Stelle der Kugel gleich dicht. id = "i,j,k" (stabil, für Spielstand/Entdeckt-Liste).
  * Gelände: hoehe(dx,dy,dz) → m über radius (Einheitsrichtung), wasser?(dx,dy,dz) → true = kein Fundort. Vom höchsten von 3×3 Proben
- *   der Zelle klettert er bis 200 m bergauf; Form: 'kuppe' (höchster Punkt ringsum), 'sattel' (Pass), 'ebene', 'hang'. Zu steil (> ~35°) oder nass → leer.
+ *   der Zelle klettert er bis 200 m bergauf; Form: 'kuppe' (höchster Punkt ringsum), 'sattel' (Pass), 'ebene', 'hang'. Zu steil (> ~35°)
+ *   → die nächste flachere Probe der Zelle (Absatz im Gebirge); nirgends Platz oder nass → leer.
  * Art je Form gewürfelt (ARTEN). Die Zelle merkt sich ihr Ergebnis (Cache); maxNeu begrenzt neue Zellen je Aufruf (Bildbudget).
  * Gelände-Eingriffe (Gruben) sollen Fundorte nicht verschieben: hoehe ohne Eingriffe übergeben (unberührter Planet).
  */
@@ -23,10 +24,10 @@ import { rng, hashSeed } from '../core/rng.js';
 
 /** Art-Gewichte je Geländeform (Rest bis 1 = kein Fundort). */
 export const ARTEN = {
-  kuppe: [['menhir', 0.45], ['steinkreis', 0.3], ['turmruine', 0.25]],
+  kuppe: [['menhir', 0.3], ['steinkreis', 0.3], ['turmruine', 0.4]],
   sattel: [['turmruine', 0.7], ['menhir', 0.3]],
-  ebene: [['hausruine', 0.4], ['riesenknochen', 0.3], ['steinkreis', 0.2]],
-  hang: [['riesenknochen', 0.3], ['menhir', 0.3]],
+  ebene: [['hausruine', 0.45], ['riesenknochen', 0.2], ['steinkreis', 0.15], ['menhir', 0.1]],
+  hang: [['hausruine', 0.2], ['menhir', 0.15], ['riesenknochen', 0.12]],   // Rest leer: Hänge dünner
 };
 const KULTUR = new Set(['menhir', 'steinkreis', 'turmruine', 'hausruine']);   // durch alte Straßen verbunden
 const RING = 8, A = 35, KLETTER = 25, KLETTER_MAX = 8, GITTER = 3;
@@ -102,16 +103,19 @@ export function createFundorte({ seed = 1, radius = 100_000, hoehe, wasser = nul
     // Kuppen suchen: höchste von 3×3 Proben (Tangentenraster um d), dann bergauf
     const e = rahmen(d);
     let start = d, hs = h(d);
+    const proben = [];
     for (let a = 0; a < GITTER; a++) for (let b = 0; b < GITTER; b++) {
       const u = (a - 1) * zelle / GITTER, v = (b - 1) * zelle / GITTER;
       const q = schritt(schritt(d, e, 0, u), e, Math.PI / 2, v);
       if (!inZelle(q, i, j, k)) continue;
       const hq = h(q);
+      proben.push(q);
       if (hq > hs) { hs = hq; start = q; }
     }
     const kl = klettere(start, i, j, k), fk = form(kl);
     let f = fk;
     if (fk?.form === 'kuppe') d = kl; else f = form(d);               // nur Kuppen ziehen den Fundort nach oben
+    for (const q of proben) { if (f) break; f = form(q); if (f) d = q; }   // zu steil: ein Absatz anderswo in der Zelle (Gebirge)
     if (!f) return null;
     let summe = 0, typ = null;
     for (const [art, g] of ARTEN[f.form]) { summe += g; if (wurf < summe) { typ = art; break; } }

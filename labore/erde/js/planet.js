@@ -7,7 +7,7 @@ import { createPlanetGrafik } from './planet-grafik.js';
 import { createPlanetEingabe } from './planet-eingabe.js';
 import { richteStartEin } from './planet-startorte.js';
 import { createPlanetGelaende } from './planet-gelaende.js?v=20261209-journal';
-import { createGehen } from './planet-gehen.js';
+import { createGehen } from './planet-gehen.js?v=20261209-fundorte';
 // Erde-Labor: erfundener Planet mit Detailstufen, nahtlos vom Orbit bis zum Boden – und zu Fuß begehbar.
 // Würfel-Kugel + Quadtree-Kacheln (planet-baum), Geologie/Klima/Gestein einmal beim Start (geologie),
 // Höhe/Farbe je Punkt (planet-hoehe), Natur aus dem Naturfundus (natur-streu → natur),
@@ -38,7 +38,7 @@ import { baueKachel, ZELLEN } from './kachel-bau.js';
 import { createKachelStrom } from './kachel-strom.js';
 import { createKachelDispatch } from './kachel-dispatch.js';
 import { laenge } from './mass.js';
-import { createErweiterungen } from './erweiterungen.js?v=20261209-physik';
+import { createErweiterungen } from './erweiterungen.js?v=20261209-fundorte';
 import { createVulkanRauch } from './vulkan-rauch.js';
 import { createWolken } from './wolken.js';
 import { WERKZEUGE } from './herstellen-daten.js';
@@ -708,6 +708,7 @@ scene.add(anker);
 let turm, turmBasis, turmHeimat = false;
 const rauch = createVulkanRauch(anker, { vulkane: geo.vulkane, planet, R });
 const wolkenDecke = P.get('wolken') === 'aus' ? null : createWolken(scene, { R });
+let urPlanet = null;
 const erwWelt = {
   THREE, scene, R, seed: SEED, anker, cam, oben, vorn, blick, planet, inventar, zw, natur, eingriffe, dienste: {}, ohneStartgeschenke: WILDSTART,
   bodenHoehe: (d) => boden(d),
@@ -723,6 +724,9 @@ const erwWelt = {
   drehe: (w) => { vorn.applyAxisAngle(oben, w); },   // Blick um die Ortsnormale drehen (Bogenmaß, + = links)
   melde: (t, gut = true) => melde(t, gut),
   speichern: () => speichern(),
+  // Planet ohne Eingriffe (Fundorte, Startorte: Gruben verschieben nichts) – erst beim ersten Zugriff gebaut
+  get urPlanet() { return urPlanet ??= createPlanetHoehe({ seed: SEED, radius: R, geo, G: GITTER, massiv }); },
+  hindernisQuellen: [],   // Erweiterungen: (p, r) → [{x,y,z,r}] (absolut, stabile Liste) – Spieler und Nahwelt-Körper stoßen sich daran
   // nach dem Tod: zurück zum Startplatz (Ort beim Start bzw. letzter Sprung), zu Fuß
   aufwachen() {
     if (turmHeimat && sprungZumTurm()) return;
@@ -748,7 +752,8 @@ const nahwelt = createNahwelt({
   boden: (wx, wy, wz) => { const bau = erwWelt.dienste.bau; if (!bau?.bodenUnter) return null; nahAuge.set(wx, wy, wz); return bau.bodenUnter(nahAuge.setLength(nahAuge.length() + AUGE)); },
   hindernisse: (wx, wy, wz) => {
     const bau = erwWelt.dienste.bau; nahAuge.set(wx, wy, wz);
-    return [natur.naheHindernisse(), bau?.hindernisse ? bau.hindernisse(nahAuge.setLength(nahAuge.length() + AUGE), 12) : null, daemmerwald?.hindernisse ?? null];
+    return [natur.naheHindernisse(), bau?.hindernisse ? bau.hindernisse(nahAuge.setLength(nahAuge.length() + AUGE), 12) : null, daemmerwald?.hindernisse ?? null,
+      ...erwWelt.hindernisQuellen.map((q) => q(nahAuge, 12))];
   },
 });
 erwWelt.nahwelt = nahwelt;

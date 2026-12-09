@@ -4795,7 +4795,8 @@ Genutzt von: erde · Tags: welt, fundort, ruine, menhir, steinkreis, knochen, st
 Zellen: Würfel (zelle m) im Raum; ein Fundort je Zelle höchstens, nur wenn ihr Kandidat (auf die Kugel gezogen) in der Zelle liegt
 → ohne Pole/Nähte, jede Stelle der Kugel gleich dicht. id = "i,j,k" (stabil, für Spielstand/Entdeckt-Liste).
 Gelände: hoehe(dx,dy,dz) → m über radius (Einheitsrichtung), wasser?(dx,dy,dz) → true = kein Fundort. Vom höchsten von 3×3 Proben
-der Zelle klettert er bis 200 m bergauf; Form: 'kuppe' (höchster Punkt ringsum), 'sattel' (Pass), 'ebene', 'hang'. Zu steil (> ~35°) oder nass → leer.
+der Zelle klettert er bis 200 m bergauf; Form: 'kuppe' (höchster Punkt ringsum), 'sattel' (Pass), 'ebene', 'hang'. Zu steil (> ~35°)
+→ die nächste flachere Probe der Zelle (Absatz im Gebirge); nirgends Platz oder nass → leer.
 Art je Form gewürfelt (ARTEN). Die Zelle merkt sich ihr Ergebnis (Cache); maxNeu begrenzt neue Zellen je Aufruf (Bildbudget).
 Gelände-Eingriffe (Gruben) sollen Fundorte nicht verschieben: hoehe ohne Eingriffe übergeben (unberührter Planet).
 

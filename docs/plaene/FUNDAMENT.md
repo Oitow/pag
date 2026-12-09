@@ -107,6 +107,25 @@ Testknopf (Krater + 20 Brocken). Abnahme headless Seed 7 (`physik=handy`): 20 Br
   `natur.form({ art, v })`; Aufschlag → Späne; liegender Baum: Nehmen/Graben → Holz (`ernte.js`), Späne. Spielstand: liegende Bäume.
 - `erwWelt.verforme(d, r, dh)`, `erwWelt.werkzeug()`, `__erde.erweiterung(name)`.
 
+**F5 (09.12.):** Uralte Welt. Fundorte aus dem Seed (Menhir, Steinkreis, Turm- und Hausruine, Riesenknochen; Kuppen → Menhir/Steinkreis/Turm,
+Pässe → Turm, Ebenen → Haus/Knochen) mit alten Straßen (verfallenes Pflaster) dazwischen; im Schnitt ein Fundort je ~500 m Weg.
+Entdecken (≤ ~20 m vom Rand) → Meldung + Spielstand, HUD „🗿 Steinkreis“ in der Nähe, Mauern/Steine haben Kollision (Spieler + Nahwelt-Körper).
+Kleinzeug überall zum Aufheben (Ast → Stöcke, Stein, Knochen, Schädel, Tonscherbe, Alte Münze, Pflaster), am Fundort als Beigaben.
+Abnahme: `tests/erde-fundorte.test.mjs` – Seed 7 und 1337, je 4 Richtungen à 10 min (4,2 m/s, am Wasser abbiegen): in 3 von 4 Richtungen
+≥ 3 Fundorte im 150-m-Streifen (Seed 7, vierte Richtung: Felswände 55–65°, kein Weg). Kosten auf „Niedrig“ (headless, Seed 1337):
+Kleinzeug + 6–7 Draw-Calls (instanziert), +3,8 % Dreiecke an der Ruine, ~12 000 Dreiecke auf der Straße, CPU 0,02–0,05 ms je Bild,
+Fundorte 0,06 ms. Neuladen: entdeckt + aufgehoben bleiben. Bilder `docs/bilder/fundament-f5-*.png`.
+**Nicht gemessen:** echte Bildrate am Handy (SwiftShader-fps schwanken 9–40). **Bekannt:** Steine im Gegenlicht sehr dunkel (Licht später).
+
+**F5 Verträge (09.12.):** Engine: `engine/world/fundorte.js` (`createFundorte` → `nahe`, `wege`, `zelle`; `tangentenRahmen(d)`; reine Logik,
+auf dem unberührten Planeten → Gruben verschieben nichts) · `engine/world/kugelraster.js` (Zellen „f,i,j“ auf der Kugel, stabile ids) ·
+Modelle `engine/models/bau/ruine.js` (bekommt `bauplan` hereingereicht: models und world sind dieselbe Schicht), `menhir.js`
+(`createMenhir`, `createSteinkreis`), `engine/models/natur/riesenknochen.js`, `kleinzeug.js` (`kleinzeugForm(art)`). Wildgrund:
+- `welt.urPlanet` (Planet ohne Eingriffe, lazy) · `welt.hindernisQuellen` (Funktionen → flache Liste `{x,y,z,r}` absolut; Spieler + Nahwelt).
+- `kleinzeug.js` (Erweiterung nach `loseDinge`): `welt.dienste.kleinzeug.lege(gruppe, [{ id, art, d, dreh, gr }])`, `weg(gruppe)`,
+  `genommen(id)`; Spielstand `{ weg: [ids] }` (höchstens 6000). Streu-Zellen 8 m, Inhalt nach Biom.
+- `fundorte.js` (Erweiterung): Spielstand `{ entdeckt: [ids] }`; Beigaben-ids `<ort>#n`, Straßen `weg:<a>|<b>:<abschnitt>#n`.
+
 **`planet.js` aufteilen – Schnittkarte** (je Schritt Verhalten gleich, `npm test` + `npm run durchlauf` grün):
 1. ✅ Startorte/Testszenen → `planet-startorte.js` (Kontext-Objekt, 31 Accessoren; 2158 → 1785 Zeilen, Durchlauf GRÜN).
 2. ✅ Spieler-Zustand als ein Objekt `spieler = { gehen, fallV, amBoden, schwimmt }` + Gehphysik aus `bild()` → `planet-gehen.js`
