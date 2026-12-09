@@ -523,7 +523,7 @@ export function createNatur(scene, { istWeg = () => false, renderer = null, bode
           if (ab < 60) {
             const id = k.key + '#' + idIndex;
             const sk = d[o + 4];
-            nahe.push({ id, art, x: ax, y: ay, z: az, s: sk, fest: kolli > 0, h: cfg.hoehe * sk,
+            nahe.push({ id, art, x: ax, y: ay, z: az, s: sk, fest: kolli > 0, h: cfg.hoehe * sk, v, dreh: d[o + 5], farbe: [d[o + 6], d[o + 7], d[o + 8]],
               r: BAUM.has(art) ? Math.max(0.45, kolli * sk * 1.6) : Math.max(0.25, cfg.groesse * sk) });
           }
           // im Rücken? (nur ab 12 m; Kegel mit Rand für Drehen bis zum nächsten Neuaufbau)
@@ -658,6 +658,11 @@ export function createNatur(scene, { istWeg = () => false, renderer = null, bode
     return raus;
   }
   /** Alle Stücke (auch Bäume/Felsen) im Umkreis um p – z. B. was über einem Höhleneingang in der Luft stünde. */
+  /** Detaillierteste Form einer Baumart/Variante (Nah-Topf): { geo, mat, tiefe } oder null – Geometrie gehört natur, nie disposen. */
+  function form({ art, v = 0 }) {
+    const t = STUFEN[art] ? STUFEN[art][0].pot[v % STUFEN[art][0].pot.length] : NAH[art]?.[v];
+    return t?.geo && t.mat ? { geo: t.geo, mat: t.mat, tiefe: t.mat.tiefe ?? null } : null;
+  }
   function alleIm(p, umkreis) { return nahe.filter((o) => Math.hypot(p.x - o.x, p.y - o.y, p.z - o.z) < umkreis + o.r); }
   /** Wind: staerke 0 (still) … 2 (Sturm), richtung = Weltvektor (wird je Pflanze in den Boden gelegt). */
   function setzeWind(staerke, richtung) { wind.kwStaerke.value = staerke; wind.kwRicht.value.copy(richtung); }
@@ -678,7 +683,7 @@ export function createNatur(scene, { istWeg = () => false, renderer = null, bode
 
   /** Sichtweiten-Faktor (Grafik-Stufe), 0.5 … 1 */
   function setzeWeite(f) { weiteF = f; schmutzig = true; for (const m of materialien.values()) { if (m.userData.u) m.userData.u.kwWeite.value = m.userData.weite * f; } }
-  return { update, fernAtlasSchritt, naheHindernisse, finde, kleineIm, alleIm, setzeWind, setzeWeite, neu: () => { schmutzig = true; }, dispose, get info() {
+  return { update, fernAtlasSchritt, naheHindernisse, finde, kleineIm, alleIm, form, setzeWind, setzeWeite, neu: () => { schmutzig = true; }, dispose, get info() {
     return { anzahl, dreiecke: Math.round(dreiecke), top, atlasFertig: impostor?.fertig ?? false };
   } };
 }
