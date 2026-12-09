@@ -54,6 +54,7 @@ import { createAutoAufloesung, ZIELE } from './leistung.js';
 import { createMessfahrt } from './messfahrt.js';
 import { createSchattenCache } from './schatten-cache.js';
 import { createPlanetTurm } from './planet-turm.js';
+import { createPlanetKamera } from './planet-kamera.js';
 import { createPlanetSteuerung } from './planet-steuerung.js';
 import { bildPxProMeter } from '../../../engine/render/sichtgroessen-lod.js';
 
@@ -319,7 +320,6 @@ let heimat = orte.kueste.clone().normalize();   // Aufwach-Platz nach dem Tod (l
 // ---------- Geh-Modus: Zustand hier, Physik (Schwerkraft, Springen, Schwimmen, Hindernisse) in planet-gehen.js ----------
 const spieler = { gehen: false, fallV: 0, amBoden: false, schwimmt: false };
 const AUGE = 1.7, GEH_TEMPO = 4.2;
-let landeAmp = 0, landeT = 1;   // Landestoß der Kamera (Werte lebt hier, planet-gehen.js setzt sie über k)
 const gehModul = createGehen({
   spieler, cam, oben, vorn, rechts, tmp, boden, fussHoehe, natur, loch, stollen, VOXEL_MODUS, R, AUGE,
   get planet() { return planet; },
@@ -332,7 +332,7 @@ const gehModul = createGehen({
   get hoflauf() { return hoflauf; }, set hoflauf(v) { hoflauf = v; },
   get auto() { return auto; }, set auto(v) { auto = v; },
   get neigung() { return neigung; }, set neigung(v) { neigung = v; },
-  set landeAmp(v) { landeAmp = v; }, set landeT(v) { landeT = v; },
+  set landeAmp(v) { kamera.ka.landeAmp = v; }, set landeT(v) { kamera.ka.landeT = v; },
 });
 const { setzeGehen } = gehModul;
 
@@ -542,12 +542,10 @@ const hud = createPlanetHud({
 });
 const { klimaHier } = hud;
 const nullPunkt = new THREE.Vector3();
-const kamOff = new THREE.Vector3(), kamAbs = new THREE.Vector3(), kamZiel = new THREE.Vector3();
-// Kamera-Lebendigkeit (nur Darstellung, die Physik-Position `cam` bleibt unberührt)
-const WACKELN = P.get('wackeln') !== 'aus';
-const FOV_BASIS = 65;
-let wackelPhase = 0, wackelAmp = 0, fovExtra = 0, kamGlatt = null;
-const daempf = (rate, dt) => 1 - Math.exp(-rate * dt);   // bildratenunabhängige Glättung
+const kamera = createPlanetKamera({
+  camera, spieler, MENUE, erwWelt, cam, oben, blick, rechts, tmp, loch, stollen, VOXEL_MODUS, R, GEH_TEMPO,
+  get planet() { return planet; }, get auto() { return auto; },
+});
 const grau = new THREE.Color(), abend = new THREE.Color(1, 0.55, 0.3);
 const blau = new THREE.Color(0x8fbfea), nacht = new THREE.Color(0x0a1020), schwarz = new THREE.Color(0x01030a), himmel = new THREE.Color();
 let alt = performance.now(), fpsT = 0, fpsN = 0, fps = 0, wahlT = 1, info = { angezeigt: 0, gebaut: 0, laufend: 0, offen: 0 };
@@ -726,57 +724,7 @@ clutterTasche?.update(cam,naturAn,jetzt / 1000);
   if (nahJetzt !== nahStand) { nahStand = nahJetzt; nahwelt.invalidiere(); }
   erw.update(dt);
   taldemo?.update(dt, renderer.domElement.height);
-  camera.position.set(0, 0, 0);
-  camera.up.copy(oben);
-  if (spieler.gehen && MENUE.person !== 1) {
-    // 3. Person: Kamera hinter und etwas über der Figur (über die rechte Schulter), nie im Boden
-    const fliegt = !!erwWelt.dienste.gleiter?.fliegt?.();   // im Gleiter weiter weg, damit Schirm + Figur ins Bild passen
-    kamOff.copy(blick).multiplyScalar(fliegt ? -9 : -4.6).addScaledVector(oben, fliegt ? 2.2 : 1.0).addScaledVector(rechts, fliegt ? 0 : 0.6);
-    // weich nachziehen (Wunschversatz → geglätteter Versatz); bei Sprüngen (Ortswechsel, Modus) sofort
-    if (!kamGlatt || kamGlatt.distanceTo(kamOff) > 6) kamGlatt = (kamGlatt ?? new THREE.Vector3()).copy(kamOff);
-    else kamGlatt.lerp(kamOff, daempf(9, dt));
-    kamOff.copy(kamGlatt);
-    // Boden-Abstand an Kamera und Mitte zwischen Kamera und Figur prüfen (Hang: Kamera nicht in den Berg)
-    let unter = 0;
-    for (const f of [1, 0.5]) {
-      kamAbs.copy(cam).addScaledVector(kamOff, f);
-      const kd = tmp.copy(kamAbs).normalize(), kp = planet.probe(kd.x, kd.y, kd.z, 0.5);
-      unter = Math.max(unter, R + Math.max(kp.h, kp.wasser) + 0.4 - kamAbs.length());
-    }
-    // In Grabstellen (Grube, Tunnel): Strahl vom Kopf zur Wunschkamera, bei Fels davor stehen bleiben – nicht hochheben
-    if (loch.fest(cam.x, cam.y, cam.z) !== null) {
-      // im Stollen: Kamera bleibt im Hohlraum (sonst schaut sie von draußen über den Rand des Mundlochs)
-      const imHohl = !VOXEL_MODUS && stollen.abstand(cam.x, cam.y, cam.z) < 0;
-      let frei = 1;
-      for (let f = 0.05; f <= 1.001; f += 0.05) {
-        kamAbs.copy(cam).addScaledVector(kamOff, f);
-        let hart = imHohl ? stollen.abstand(kamAbs.x, kamAbs.y, kamAbs.z) > -0.25 : loch.fest(kamAbs.x, kamAbs.y, kamAbs.z);
-        if (hart === null) { const kd = tmp.copy(kamAbs).normalize(), kp = planet.probe(kd.x, kd.y, kd.z, 0.5); hart = kamAbs.length() < R + Math.max(kp.h, kp.wasser) + 0.2; }
-        if (hart) { frei = f - 0.1; break; }
-      }
-      kamOff.multiplyScalar(Math.max(0.04, frei));
-    } else if (unter > 0) kamOff.addScaledVector(oben, unter);
-    camera.position.copy(kamOff);
-    camera.lookAt(kamZiel.copy(blick).multiplyScalar(12).addScaledVector(oben, fliegt ? 1.2 : -0.6));
-  } else {
-    kamGlatt = null;
-    // 1. Person: Kopfwippen beim Gehen am Boden + Landestoß, nur als Darstellungsversatz
-    const gleitet = !!erwWelt.dienste.gleiter?.fliegt?.();
-    const laeuft = WACKELN && spieler.gehen && spieler.amBoden && !spieler.schwimmt && !gleitet && !auto;
-    const v = Math.min(tempoAnzeige, GEH_TEMPO * 2.5);
-    wackelAmp += ((laeuft && v > 0.6 ? 1 : 0) - wackelAmp) * daempf(8, dt);
-    wackelPhase += dt * v * 1.9;   // ≈ 2 Schritte/s bei Gehtempo
-    landeT = Math.min(1, landeT + dt / 0.25);
-    const dip = WACKELN ? -landeAmp * Math.sin(Math.PI * landeT) * (1 - landeT) * 1.6 : 0;
-    const bobY = Math.sin(wackelPhase * 2) * 0.035 * wackelAmp, bobX = Math.sin(wackelPhase) * 0.02 * wackelAmp;
-    camera.position.set(0, 0, 0).addScaledVector(oben, bobY + dip).addScaledVector(rechts, bobX);
-    camera.lookAt(tmp.copy(blick).add(camera.position));
-  }
-  // Blickfeld: schneller Gleitflug / Sprint weitet leicht, sonst normal
-  const gl = !!erwWelt.dienste.gleiter?.fliegt?.();
-  const fovZiel = !spieler.gehen ? 0 : gl ? 9 * THREE.MathUtils.smoothstep(tempoAnzeige, 14, 40) : 7 * THREE.MathUtils.smoothstep(tempoAnzeige, GEH_TEMPO * 1.25, GEH_TEMPO * 2);
-  fovExtra += (fovZiel - fovExtra) * daempf(3, dt);
-  if (Math.abs(camera.fov - (FOV_BASIS + fovExtra)) > 0.01) { camera.fov = FOV_BASIS + fovExtra; camera.updateProjectionMatrix(); }
+  kamera.update(dt, tempoAnzeige);
 
   // Zeit & Wetter (Klima vom Ort, alle 0,3 s erneuert)
   zw.update(dt, oben, klimaHier);
