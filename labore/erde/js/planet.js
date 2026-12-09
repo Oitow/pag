@@ -58,6 +58,7 @@ import { createAutoAufloesung, ZIELE } from './leistung.js';
 import { createMessfahrt } from './messfahrt.js';
 import { createSchattenCache } from './schatten-cache.js';
 import { createPlanetTurm } from './planet-turm.js';
+import { createPlanetSteuerung } from './planet-steuerung.js';
 import { bildPxProMeter } from '../../../engine/render/sichtgroessen-lod.js';
 
 import { P, SCHALTER } from './planet-schalter.js';
@@ -487,68 +488,14 @@ const tempoEl = document.getElementById('tempo');
 
 // ---------- Orbit-Test: automatisch vom All zum Boden und zurück ----------
 let auto = null;
-const AUTO_STUFEN = [1_500_000, 200_000, 20_000, 2_000, 200, 20, 2];
-document.getElementById('bOrbit').onclick = () => {
-  setzeOrt('kueste'); setzeGehen(false);
-  const d = cam.clone().normalize();
-  cam.copy(d).multiplyScalar(R + boden(d) + AUTO_STUFEN[0]);
-  auto = { stufen: [...AUTO_STUFEN, ...AUTO_STUFEN.slice(0, -1).reverse()], pause: 0, punkt: d };
-};
-for (const [id, ort] of [['bAll', 'orbit'], ['bBerg', 'berg'], ['bKueste', 'kueste'], ['bFjord', 'fjord'], ['bBoden', 'boden'], ['bFluss', 'fluss'], ['bSee', 'see'], ['bVulkan', 'vulkan'], ['bWald', 'wald']])
-  document.getElementById(id).onclick = () => setzeOrt(ort);
-function ansichtFreigeben() {
-  MENUE.auf = false;
-  menueZeigen();
-}
-document.getElementById('bTurm').onclick = () => { sprungZumTurm(); ansichtFreigeben(); };
-document.getElementById('bTurmFuss').onclick = () => { sprungZumTurmfuss(); ansichtFreigeben(); };
-const sichtKnopf = document.getElementById('bSichttest');
-const sichtPanel = document.getElementById('sichttest');
-const sichtMessung = document.getElementById('sichtMessung');
-document.getElementById('bFernwald').onclick = ({ currentTarget }) => {
-  const aktiv = !fernMat.visible;
-  fernMat.visible = markenMat.visible = aktiv;
-  currentTarget.classList.toggle('on', aktiv);
-  currentTarget.setAttribute('aria-pressed', String(aktiv));
-  currentTarget.textContent = aktiv ? 'Fernwald an' : 'Fernwald aus';
-};
-const sichtOptionen = [...sichtPanel.querySelectorAll('[data-weite]')];
-const sichtURL = +(P.get('sicht') || 0) * 1000;
-let sichtweite = sichtOptionen.some(b => +b.dataset.weite === sichtURL) ? sichtURL : 0;
-let sichtMesszeit = -Infinity;
-function sichtPanelZeigen(auf) {
-  sichtPanel.hidden = !auf;
-  sichtKnopf.setAttribute('aria-expanded', String(auf));
-  if (auf) ansichtFreigeben();
-}
-function markiereSichtweite() {
-  for (const knopf of sichtOptionen) {
-    const aktiv = +knopf.dataset.weite === sichtweite;
-    knopf.classList.toggle('on', aktiv);
-    knopf.setAttribute('aria-pressed', String(aktiv));
-  }
-}
-markiereSichtweite();
-sichtKnopf.onclick = () => sichtPanelZeigen(true);
-document.getElementById('sichtZu').onclick = () => sichtPanelZeigen(false);
-for (const knopf of sichtOptionen) knopf.onclick = () => {
-  const weite = +knopf.dataset.weite;
-  if (sichtweite === weite) return;
-  sichtweite = weite;
-  sichtMessung.textContent = 'Sichtweite wird geändert …';
-  markiereSichtweite();
-};
-document.getElementById('bLod').onclick = (e) => {
-  stufenFarben = !stufenFarben;
-  e.currentTarget.classList.toggle('on', stufenFarben);
-  welt.children.forEach((m) => { m.material = stufenFarben ? stufenMat[m.userData.L] : bodenMat; });
-};
-document.getElementById('bSeed').onclick = () => {
-  const p = new URLSearchParams(location.search);
-  p.set('seed', String(1 + Math.floor(Math.random() * 99999)));
-  p.delete('landung');
-  location.search = p.toString();
-};
+const steuerung = createPlanetSteuerung({
+  R, cam, boden, welt, fernMat, markenMat, stufenMat, bodenMat, MENUE, menueZeigen, setzeOrt,
+  sprungZumTurm: () => sprungZumTurm(), sprungZumTurmfuss: () => sprungZumTurmfuss(),   // Turm-Modul kommt weiter unten
+  setzeGehen: (an) => setzeGehen(an),   // kommt erst weiter unten (planet-gehen.js)
+  get auto() { return auto; }, set auto(v) { auto = v; },
+  get stufenFarben() { return stufenFarben; }, set stufenFarben(v) { stufenFarben = v; },
+});
+const { sv, sichtPanel, sichtMessung } = steuerung;
 
 // ---------- Start auf dem prozeduralen Planeten und Orientierung beim Gehen ----------
 const turmModul = createPlanetTurm({
@@ -711,7 +658,7 @@ function bild() {
   tempoAnzeige = THREE.MathUtils.lerp(tempoAnzeige, cam.distanceTo(altPos) / Math.max(dt, 1e-3), 0.1);
 
   // Die manuelle Grenze gilt beim Erkunden, der Orbit nutzt immer den natürlichen Horizont.
-  const effektiveWeite = hoeheBoden < 4000 ? sichtweite : 0;
+  const effektiveWeite = hoeheBoden < 4000 ? sv.sichtweite : 0;
   const fernEbene = effektiveWeite || STANDARD_FERNE;
   const sichtSignatur = `${effektiveWeite}/${effektiveWeite ? camera.aspect : 0}`;
   if (camera.far !== fernEbene) {
@@ -961,13 +908,13 @@ clutterTasche?.update(cam,naturAn,jetzt / 1000);
   renderer.render(scene, camera);
   const rendert = renderer.info.render;
   mess.nachRender(dtMs, rendert);
-  if (!sichtPanel.hidden && MENUE.auf === false && jetzt - sichtMesszeit >= 300) {
-    sichtMesszeit = jetzt;
+  if (!sichtPanel.hidden && MENUE.auf === false && jetzt - sv.sichtMesszeit >= 300) {
+    sv.sichtMesszeit = jetzt;
     const bereit = kachelSicht === sichtSignatur && info.laufend + info.offen === 0;
     sichtMessung.textContent = [
       `${fps.toFixed(0)} FPS · ${rendert.calls} Draw Calls · ${rendert.triangles.toLocaleString('de-DE')} Dreiecke`,
       `${info.angezeigt} Geländekacheln · ${aufl.pixel.toFixed(2)}× Auflösung`,
-      bereit ? (effektiveWeite === sichtweite ? 'Gelände bereit' : 'Orbit · automatische Sichtweite') : 'Gelände lädt …',
+      bereit ? (effektiveWeite === sv.sichtweite ? 'Gelände bereit' : 'Orbit · automatische Sichtweite') : 'Gelände lädt …',
     ].join('\n');
   }
   if (messAuto === 1 && geladen) messAuto = jetzt;   // ?mess=1: 2,5 s nach dem Laden starten
