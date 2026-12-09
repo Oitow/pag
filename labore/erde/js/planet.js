@@ -14,10 +14,10 @@ import { createGehen } from './planet-gehen.js?v=20261209-ui';
 // Höhe/Farbe je Punkt (planet-hoehe), Natur aus dem Naturfundus (natur-streu → natur),
 // Kachelbau + Streuung im Worker (kachel-worker, Rückfall: Hauptthread), Kamera bleibt im Ursprung (Floating Origin).
 import * as THREE from 'three';
-import { createPlanetHoehe } from './planet-hoehe.js?v=20261208-pegel';
+import { createPlanetHoehe } from './planet-hoehe.js?v=20261209-g2';
 import { berechneGeologie, GESTEIN_NAME } from './geologie.js';
 import { biom, BIOM_NAME, tempAm, waldDichte, ortszeit } from './klima.js';
-import { streuKacheln, streueKachel, streuStufe } from './natur-streu.js';
+import { streuKacheln, streueKachel, streuStufe } from './natur-streu.js?v=20261209-g2';
 import { createNatur } from './natur.js?v=20261209-form';
 import { installiereDunst, aktualisiereDunst } from './dunst.js';
 import { DAEMMER_FERN, daemmerFaktor, findeDaemmerHain } from './daemmerwald-ort.js';
@@ -357,7 +357,7 @@ function workerVerloren(w) {
 function starteWorker() {
   const n = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 4) - 1));
   for (let i = 0; i < n; i++) try {
-    const w = new Worker(new URL('./kachel-worker.js?v=20261208-pegel', import.meta.url), { type: 'module' });
+    const w = new Worker(new URL('./kachel-worker.js?v=20261209-g2', import.meta.url), { type: 'module' });
     w.offen = new Map();
     w.onmessage = ({ data: d }) => {
       if (!worker.includes(w)) return;

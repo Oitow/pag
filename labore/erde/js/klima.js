@@ -32,17 +32,18 @@ export const nadelAnteil = (T) => 1 - glatt(4, 13, T);
 /** Bodenfarbe (ohne Fels/Schnee/Strand) nach Klima, stetig. v = Fleckenrauschen 0…1. */
 export function bodenFarbe(T, F, v, out) {
   const trocken = 1 - glatt(0.15, 0.7, F);
-  // Gras: frisch → gelblich je trockener
-  let r = 0.3 + 0.3 * trocken, g = 0.48 + 0.04 * trocken, b = 0.16 + 0.1 * trocken;
+  // Gras: frisch oliv → strohfarben je trockener. G2: Werte sind lineare Albedo (Shader rechnet linear) –
+  // gedämpft statt limettengrün/weißlich (vorher frisch 0.30/0.48/0.16, trocken 0.60/0.52/0.26 → im Bild gebleicht).
+  let r = 0.21 + 0.21 * trocken, g = 0.33 + 0.04 * trocken, b = 0.12 + 0.08 * trocken;
   // heiße Wüste: Sand
   const wueste = glatt(0.24, 0.1, F) * glatt(10, 18, T);
-  r += (0.8 - r) * wueste; g += (0.67 - g) * wueste; b += (0.45 - b) * wueste;
+  r += (0.60 - r) * wueste; g += (0.50 - g) * wueste; b += (0.34 - b) * wueste;
   // Tundra: braun-oliv
   const tundra = glatt(3, -2, T);
   r += (0.44 - r) * tundra; g += (0.43 - g) * tundra; b += (0.3 - b) * tundra;
   // Wald dunkelt ab, Nadel dunkler/bläulicher als Laub
   const w = waldDichte(T, F, v), na = nadelAnteil(T);
-  const wr = 0.13 + 0.06 * (1 - na), wg = 0.27 + 0.1 * (1 - na), wb = 0.16 - 0.04 * (1 - na);
+  const wr = 0.12 + 0.04 * (1 - na), wg = 0.25 + 0.06 * (1 - na), wb = 0.15 - 0.03 * (1 - na);
   r += (wr - r) * w * 0.85; g += (wg - g) * w * 0.85; b += (wb - b) * w * 0.85;
   out[0] = r + (v - 0.5) * 0.05; out[1] = g + (v - 0.5) * 0.05; out[2] = b + (v - 0.5) * 0.03;
   return out;

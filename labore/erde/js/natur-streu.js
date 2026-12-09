@@ -7,8 +7,8 @@
 // alles andere aus engine/models/natur (natur-assets). Welche Quelle → natur.js.
 import { kachelUV, kachelMitte, wuerfelZuKugel } from './planet-baum.js';
 import { rng, hashSeed } from '../../../engine/core/rng.js';
-import { waldDichte, biom, BIOM } from './klima.js';
-import { GESTEIN, GESTEIN_FARBE } from './geologie.js';
+import { waldDichte, biom, BIOM } from './klima.js?v=20261209-g2';
+import { GESTEIN, GESTEIN_FARBE } from './geologie.js?v=20261209-g2';
 import { waehleBaum } from './wachstum.js';
 import { waldmarken, waldSkala, ZIEL_HOEHE } from './waldmassstab.js';
 import { kuestenBaumSkala, kuestenWaldFaktor } from './wald-kueste.js';
@@ -188,7 +188,10 @@ export function streueKachel(k, planet, { waldboden = false } = {}) {
         const tot = z() < 0.015;                         // ab und zu ein toter Baum
         const wurf = z();
         const skala = kiesbank || tot ? 0.75 + 0.5 * wurf : waldSkala(art, wald, p.v, wurf);
-        setze(c, kiesbank ? A.busch : tot ? A.toterBaum : A[art], skala, g, g, g, kiesbank ? 0.05 : 0.3);
+        // G2 Farbstreuung ohne neue Zufallszahl (Ernte-IDs bleiben): Bestände über p.v, Einzelbaum aus g abgeleitet –
+        // zwischen oliv-gelblich (+1) und blaugrün (−1) statt Einheitsgrün.
+        const ton = Math.max(-1, Math.min(1, (p.v - 0.5) * 2.2 + ((((g - 0.85) * 24.3) % 1) - 0.5) * 0.9));
+        setze(c, kiesbank ? A.busch : tot ? A.toterBaum : A[art], skala, g * (1 + 0.09 * ton), g * (1 + 0.02 * ton), g * (1 - 0.14 * ton), kiesbank ? 0.05 : 0.3);
         if (!kiesbank) {
           const faktor = notiereKueste(c, p);
           if (!tot) raus[raus.length - STRIDE + 4] *= kuestenBaumSkala(faktor, p.kueste, p.h, wurf);

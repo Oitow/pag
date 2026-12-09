@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { findeWaldrand } from './waldrand.js';
 import { kuestenSonnenvektor } from './kuestenlicht.js';
 import { leseLandepunkt, planetSpawn } from './planet-spawn.js';
-import { streuKacheln, STREU_ARTEN, STRIDE } from './natur-streu.js';
+import { streuKacheln, STREU_ARTEN, STRIDE } from './natur-streu.js?v=20261209-g2';
 import { ZIEL_HOEHE } from './natur.js?v=20261209-form';
 import { MARKEN_INDEX, waldmarken } from './waldmassstab.js';
 
