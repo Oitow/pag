@@ -12,7 +12,7 @@
 
 - **Eine zusammenhängende Welt.** Ein Seed erzeugt eine Kugel mit Kontinenten, Klima, Wasserläufen und Biomen. Der Sonnenstand folgt Planetendrehung und Standort: Am selben Spielzeitpunkt kann es auf einer Seite Morgen und auf der anderen Nacht sein. Licht, Schatten, Wetter und Orientierung müssen zusammenpassen. Mond und weitere Himmelskörper gehören zum Zielbild; spielbare Raumfahrt, Maßstab und Umlaufbahnen sind noch nicht festgelegt.
 - **Referenzwelt 1337.** Der Projekteinstieg empfiehlt Seed 1337 und bietet Zahleneingabe oder Zufall an. Gleicher Seed und dieselbe Generatorversion ergeben dieselbe Grundwelt. Der Seed bestimmt nicht die Startregion oder Jahreszeit. Vergleiche nutzen 1337, Änderungen am Generator werden zusätzlich an einem zweiten Seed geprüft. Alte Direktlinks bleiben unverändert.
-- **Tiefe statt Feature-Liste.** Gelände, Wetter, Bewegung, Kampf und Fortschritt sollen sich gegenseitig beeinflussen. Lieber ein überzeugender spielbarer Abschnitt in Wildgrund als ein neuer Showcase. Gerade zuerst Weltgeneration, Licht, Grafik und Streaming/LOD; kein Ausbau des Bausystems.
+- **Tiefe statt Feature-Liste.** Gelände, Wetter, Bewegung, Kampf und Fortschritt sollen sich gegenseitig beeinflussen. Lieber ein überzeugender spielbarer Abschnitt in Wildgrund als ein neuer Showcase. Gerade zuerst das Fundament (seit 09.12.): eine Welt-Schnittstelle, ein Änderungs-Journal für Graben, Bauen und Großzauber, leichte Physik fürs Handy, Kleinzeug und Spuren einer uralten Welt – Plan [`FUNDAMENT.md`](plaene/FUNDAMENT.md). Grafik-Feinschliff danach.
 - **Dieselbe Welt auf schwächeren und stärkeren Geräten.** Eigene PAG-Engine weiterentwickeln, keinen zweiten Stack daneben bauen. WebGL2/Three.js ist die aktuelle Basis. Qualitätsprofile regeln Auflösung, Schatten, Effekte und Vegetationsdetails, nicht Wege, Kollisionen oder Spielregeln. Nahdetails und dichtes Bodendetail gezielt budgetieren; die Fernsilhouette bleibt erkennbar. FPS, lange Frames, Ladezeit und Speicher auf Zielgeräten messen: Android mit Touch zuerst, iOS und Desktop ebenfalls prüfen. Keine FPS-Versprechen ohne Messung.
 
 ## Spiel-DNA · Anregung, kein Feature-Auftrag
@@ -20,7 +20,7 @@
 | Referenz | Was wir daraus mitnehmen können |
 |---|---|
 | Skyrim · World of Warcraft | Erkundung durch sichtbare Landmarken; Regionen mit klarer Identität. Keine MMO-Pflicht. |
-| Minecraft · Vintage Story · Enshrouded | Eine Welt, mit der man etwas tun kann; spürbarer Fortschritt von einfachen Werkzeugen zu Fähigkeiten, die neue Wege eröffnen. Bauen ist jetzt kein Schwerpunkt. |
+| Minecraft · Vintage Story · Enshrouded | Eine Welt, mit der man etwas tun kann; spürbarer Fortschritt von einfachen Werkzeugen zu Fähigkeiten, die neue Wege eröffnen. Graben und Bauen gehören zum Fundament. |
 | Dragon’s Dogma | Große Begegnungen und gefährliche Nächte, die Vorbereitung und Routenwahl verändern. |
 | Death Stranding · Star Citizen | Gelände und Wegwahl als Gameplay; Maßstab und Übergang vom Boden zum Planeten. Kein Versprechen nahtloser Raumfahrt. |
 

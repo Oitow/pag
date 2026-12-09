@@ -15,6 +15,7 @@
 - PS1-Look liegt als Schicht über der Szene (Materialien werden gepatcht, nicht ersetzt) – Module müssen nichts davon wissen
 
 ## Welt
+- Fundament vor Grafik: erst Nahwelt, Gelände-Journal, Leichtphysik, Bauen, uralte Welt, Großzauber (`docs/plaene/FUNDAMENT.md`), Grafik-Feinschliff danach – Goi will eine uralte Fantasy-Welt zum Erkunden und Bebauen mit starkem Fundament (09.12.2026)
 - Geplante Gebiete per `welt-plan` als worldgen-Stufen (deterministisch, Seed fest) statt zufällig gefundener Orte; Plan-Daten gelten nur für ihren Seed
 - Der Dämmerwald hat ein eigenes, von Hand geformtes Gelände (Höhenfunktion) statt worldgen – eine gestaltete Strecke braucht Kontrolle über jeden Blick (16.11.2026)
 - `welt-aenderung` schreibt direkt in `welt.hoehe` (Adapter/Kollision sehen es sofort); vorbereitete Plätze per `festschreiben()` aus dem Spielstand halten

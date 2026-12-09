@@ -1,10 +1,9 @@
-# Bauplan: Wildgrund-Fundament (Vorschlag, wartet auf Gois Ja)
+# Bauplan: Wildgrund-Fundament
 
 > Ziel (Goi, 09.12.): eine **uralte Fantasy-Welt zum Erkunden und Bebauen**. Zuerst das Fundament – Engine, Weltgenerator,
 > Logik, Graben, Bauen, viel Kleinzeug, leichte Physik fürs Handy, eigene Low-Poly-Modelle, Großzauber, die das Gelände
 > verändern. Grafik-Feinschliff später.
-> **Achtung:** Der Kurzbrief sagt heute „zuerst Licht/Grafik/LOD, kein Ausbau des Bausystems“. Dieser Plan dreht das um.
-> Erst nach Gois Ja: Kurzbrief + `ENTSCHEIDUNGEN.md` anpassen (Regel 6).
+> **Goi hat am 09.12. Ja gesagt** (Fundament vor Grafik, Start mit F0 + F1). Die Vorschläge 2–4 in §6 sind noch offen.
 
 ## 1 · Bestandsaufnahme (Stand 09.12.)
 **Stark – bleibt, wird nicht neu gebaut:**

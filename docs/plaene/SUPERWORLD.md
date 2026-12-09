@@ -13,7 +13,7 @@ WorldQuery: Höhe, Normale, Material, Wasser, Klima, Biom, Kollisionsabfrage. Ge
 1. Bestehendes World Studio/Testfeld als spielbare Basis stabilisieren: freies Erkunden, kompaktes HUD, Figur, Diagnose.
 2. Erde-Planet und lokale Welt verbinden: Koordinaten, Regionenauswahl, reproduzierbarer Spawn, Rückkehr zur Übersicht.
 3. Topologie, Wasser, Geologie und Vegetation aus gemeinsamen Abfragen; Asset-Verteilung und Kollisionen konsistent.
-4. Graben, Fällen und Ressourcen als persistente Änderungen; Terrainverfahren austauschbar. Bausystem nicht Teil der aktuellen Arbeit.
+4. Graben, Fällen und Ressourcen als persistente Änderungen; Terrainverfahren austauschbar. Bauen auf demselben Änderungs-Journal – Reihenfolge in [`FUNDAMENT.md`](FUNDAMENT.md).
 5. Figuren, Tiere, Siedlungen, Wetter und Gameplay optional kombinieren.
 6. Editor: Topologie, Natur, Assets, Stil, Figur, Simulation, Qualitätsprofile; Konfiguration exportieren/importieren.
 ## Abnahme
