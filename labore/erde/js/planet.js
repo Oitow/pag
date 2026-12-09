@@ -54,11 +54,10 @@ import { WALDRAND_METER } from './waldrand.js';
 import { kuestenDunst } from './kuestenlicht.js';
 import { BODEN_PER, SCHICHT_PER } from './planet-oberflaeche.js?v=20261208-pegel';
 import { createPlanetMinikarte } from './planet-minikarte.js?v=20261209-ui';
-import { findePlanetSpawn, landepunktVon } from './planet-spawn.js';
 import { createAutoAufloesung, ZIELE } from './leistung.js';
 import { createMessfahrt } from './messfahrt.js';
 import { createSchattenCache } from './schatten-cache.js';
-import { createAussichtsturm, TURM_HOEHE } from './aussichtsturm.js';
+import { createPlanetTurm } from './planet-turm.js';
 import { bildPxProMeter } from '../../../engine/render/sichtgroessen-lod.js';
 
 import { P, SCHALTER } from './planet-schalter.js';
@@ -329,7 +328,7 @@ const gehModul = createGehen({
   get planet() { return planet; },
   get erw() { return erw; },
   get erwWelt() { return erwWelt; },
-  get turm() { return turm; },
+  get turm() { return turmT.turm; },
   get hofprobe() { return hofprobe; },
   get daemmerwald() { return daemmerwald; },
   get taldemo() { return taldemo; }, set taldemo(v) { taldemo = v; },
@@ -343,7 +342,6 @@ const { setzeGehen } = gehModul;
 // ---------- Erweiterungen (Überleben, Bauen, Tiere, Herstellen): Vertrag in erweiterungen.js ----------
 const anker = new THREE.Group();
 scene.add(anker);
-let turm, turmBasis, turmHeimat = false;
 const rauch = createVulkanRauch(anker, { vulkane: geo.vulkane, planet, R });
 const wolkenDecke = P.get('wolken') === 'aus' ? null : createWolken(scene, { R });
 let urPlanet = null;
@@ -368,7 +366,7 @@ const erwWelt = {
   hindernisQuellen: [],   // Erweiterungen: (p, r) → [{x,y,z,r}] (absolut, stabile Liste) – Spieler und Nahwelt-Körper stoßen sich daran
   // nach dem Tod: zurück zum Startplatz (Ort beim Start bzw. letzter Sprung), zu Fuß
   aufwachen() {
-    if (turmHeimat && sprungZumTurm()) return;
+    if (turmT.turmHeimat && sprungZumTurm()) return;
     const d = heimat.clone();
     cam.copy(d).multiplyScalar(R + boden(d) + AUGE); spieler.fallV = 0;
     if (!spieler.gehen) setzeGehen(true);
@@ -553,78 +551,13 @@ document.getElementById('bSeed').onclick = () => {
 };
 
 // ---------- Start auf dem prozeduralen Planeten und Orientierung beim Gehen ----------
-function landeAufPlanet({ richtung, hoehe }) {
-  oben.fromArray(richtung);
-  heimat.copy(oben);
-  cam.copy(oben).multiplyScalar(R + hoehe + AUGE);
-  const lon = Math.atan2(oben.z, oben.x);
-  vorn.set(-Math.sin(lon), 0, Math.cos(lon));
-  neigung = -0.08;
-  sonneZu(oben);
-  setzeGehen(true);
-}
-
-function findeStartplatz() {
-  const startAnker = [orte.wald, orte.kueste, ...BIOM_ORTE.map(id => orte[id])].map(landepunktVon);
-  return findePlanetSpawn(planet, startAnker);
-}
-function turmPanorama(mitte, grund) {
-  const d = new THREE.Vector3(), richtung = new THREE.Vector3();
-  const vor = orte.berg.clone().projectOnPlane(mitte);
-  if (vor.lengthSq() < 1e-8) vor.set(-mitte.z, 0, mitte.x);
-  vor.normalize();
-  const beste = vor.clone();
-  let bestwert = -Infinity;
-  // Richtungen mit freiem Blick ins Tal bevorzugen, mit Bergsilhouette in der Ferne.
-  for (let i = 0; i < 16; i++) {
-    richtung.copy(vor).applyAxisAngle(mitte, i * Math.PI / 8);
-    let nah = -Infinity, fern = -Infinity;
-    for (const distanz of [500, 1400, 3000, 6500]) {
-      d.copy(mitte).addScaledVector(richtung, distanz / R).normalize();
-      const horizont = (d.dot(mitte) * (R + boden(d)) - R - grund - TURM_HOEHE) / distanz;
-      if (distanz <= 1400) nah = Math.max(nah, horizont);
-      else fern = Math.max(fern, horizont);
-    }
-    const wert = -nah + 0.3 * Math.min(0.2, fern);
-    if (wert > bestwert) { beste.copy(richtung); bestwert = wert; }
-  }
-  return beste;
-}
-function bereitTurm() {
-  if (turm) return turm;
-  turmBasis = findeStartplatz();
-  if (!turmBasis) return null;
-  const d = new THREE.Vector3().fromArray(turmBasis.richtung);
-  const vor = turmPanorama(d, turmBasis.hoehe);
-  turm = createAussichtsturm({ radius: R, richtung: turmBasis.richtung, grund: turmBasis.hoehe, blick: vor, seed: SEED });
-  anker.add(turm.objekt);
-  return turm;
-}
-function sprungZumTurm() {
-  if (!bereitTurm()) return false;
-  landeAufPlanet(turmBasis);
-  turm.spawn(AUGE, cam);
-  vorn.copy(turm.blick);
-  neigung = -0.12;
-  turmHeimat = true;
-  spieler.amBoden = true;
-  spieler.schwimmt = false;
-  return true;
-}
-function sprungZumTurmfuss() {
-  if (!bereitTurm()) return;
-  const quer = new THREE.Vector3().crossVectors(turm.oben, turm.blick).normalize();
-  const ankunft = [turm.blick, quer, turm.blick.clone().negate(), quer.clone().negate()].map(d =>
-    landepunktVon(turm.oben.clone().addScaledVector(d, 56 / R)));
-  const platz = findePlanetSpawn(planet, ankunft);
-  if (!platz || turm.oben.distanceTo(new THREE.Vector3().fromArray(platz.richtung)) * R < 22) {
-    melde('Kein ebener Platz am Turmfuß', false);
-    return;
-  }
-  landeAufPlanet(platz);
-  spieler.amBoden = true;
-  spieler.schwimmt = false;
-}
+const turmModul = createPlanetTurm({
+  R, SEED, orte, BIOM_ORTE, boden, anker, spieler, cam, oben, vorn, melde, sonneZu,
+  setzeGehen: (an) => setzeGehen(an),   // kommt erst weiter unten (planet-gehen.js)
+  get planet() { return planet; }, get heimat() { return heimat; }, get AUGE() { return AUGE; },
+  get neigung() { return neigung; }, set neigung(v) { neigung = v; },
+});
+const { t: turmT, landeAufPlanet, sprungZumTurm, sprungZumTurmfuss } = turmModul;
 
 const minikarte = createPlanetMinikarte({ container: document.getElementById('minikarte'), planet });
 function aktualisiereMinikarte(jetzt) {
