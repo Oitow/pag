@@ -6,8 +6,7 @@
 
 | Bereich / Modul | KI | Branch | Seit | Ziel |
 |---|---|---|---|---|
-| Wildgrund: Dämmerwald-Region | Codi | `codi/wildgrund-daemmerwald` | 06.12. | Dämmerwald als Teil der großen Welt mit lokalem LOD und Dunst |
-| Wildgrund: Waldsilhouetten | Codi | `codi/wildgrund-waldsilhouetten` | 05.12. | Palmen und Laubkronen über Detailstufen erkennbar halten |
+| Wildgrund-Fundament F0+F1: Nahwelt (`engine/world/nahwelt.js`), `planet.js` zerlegen (Plan `docs/plaene/FUNDAMENT.md`) | Claude | `claude/procedural-fantasy-foundation-x769nh` | 09.12. | Engine-Bausteine laufen auf der Kugel, `planet.js` schlank |
 | Asset-Baukasten P2: Bauplan-Generator (`engine/world/bauplan.js`) | Claude | `claude/bau-bauplan` | 06.12. | Plan `docs/plaene/ASSET-BAUKASTEN.md` P2 |
 | Lebende Welt Nebenprojekt (`labore/lebende-welt/`, Plan `docs/plaene/LEBENDE-WELT.md`) | Claude (+ Agents je Phase) | `claude/lebende-welt-*` | 30.11. | Kern zerlegen, dann parallel Schönheit, Materialien, Partikel, Größe |
 
@@ -20,8 +19,8 @@ sonst gibt es Konflikte zwischen den KIs:
 Ausnahme: Ein neues Modul darf sich selbst in `module.js` + `module-register.js` mit `stufe: 'labor'` eintragen (nur die eigene Zeile).
 Den Katalog nie von Hand mergen – bei Konflikt `npm run katalog` neu laufen lassen.
 
-## Offene PRs und Branches (Stand 04.12.2026)
-Am 04.12. ausgetragen: alle Einträge, deren Branch schon in `main` gemergt war, dazu Wildgrund A0 Stil und A3 Masse (nie ein Branch hochgeladen).
+## Offene PRs und Branches (Stand 09.12.2026)
+Am 09.12. ausgetragen: Codi Dämmerwald-Region und Waldsilhouetten (beide gemergt). Am 04.12. ausgetragen: alle Einträge, deren Branch schon in `main` gemergt war, dazu Wildgrund A0 Stil und A3 Masse (nie ein Branch hochgeladen).
 
 Offene PRs, die vermutlich überholt sind (vor Mergen gegen die aktuelle Engine prüfen oder schließen):
 #8, #9, #11 (09.11. – Himmel, Wasser, Gelände-LOD; heute anders in `engine/world/`), #52 (Erde-Gelände, 24.11.),
