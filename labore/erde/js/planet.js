@@ -55,7 +55,7 @@ import { MARKEN_BLENDE, MARKEN_INDEX, STREU_FERN } from './waldmassstab.js';
 import { WALD_UEBERGANG } from './wald-lod.js';
 import { findeKuestenpanorama } from './planet-panoramen.js';
 import { createPlanetLicht } from './planet-licht.js';
-import { lichtProbe, wildgrundLicht } from './planet-lichtstil.js?v=20261209-g1';
+import { lichtProbe, wildgrundLicht } from './planet-lichtstil.js?v=20261209-g1b';
 import { WALDRAND_METER, waldrandSchalter } from './waldrand.js';
 import { kuestenLichtModus, kuestenDunst } from './kuestenlicht.js';
 import { BODEN_PER, createPlanetOberflaeche, SCHICHT_PER } from './planet-oberflaeche.js?v=20261208-pegel';
@@ -201,6 +201,7 @@ sonne.shadow.normalBias = 0.06;
 const himmelLicht = new THREE.HemisphereLight(0xa8ccff, 0x3b3424, 0.7);
 const hellBlau = new THREE.Color(0xa8ccff);
 const luftBlau = new THREE.Color(0xaabfdf), wolkenGrau = new THREE.Color(0xcfd4d9);
+const BODEN_REFLEX = new THREE.Color().setRGB(0.50, 0.50, 0.30);   // G1: von sonnigem Gras/Erde zurückgeworfenes Licht (linear)
 const sonnenWeiss = new THREE.Color(1, 0.96, 0.89), sonnenWarm = new THREE.Color(1, 0.65, 0.36);
 // Fernschatten (Berge über Täler, ~1,6 km): zweites, dunkles Richtungslicht direkt nach der Sonne (Schattenindex 1)
 const fern = createFernSchatten({ renderer });
@@ -1475,6 +1476,7 @@ clutterTasche?.update(cam,naturAn,jetzt / 1000);
   himmelLicht.color.copy(himmel).lerp(hellBlau, 0.35 * tag);
   { const m = Math.max(himmelLicht.color.r, himmelLicht.color.g, himmelLicht.color.b, 1e-3); himmelLicht.color.multiplyScalar(1 / m); }
   himmelLicht.groundColor.setRGB(0.26, 0.24, 0.15);
+  if (licht) himmelLicht.groundColor.lerp(BODEN_REFLEX, 0.85 * licht.reflex);   // G1: Bodenreflex
   const fuellLicht = kuestenSonne ? 0.45 : 0.5;
   himmelLicht.intensity = 0.12 + (fuellLicht * tag * (1 - 0.3 * wolken) + blitz) * (1 - raum);
   if (licht) {

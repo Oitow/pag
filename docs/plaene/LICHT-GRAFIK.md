@@ -14,6 +14,9 @@ vom Start, Blick 55 m nach Ost – bei 1337 ein steiler, sonnenabgewandter Talha
 Sonnenabgewandte Hänge sind fast schwarz – auch mittags und ohne Schatten (gemessen: N·L −0,15…0,02, Fels-Grundfarbe 63/63/68).
 Ursache: Mittags Sonne 2,56 zu Himmelslicht 0,445 (≈ 6 : 1); die Schattenseite lebt nur vom Himmelslicht. ART-DIRECTION: „Schatten farbig, nie schwarz.“
 
+## Stand
+- **G1 fertig (09.12.)**: `planet-lichtstil.js` Himmelslicht mittags 0,445 → 0,97 bei klarem Himmel (Sonne 2,21, ≈ 2,3 : 1), unter Wolken weiter etwas stärker als klar; neuer Wert `reflex` 0…1 → `planet.js` mischt die Bodenfarbe des Himmelslichts zu warm-grünlichem Bodenreflex (0,5/0,5/0,3). Gelände-AO war nicht die Ursache (aus = kein Unterschied). Gegenhang mittags: Schattenseite ≈ 47 % der Sonnenseite (Bildwerte), vorher ≈ 30 %. Tonemapping bleibt ACES 1,15 – ein Wechsel (z. B. Neutral) wäre ein eigener Schritt mit Goi.
+
 ## Runden
 | # | Was | Abnahme |
 |---|---|---|

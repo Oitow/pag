@@ -6,7 +6,7 @@
 
 | Bereich / Modul | KI | Branch | Seit | Ziel |
 |---|---|---|---|---|
-| Wildgrund-Fundament F6: Großzauber (`labore/erde/js/grosszauber*.js`) + Oberfläche neu (`labore/erde/index.html`, `wildgrund-ui.css`, `js/planet-ui.js`; Pläne `docs/plaene/FUNDAMENT.md`, `UI-NEU.md`) | Claude (+ bauer) | `claude/procedural-fantasy-foundation-x769nh` | 09.12. | 3 Zauber verändern dauerhaft das Gelände, Neuladen gleich; UI übersichtlich am Handy |
+| Wildgrund Licht & Grafik G1–G4 (`labore/erde/js/planet-lichtstil.js`, Lichtteil `planet.js`, `planet-oberflaeche.js`, `tools/bildsatz-wildgrund.mjs`; Plan `docs/plaene/LICHT-GRAFIK.md`) | Claude | `claude/procedural-fantasy-foundation-x769nh` | 09.12. | Schatten farbig lesbar, Materialien je Geologie, Tiefe, Wasser/Nacht – je Runde Bildsatz vorher/nachher |
 | Asset-Baukasten P2: Bauplan-Generator (`engine/world/bauplan.js`) | Claude | `claude/bau-bauplan` | 06.12. | Plan `docs/plaene/ASSET-BAUKASTEN.md` P2 |
 | Lebende Welt Nebenprojekt (`labore/lebende-welt/`, Plan `docs/plaene/LEBENDE-WELT.md`) | Claude (+ Agents je Phase) | `claude/lebende-welt-*` | 30.11. | Kern zerlegen, dann parallel Schönheit, Materialien, Partikel, Größe |
 

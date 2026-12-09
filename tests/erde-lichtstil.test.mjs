@@ -37,5 +37,8 @@ test('Schattenseiten nie schwarz: Himmelslicht ≥ 30 % der Sonne – mittags un
     const l = wildgrundLicht(hs, 0.05, 0, {});
     assert.ok(l.himmel / l.sonne >= 0.3, `hs ${hs}: Himmel/Sonne ${(l.himmel / l.sonne).toFixed(2)}`);
     assert.ok(l.sonne > 1.5 * l.himmel, `hs ${hs}: Sonne muss Hauptlicht bleiben`);
+    assert.ok(l.reflex > 0.5 && l.reflex <= 1, `hs ${hs}: Bodenreflex bei Sonne ${l.reflex}`);
   }
+  assert.equal(wildgrundLicht(-0.3, 0.05, 0, {}).reflex, 0, 'nachts kein Bodenreflex');
+  assert.equal(wildgrundLicht(0.7, 0.05, 1, {}).reflex, 0, 'in Höhlen kein Bodenreflex');
 });
