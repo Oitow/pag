@@ -4,7 +4,8 @@
 //
 // Bauplatz = lokaler Tangentenrahmen auf der Kugel (Mitte C, Achsen E/U/N = x/y/z): alle Teile im Umkreis PLATZ_R teilen
 // sein Raster. Gespeichert wird C/U/N absolut (Planetenkoordinaten) + die Teile lokal. Je Bauplatz und Teil-Art ein InstancedMesh.
-import { TEILE, ARTEN, einrasten, pruefe, abriss, oberflaeche, dachUeber, fehlt, ausrichtung, huelle } from './bauen-regeln.js';
+import { TEILE, ARTEN, einrasten, pruefe, abriss, statik, oberflaeche, dachUeber, fehlt, ausrichtung, huelle } from './bauen-regeln.js';
+import { createEinsturz } from './einsturz.js';
 import { bauteilGeometrie, disposeBauteile } from './bauteile.js';
 import { standardMaterial } from '../../../engine/render/mesh-builder.js';
 import { gegenstandName } from './aktionen.js';
@@ -54,6 +55,9 @@ export function createBauen(welt) {
     for (const pl of plaetze) { const d = pl.C.distanceToSquared(p); if (d < bd) { bd = d; best = pl; } }
     return best;
   };
+  const einst = createEinsturz(welt, { absolut });
+  // Was gerade steht (ids): nur das darf später einstürzen (Bauten nach älteren, lockereren Regeln bleiben stehen)
+  const stand = (pl) => { const s = statik(pl.teile, pl.boden); pl.ok = new Set(pl.teile.filter((t) => s.get(t.id).ok).map((t) => t.id)); };
   const naheTeile = (pl, x, z, r = NAH) => pl.teile.filter((t) => Math.abs(t.x - x) < r && Math.abs(t.z - z) < r);
 
   // ---------- Darstellung ----------
@@ -175,7 +179,14 @@ export function createBauen(welt) {
     if (pl === vorlaeufig) vorlaeufig = null;
     if (!plaetze.includes(pl)) plaetze.push(pl);
     pl.teile.push({ id: naechsteId++, art: teil.art, x: +teil.x.toFixed(3), y: +teil.y.toFixed(3), z: +teil.z.toFixed(3), rot: teil.rot });
-    neuZeichnen(pl);
+    neuZeichnen(pl); stand(pl);
+  }
+  // Fundament am Hang: Boden ringsum eben auf die Plattenunterkante (abtragen + aufschütten über das Gelände-Journal)
+  function ebneFundament(pl, t) {
+    if (!welt.ebne || t.art !== 'fundament') return;
+    absolut(pl, t.x, t.y - 0.14, t.z, t1);
+    const l = t1.length();
+    welt.ebne([t1.x / l, t1.y / l, t1.z / l], 2.6, l - welt.R);
   }
   function setzen() {
     if (!welt.spieler().gehen) return { ok: false, text: 'Erst „Gehen“' };
@@ -183,6 +194,7 @@ export function createBauen(welt) {
     if (!vor.ok) return { ok: false, text: `${TEILE[wahl].name}: ${vor.grund}` };
     for (const [id, n] of Object.entries(TEILE[wahl].kosten)) inventar.nimm(id, n);
     setzeTeil(vor.pl, vor.teil);
+    ebneFundament(vor.pl, vor.teil);
     return { ok: true, text: `${TEILE[wahl].name} gebaut` };
   }
   function anvisiert() {   // erstes Teil auf dem Blickstrahl (bis 6 m)
@@ -201,13 +213,39 @@ export function createBauen(welt) {
   function abreissen() {
     const z = anvisiert();
     if (!z) return { ok: false, text: 'Kein Bauteil im Blick' };
-    const r = abriss(z.pl.teile, z.t.id, z.pl.boden);
-    z.pl.teile = r.rest;
+    return reisseAb(z.pl, z.t);
+  }
+  // Teil weg (halbe Kosten zurück); was danach keinen Halt hat, stürzt ein → fällt und zerbricht in Trümmer (einsturz.js)
+  function reisseAb(pl, t) {
+    const r = abriss(pl.teile, t.id, pl.boden), fallen = pl.teile.filter((x) => r.eingestuerzt.includes(x.id));
+    pl.teile = r.rest;
     for (const [id, n] of Object.entries(r.zurueck)) if (n > 0) inventar.gib(id, n);
-    neuZeichnen(z.pl);
-    const mit = r.weg.length > 1 ? ` (+${r.weg.length - 1} eingestürzt)` : '';
+    neuZeichnen(pl); stand(pl);
+    if (fallen.length) einst.starte(pl, fallen, r.rest);
+    const mit = fallen.length ? ` – ${fallen.length} ${fallen.length === 1 ? 'Teil stürzt' : 'Teile stürzen'} ein!` : '';
     const zur = Object.entries(r.zurueck).filter(([, n]) => n > 0).map(([id, n]) => `${n} ${gegenstandName(id)}`).join(', ');
-    return { ok: true, text: `${TEILE[z.t.art].name} abgerissen${mit}${zur ? ' · zurück: ' + zur : ''}` };
+    return { ok: true, text: `${TEILE[t.art].name} abgerissen${mit}${zur ? ' · zurück: ' + zur : ''}` };
+  }
+  // Gelände geändert (Graben, Krater, Einebnen): Plätze in der Nähe neu prüfen – untergrabene Teile stürzen ein
+  // Ort der Änderung: Richtung d (Feld, Mulde) bzw. Stollen-Punkt a; sonst gilt die Nähe zum Spieler
+  let nachpruefen = null;
+  const journalAb = welt.journal?.onAenderung?.(({ op }) => {
+    const d = op?.daten?.d, a = op?.daten?.a, wo = Array.isArray(d) ? V().fromArray(d).setLength(welt.R) : V().fromArray(Array.isArray(a) ? a : cam.toArray()).setLength(welt.R);
+    (nachpruefen ??= []).push({ wo, r: (+op?.daten?.r || 10) + PLATZ_R + 20 });
+  });
+  function pruefePlaetze(orte) {
+    for (const pl of [...plaetze]) {
+      t1.copy(pl.C).setLength(welt.R);
+      if (!orte.some((o) => o.wo.distanceTo(t1) < o.r)) continue;
+      pl.memo.clear();
+      const s = statik(pl.teile, pl.boden), fallen = pl.teile.filter((t) => pl.ok?.has(t.id) && !s.get(t.id).ok);
+      if (!fallen.length) continue;
+      const rest = pl.teile.filter((t) => !fallen.includes(t));
+      pl.teile = rest; neuZeichnen(pl); stand(pl);
+      einst.starte(pl, fallen, rest);
+      welt.melde(`Untergraben – ${fallen.length} ${fallen.length === 1 ? 'Bauteil stürzt' : 'Bauteile stürzen'} ein!`, false);
+      welt.speichern();
+    }
   }
 
   // ---------- Bedienung ----------
@@ -271,7 +309,7 @@ export function createBauen(welt) {
   };
   welt.dienste.bau = dienste;
 
-  // ?bautest=1 (2 = ohne Bau-Modus, 3 = schräg mit Treppe): kleine Hütte ~10 m vor dem Spieler (Fundament 2×2, Wände mit Tür, Dach, Lagerfeuer davor) – fürs Bild
+  // ?bautest=1 (2 = ohne Bau-Modus, 3 = schräg mit Treppe, 4 = dazu Unterstand auf 2 Pfosten, Boden geebnet): kleine Hütte ~10 m vor dem Spieler (Fundament 2×2, Wände mit Tür, Dach, Lagerfeuer davor) – fürs Bild
   const testArt = +(/[?&]bautest=(\d)/.exec(location.search)?.[1] || 0);
   // ?schmiedetest=1|2: Schmelzofen, Amboss, Werkbank, Lagerfeuer vor den Spieler (siehe testSchmiede);
   // mit ?test=1&tasche=voll kommen Zwischenprodukte (Holzkohle, Barren …) und Baustoffe in die Tasche (Rohstoffe gibt herstellen.js)
@@ -295,6 +333,13 @@ export function createBauen(welt) {
     for (const x of [0, 2]) { setz('dach', x, 0, 0, L + 2.4); setz('dach', x, 2, 2, L + 2.4); }
     setz('werkbank', 3.4, -2.2, 0);
     if (testArt === 3) setz('treppe', 5, 2, 2);
+    if (testArt === 4) {   // Unterstand daneben: Fundament, zwei Pfosten über Eck, Dach (Abnahme F4: Pfosten weg → Dach stürzt ein)
+      setz('fundament', 6, 0, 0);
+      const U = pl.teile[pl.teile.length - 1].y;
+      setz('pfosten', 5, -1, 0, U); setz('pfosten', 7, 1, 0, U);
+      setz('dach', 6, 0, 0, U + 2.4);
+      for (const t of pl.teile) ebneFundament(pl, t);
+    }
     setz('lagerfeuer', -0.8, -2.8, 0);
     if (testArt === 1) { schalte(true); leiste.waehle('wand'); }   // bautest=2: nur die Hütte, ohne Bau-Modus
   }
@@ -318,7 +363,13 @@ export function createBauen(welt) {
       leiste.zeige(modus && gehen);
       if (modus && gehen) vorschauRechnen(); else vorschau.visible = false;
       if (plaetze.length) feuerBild(dt);
+      if (nachpruefen) { const o = nachpruefen; nachpruefen = null; pruefePlaetze(o); }
+      einst.update(dt);
     },
+    /** Für Prüfungen: Plätze und fallende Teile; reisseAb(id) wie „Abreißen“ ohne Zielen. */
+    get info() { return { plaetze: plaetze.map((pl) => ({ C: pl.C.toArray(), E: pl.E.toArray(), U: pl.U.toArray(), N: pl.N.toArray(), stehen: pl.ok?.size ?? 0,
+      teile: pl.teile.map((t) => ({ ...t, boden: +pl.boden(t.x, t.z).toFixed(2) })) })), fallend: einst.anzahl }; },
+    reisseAb(id) { for (const pl of plaetze) { const t = pl.teile.find((x) => x.id === id); if (t) return reisseAb(pl, t); } return null; },
     aktion(was) {
       if (!modus) return null;
       if (was === 'bauen') return setzen();
@@ -339,7 +390,7 @@ export function createBauen(welt) {
         if (!d.teile?.length) continue;
         const pl = neuerPlatz(V().fromArray(d.C), V().fromArray(d.U), V().fromArray(d.N));
         pl.teile = d.teile.filter((t) => TEILE[t.art]);
-        plaetze.push(pl); neuZeichnen(pl);
+        plaetze.push(pl); neuZeichnen(pl); stand(pl);
       }
     },
     dispose() {
@@ -347,7 +398,7 @@ export function createBauen(welt) {
       for (const l of lichter) { anker.remove(l); l.dispose(); }
       for (const pk of funken) { anker.remove(pk); pk.geometry.dispose(); }
       anker.remove(vorschau); vorMat.dispose(); flammenMat.dispose(); funkenMat.dispose();
-      leiste.dispose(); knopf.remove(); disposeBauteile();
+      leiste.dispose(); knopf.remove(); einst.dispose(); journalAb?.(); disposeBauteile();
       if (welt.dienste.bau === dienste) delete welt.dienste.bau;
     },
   };
@@ -363,5 +414,6 @@ function kreise(art) {
   if (art === 'eisentuer') return [-0.95, -0.8, 0.8, 0.95].map((u) => [u, 0, 0.12]);
   if (art === 'schmelzofen') return [[0, 0, 0.62]];
   if (art === 'amboss') return [[0, 0, 0.38]];
+  if (art === 'pfosten') return [[0, 0, 0.16]];
   return [];
 }

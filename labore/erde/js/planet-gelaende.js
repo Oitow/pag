@@ -94,6 +94,13 @@ export function createPlanetGelaende(k) {
     const e = eingriffe.setze(d, r, dh);
     eingriffAnwenden(e, (kachel) => kachel.L >= 7 && betroffen(kachel, e), true);
   }
+  /** Ebene Fläche (Fundament am Hang): im Radius 0,6·r genau auf Höhe ziel (m über R) abtragen UND aufschütten, Böschung ≈ 60° */
+  function ebne(d, r, ziel) {
+    if (VOXEL_MODUS) return false;
+    for (const typ of ['weg', 'fest']) { const x = feld.setze({ typ, d, r, ziel }); if (x.betroffen.length) feldGeaendert(x); }
+    speichern();
+    return true;
+  }
   const aktionen = createAktionen({
     planet, eingriffe, natur, inventar, seed: SEED, voxel: VOXEL_MODUS ? voxel : null, feld: VOXEL_MODUS ? null : feld,
     beiVoxel: () => speichern(),
@@ -112,5 +119,5 @@ export function createPlanetGelaende(k) {
       speichern();
     },
   });
-  return { voxel, stollen, loch, aktionen, feldGeaendert, hoehleFleckenNah, hoehleNaturRaeumen, stollenFlecken, verforme, fleckWarte };
+  return { voxel, stollen, loch, aktionen, feldGeaendert, hoehleFleckenNah, hoehleNaturRaeumen, stollenFlecken, verforme, ebne, fleckWarte };
 }

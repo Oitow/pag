@@ -28,7 +28,7 @@
 //   dienste      {} – gemeinsames Brett der Module
 
 import { createUeberleben } from './ueberleben.js?v=20261206-handfeuer';
-import { createBauen } from './bauen.js';
+import { createBauen } from './bauen.js?v=20261209-einsturz';
 import { createTiere } from './tiere.js';
 import { createHerstellen } from './herstellen.js';
 import { createGleiter } from './gleiter.js';
@@ -40,7 +40,7 @@ import { createVoegel } from './voegel.js';
 import { createGluehen } from './gluehen.js';
 import { createFlussFurt } from './fluss-furt.js';
 import { createBaumfall } from './baumfall.js?v=20261209-baumfall';
-import { createLoseDinge } from './lose-dinge.js?v=20261209-physik';
+import { createLoseDinge } from './lose-dinge.js?v=20261209-einsturz';
 import { createKleinzeug } from './kleinzeug.js?v=20261209-fundorte';
 import { createFundorteErw } from './fundorte.js?v=20261209-fundorte';
 

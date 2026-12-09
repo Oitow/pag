@@ -61,6 +61,12 @@ function treppe(b) {
   for (const x of [-0.95, 0.95]) b.box(0.1, 0.26, L, F.holzDunkel, { x, y: WAND_H / 2 - 0.12, rx: -a });
   for (const x of [-0.95, 0.95]) b.box(0.12, WAND_H - 0.1, 0.12, F.holzDunkel, { x, y: (WAND_H - 0.1) / 2, z: 0.94 });
 }
+// Pfosten: Vierkantholz mit Kopfband-Klotz und Steinsockel
+function pfosten(b) {
+  b.box(0.3, 0.14, 0.3, F.steinDunkel, { y: 0.07 });
+  b.box(0.2, WAND_H - 0.14, 0.2, F.holzDunkel, { y: 0.14 + (WAND_H - 0.14) / 2 });
+  b.box(0.28, 0.12, 0.28, F.holz, { y: WAND_H - 0.06 });
+}
 function werkbank(b) {
   b.box(1.6, 0.1, 0.8, F.holzHell, { y: 0.9 });
   for (const [x, z] of [[-0.7, -0.3], [0.7, -0.3], [-0.7, 0.3], [0.7, 0.3]]) b.box(0.1, 0.85, 0.1, F.holzDunkel, { x, z, y: 0.425 });
@@ -128,7 +134,7 @@ function amboss(b) {
   b.box(0.1, 0.07, 0.07, F.steinDunkel, { x: -0.15, y: 0.77, z: 0.12, ry: 0.4 });
 }
 
-const BAUER = { fundament, boden, wand: (b) => wand(b), tuerwand: (b) => wand(b, 0.55), eisentuer, dach, treppe, werkbank, schmelzofen, amboss };
+const BAUER = { fundament, boden, wand: (b) => wand(b), tuerwand: (b) => wand(b, 0.55), eisentuer, dach, treppe, pfosten, werkbank, schmelzofen, amboss };
 const LEUCHT = { schmelzofen: schmelzofenGlut };
 const cache = new Map();
 

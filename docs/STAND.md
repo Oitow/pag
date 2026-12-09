@@ -3,6 +3,7 @@
 > Wird von `/ende` überschrieben und von `/start` gelesen. Höchstens 35 Zeilen. Dauerhafte Festlegungen: `docs/ENTSCHEIDUNGEN.md`.
 
 ## Zuletzt gemacht
+- **Fundament F4 Bauen (09.12.)**: Neues Bauteil Pfosten; Boden und Dach brauchen zwei Träger. Fundamente ebnen den Boden darunter (Gelände-Journal). Pfosten abreißen oder Hütte untergraben → was nicht mehr hält, kippt um und zerfällt in Bretter, Steine, Späne; Bretter bleiben liegen (✋ Nehmen = +1 Holz). Testszene `?bautest=4` (Hütte am Hang + Unterstand auf 2 Pfosten).
 - **Fundament F5 Uralte Welt (09.12.)**: Fundorte aus dem Seed – Menhire, Steinkreise, Turm- und Hausruinen, Riesenskelette, dazwischen alte Straßen aus verfallenem Pflaster (etwa ein Fundort je 500 m Weg). Hingehen → „Fundort entdeckt“ (gespeichert), Mauern haben Kollision. Kleinzeug überall zum Aufheben: Äste (= Stöcke für die Ziel-Zeile), Steine, Knochen, Scherben, alte Münzen. Engine: `fundorte.js`, `kugelraster.js`, Modelle Ruine/Menhir/Steinkreis/Riesenknochen/Kleinzeug.
 - **Fundament F3 Leichtphysik (09.12.)**: Bäume fallen wirklich – Axt auf Baum, er kippt vom Spieler weg, schlägt auf, bleibt liegen; ✋ Nehmen am Stamm gibt Holz (`baumfall.js`, Engine `kippkoerper.js`). Gemeinsamer Physik-Dienst für Brocken und Späne mit Handy-Budget (30 Hz, 24 wach) und Messzeile „Physik“ im Debug-Panel; Testknopf `?einschlag=1` (Krater + 20 Brocken).
 - **Fundament F2 + F1-Schnitt (09.12.)**: Ein Gelände-Journal (`engine/world/gelaende-journal.js`) für alles Graben, Aufschütten, Krater, entfernte Natur und Stollen – ein Spielstand-Feld `gelaende`, alte Stände werden übernommen. 200 Schläge + 10 Krater → nach Neuladen exakt gleich, Spielstand 15 KB. Gehphysik → `planet-gehen.js` (`planet.js` jetzt 1654 Zeilen).
@@ -10,12 +11,11 @@
 - **Erste Stunde, Welle 2 (08.12.)**: Flusspegel sichtbar (Ufer flutet bei Regen, nur Flüsse; Attribut `flut`), Standort übersteht Neuladen, Browser-Durchlauf `npm run durchlauf` (Seeds 7 + 1337 GRÜN: material → angekommen, Neuladen behält Schritt/Rucksack/Ort).
 - **Taskforce „Die erste Stunde“ (07.12.)**, Plan `docs/plaene/TASKFORCE-ERSTE-STUNDE.md`: Wildgrund startet ohne `?ort` am Boden, ohne Werkzeug, am Nachmittag. Ziel-Zeile 🧭 (`erste-stunde.js`): Material → Steinaxt → Feuer von Hand → Nacht → Fluss. Spielstand wird gesichert. Turm über `?ort=turm`.
 - **Fluss & Furt**: `fluss-pegel.js` (Pegel steigt verzögert bei Regen), `fluss-furt.js` (Tiefe, Strömung, Bremsen, Abdrift → `dienste.wasserAmSpieler`). Waten macht nass, Kälte nachts ohne Feuer gefährlich (`ueberleben-regeln.js`).
-- **Grafikbudget**: Wolkenkugel 65k → 16k Dreiecke; Gelände „Niedrig“ `teilung` 0.95 → −31 % Dreiecke, −41 % Draw-Calls. Wald-LOD ist kein Engpass (`docs/TESTEN.md`).
 
 ## Läuft / kaputt
+- F4: `npm test` grün (Smoke 33 Orte), Durchlauf Seeds 7 + 1337 GRÜN, headless Seed 1337 `?bautest=4`: Pfosten weg → Dach stürzt ein, Grube → ganze Hütte stürzt ein (25 Bretter, 18 Steine), Neuladen gleich. **Nicht geprüft**: echtes Handy, Bauen von Hand mit Pfosten im Spiel. **Nicht gebaut**: Baustoffe aus `boden.js`, gemeinsamer Stützgraph mit `engine/world/bauplan.js`. **Achtung**: neue Dächer auf nur einer Wand gehen nicht mehr (2 Träger).
 - F5: `npm test` grün (1141, Smoke 33 Orte), Abnahme `tests/erde-fundorte.test.mjs` (Seeds 7 + 1337: ≥ 3 Fundorte auf 10 min Weg in 3 von 4 Richtungen), headless Seed 1337: entdecken, aufheben, Kollision, Neuladen OK; Kleinzeug auf „Niedrig“ +6–7 Draw-Calls, +4 % Dreiecke, < 0,05 ms. **Nicht geprüft**: echtes Handy (Bildrate), Fundorte in Wüste/Schnee im Bild. **Bekannt**: Steine im Gegenlicht fast schwarz (Licht später).
 - F3: `npm test` grün (1126, Smoke 33 Orte), Abnahme Seed 7: 20 Brocken ruhen, Physik ≤ 0,9 ms/Bild, Neuladen gleich. **Nicht geprüft**: echtes Handy (Bildrate, Physik-ms), Baumfall auf flachem Boden im Bild (nur Hang), Fallen während Nahwelt-Umsetzen.
-- F2: `npm test` grün (1121, Smoke 33 Orte), Durchlauf Seed 7 GRÜN, 26 Startpfade ohne Seitenfehler, Journal-Probe (200 Schläge + 10 Krater + Stollen → Neuladen gleich). **Nicht geprüft**: echtes Handy, Neuladen eines alten Spielstands im Browser (nur Node-Test).
 - Erste Stunde: Start, Ziel-Zeile und Feuerknopf headless geprüft (Seeds 7, 1337, 42). **Nicht geprüft**: kompletter Durchlauf bis zum Fluss, Furt bei Regen im Spiel, Spielgefühl der Kälte, Tod in der Nacht.
 - Pegel-Bild nur mit erzwungenem Wert geprüft, nicht über echten Regen im Spiel. Strömung ist geschätzt (Flussnetz liefert nur ja/nein).
 - Durchlauf testet beide Wege (umgangen + Furt durchwatet) und die Regenfolge (Furt 0,5 m → 1,3–1,7 m, Gefahr 0 → 1). Seeds 7 + 1337 GRÜN.
@@ -23,8 +23,8 @@
 - Echte Handy-Bildrate fehlt weiterhin (Wolken-Pixelkosten, Teilung 0.95 beim Gehen: Aufpoppen?).
 
 ## Nächster Schritt
-- Goi: https://oitow.github.io/pag/labore/erde/?seed=1337&neu=1 → loslaufen, Steinkreis/Ruine suchen (HUD „🗿 …“), Äste/Steine/Münzen mit ✋ Nehmen aufheben, alter Straße folgen. Dazu F3: `?einschlag=1&debug=1` (Baum fällen, Einschlag). 8 alte PRs (#8, #9, #11, #52, #70, #77, #88, #106) schließen.
-- Danach: F4 Bauen auf dem Fundament (Stützgraph, Einsturz → Trümmer) – Ruinen nutzen schon den Bauplan.
+- Goi: https://oitow.github.io/pag/labore/erde/?seed=1337&neu=1&bautest=4 → 🔨 Bauen, auf einen Pfosten des Unterstands zielen, ✖ Abreißen (Dach stürzt ein); danach unter einem Fundament graben (von Hand ungeprüft, headless mit Grube: Hütte stürzt ein); Bretter mit ✋ Nehmen aufheben. 8 alte PRs (#8, #9, #11, #52, #70, #77, #88, #106) schließen.
+- Danach: F6 Großzauber (Zauber verändern das Gelände übers Journal, Bauten reagieren schon).
 
 ## Ideen-Parkplatz
 - Smoke-Test merkt kaputten Kachel-Worker nicht (Syntaxfehler in `kachel-bau.js` blieb grün) → Worker-Fehler im Smoke abfangen
