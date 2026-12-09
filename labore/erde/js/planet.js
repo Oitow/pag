@@ -6,7 +6,7 @@ import { createPlanetMenue } from './planet-menue.js';
 import { createPlanetGrafik } from './planet-grafik.js';
 import { createPlanetEingabe } from './planet-eingabe.js';
 import { richteStartEin } from './planet-startorte.js';
-import { createPlanetGelaende } from './planet-gelaende.js';
+import { createPlanetGelaende } from './planet-gelaende.js?v=20261209-journal';
 import { createGehen } from './planet-gehen.js';
 // Erde-Labor: erfundener Planet mit Detailstufen, nahtlos vom Orbit bis zum Boden – und zu Fuß begehbar.
 // Würfel-Kugel + Quadtree-Kacheln (planet-baum), Geologie/Klima/Gestein einmal beim Start (geologie),
@@ -23,6 +23,7 @@ import { DAEMMER_FERN, daemmerFaktor, findeDaemmerHain } from './daemmerwald-ort
 import { createMond } from '../../../engine/render/mond.js';
 import { createNahwelt } from '../../../engine/world/nahwelt.js';
 import { createEingriffe } from './eingriffe.js';
+import { verbindeGelaende, altesGelaende } from './gelaende-arten.js';
 import { LOCH_MAX } from './voxel-erde.js';
 import { STOLLEN_GLSL } from './stollen.js?v=20261206-gebirgshoehle';
 import { createZeitWetter } from './zeit-wetter.js';
@@ -140,11 +141,13 @@ const spielstand = createPlanetSpeicher({
   beiFehler: () => melde('Spielstand nicht gesichert – Browser-Speicher voll oder gesperrt', false),
 });
 const stand = spielstand.stand;
-const eingriffe = createEingriffe({ radius: R, zustand: stand?.eingriffe });
+const eingriffe = createEingriffe({ radius: R });   // Inhalt (wie feld, stollen) kommt aus dem Gelände-Journal, s. u.
 // Graben = feines Höhenfeld (graben-feld.js, 0,2 m), Tunnel = Stollen (stollen.js) – Voxel-Gruben nur noch zum Ausprobieren mit ?voxel=1
 const VOXEL_MODUS = P.get('voxel') === '1';
 let planet = null;
 const feld = createGrabFeld({ radius: R, basis: (x, y, z) => { const p = planet.probe(x, y, z, 1); return p.h - p.feld; } });
+// Gelände-Journal: jeder Eingriff (Graben, Aufschütten, Krater, entfernte Natur, Stollen) läuft hierüber – ein Spielstand-Feld `gelaende`
+const journal = verbindeGelaende({ eingriffe, feld });
 planet = createPlanetHoehe({ seed: SEED, radius: R, geo, G: GITTER, eingriffe, feld });
 let massiv = null;
 if (GRAT) {
@@ -156,14 +159,16 @@ if (GRAT) {
     planet = createPlanetHoehe({ seed: SEED, radius: R, geo, G: GITTER, eingriffe, feld, massiv });
   }
 }
-{ // alter Spielstand mit Voxel-Gruben → als Gruben ins Höhenfeld übernehmen
-  let fz = stand?.feld;
+// Spielstand nachspielen: neues Feld `gelaende`; sonst die alten getrennten Felder (eingriffe/feld/stollen, ganz alt: Voxel-Gruben → Höhenfeld)
+if (stand?.gelaende) journal.import(stand.gelaende);
+else if (stand) {
+  let fz = stand.feld;
   if (!fz && stand?.voxel?.ops?.length && !VOXEL_MODUS) fz = { ops: stand.voxel.ops.flatMap((o) => {
     const l = Math.hypot(o.x, o.y, o.z), h = l - R, d = [o.x / l, o.y / l, o.z / l];
     if (h < planet.oberflaeche(d[0], d[1], d[2], 1) - 3.5) return [];   // tief im Berg (Tunnel): geht im Höhenfeld nicht
     return [{ typ: o.typ, d, r: o.r * 1.15, ziel: o.typ === 'weg' ? h - o.r * 0.8 : h + o.r * 0.8 }];
   }) };
-  if (fz) feld.lade(fz);
+  journal.import(altesGelaende(stand, fz?.ops));
 }
 
 // ---------- Renderer ----------
@@ -447,7 +452,7 @@ function ortJetzt() {
 // Daten erst liefern, wenn alle Teile stehen (sonst würde ein früher App-Wechsel halbe Stände sichern)
 function spielstandDaten() {
   if (!speicherBereit) return null;
-  return { eingriffe: eingriffe.zustand(), feld: feld.zustand(), voxel: VOXEL_MODUS ? voxel.zustand() : stand?.voxel, stollen: VOXEL_MODUS ? stand?.stollen : stollen.zustand(), inventar: inventar.zustand(), zeit: zw.zustand(), erw: erw?.zustand(), stunde: ersteStunde && { ...ersteStunde.zustand(), fluss: flussBesucht?.toArray(), nass: flussNass?.toArray() }, ort: ERSTE_STUNDE ? ortJetzt() : undefined };
+  return { gelaende: journal.export(), voxel: VOXEL_MODUS ? voxel.zustand() : stand?.voxel, inventar: inventar.zustand(), zeit: zw.zustand(), erw: erw?.zustand(), stunde: ersteStunde && { ...ersteStunde.zustand(), fluss: flussBesucht?.toArray(), nass: flussNass?.toArray() }, ort: ERSTE_STUNDE ? ortJetzt() : undefined };
 }
 const speichern = () => spielstand.merke();
 /** Kachel vom Eingriff e betroffen? (Mitte näher als halbe Diagonale + Radius) */
@@ -459,7 +464,7 @@ function betroffen(k, e) {
 // ---------- Voxel-Nahzone: Gruben, Tunnel – ausgelagert nach planet-gelaende.js (docs/plaene/ERDE-FUNDAMENT.md) ----------
 let fleckT = 0, naturRaeumT = 0;   // Bildzähler für hoehleFleckenNah / hoehleNaturRaeumen (Hauptschleife)
 const gelaende = createPlanetGelaende({
-  planet, scene, voxelMat, stollenMat, VOXEL_MODUS, stand, P, SEED, R, natur, eingriffe, feld, inventar, wasserU, betroffen, speichern, markenMeshes, markenAktualisieren,
+  planet, scene, voxelMat, stollenMat, VOXEL_MODUS, stand, P, SEED, R, natur, eingriffe, feld, journal, inventar, wasserU, betroffen, speichern, markenMeshes, markenAktualisieren,
   get cam() { return cam; },   // cam wird erst später angelegt
   get worker() { return worker; },
   get wi() { return wi; }, set wi(v) { wi = v; },
@@ -569,7 +574,7 @@ const orte = (() => {
   };
 })();
 const daemmerOrt = DAEMMER_AN || DAEMMERTEST ? findeDaemmerHain(
-  stand?.eingriffe || stand?.feld ? createPlanetHoehe({ seed: SEED, radius: R, geo, G: GITTER }) : planet,
+  journal.anzahl ? createPlanetHoehe({ seed: SEED, radius: R, geo, G: GITTER }) : planet,
   orte.wald.toArray(),
 ) : null;
 const daemmerZentrum = daemmerOrt ? new THREE.Vector3(...daemmerOrt.mitte).multiplyScalar(R+planet.oberflaeche(...daemmerOrt.mitte,1)) : null;
@@ -747,6 +752,7 @@ const nahwelt = createNahwelt({
   },
 });
 erwWelt.nahwelt = nahwelt;
+erwWelt.journal = journal;   // Gelände-Journal für Erweiterungen (Zauber, Bauen): journal.setze(typ, daten) / registriere(typ, art)
 let nahStand = '';
 function nachtLage() {
   return { gehen: spieler.gehen, tot: !!erwWelt.dienste.ueberleben?.tot, feuer: Math.max(erwWelt.dienste.bau?.waermeBei(cam) ?? 0, handfeuer?.waermeBei(cam) ?? 0),
@@ -925,7 +931,7 @@ setInterval(speichern, 15000); // Uhr/Wetter ab und zu sichern
 const { M: MENUE, zeigen: menueZeigen, sichern: menueSichern } = createPlanetMenue({ P, storage: GRIFFPROBE || WALDRAND.probe || PILOT ? null : undefined });
 const bildzeiten = P.get('messung') === '1' ? createPlanetMessung() : null;
 if (bildzeiten) document.addEventListener('visibilitychange', bildzeiten.pausieren);
-if (P.get('debug') || bildzeiten) window.__erde = { gelaende, natur, renderer, scene, grasTeppich, schatten, zw, camera, cam, nahwelt, get loseDinge() { return erw?.module.find((m) => m.name === 'loseDinge') ?? null; }, get kacheln() { return info; }, get dispatch() { return { ...dispatch.bericht(), aktiv: worker.reduce((n,w)=>n+w.offen.size,0), worker:worker.length }; }, get hofprobe() { return hofprobe; }, get daemmerwald() { return daemmerwald?.info ?? null; },
+if (P.get('debug') || bildzeiten) window.__erde = { gelaende, journal, natur, renderer, scene, grasTeppich, schatten, zw, camera, cam, nahwelt, get loseDinge() { return erw?.module.find((m) => m.name === 'loseDinge') ?? null; }, get kacheln() { return info; }, get dispatch() { return { ...dispatch.bericht(), aktiv: worker.reduce((n,w)=>n+w.offen.size,0), worker:worker.length }; }, get hofprobe() { return hofprobe; }, get daemmerwald() { return daemmerwald?.info ?? null; },
   hofBlick: wert => { if (Number.isFinite(wert)) { hoflauf = null; hofBlick(wert); } },
   get hangbild() { return wasserU.uHangBild?.value === 1; }, schalteHangbild(neu,bedeckt) {
     if (!HANGAUSSCHNITT) return;
