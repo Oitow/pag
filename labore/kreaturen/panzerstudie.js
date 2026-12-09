@@ -22,7 +22,7 @@ function start() {
   controls.minPolarAngle=.24; controls.maxPolarAngle=Math.PI*.49;
   function home() {
     const distance = Math.max(7.4,9.3/camera.aspect);
-    controls.target.set(.12,.84,0);
+    controls.target.copy(root.position).add(new THREE.Vector3(.12,.84,0));
     camera.position.set(.49,.34,.80).normalize().multiplyScalar(Math.min(distance,13)).add(controls.target);
     controls.update();
   }
@@ -77,7 +77,8 @@ function start() {
     geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));geo.setIndex(idx);geo.computeVertexNormals();
     m.side=THREE.DoubleSide;return mesh(parent,geo,m,x,y,0);
   }
-  const body=group(scene);
+  const root=group(scene);
+  const body=group(root);
   pebble(body,-.15,.98,0,1.76,.43,.60,hide);
   for(let i=0;i<6;i++){
     const x=-1.46+i*.47, fullness=Math.sin((i+.6)/6.3*Math.PI);
@@ -121,12 +122,65 @@ function start() {
     pebble(foot,0,-.03,0,.11,.10,.10,hide);
     bone(foot,vec(0,-.04,0),vec(.11,-.22,side*.09),.08,.062,hide);
     for(const toe of [-1,1])bone(foot,vec(.09,-.22,side*.09),vec(.27,-.25,side*.09+toe*.07),.057,.009,keratin);
-    legs.push({leg,shin,foot,side,offset:(i+(side>0?1:0))%2*Math.PI+i*.12});
+    let sole=0;
+    for(const part of foot.children){
+      part.updateMatrix();
+      const vertices=part.geometry.getAttribute('position');
+      for(let j=0;j<vertices.count;j++){
+        sole=Math.min(sole,vec(0,0,0).fromBufferAttribute(vertices,j).applyMatrix4(part.matrix).y);
+      }
+    }
+    legs.push({leg,shin,foot,side,knee,ankle,sole,offset:((i+(side>0?1:0))%2)*.5+i*.015});
+  }
+  const radius=2.1, turnPerStep=.24, stance=.62, surface=.031;
+  const tau=Math.PI*2;
+  function route(cycle){
+    const yaw=cycle*turnPerStep;
+    return vec(radius*Math.sin(yaw),0,radius*(Math.cos(yaw)-1));
+  }
+  function landing(limb,cycle){
+    const local=limb.leg.position.clone().add(limb.knee).add(limb.ankle);
+    local.y=surface-limb.sole;
+    return local.applyAxisAngle(up,cycle*turnPerStep).add(route(cycle));
+  }
+  function pose(cycle){
+    const previous=root.position.clone();
+    root.position.copy(route(cycle));root.rotation.y=cycle*turnPerStep;
+    const delta=root.position.clone().sub(previous);
+    controls.target.add(delta);camera.position.add(delta);
+    // Last nach links/rechts verlagern, während jeweils drei Füße tragen.
+    body.position.set(0,-.04+.012*Math.cos(2*tau*cycle),.048*Math.sin(tau*cycle));
+    body.rotation.x=.036*Math.sin(tau*cycle);
+    head.rotation.z=.021*Math.cos(tau*cycle);
+    body.updateWorldMatrix(true,false);
+    for(const limb of legs){
+      const {leg,shin,foot,knee,ankle,side,offset}=limb;
+      const step=Math.floor(cycle+offset),phase=cycle+offset-step;
+      const mid=step-offset+stance/2;
+      const swing=THREE.MathUtils.clamp((phase-stance)/(1-stance),0,1);
+      const ease=swing*swing*(3-2*swing);
+      const target=landing(limb,mid).lerp(landing(limb,mid+1),ease);
+      target.y+=.22*Math.sin(Math.PI*swing)**2;
+      const direction=body.worldToLocal(target).sub(leg.position);
+      const distance=direction.length(),axis=direction.clone().normalize();
+      // Zweigliedrige IK: Der nach außen zeigende Pol hält das Knie auf seiner Seite.
+      const pole=vec(0,.35,side);
+      pole.addScaledVector(axis,-pole.dot(axis)).normalize();
+      const along=(knee.lengthSq()-ankle.lengthSq()+distance*distance)/(2*distance);
+      const bend=Math.sqrt(Math.max(0,knee.lengthSq()-along*along));
+      const upper=axis.multiplyScalar(along).addScaledVector(pole,bend);
+      leg.quaternion.setFromUnitVectors(knee.clone().normalize(),upper.clone().normalize());
+      const lower=direction.sub(upper).applyQuaternion(leg.quaternion.clone().invert());
+      shin.quaternion.setFromUnitVectors(ankle.clone().normalize(),lower.normalize());
+      // Die Zehen behalten beim Abrollen die Richtung ihres Bodenkontakts.
+      const worldFoot=new THREE.Quaternion().setFromAxisAngle(up,(mid+ease)*turnPerStep);
+      foot.quaternion.copy(shin.getWorldQuaternion(new THREE.Quaternion()).invert()).multiply(worldFoot);
+    }
   }
   const plinth=mat(0x56605b);
-  mesh(scene,new THREE.CylinderGeometry(3.12,3.22,.19,32),plinth,0,-.09,0);
-  mesh(scene,new THREE.CylinderGeometry(3.02,3.10,.06,32),mat(0x778073),0,.001,0);
-  pebble(scene,0,.041,0,2.05,.008,.89,mat(0x404c46));
+  mesh(scene,new THREE.CylinderGeometry(4.35,4.45,.19,48),plinth,0,-.09,-radius);
+  mesh(scene,new THREE.CylinderGeometry(4.28,4.35,.06,48),mat(0x778073),0,.001,-radius);
+  pebble(root,0,.041,0,2.05,.008,.89,mat(0x404c46));
   const floor=mesh(scene,new THREE.PlaneGeometry(100,100),mat(0x465254),0,-.205,0);floor.rotation.x=-Math.PI/2;
   function resize(){
     const w=canvas.clientWidth,h=canvas.clientHeight;
@@ -135,20 +189,13 @@ function start() {
   resize();home();new ResizeObserver(resize).observe(canvas);
   document.querySelector('#home').onclick=home;
   const button=document.querySelector('#play');
-  let playing=!matchMedia('(prefers-reduced-motion: reduce)').matches,phase=.55,last=null;
+  let playing=!matchMedia('(prefers-reduced-motion: reduce)').matches,phase=0,last=null;
   function label(){button.textContent=playing?'Anhalten':'Abspielen'}
   button.onclick=()=>{playing=!playing;label()};label();
   function render(now){
     if(playing&&last!==null)phase+=Math.min((now-last)/1000,.075)*3.5;
-    last=now;body.position.y=.014*Math.cos(2*phase);
-    for(const {leg,shin,foot,side,offset} of legs){
-      const t=phase+offset,lift=Math.max(0,Math.sin(t));
-      leg.rotation.y=side*.27*Math.cos(t);
-      leg.rotation.x=-side*.16*lift;
-      shin.rotation.x=-side*.23*lift;
-      foot.rotation.x=side*.30*lift;
-    }
-    head.rotation.z=.022*Math.cos(phase);renderer.render(scene,camera);
+    last=now;pose(phase/tau);
+    renderer.render(scene,camera);
     if(status.textContent)status.textContent='';
     requestAnimationFrame(render);
   }
