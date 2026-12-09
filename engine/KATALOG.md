@@ -4683,7 +4683,7 @@ journal.setze('grube', { x: 3, z: 4, r: 1.2 });                    // anwenden +
 speicher.gelaende = journal.export();
 ```
 
-Genutzt von: – · Tags: welt, gelaende, graben, eingriffe, journal, spielstand, speichern, zauber, mehrspieler, deterministisch · THREE: nein
+Genutzt von: erde · Tags: welt, gelaende, graben, eingriffe, journal, spielstand, speichern, zauber, mehrspieler, deterministisch · THREE: nein
 Art = { anwenden(daten, { laden }) → ergebnis, aufheben?(daten), packe?(daten) → Array, entpacke?(Array) → daten }.
 laden = true beim Nachspielen eines Spielstands (keine Effekte, kein Neubau je Eingriff – der Aufrufer baut einmal am Ende).
 Ohne packe/entpacke wird `daten` so gespeichert, wie es ist (muss JSON-tauglich sein).
