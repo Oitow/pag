@@ -49,7 +49,7 @@ import { kuestenDunst } from './kuestenlicht.js';
 import { BODEN_PER, SCHICHT_PER } from './planet-oberflaeche.js?v=20261208-pegel';
 import { createPlanetMinikarte } from './planet-minikarte.js?v=20261209-ui';
 import { createAutoAufloesung, ZIELE } from './leistung.js';
-import { createMessfahrt } from './messfahrt.js';
+import { createPlanetMesslauf } from './planet-messlauf.js';
 import { createSchattenCache } from './schatten-cache.js';
 import { createPlanetTurm } from './planet-turm.js';
 import { createPlanetKamera } from './planet-kamera.js';
@@ -457,31 +457,14 @@ function aktualisiereMinikarte(jetzt) {
   minikarte.update({ sichtbar: spieler.gehen, oben, vorn, jetzt, version: feld.version + eingriffe.version });
 }
 
-// ---------- Messfahrt (Benchmark): feste Strecke ab dem Startplatz, danach zurück wie vorher ----------
-let messVorher = null, messAuto = P.get('mess') === '1' ? 1 : 0;
-const mess = createMessfahrt({
-  renderer,
-  start() {
-    messVorher = { cam: cam.clone(), vorn: vorn.clone(), neigung, gehen: spieler.gehen, uhr: zw.uhr.zustand(), tempo: tempoEl.value, heimat: heimat.clone() };
-    tempoEl.value = 0;
-    aufl.pausiere(true);   // feste, schärfste Auflösung: Ergebnisse bleiben vergleichbar
-    landeAufPlanet({ richtung: heimat.toArray(), hoehe: boden(heimat) });   // Startplatz, Blick wie beim Spielstart
-    zw.stelleOrtszeit(heimat.toArray(), 10);
-  },
-  ende() {
-    const v = messVorher; messVorher = null; auto = null;
-    cam.copy(v.cam); vorn.copy(v.vorn); neigung = v.neigung; heimat.copy(v.heimat);
-    setzeGehen(v.gehen); zw.uhr.lade(v.uhr); tempoEl.value = v.tempo;
-    aufl.pausiere(false);
-  },
-  hoch(m) { setzeGehen(false); auto = null; const d = cam.clone().normalize(); cam.copy(d).multiplyScalar(R + boden(d) + m); },
-  abstieg(m) { setzeGehen(false); const d = cam.clone().normalize(); cam.copy(d).multiplyScalar(R + boden(d) + m); auto = { stufen: [2], pause: 0, punkt: d }; },
-  info() {
-    const gl = renderer.getContext(), dbg = gl.getExtension('WEBGL_debug_renderer_info');
-    return { grafik: grafikWahl.stufe, pixel: +aufl.pixel.toFixed(2), takt: aufl.takt, breite: renderer.domElement.width, hoehe: renderer.domElement.height,
-      gpuName: String(gl.getParameter(dbg ? dbg.UNMASKED_RENDERER_WEBGL : gl.RENDERER)).slice(0, 60) };
-  },
+// ---------- Messfahrt (Benchmark) → planet-messlauf.js ----------
+const messlauf = createPlanetMesslauf({
+  renderer, cam, vorn, R, spieler, zw, tempoEl, aufl, grafikWahl, boden, landeAufPlanet,
+  setzeGehen: (an) => setzeGehen(an),   // kommt erst weiter unten (planet-gehen.js)
+  get heimat() { return heimat; }, get neigung() { return neigung; }, set neigung(v) { neigung = v; },
+  get auto() { return auto; }, set auto(v) { auto = v; },
 });
+const { mess } = messlauf;
 
 // ---------- Schleife ----------
 const hud = createPlanetHud({
@@ -708,8 +691,7 @@ S.clutterTasche?.update(cam,naturAn,jetzt / 1000);
       bereit ? (effektiveWeite === sv.sichtweite ? 'Gelände bereit' : 'Orbit · automatische Sichtweite') : 'Gelände lädt …',
     ].join('\n');
   }
-  if (messAuto === 1 && geladen) messAuto = jetzt;   // ?mess=1: 2,5 s nach dem Laden starten
-  else if (messAuto > 1 && jetzt - messAuto > 2500) { messAuto = 0; mess.starte(); }
+  messlauf.autostart(jetzt, geladen);   // ?mess=1: 2,5 s nach dem Laden starten
   fern.nachRender();
   zw.zeichne(renderer, camera);
   aktualisiereMinikarte(jetzt);
