@@ -22,6 +22,10 @@ test('Lokal ↔ Welt: hin und zurück genau, y ist die Höhe über dem Meer (auc
     assert.ok(Math.abs(Math.hypot(...w) - (R + 412.5)) < 1e-6);
     const p = nah.zuLokal(...w);
     assert.ok(Math.hypot(p.x - 830, p.y - 412.5, p.z + 275) < 1e-6);
+    // Rahmen rechtshändig (x × y = z): sonst fliegen Würfe gespiegelt und Drehungen sind keine Drehungen
+    const { ursprung: o, z } = nah.rahmen(), n = nah.zuWelt(0, 0, 1);   // lokales +z muss die z-Achse des Rahmens sein
+    const dz = n.map((k, i) => k - o[i]);
+    assert.ok(Math.hypot(dz[0] - z[0], dz[1] - z[1], dz[2] - z[2]) < 1e-4);
   }
 });
 

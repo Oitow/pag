@@ -1,5 +1,9 @@
 # Engine-Changelog
 
+## 2026-12-09 – Nahwelt: Engine-Physik auf der Kugel (Plan docs/plaene/FUNDAMENT.md F1)
+- world/nahwelt 2.0.0 (neu 1.0.0 am selben Tag): flache Karte um den Spieler auf dem Planeten, Welt-Vertrag für kollision/koerper/character-motor/grosszauber, Höhen-Zwischenspeicher, Mittelpunkt wandert mit; `rahmen()` liefert die Achsen
+- **Brechend 2.0.0:** lokales z zeigt nach Norden (1.0.0: Süd → Rahmen linkshändig, Würfe flogen gespiegelt). Einziger Nutzer `labore/erde/js/lose-dinge.js` angepasst
+
 ## 2026-11-30 – Tannen und Fichten
 - models/natur/nadelbaum 1.0.1: Wurzelanläufe, seitliche Nadeltriebe und ungleichmäßigere Astkronen in mehreren Detailstufen.
 

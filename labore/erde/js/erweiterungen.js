@@ -39,7 +39,7 @@ import { createKlangKulisse } from './klang.js';
 import { createVoegel } from './voegel.js';
 import { createGluehen } from './gluehen.js';
 import { createFlussFurt } from './fluss-furt.js';
-import { createLoseDinge } from './lose-dinge.js';
+import { createLoseDinge } from './lose-dinge.js?v=20261209-werfen';
 
 // Reihenfolge = Reihenfolge bei aktion(): wer zuerst kommt, darf zuerst übernehmen
 // flussFurt vor Überleben: wasserAmSpieler steht so schon im selben Bild bereit.
