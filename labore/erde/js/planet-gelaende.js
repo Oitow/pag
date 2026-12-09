@@ -84,15 +84,18 @@ export function createPlanetGelaende(k) {
   }
   // Gemeinsamer Weg für grobe Eingriffe (Eingriffsliste): an Worker, betroffene Kacheln neu, optional Gras neu, speichern
   function eingriffAnwenden(e, filter, mitGras) {
-    for (const w of k.worker) w.postMessage({ art: 'eingriff', e });
+    for (const x of [].concat(e)) for (const w of k.worker) w.postMessage({ art: 'eingriff', e: x });
     k.strom.erneuere(filter);
     if (mitGras) k.grasTeppich.neu();
     speichern();
   }
   /** Gelände an Richtung d (Einheitsvektor) im Radius r um dh Meter verformen (Taldemo): nur grobe Kacheln (L ≥ 7), Gras neu */
-  function verforme(d, r, dh) {
-    const e = eingriffe.setze(d, r, dh);
-    eingriffAnwenden(e, (kachel) => kachel.L >= 7 && betroffen(kachel, e), true);
+  function verforme(d, r, dh) { return verformeViele([[d, r, dh]])[0]; }
+  /** Mehrere grobe Eingriffe auf einmal (Großzauber): ein Kachel-Neubau, einmal Gras, einmal sichern. liste = [[d, r, dh], …] */
+  function verformeViele(liste) {
+    const es = liste.map(([d, r, dh]) => eingriffe.setze(d, r, dh));
+    eingriffAnwenden(es, (kachel) => kachel.L >= 7 && es.some((e) => betroffen(kachel, e)), true);
+    return es;
   }
   /** Ebene Fläche (Fundament am Hang): im Radius 0,6·r genau auf Höhe ziel (m über R) abtragen UND aufschütten, Böschung ≈ 60° */
   function ebne(d, r, ziel) {
@@ -119,5 +122,5 @@ export function createPlanetGelaende(k) {
       speichern();
     },
   });
-  return { voxel, stollen, loch, aktionen, feldGeaendert, hoehleFleckenNah, hoehleNaturRaeumen, stollenFlecken, verforme, ebne, fleckWarte };
+  return { voxel, stollen, loch, aktionen, feldGeaendert, hoehleFleckenNah, hoehleNaturRaeumen, stollenFlecken, verforme, verformeViele, ebne, fleckWarte };
 }

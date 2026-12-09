@@ -146,6 +146,21 @@ keine Seitenfehler. Bilder `docs/bilder/fundament-f4-pfosten.png`, `-untergraben
 - `welt.ebne(d, r, ziel)` (aus `planet-gelaende.js`) · `bauen.js` hört auf `welt.journal`: jede Geländeänderung prüft die Plätze im Umkreis
   (r der Op + Platzradius + 20 m) neu → untergrabene Teile stürzen ein. Test-Haken `__erde.erweiterung('bauen').reisseAb(id)`, `.info`.
 
+**F6 (09.12.):** Großzauber verändern die Welt dauerhaft. Vier Zauber im Zauber-Fächer (✨): **☄ Meteor** (fliegt flach über den Himmel,
+schlägt am Fadenkreuz ein → Krater r 7 m / −2,8 m + 18 Brocken), **⛰ Berg heben** (drei Stöße → Kuppe ≈ +7 m, r 11 m), **🧱 Erdwall**
+(7 Buckel quer zum Blick, ≈ 13 m breit, ≈ 3,5–4 m hoch), **⚡ Erdriss** (8 Gruben im Zickzack, ≈ 17 m in Blickrichtung, ≈ −2,4 m).
+Jeder Stoß = Journal-Ops (`mulde`) → Neuladen gleich; Bauten in der Nähe prüfen sich selbst (F4): Erdriss unter der Testhütte → ein Teil stürzt ein.
+Abnahme headless (Seed 1337, `?uhr=12`): alle 4 Zauber ändern die Höhe am Ziel (−2,8 / +7,5 / +3,9 / −2,1 m), Neuladen auf den mm gleich,
+keine Seitenfehler; teuerster Stoß 1,6–5,1 ms JS (Kachel-Neubau läuft in den Workern), höchstens ein Stoß je Bild.
+Bilder `docs/bilder/fundament-f6-berg.png`, `-wall-riss-krater.png`. **Nicht gemessen:** Spitze am echten Handy (SwiftShader-Bilder 200–500 ms
+schwanken ohne Zauber genauso). **Abweichung vom Plan:** Engine-`grosszauber` (Welle, Sturm, Wand mit Zerfall) noch nicht über die Nahwelt
+angeschlossen – die bleibenden Zauber brauchen nur Journal + Physik; Senke fluten und Steinbrücke fehlen. Zauber kosten nichts (nur 1,2 s Abklingen).
+
+**F6 Verträge (09.12.):** Wildgrund: `grosszauber-plan.js` (rein: `GROSSZAUBER`, `ARTEN`, `planeZauber(art, ziel, richtung, seed) → { schritte:
+[{ t, ops: [{ x, z, r, dh }], brocken, einschlag? }], dauer }`, 4 Tests in `tests/erde-grosszauber.test.mjs`) · `grosszauber.js` (Erweiterung
+`grosszauber`: Knöpfe über `welt.knopf(…, { gruppe: 'zauber' })`, `wirke(art, zielLokal?)`, `info { laufend, gewirkt, spitzeMs, flug }`) ·
+`welt.verformeViele([[d, r, dh], …])` (ein Kachel-Neubau, einmal Gras, einmal sichern).
+
 **`planet.js` aufteilen – Schnittkarte** (je Schritt Verhalten gleich, `npm test` + `npm run durchlauf` grün):
 1. ✅ Startorte/Testszenen → `planet-startorte.js` (Kontext-Objekt, 31 Accessoren; 2158 → 1785 Zeilen, Durchlauf GRÜN).
 2. ✅ Spieler-Zustand als ein Objekt `spieler = { gehen, fallV, amBoden, schwimmt }` + Gehphysik aus `bild()` → `planet-gehen.js`
