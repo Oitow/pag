@@ -3,7 +3,7 @@
 // Streu-Wunsch …) liegt in `z` und wird von planet.js über die Rückgabe gelesen; späte Bindungen kommen über `k` (Getter).
 import * as THREE from 'three';
 import { streuKacheln, streueKachel, streuStufe } from './natur-streu.js?v=20261209-g2';
-import { waehleKacheln } from './planet-baum.js';
+import { waehleKacheln, kachelMitte } from './planet-baum.js';
 import { bildPxProMeter } from '../../../engine/render/sichtgroessen-lod.js';
 import { P } from './planet-schalter.js';
 import { baueKachel, ZELLEN } from './kachel-bau.js';
@@ -256,11 +256,17 @@ function streuen(wunsch) {
   }
     return { info, naturAn };
   }
+  /** Kachel vom Eingriff e betroffen? (Mitte näher als halbe Diagonale + Radius) */
+  function betroffen(kachelK, e) {
+    const { d, kante } = kachelMitte(kachelK, R);
+    const cos = d[0] * e.d[0] + d[1] * e.d[1] + d[2] * e.d[2];
+    return Math.acos(Math.min(1, cos)) * R < kante * 0.8 + e.r + 1;
+  }
   /** Worker starten und den Kachel-Strom anlegen (nach dem Gelände-Modul, das Voxel/Stollen-Antworten braucht). */
   function starte() {
     starteWorker();
     strom = createKachelStrom({ bauen, erzeuge, zeige, entsorge, parallel: Math.max(3, z.worker.length * 3), budget: true, storniere: dispatch.streiche, prioritaet: dispatch.prioritaet });   // Meshes je Bild nach Budget (Sinkflug)
     return strom;
   }
-  return { z, welt, fernU, fernMat, markenMat, markenMeshes, markenAktualisieren, bodenNetz, fussHoehe, dispatch, STREU_L, streuDa, dispatchBau, streuen, starte, waehle };
+  return { z, welt, fernU, fernMat, markenMat, markenMeshes, markenAktualisieren, bodenNetz, fussHoehe, dispatch, STREU_L, streuDa, dispatchBau, streuen, starte, waehle, betroffen };
 }

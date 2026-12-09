@@ -25,7 +25,6 @@ import { createMond } from '../../../engine/render/mond.js';
 import { createEingriffe } from './eingriffe.js';
 import { verbindeGelaende } from './gelaende-arten.js';
 import { createZeitWetter } from './zeit-wetter.js';
-import { kachelMitte } from './planet-baum.js';
 import { createInventar } from '../../../engine/gameplay/inventar.js';
 import { maxStufeFuer } from './planet-baum.js';
 import { ZELLEN } from './kachel-bau.js';
@@ -65,7 +64,6 @@ const S = { griffprobe: null, handfeuer: null, wildgrundClutter: null, clutterTa
   waldrandRoute: null, waldrandMeter: null, waldrandLaeuft: false, kuestenSonne: null, taldemo: undefined };
 const SONNE = new THREE.Vector3(0.75, 0.45, 0.48).normalize();
 const MAX_STUFE = maxStufeFuer(R, ZELLEN, 1.0);    // feinste Kacheln: ~1 m Punktabstand
-// Geologie einmal beim Start (Platten, Erosion, Flüsse, Seen), danach Feinheiten je Kachel
 const { ladeText, GITTER, geo, geoMs } = await ladeGeologie({ SEED, R });
 // Spielstand (Graben, Gefälltes, Inventar, Uhr) je Seed im Browser – ?neu=1 fängt frisch an
 // Testflug und automatische Tests sind temporär (aus). Speichern: planet-speicher.js (engine/core/speicher, sofort beim App-Wechsel).
@@ -90,7 +88,6 @@ if (GRAT) {
   ({ planet, massiv } = grat); S.gebirgspilot = grat.gebirgspilot;
 }
 spieleStandNach({ stand, journal, planet, VOXEL_MODUS, R });
-
 // ---------- Renderer ----------
 const renderer = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: P.get('logtiefe') !== 'aus' });   // ?logtiefe=aus nur zum Messen (Tiefenfehler!)
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -136,14 +133,13 @@ scene.fog = new THREE.FogExp2(0x9cc4ec, 0);
 const planetLicht = createPlanetLicht(scene, camera);
 const { LOCH_GLSL, bodenMat, wasserU, bodenTiefe, voxelMat, stollenMat, stufenMat } = createPlanetMaterialien({ VOXEL_MODUS, WALDERDE, WALDSTIL, HANGAUSSCHNITT, HANGBILD, R, MAX_STUFE, planetLicht });
 let stufenFarben = false;
-
 // ---------- Kacheln: Meshes, Worker, Streu-Kacheln → planet-kacheln.js ----------
 const kachel = createPlanetKacheln({
   scene, R, SEED, geo, MAX_STUFE, WALDERDE, WALDRAND, eingriffe, feld, wasserU, bodenMat, bodenTiefe, stufenMat,
   get planet() { return planet; }, get massiv() { return massiv; }, get voxel() { return voxel; }, get stollen() { return stollen; },
   get grasTeppich() { return grasTeppich; }, get stufenFarben() { return stufenFarben; },
 });
-const { z: kz, welt, fernU, fernMat, markenMat, markenMeshes, markenAktualisieren, bodenNetz, fussHoehe, dispatch, STREU_L, streuDa } = kachel;
+const { z: kz, welt, fernU, fernMat, markenMat, markenMeshes, markenAktualisieren, bodenNetz, fussHoehe, dispatch, STREU_L, streuDa, betroffen } = kachel;
 const natur = createNatur(scene, {
   istWeg: eingriffe.istWeg, renderer, bodenNetz, waldboden: WALDRAND.neu, kronenfilter: P.get('kronenfilter') !== 'alt', kronenprobe: WALDSTIL && P.get('kronen') !== 'alt',
   freihalten: HOFTEST || DAEMMER_AN || BERGAUF ? (x,y,z,art) => S.hofprobe?.frei(x,y,z) || S.daemmerwald?.frei(x,y,z,art) || S.bergFrei?.(x,y,z,art) : null,
@@ -169,12 +165,6 @@ function spielstandDaten() {
   return { gelaende: journal.export(), voxel: VOXEL_MODUS ? voxel.zustand() : stand?.voxel, inventar: inventar.zustand(), zeit: zw.zustand(), erw: erw?.zustand(), stunde: ersteStunde && { ...ersteStunde.zustand(), fluss: ns.flussBesucht?.toArray(), nass: ns.flussNass?.toArray() }, ort: ERSTE_STUNDE ? ortJetzt() : undefined };
 }
 const speichern = () => spielstand.merke();
-/** Kachel vom Eingriff e betroffen? (Mitte näher als halbe Diagonale + Radius) */
-function betroffen(k, e) {
-  const { d, kante } = kachelMitte(k, R);
-  const cos = d[0] * e.d[0] + d[1] * e.d[1] + d[2] * e.d[2];
-  return Math.acos(Math.min(1, cos)) * R < kante * 0.8 + e.r + 1;
-}
 // ---------- Voxel-Nahzone: Gruben, Tunnel – ausgelagert nach planet-gelaende.js (docs/plaene/ERDE-FUNDAMENT.md) ----------
 let fleckT = 0, naturRaeumT = 0;   // Bildzähler für hoehleFleckenNah / hoehleNaturRaeumen (Hauptschleife)
 const gelaende = createPlanetGelaende({
@@ -193,7 +183,6 @@ const naturBlick = { dir: new THREE.Vector3(0, 0, 1), cos: 0 };
 var grasTeppich = createGrasTeppich({ renderer, scene, camera, waldboden: WALDRAND.neu, loch: { uniforms: loch.uniforms, glsl: LOCH_GLSL } });
 
 const strom = kachel.starte();
-
 // ---------- Lufthülle von außen, Sterne ----------
 const atmo = new THREE.Mesh(new THREE.SphereGeometry(R + ATMO, 160, 80), new THREE.ShaderMaterial({
   uniforms: { sonne: { value: SONNE }, innen: { value: R / (R + ATMO) } },
@@ -225,7 +214,6 @@ const sterne = (() => {
   p.frustumCulled = false; return p;
 })();
 scene.add(sterne);
-
 // ---------- Besondere Orte aus der Geologie (Berg, Küste, Fluss, See, Vulkan) ----------
 const orte = findeOrte({ geo, GITTER, R });
 const daemmerOrt = DAEMMER_AN || DAEMMERTEST ? findeDaemmerHain(
@@ -266,14 +254,12 @@ function mondRichtung(s, uhr) {
 }
 // Beim Springen an einen Ort: dort Vormittag (die Uhr läuft danach weiter, Sonne wandert)
 function sonneZu(d) { zw.stelleOrtszeit([d.x, d.y, d.z], 9.5); }
-
 // ---------- Kamera: Lage (m, Planetenmitte = 0), Blick nach vorn (tangential) + Neigung ----------
 const cam = new THREE.Vector3();
 const vorn = new THREE.Vector3();
 let neigung = 0;
 const oben = new THREE.Vector3(), blick = new THREE.Vector3(), rechts = new THREE.Vector3(), tmp = new THREE.Vector3();
 const boden = (v) => { tmp.copy(v).normalize(); return Math.max(0, planet.oberflaeche(tmp.x, tmp.y, tmp.z, 0.5)); };
-
 
 const { ORTE, BIOM_ORTE, setzeOrt } = createOrteWahl({
   cam, vorn, oben, boden, R, orte, geo, GITTER, sonneZu,
@@ -286,7 +272,6 @@ const { ORTE, BIOM_ORTE, setzeOrt } = createOrteWahl({
   get waldrandMeter() { return S.waldrandMeter; }, set waldrandMeter(v) { S.waldrandMeter = v; },
 });
 let heimat = orte.kueste.clone().normalize();   // Aufwach-Platz nach dem Tod (letzter Sprung zu Fuß)
-
 // ---------- Geh-Modus: Zustand hier, Physik (Schwerkraft, Springen, Schwimmen, Hindernisse) in planet-gehen.js ----------
 const spieler = { gehen: false, fallV: 0, amBoden: false, schwimmt: false };
 const AUGE = 1.7, GEH_TEMPO = 4.2;
@@ -333,7 +318,6 @@ if (WILDSTART && !(ERSTE_STUNDE && stand?.inventar)) inventar.leere();   // Star
 nachtModul.ladeStunde(stand);
 speicherBereit = true;
 
-// ---------- Aktionen zu Fuß: Blickstrahl findet Natur-Stück oder Boden ----------
 // ---------- Aktionen zu Fuß (Blickstrahl, Nehmen/Graben/Bauen, Zeitraffer, Reset) → planet-aktionen.js ----------
 const meldungEl = document.getElementById('meldung');
 let meldungT = null;
