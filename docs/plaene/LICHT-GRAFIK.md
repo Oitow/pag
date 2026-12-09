@@ -17,6 +17,8 @@ Ursache: Mittags Sonne 2,56 zu Himmelslicht 0,445 (≈ 6 : 1); die Schattenseite
 ## Stand
 - **G1 fertig (09.12.)**: `planet-lichtstil.js` Himmelslicht mittags 0,445 → 0,97 bei klarem Himmel (Sonne 2,21, ≈ 2,3 : 1), unter Wolken weiter etwas stärker als klar; neuer Wert `reflex` 0…1 → `planet.js` mischt die Bodenfarbe des Himmelslichts zu warm-grünlichem Bodenreflex (0,5/0,5/0,3). Gelände-AO war nicht die Ursache (aus = kein Unterschied). Gegenhang mittags: Schattenseite ≈ 47 % der Sonnenseite (Bildwerte), vorher ≈ 30 %. Tonemapping bleibt ACES 1,15 – ein Wechsel (z. B. Neutral) wäre ein eigener Schritt mit Goi.
 
+- **G3 (09.12., Dunst)**: Himmelsverlauf + Sonnenhof + Sonnenscheibe gab es schon (`planet-licht.js`, Horizont = Dunstfarbe). Neu: klarer Dunst deckt bis 62 % (vorher 42 %, `dunst.js`), Taldunst 1/2600 m statt 1/5300 m (`planet.js`). Gebirgspanorama Seed 7 mittags: Ferne 125/143/161 → 141/162/181, Mitte 121/127/125 → 135/142/144, Nah 57/78/52 → 62/84/60. Kosten 0. **Offen**: Höhennebel je Bildpunkt (Täler dunstiger als Grate) – braucht Weltlage im Nebel-Shader.
+
 ## Runden
 | # | Was | Abnahme |
 |---|---|---|

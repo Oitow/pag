@@ -6,7 +6,10 @@
 
 | Bereich / Modul | KI | Branch | Seit | Ziel |
 |---|---|---|---|---|
-| Wildgrund Licht & Grafik G1–G4 (`labore/erde/js/planet-lichtstil.js`, Lichtteil `planet.js`, `planet-oberflaeche.js`, `tools/bildsatz-wildgrund.mjs`; Plan `docs/plaene/LICHT-GRAFIK.md`) | Claude | `claude/procedural-fantasy-foundation-x769nh` | 09.12. | Schatten farbig lesbar, Materialien je Geologie, Tiefe, Wasser/Nacht – je Runde Bildsatz vorher/nachher |
+| Wildgrund Licht & Grafik G1–G4 (`labore/erde/js/planet-lichtstil.js`, Lichtteil `planet.js`, `planet-oberflaeche.js`, `tools/bildsatz-wildgrund.mjs`; Plan `docs/plaene/LICHT-GRAFIK.md`) | Claude | `ccr-a0958b94-kpnwzd` | 09.12. | Schatten farbig lesbar, Materialien je Geologie, Tiefe, Wasser/Nacht – je Runde Bildsatz vorher/nachher |
+| Wildgrund Meteor-Schauer (`labore/erde/js/grosszauber.js`, `grosszauber-plan.js`, neu `meteor-effekt.js`) | Claude-Agent (bauer) | `ccr-a0958b94-kpnwzd` | 09.12. | fertig auf dem Branch, wartet auf Merge |
+| Wildgrund planet.js zerlegen (`labore/erde/js/planet.js` → neue Module, ohne Lichtteil) | Claude-Agent (bauer) | `ccr-a0958b94-kpnwzd` | 09.12. | fertig auf dem Branch (700 Zeilen, 14 Module), wartet auf Merge |
+| Wildgrund Geländeformen-Baukasten (`labore/erde/js/planet-hoehe.js`, neu `labore/erde/js/gelaendeformen/`) | Claude-Agent (bauer) | `ccr-a0958b94-kpnwzd` | 09.12. | fertig auf dem Branch (6 Formen), wartet auf Merge |
 | Asset-Baukasten P2: Bauplan-Generator (`engine/world/bauplan.js`) | Claude | `claude/bau-bauplan` | 06.12. | Plan `docs/plaene/ASSET-BAUKASTEN.md` P2 |
 | Lebende Welt Nebenprojekt (`labore/lebende-welt/`, Plan `docs/plaene/LEBENDE-WELT.md`) | Claude (+ Agents je Phase) | `claude/lebende-welt-*` | 30.11. | Kern zerlegen, dann parallel Schönheit, Materialien, Partikel, Größe |
 

@@ -144,7 +144,7 @@ void main() {
   vec3 nadeln = vFarbe * vec3(0.89, 0.98, 1.05);
   vec3 blaetter = vFarbe * mix(vec3(0.85, 0.95, 1.06), vec3(1.08, 0.93, 0.82), variante);
   vec3 farbe = laub > 0.5 ? mix(nadeln, blaetter, min(1.0, vProfil.y)) * licht : vec3(0.17, 0.153, 0.126);
-  float nebel = (1.0 - exp(uNebelDichte * vRicht.z)) * mix(0.42, 1.0, smoothstep(6e-5, 6e-4, uNebelDichte));
+  float nebel = dunstAnteil(uNebelDichte, -vRicht.z);   // gleiche Kurve wie das Gelände (sonst schweben ferne Bäume im Dunst)
   vec3 luft = uNebelFarbe + dunstGlanz(vRicht, uSonneV, uSonneFarbe, nebel);
   gl_FragColor = vec4(mix(farbe * uLicht, luft, nebel), 1.0);
 }`;

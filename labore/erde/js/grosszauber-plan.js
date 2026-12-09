@@ -11,6 +11,7 @@ export const GROSSZAUBER = {
 };
 export const ARTEN = Object.keys(GROSSZAUBER);
 export const METEOR_FLUG = 1.1;   // s vom Himmel bis zum Einschlag
+export const NACHZUEGLER = { min: 4, max: 6, naehe: 8, weite: 25, flug: 0.65, fruehestens: 0.3, spanne: 2.5 };   // kleine Meteore nach dem Haupteinschlag (s, m)
 
 /** Plan eines Zaubers → { schritte: [{ t, ops: [{ x, z, r, dh }], brocken, einschlag? }], dauer }.
  *  ziel = Treffpunkt am Boden {x, z}, seed = Weltseed (gleiche Eingabe → gleicher Plan). */
@@ -21,6 +22,13 @@ export function planeZauber(art, ziel, richtung, seed = 1) {
   const schritte = [];
   if (art === 'meteor') {
     schritte.push({ t: METEOR_FLUG, ops: [], brocken: 0, einschlag: { x: ziel.x, z: ziel.z, r: 7, dh: -2.8, brocken: 18 } });
+    // Nachzügler: 4–6 kleine Meteore über ~2,5 s, Ziele 8–25 m um das Hauptziel (je Slot ein Zeitfenster → t strikt steigend)
+    const N = NACHZUEGLER, n = N.min + Math.floor(zf() * (N.max - N.min + 1));
+    for (let i = 0; i < n; i++) {
+      const w = zf() * Math.PI * 2, d = N.naehe + zf() * (N.weite - N.naehe);
+      schritte.push({ t: METEOR_FLUG + N.fruehestens + (i + zf() * 0.8) * (N.spanne / n), ops: [], brocken: 0,
+        einschlag: { x: ziel.x + Math.cos(w) * d, z: ziel.z + Math.sin(w) * d, r: 2 + zf(), dh: -0.6 - zf() * 0.6, brocken: 2 + Math.floor(zf() * 2), klein: true, flug: N.flug } });
+    }
   } else if (art === 'berg') {
     // drei Stöße heben die Kuppe (≈ 6,6 m), ein Nebenbuckel macht sie unregelmäßig
     const nx = ziel.x + (zf() - 0.5) * 8, nz = ziel.z + (zf() - 0.5) * 8;

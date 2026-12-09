@@ -7,6 +7,7 @@ import { createNoise3D } from '../../../engine/core/noise.js';
 import { createGeoGitter } from './geo-gitter.js';
 import { GESTEIN_FARBE } from './geologie.js?v=20261209-g2';
 import { tempAm, bodenFarbe } from './klima.js?v=20261209-g2';
+import { createGelaendeformen } from './gelaendeformen/index.js';
 import { kuestenProfil, kuestenRelief } from './kuestenprofil.js';
 
 const glatt = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -16,9 +17,11 @@ export const flussBreite = (aKm2) => Math.min(140, 3 + 2.4 * Math.sqrt(aKm2));
 
 /** eingriffe (optional) = createEingriffe(): Graben/Aufschütten verändert die Höhe (siehe eingriffe.js). */
 /** feld (optional) = createGrabFeld() aus graben-feld.js: feines Höhenfeld der Grabstellen (0,2 m). */
-export function createPlanetHoehe({ seed = 1, radius = 100_000, geo, G: gitter, eingriffe = null, feld = null, massiv = null }) {
+export function createPlanetHoehe({ seed = 1, radius = 100_000, geo, G: gitter, eingriffe = null, feld = null, massiv = null, formen = true }) {
   const n = createNoise3D(seed);
   const R = radius;
+  // formen: true = alle Geländeformen, false = keine, Liste = diese Formen abschalten (siehe gelaendeformen/)
+  const GF_FORMEN = formen === false ? null : createGelaendeformen({ seed, R, aus: Array.isArray(formen) ? formen : [] });
   const G = gitter || createGeoGitter(geo.N);
   const { hoehe: GH, spiegel: GF, ab: GA, flaeche: GA2, gebirge: GB, gestein: GS, temp0: GT, feuchte: GFe } = geo;
   const dir = G.dir, nb = G.nb;
@@ -65,6 +68,7 @@ export function createPlanetHoehe({ seed = 1, radius = 100_000, geo, G: gitter, 
     return spitz;
   }
 
+  const ort = { h: 0, temp: 0, feuchte: 0, gebirge: 0, gestein: 0, see: 0, kueste: 0, meer: 0, sw: new Float64Array(5) };
   const aus = { vulkan: 0, lava: 0, eingriff: 0, feld: 0, h: 0, wasser: -Infinity, ufer: 0, kueste: 0, fluss: 0, gebirge: 0, meer: 0, temp: 0, feuchte: 0, fr: 0, fg: 0, fb: 0, gestein: 0 };
 
   /** Füllt `aus`: h = Boden (m über Meer), wasser = Wasserspiegel (−∞ = kein Wasser), ufer 0…1, fluss 0/1,
@@ -170,6 +174,14 @@ export function createPlanetHoehe({ seed = 1, radius = 100_000, geo, G: gitter, 
       const hart = 0.62 + 0.28 * (Math.sin(f * 12.9898) * 0.5 + 0.5);
       hr = (f + glatt(hart, 1, fr)) * 26;
       h += (hr - h) * mfein;
+    }
+    // Geländeformen-Baukasten (einzige Einbaustelle): vor den Flüssen, damit Bett und Talsohle sie überschreiben.
+    if (GF_FORMEN && Fm >= 0.5 && h > 8) {
+      ort.h = h; ort.temp = tempAm(t0, h); ort.feuchte = fe0; ort.gebirge = gb; ort.gestein = GS[gw.naechste];
+      ort.see = seeEinfluss; ort.kueste = kueste; ort.meer = 0;
+      ort.sw[0] = ort.sw[1] = ort.sw[2] = ort.sw[3] = ort.sw[4] = 0;
+      for (let i = 0; i < 4; i++) ort.sw[GS[gw.z[i]]] += gw.w[i];
+      h += GF_FORMEN.anwenden(x, y, z, ort, feinste);
     }
     let vulkan = 0, lava = 0;
     for (const v of VULK) {
