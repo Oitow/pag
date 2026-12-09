@@ -1882,7 +1882,7 @@ Genutzt von: figuren · Tags: kampf, schaden, leben, buff, debuff, aggro, mmo, w
 ### kippkoerper · `engine/gameplay/kippkoerper.js` · v1.0.0 · entwurf
 Kippender Körper ohne THREE: ein langer Stab (Baum, Pfosten, Säule) kippt um seinen Fuß in eine Richtung, schlägt auf dem echten Boden auf, prallt etwas zurück und bleibt liegen – fester Zeitschritt, deterministisch
 
-- `createKippkoerper({welt,fuss,richtung,laenge,dicke,krone,stumpf,schwerpunkt,traegheit,schwerkraft,start,stoss,sprung,ruhe,schritt,winkel,onAufschlag}) -> {update(dt)->'faellt'|'liegt',winkel,omega,zeit,liegt,drehpunkt,richtung,drehachse,achse(out?),punkt(f,out?),ursprung(out?),zustand(),dispose()}`
+- `createKippkoerper({welt,fuss,richtung,laenge,dicke,krone,kroneAb,stumpf,schwerpunkt,traegheit,schwerkraft,start,stoss,sprung,ruhe,schritt,winkel,lage,onAufschlag}) -> {update(dt)->'faellt'|'liegt',winkel,omega,zeit,liegt,drehpunkt,versatz,richtung,drehachse,achse(out?),punkt(f,out?),ursprung(out?),zustand(),dispose()}`
 
 ```js
 import { createKippkoerper } from '../../engine/gameplay/kippkoerper.js';
@@ -1891,13 +1891,15 @@ onAufschlag: (tempo, p) => staub(p, tempo) });
 // je Bild: baum.update(dt); mesh.quaternion = Drehung(baum.drehachse, baum.winkel) · aufrecht
 ```
 
-Genutzt von: – · Tags: physik, baum, faellen, kippen, stamm, saeule, einsturz, truemmer, gameplay · THREE: nein
+Genutzt von: erde · Tags: physik, baum, faellen, kippen, stamm, saeule, einsturz, truemmer, gameplay · THREE: nein
 welt: { bodenHoehe(x, z, y?) } (z. B. nahwelt, kollision). Lokale Meter, y oben. richtung = waagerechte Kipprichtung (wird normiert).
 Drehpunkt = fuss + stumpf (Standard dicke) nach oben: so liegt der Stamm am Ende mit seiner Dicke auf, statt im Boden zu stecken.
 Bild: Netz um den Drehpunkt drehen → sein Fuß liegt bei ursprung().
 Bewegung: starrer Stab mit Drehpunkt: θ'' = g · schwerpunkt · sin θ / (L · traegheit) (dünner Stab: 0.5 und 1/3).
 winkel θ: 0 aufrecht … π/2 waagerecht (> π/2 = über die Waagerechte hinaus, hangab). Drehung: um drehachse (rz, 0, −rx) um θ.
-Boden: Proben entlang des Stabs, Abstand dicke (Fuß) … krone (Spitze) – die Krone setzt früher auf als der dünne Stamm.
+Boden: Proben entlang des Stabs, Abstand dicke (Stamm) bis kroneAb, dann wachsend bis krone (Spitze) – die Krone setzt früher auf.
+Kuppe: berührt der Stamm den Boden vor dem Schwerpunkt (Spitze noch in der Luft), kippt er über diese Stelle weiter (Wippe,
+der Fuß hebt ab) – bis zu 4 Mal. Laden: lage = zustand() (lokal) → liegt sofort genau so.
 onAufschlag(tempo, punkt) bei jeder Bodenberührung mit tempo > 0.5 m/s (tempo an der Spitze, punkt = Kronenmitte).
 Liegt: |ω| nach dem Abprallen < ruhe → bleibt so liegen (kein Rutschen am Hang). Laden: winkel = gespeicherter Winkel → liegt sofort.
 

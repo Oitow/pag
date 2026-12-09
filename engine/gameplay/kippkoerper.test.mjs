@@ -32,6 +32,16 @@ test('Hang: bergauf liegt er steiler, bergab über die Waagerechte hinaus; dicke
   assert.ok(dick.winkel < 1.45 && dick.punkt(1).y > 2.4);
 });
 
+test('Kuppe: setzt vor dem Schwerpunkt auf und kippt darüber weiter, bis die Krone liegt; lage lädt genau so', () => {
+  const kuppe = { bodenHoehe: (x) => 3 * Math.exp(-(((x - 5) / 2) ** 2)) };
+  const { b } = fallen({ welt: kuppe, fuss: { x: 0, y: kuppe.bodenHoehe(0), z: 0 }, richtung: { x: 1, z: 0 }, krone: 1 });
+  assert.ok(b.liegt && b.versatz > 3, `über die Kuppe gekippt (versatz ${b.versatz})`);
+  const s = b.punkt(1);
+  assert.ok(s.y - kuppe.bodenHoehe(s.x) < 1 + 0.35, `Krone liegt auf (${(s.y - kuppe.bodenHoehe(s.x)).toFixed(2)} m)`);
+  const g = createKippkoerper({ welt: kuppe, richtung: { x: 1, z: 0 }, laenge: 14, lage: JSON.parse(JSON.stringify(b.zustand())) });
+  assert.ok(g.liegt && Math.abs(g.punkt(1).x - s.x) < 1e-3 && Math.abs(g.ursprung().y - b.ursprung().y) < 1e-3);
+});
+
 test('deterministisch und bildratenfest; geladen liegt er sofort', () => {
   const a = fallen({ welt: hang(0.2), fuss: { x: 2, y: 0.4, z: -1 }, richtung: { x: -1, z: 1 } }, 1 / 60).b;
   const b = fallen({ welt: hang(0.2), fuss: { x: 2, y: 0.4, z: -1 }, richtung: { x: -1, z: 1 } }, 1 / 24).b;
