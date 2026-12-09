@@ -6,6 +6,7 @@ import { createPlanetMenue } from './planet-menue.js';
 import { createPlanetGrafik } from './planet-grafik.js';
 import { createPlanetEingabe } from './planet-eingabe.js';
 import { richteStartEin } from './planet-startorte.js';
+import { createPlanetGelaende } from './planet-gelaende.js';
 // Erde-Labor: erfundener Planet mit Detailstufen, nahtlos vom Orbit bis zum Boden – und zu Fuß begehbar.
 // Würfel-Kugel + Quadtree-Kacheln (planet-baum), Geologie/Klima/Gestein einmal beim Start (geologie),
 // Höhe/Farbe je Punkt (planet-hoehe), Natur aus dem Naturfundus (natur-streu → natur),
@@ -21,10 +22,10 @@ import { DAEMMER_FERN, daemmerFaktor, findeDaemmerHain } from './daemmerwald-ort
 import { createMond } from '../../../engine/render/mond.js';
 import { createNahwelt } from '../../../engine/world/nahwelt.js';
 import { createEingriffe } from './eingriffe.js';
-import { createVoxelErde, LOCH_MAX } from './voxel-erde.js';
-import { createStollen, STOLLEN_GLSL } from './stollen.js?v=20261206-gebirgshoehle';
+import { LOCH_MAX } from './voxel-erde.js';
+import { STOLLEN_GLSL } from './stollen.js?v=20261206-gebirgshoehle';
 import { createZeitWetter } from './zeit-wetter.js';
-import { createAktionen, gegenstandName, GRAB_RADIUS } from './aktionen.js';
+import { gegenstandName, GRAB_RADIUS } from './aktionen.js';
 import { waechstHier } from './wachstum.js';
 import { STOFFE } from './boden.js';
 import { kachelMitte } from './planet-baum.js';
@@ -454,102 +455,22 @@ function betroffen(k, e) {
   const cos = d[0] * e.d[0] + d[1] * e.d[1] + d[2] * e.d[2];
   return Math.acos(Math.min(1, cos)) * R < kante * 0.8 + e.r + 1;
 }
-// ---------- Voxel-Nahzone: Gruben, Tunnel (docs/plaene/ERDE-FUNDAMENT.md) ----------
-const voxelGruppe = new THREE.Group();
-scene.add(voxelGruppe);
-const voxel = createVoxelErde({
-  THREE, planet, gruppe: voxelGruppe, material: voxelMat, zustand: VOXEL_MODUS ? stand?.voxel : null,
-  sende(job) { if (!worker.length) return false; worker[wi++ % worker.length].postMessage(job); return true; },
+// ---------- Voxel-Nahzone: Gruben, Tunnel – ausgelagert nach planet-gelaende.js (docs/plaene/ERDE-FUNDAMENT.md) ----------
+let fleckT = 0, naturRaeumT = 0;   // Bildzähler für hoehleFleckenNah / hoehleNaturRaeumen (Hauptschleife)
+const gelaende = createPlanetGelaende({
+  planet, scene, voxelMat, stollenMat, VOXEL_MODUS, stand, P, SEED, R, natur, eingriffe, feld, inventar, wasserU, betroffen, speichern, markenMeshes, markenAktualisieren,
+  get cam() { return cam; },   // cam wird erst später angelegt
+  get worker() { return worker; },
+  get wi() { return wi; }, set wi(v) { wi = v; },
+  get strom() { return strom; },
+  get grasTeppich() { return grasTeppich; },
+  get kachelVersion() { return kachelVersion; }, set kachelVersion(v) { kachelVersion = v; },
 });
-// Stollen (Standard): waagerecht in eine Wand graben → Kapsel-Tunnel, Höhenfeld bleibt (stollen.js)
-const stollenGruppe = new THREE.Group();
-scene.add(stollenGruppe);
-const stollen = createStollen({
-  THREE, planet, gruppe: stollenGruppe, material: stollenMat, auge: 1.7 /* = AUGE */, zustand: VOXEL_MODUS ? null : stand?.stollen,
-  sende(job) { if (!worker.length) return false; worker[wi++ % worker.length].postMessage(job); return true; },
-  // natürliche Höhlen (hoehlen.js): wenige, groß, Eingang am steilen Hang. ?hoehlen=aus schaltet sie ab, ?hoehle=1 springt hin.
-  hoehlen: !VOXEL_MODUS && P.get('hoehlen') !== 'aus', seed: SEED,
-  beiHoehle: (h) => { fleckWarte.push(...h.kapseln); },
-});
-// Flecken über Höhlen erst, wenn man näher als ~250 m kommt, und höchstens einer je Bild (jeder kostet einige ms)
-const fleckWarte = [];
-let fleckT = 0;
-function hoehleFleckenNah() {
-  for (let i = 0; i < fleckWarte.length; i++) {
-    const k = fleckWarte[i];
-    if (Math.hypot(k.a[0] - cam.x, k.a[1] - cam.y, k.a[2] - cam.z) > 250) continue;
-    fleckWarte.splice(i, 1);
-    hoehleFleck(k);
-    return;
-  }
-}
-// Natur über Mundlöchern (Höhlen, Stollen) stünde in der Luft: Stücke, deren Fuß im Hohlraum steht, weg (wie beim Graben)
-let naturRaeumT = 0;
-function hoehleNaturRaeumen() {
-  let weg = 0;
-  for (const m of stollen.muenderNah(cam, 60)) for (const o of natur.alleIm(m.p, m.r)) if (stollen.abstand(o.x, o.y, o.z) < 0.15) { eingriffe.entferne(o.id); weg++; }
-  if (weg) { natur.neu(); speichern(); }
-}
-// Stollen-Shader gleich beim Start übersetzen (unsichtbares Dreieck): sonst stockt das Bild, wenn der erste Stollen/die erste
-// Höhle ins Bild kommt (Programm-Link auf dem Handy: einige 100 ms)
-{
-  const g = new THREE.BufferGeometry(), z = (n) => new Float32Array(n);
-  g.setAttribute('position', new THREE.BufferAttribute(z(9), 3)); g.setAttribute('normal', new THREE.BufferAttribute(z(9), 3));
-  g.setAttribute('color', new THREE.BufferAttribute(new Uint8Array(9), 3, true)); g.setAttribute('land', new THREE.BufferAttribute(new Uint8Array(9), 3, true));
-  g.setAttribute('nass', new THREE.BufferAttribute(new Uint8Array(3), 1, true)); g.setAttribute('ueber', new THREE.BufferAttribute(z(3), 1));
-  const m = new THREE.Mesh(g, stollenMat);
-  m.frustumCulled = false;
-  stollenGruppe.add(m);
-  setTimeout(() => { stollenGruppe.remove(m); g.dispose(); }, 4000);
-}
-// Über einer Höhle Flecken anlegen (nicht gespeichert – die Höhle kommt jedes Mal gleich aus dem Seed): feine Kacheln, kurze Schürzen
-function hoehleFleck(k) {
-  const m = [(k.a[0] + k.b[0]) / 2, (k.a[1] + k.b[1]) / 2, (k.a[2] + k.b[2]) / 2], l = Math.hypot(...m);
-  const op = { typ: 'mark', d: m.map((v) => v / l), r: Math.hypot(k.b[0] - k.a[0], k.b[1] - k.a[1], k.b[2] - k.a[2]) / 2 + k.r + 2 };
-  const betroffen = feld.stempel(op);
-  if (betroffen.length) feldGeaendert({ op, betroffen });
-}
-const loch = VOXEL_MODUS ? voxel : stollen;   // schneidet das Höhenfeld aus, kennt Wände/Decken/Boden an Grabstellen
-Object.assign(wasserU, loch.uniforms);
+const { voxel, stollen, loch, aktionen, feldGeaendert, hoehleFleckenNah, hoehleNaturRaeumen, stollenFlecken, verforme, fleckWarte } = gelaende;
 // Gras-Teppich: Gras überall (GPU), liest Höhe/Menge aus einer Höhenkarte der gezeichneten Kacheln; Grabstellen bleiben frei
 let lochAlt = -1;
 const naturBlick = { dir: new THREE.Vector3(0, 0, 1), cos: 0 };
 var grasTeppich = createGrasTeppich({ renderer, scene, camera, waldboden: WALDRAND.neu, loch: { uniforms: loch.uniforms, glsl: LOCH_GLSL } });
-let grobT = 0;
-const grobOffen = [];
-// Über dem Stollen Flecken anlegen: Gelände dort fein, Kachel-Schürzen kurz (sonst hängen sie als Wand in den Stollen)
-function stollenFlecken(mund, d, db) {
-  for (const [q, r] of [[db, 3], ...(mund ? [[d, 6]] : [])]) {
-    const x = feld.setze({ typ: 'mark', d: q, r });
-    if (x.betroffen.length) feldGeaendert(x);
-  }
-  speichern();
-}
-function feldGeaendert({ op, betroffen }) {
-  for (const w of worker) w.postMessage({ art: 'feld', op });
-  // je Schlag nur die feinen Kacheln (≤ ~40 m) sofort neu; grobe (bis ~1,2 km) gesammelt 2 s nach dem letzten Schlag
-  strom.erneuere((k) => k.L >= 11 && feld.kachelTrifft(k, betroffen));
-  grobOffen.push(...betroffen); clearTimeout(grobT);
-  grobT = setTimeout(() => { const b = grobOffen.splice(0); strom.erneuere((k) => k.L >= 7 && k.L < 11 && feld.kachelTrifft(k, b)); kachelVersion = ''; }, 2000);   // '' → nächstes Bild wählt neu und baut sie
-}
-const aktionen = createAktionen({
-  planet, eingriffe, natur, inventar, seed: SEED, voxel: VOXEL_MODUS ? voxel : null, feld: VOXEL_MODUS ? null : feld,
-  beiVoxel: () => speichern(),
-  beiFeld: (x) => {
-    feldGeaendert(x);
-    const d = x.op.d, h = R + feld.hoehe(d[0], d[1], d[2]);
-    stollen.aufFeld([d[0] * h, d[1] * h, d[2] * h]);   // Grube an einem Stollen: Mundloch/Wände dort neu
-    speichern();
-  },
-  stollen: VOXEL_MODUS ? null : stollen,
-  beiStollen: ({ mund, d, db }) => stollenFlecken(mund, d, db),
-  beiEingriff: (e) => { for (const w of worker) w.postMessage({ art: 'eingriff', e }); strom.erneuere((k) => betroffen(k, e)); speichern(); },
-  beiEntfernen: () => {
-    natur.neu();
-    for (const mesh of markenMeshes) markenAktualisieren(mesh);
-    speichern();
-  },
-});
 
 starteWorker();
 const strom = createKachelStrom({ bauen, erzeuge, zeige, entsorge, parallel: Math.max(3, worker.length * 3), budget: true, storniere: dispatch.streiche, prioritaet: dispatch.prioritaet });   // Meshes je Bild nach Budget (Sinkflug)
@@ -1013,7 +934,7 @@ setInterval(speichern, 15000); // Uhr/Wetter ab und zu sichern
 const { M: MENUE, zeigen: menueZeigen, sichern: menueSichern } = createPlanetMenue({ P, storage: GRIFFPROBE || WALDRAND.probe || PILOT ? null : undefined });
 const bildzeiten = P.get('messung') === '1' ? createPlanetMessung() : null;
 if (bildzeiten) document.addEventListener('visibilitychange', bildzeiten.pausieren);
-if (P.get('debug') || bildzeiten) window.__erde = { natur, renderer, scene, grasTeppich, schatten, zw, camera, cam, nahwelt, get loseDinge() { return erw?.module.find((m) => m.name === 'loseDinge') ?? null; }, get kacheln() { return info; }, get dispatch() { return { ...dispatch.bericht(), aktiv: worker.reduce((n,w)=>n+w.offen.size,0), worker:worker.length }; }, get hofprobe() { return hofprobe; }, get daemmerwald() { return daemmerwald?.info ?? null; },
+if (P.get('debug') || bildzeiten) window.__erde = { gelaende, natur, renderer, scene, grasTeppich, schatten, zw, camera, cam, nahwelt, get loseDinge() { return erw?.module.find((m) => m.name === 'loseDinge') ?? null; }, get kacheln() { return info; }, get dispatch() { return { ...dispatch.bericht(), aktiv: worker.reduce((n,w)=>n+w.offen.size,0), worker:worker.length }; }, get hofprobe() { return hofprobe; }, get daemmerwald() { return daemmerwald?.info ?? null; },
   hofBlick: wert => { if (Number.isFinite(wert)) { hoflauf = null; hofBlick(wert); } },
   get hangbild() { return wasserU.uHangBild?.value === 1; }, schalteHangbild(neu,bedeckt) {
     if (!HANGAUSSCHNITT) return;
@@ -1749,6 +1670,7 @@ function waldrandBlick(meter) {
 // Startorte, Testszenen und Zauberwerkstatt: ausgelagert nach planet-startorte.js (veränderliche let-Variablen gehen als Zugriffsfunktionen hinein)
 await richteStartEin({
   AUGE, BERGAUF, BERGHOEHLE, CLUTTER, DAEMMERTEST, ERSTE_STUNDE, ERSTNACHT, FEUERHAND, FLUSSKEHRE, FLUSSRAST, GEBIRGSPILOT, GITTER, GRATBLICK, GRIFFPROBE, HANGAUSSCHNITT, HOFFLUG, HOFTEST, KUESTEN_LICHT, LICHTPROBE, MENUE, P, R, SEED, STREU_L, TALDEMO, VOXEL_MODUS, WALDRAND, WILDSTART, anker, betroffen, blick, boden, cam, daemmerOrt, eingriffe, erwWelt, feld, fussHoehe, geo, grasTeppich, inventar, ladeDaemmerwald, ladeText, landeAufPlanet, loch, melde, menueZeigen, natur, oben, orte, scene, setzeGehen, setzeOrt, sonneZu, speichern, sprungZumTurm, stand, stelleGespeichertenOrt, stollen, streuDa, strom, voxel, vorn, zw, hofBlick, waldrandBlick,
+  verforme,
   get planet() { return planet; }, set planet(v) { planet = v; },
   get massiv() { return massiv; }, set massiv(v) { massiv = v; },
   get worker() { return worker; }, set worker(v) { worker = v; },
