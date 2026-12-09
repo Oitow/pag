@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Glockenschreiter · Kreaturenlabor</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#ebeadf;color:#193c35;font:16px system-ui,sans-serif}main{max-width:720px;margin:auto;padding:clamp(14px,4vw,34px)}header{display:flex;justify-content:space-between;align-items:baseline;border-bottom:1px solid #9fae9d;padding-bottom:8px;font:600 .78rem monospace;letter-spacing:.1em}h1{font:normal clamp(33px,7vw,56px) Georgia,serif;margin:20px 0 4px}p{margin:0 0 14px;color:#435d53}canvas{display:block;width:100%;aspect-ratio:1.55;background:radial-gradient(ellipse at 49% 45%,#f9edd0,#d1d8b9 70%,#b3c3a8);border-radius:9px}canvas.pixel{image-rendering:pixelated}nav,form{display:flex;gap:6px;margin-top:12px}button,input{font:inherit;min-height:44px;min-width:0;border:1px solid #819588;background:#f6f6eb;color:inherit;border-radius:6px;padding:6px 10px}button{cursor:pointer}nav button{flex:1}button[aria-pressed=true]{background:#204e42;color:white}label{display:grid;gap:4px;flex:1;font:600 12px monospace}form{align-items:end;flex-wrap:wrap}input{width:100%;font:18px monospace}output{display:block;margin-top:12px;font:13px monospace}button:focus-visible,input:focus-visible{outline:3px solid #a24a32}
+</style><main><header><span>PAG / KREATURENLABOR</span><span>FELDSTUDIE 01</span></header><h1>Glockenschreiter</h1><p>Ein Wattläufer mit hohlem Kamm und einer Leuchtglocke am Schwanz.</p><canvas aria-label="Animierte Stilprobe des Glockenschreiters"></canvas><nav aria-label="Darstellung"><button aria-pressed="true">Pixel-2D</button><button aria-pressed="false">2,5D</button><button aria-pressed="false">Low-Poly</button></nav><form><label>Varianten-Seed<input type="number" min="0" max="99999" required value="31415"></label><button>Ansehen</button><button type="button" id="pause">Anhalten</button></form><output aria-live="polite"></output></main>
+<script>
+"use strict";
+const canvas=document.querySelector("canvas"), ctx=canvas.getContext("2d");
+const field=document.querySelector("input"), status=document.querySelector("output");
+const styles=[...document.querySelectorAll("nav button")], pause=document.querySelector("#pause");
+let mode=0, seed=31415, time=0, last=0, playing=!matchMedia("(prefers-reduced-motion: reduce)").matches;
+const tau=2*Math.PI;
+function traits(){
+  const digits=String(seed).padStart(5,"0").split("").map(Number);
+  return {hue:digits[0]*32+12, crest:2+digits[1]%4, height:0.52+digits[2]*0.055,
+    bell:0.16+digits[3]*0.018, stride:0.09+digits[4]*0.015};
+}
+function specimen(t){
+  const v=traits(), parts=[], phase=t*3.2, lift=Math.abs(Math.sin(phase))*.07;
+  function add(x,y,z,a,b,c,h,l){parts.push({x,y:y+lift,z,a,b,c,h,l})}
+  const skin=v.hue, light=(skin+58)%360;
+  for(const side of [-1,1]) for(const end of [-1,1]){
+    const step=Math.sin(phase+(side===end?0:Math.PI));
+    const x=end*.56+step*v.stride, z=side*.32, foot=.15+Math.max(0,step)*.13;
+    add(x,.57,z,.105,.45,.09,skin,25);
+    add(x+.09,foot,z,.21,.095,.12,skin,29);
+  }
+  add(0,1.04,0,.98,.49,.46,skin,44);
+  add(.76,1.32,0,.37,.47,.31,skin,46);
+  add(1.01,1.57,0,.43,.33,.34,skin,52);
+  add(1.36,1.48,0,.25,.12,.22,light,55);
+  for(const side of [-1,1]){
+    add(1.19,1.66,side*.267,.095,.10,.066,48,86);
+    add(1.22,1.67,side*.314,.048,.065,.035,190,12);
+  }
+  for(let i=0;i<v.crest;i++){
+    const x=-.68+i*(1.10/(v.crest-1)), y=1.48;
+    add(x,y+v.height*.32,0,.11,v.height*.48,.11,light,60);
+    add(x,y+v.height*.78,0,.16,.08,.15,light,73);
+    add(x,y+v.height*.84,0,.087,.03,.08,skin,25);
+  }
+  add(-.92,1.04,0,.37,.15,.16,skin,36);
+  add(-1.24,.96,0,.10,.19,.10,skin,34);
+  add(-1.26,.75+Math.sin(phase)*.035,0,v.bell,v.bell*1.15,v.bell,light,69);
+  return parts;
+}
+function project(x,y,z){
+  return [150+(x*.93+z*.36)*64,148+(-y*.96-x*.09+z*.26)*64];
+}
+function ellipse(x,y,a,b,fill){
+  ctx.fillStyle=fill;ctx.beginPath();ctx.ellipse(x,y,a,b,0,0,tau);ctx.fill();
+}
+const color=(h,l)=>"hsl("+h+" 42% "+l+"%)";
+function layers(parts){
+  parts.sort((a,b)=>a.z-b.z||b.y-a.y);
+  for(const p of parts){
+    const [x,y]=project(p.x,p.y,mode===0?0:p.z);
+    const ax=p.a*63, by=p.b*61;
+    let fill=color(p.h,p.l);
+    if(mode===1){
+      const g=ctx.createLinearGradient(x,y-by,x,y+by);
+      g.addColorStop(0,color(p.h,p.l+15));g.addColorStop(.58,fill);g.addColorStop(1,color(p.h,p.l-17));fill=g;
+    }
+    ellipse(x,y,ax,by,fill);
+  }
+}
+function facets(parts){
+  const faces=[];
+  for(const p of parts){
+    const vertex=(i,j)=>{
+      const lat=Math.PI*(i/4-.5), lon=tau*j/7;
+      const x=p.x+p.a*Math.cos(lat)*Math.cos(lon), y=p.y+p.b*Math.sin(lat), z=p.z+p.c*Math.cos(lat)*Math.sin(lon);
+      return {xy:project(x,y,z), depth:-.36*x+.26*y+.93*z};
+    };
+    for(let i=0;i<4;i++)for(let j=0;j<7;j++){
+      const corners=[vertex(i,j),vertex(i,j+1),vertex(i+1,j+1),vertex(i+1,j)];
+      const shade=(i-1.5)*6+Math.cos(tau*(j+.5)/7)*5;
+      faces.push({corners,depth:corners.reduce((sum,v)=>sum+v.depth,0)/4,fill:color(p.h,p.l+shade)});
+    }
+  }
+  faces.sort((a,b)=>a.depth-b.depth);
+  for(const face of faces){
+    ctx.beginPath();face.corners.forEach((v,i)=>i?ctx.lineTo(...v.xy):ctx.moveTo(...v.xy));
+    ctx.closePath();ctx.fillStyle=ctx.strokeStyle=face.fill;ctx.lineWidth=.35;ctx.fill();ctx.stroke();
+  }
+}
+function draw(){
+  const w=mode===0?112:Math.min(1100,Math.round(canvas.clientWidth*(devicePixelRatio||1)));
+  if(canvas.width!==w||canvas.height!==Math.round(w/1.55)){canvas.width=w;canvas.height=Math.round(w/1.55)}
+  ctx.setTransform(w/300,0,0,w/300,0,0);ctx.clearRect(0,0,300,195);
+  for(let i=0;i<3;i++)ellipse(150,153,119-i*8,14-i*3,["#b1bfa0","#c5cbae","#cbd0b3"][i]);
+  ellipse(150,146,82,6,"#9dad92");
+  const parts=specimen(time);if(mode===2)facets(parts);else layers(parts);
+}
+function update(){
+  styles.forEach((b,i)=>b.setAttribute("aria-pressed",String(i===mode)));
+  canvas.classList.toggle("pixel",mode===0);pause.textContent=playing?"Anhalten":"Weiter";
+  status.textContent="Seed "+String(seed).padStart(5,"0")+" · "+traits().crest+" Kammröhren · "+styles[mode].textContent;
+  draw();
+}
+styles.forEach((b,i)=>b.onclick=()=>{mode=i;update()});
+document.querySelector("form").onsubmit=e=>{e.preventDefault();seed=field.valueAsNumber;time=0;update()};
+pause.onclick=()=>{playing=!playing;update()};
+function frame(now){if(playing){time+=Math.min((now-last)/1000,.05);draw()}last=now;requestAnimationFrame(frame)}
+new ResizeObserver(draw).observe(canvas);update();requestAnimationFrame(frame);
+</script></html>
