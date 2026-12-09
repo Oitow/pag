@@ -32,3 +32,8 @@ Handy-Hochformat (390 × 700) zuerst; PC bekommt dieselbe Ordnung, nur größer.
 - IDs bleiben (Tests, Erweiterungen): `bHandfeuer`, `meldung`, `aNehmen`, `aGraben`, `aBauen`, `bGehen`, `bMenue`, `menue`, `hoch`, `runter`,
   `tempo`, `joy`, `knob`, `ziel`, `hud`, `ortInfo`, `vital`, `vLeben`, `vSatt`, `vWasser`, `minikarte`, alle Menü-Knopf-IDs, `tbZeile`.
 - Taldemo (`?taldemo`), Grafik-Box, Sichttest, Messfahrt behalten ihre Funktion.
+
+## Stand (09.12.)
+Gebaut: `wildgrund-ui.css`, `js/planet-ui.js` (`teileText`, 2 Tests in `tests/planet-ui-text.test.mjs`); alte Schichten gelöscht.
+Abweichungen: kein ✋-Feld in der Leiste (der große ✋ reicht), „⛰ Aufschütten“ heißt in der Leiste „Schütten“; `gruppe: 'kontext'` für
+Knöpfe über ✋ (`aNacht`, nur am warmen Feuer sichtbar). Bilder `docs/bilder/ui-neu-*.png`. Nicht geprüft: echtes Handy, Querformat, A−/A+.
