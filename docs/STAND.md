@@ -3,6 +3,7 @@
 > Wird von `/ende` überschrieben und von `/start` gelesen. Höchstens 35 Zeilen. Dauerhafte Festlegungen: `docs/ENTSCHEIDUNGEN.md`.
 
 ## Zuletzt gemacht
+- **Fundament F0 + F1 (09.12.)**, Plan `docs/plaene/FUNDAMENT.md` (Fundament vor Grafik, Goi: Ja): `engine/world/nahwelt.js` = flache Karte um den Spieler auf der Kugel → Engine-Physik läuft in Wildgrund. Erstes Beispiel `lose-dinge.js`: „🪨 Werfen“ (unter Werkzeuge), Steine rollen den echten Hang hinab, „Nehmen“ hebt sie auf, werden gespeichert. `planet.js` 2158 → 1785 Zeilen (Startorte → `planet-startorte.js`).
 - **Erste Stunde, Welle 2 (08.12.)**: Flusspegel sichtbar (Ufer flutet bei Regen, nur Flüsse; Attribut `flut`), Standort übersteht Neuladen, Browser-Durchlauf `npm run durchlauf` (Seeds 7 + 1337 GRÜN: material → angekommen, Neuladen behält Schritt/Rucksack/Ort).
 - **Taskforce „Die erste Stunde“ (07.12.)**, Plan `docs/plaene/TASKFORCE-ERSTE-STUNDE.md`: Wildgrund startet ohne `?ort` am Boden, ohne Werkzeug, am Nachmittag. Ziel-Zeile 🧭 (`erste-stunde.js`): Material → Steinaxt → Feuer von Hand → Nacht → Fluss. Spielstand wird gesichert. Turm über `?ort=turm`.
 - **Fluss & Furt**: `fluss-pegel.js` (Pegel steigt verzögert bei Regen), `fluss-furt.js` (Tiefe, Strömung, Bremsen, Abdrift → `dienste.wasserAmSpieler`). Waten macht nass, Kälte nachts ohne Feuer gefährlich (`ueberleben-regeln.js`).
@@ -11,6 +12,7 @@
 - Davor: Wildgrund v0.3.0 (Zauberwerkstatt, Bannstein-Wellen), Talflug, Zauber-Sandbox.
 
 ## Läuft / kaputt
+- F1: `npm test` grün (1114), Durchlauf Seed 7 (vor Umbau) + 1337 (nach Umbau) GRÜN, 26 Startpfade ohne Seitenfehler. **Nicht geprüft**: Steine am echten Handy (Bildrate, Knopf), Steine in Stollen.
 - Erste Stunde: Start, Ziel-Zeile und Feuerknopf headless geprüft (Seeds 7, 1337, 42). **Nicht geprüft**: kompletter Durchlauf bis zum Fluss, Furt bei Regen im Spiel, Spielgefühl der Kälte, Tod in der Nacht.
 - Pegel-Bild nur mit erzwungenem Wert geprüft, nicht über echten Regen im Spiel. Strömung ist geschätzt (Flussnetz liefert nur ja/nein).
 - Durchlauf testet beide Wege (umgangen + Furt durchwatet) und die Regenfolge (Furt 0,5 m → 1,3–1,7 m, Gefahr 0 → 1). Seeds 7 + 1337 GRÜN.
@@ -18,8 +20,8 @@
 - Echte Handy-Bildrate fehlt weiterhin (Wolken-Pixelkosten, Teilung 0.95 beim Gehen: Aufpoppen?).
 
 ## Nächster Schritt
-- Goi: https://oitow.github.io/pag/labore/erde/?neu=1 am Handy 10 Minuten spielen (Steine, Axt, Feuer, Nacht). Dann Grafik ⚙ → Messfahrt auf „Niedrig“, Ergebnis kopieren.
-- Danach: PR der Taskforce „Erste Stunde“ prüfen und mergen.
+- Goi: https://oitow.github.io/pag/labore/erde/ (nach Merge) → Werkzeuge → „🪨 Werfen“ am Hang; Grafik ⚙ → Messfahrt „Niedrig“, Ergebnis kopieren. 8 alte PRs (#8, #9, #11, #52, #70, #77, #88, #106) schließen.
+- Danach: F1 Rest – `planet.js` Schritte 2–3 der Schnittkarte (Spieler-Zustand + Gehphysik, Gelände-Eingriffe), dann F2 Gelände-Journal.
 
 ## Ideen-Parkplatz
 - Smoke-Test merkt kaputten Kachel-Worker nicht (Syntaxfehler in `kachel-bau.js` blieb grün) → Worker-Fehler im Smoke abfangen

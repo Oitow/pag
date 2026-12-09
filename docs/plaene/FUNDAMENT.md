@@ -85,7 +85,7 @@ Bild: `docs/bilder/fundament-f1-steine-1337.png`. Headless: Seed 7 Stein am 51°
 Abstand = Radius zum Boden. Physik-Kosten ohne Steine ≈ 0 (nur `folge()` je Bild). **Nicht gemessen:** Handy-Bildrate mit Steinen.
 
 **`planet.js` aufteilen – Schnittkarte** (je Schritt Verhalten gleich, `npm test` + `npm run durchlauf` grün):
-1. Startorte/Testszenen → `planet-startorte.js` (Kontext-Objekt mit Accessoren für geteilte `let`-Variablen).
+1. ✅ Startorte/Testszenen → `planet-startorte.js` (Kontext-Objekt, 31 Accessoren; 2158 → 1785 Zeilen, Durchlauf GRÜN).
 2. Spieler-Zustand (`gehen`, `fallV`, `amBoden`, `schwimmt`, `neigung`, …) als ein Objekt + Gehphysik aus `bild()` → `planet-gehen.js`
    (später: Engine-`character-motor` über die Nahwelt).
 3. Gelände-Eingriffe (Abschnitt „Voxel-Nahzone“, `verforme`, Nahwelt-Invalidierung) → `planet-gelaende.js` = Heimat des Journals (F2).
