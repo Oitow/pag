@@ -88,5 +88,5 @@ Abstand = Radius zum Boden. Physik-Kosten ohne Steine ≈ 0 (nur `folge()` je Bi
 1. ✅ Startorte/Testszenen → `planet-startorte.js` (Kontext-Objekt, 31 Accessoren; 2158 → 1785 Zeilen, Durchlauf GRÜN).
 2. Spieler-Zustand (`gehen`, `fallV`, `amBoden`, `schwimmt`, `neigung`, …) als ein Objekt + Gehphysik aus `bild()` → `planet-gehen.js`
    (später: Engine-`character-motor` über die Nahwelt).
-3. Gelände-Eingriffe (Abschnitt „Voxel-Nahzone“, `verforme`, Nahwelt-Invalidierung) → `planet-gelaende.js` = Heimat des Journals (F2).
+3. ✅ Gelände-Eingriffe → `planet-gelaende.js` (Graben, Stollen, Höhlen-Flecken, Aktionen; ein Weg `eingriffAnwenden` für `verforme` + Aktionen; 1785 → 1707 Zeilen) = Heimat des Journals (F2).
 4. Fernwald + Natur-Streu → eigene Dienste · 5. HUD-/Messtext aus `bild()` → `planet-hud.js` · 6. Aktionen zu Fuß → `planet-aktionen.js`.

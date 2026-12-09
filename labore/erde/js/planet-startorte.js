@@ -410,13 +410,7 @@ export async function richteStartEin(k) {
         zw.stelleOrtszeit(cam.clone().normalize().toArray(), stunde);
         zw.wetter.setze(wetter, true);
       },
-      verforme(d, r, dh) {
-        const e = eingriffe.setze(d, r, dh);
-        for (const w of k.worker) w.postMessage({ art: 'eingriff', e });
-        strom.erneuere((kachel) => kachel.L >= 7 && betroffen(kachel, e));
-        grasTeppich.neu();
-        speichern();
-      },
+      verforme: k.verforme,
     });
     if (P.get('station') === '1') k.taldemo.feuerprobe();
   }
