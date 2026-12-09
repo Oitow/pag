@@ -5,7 +5,7 @@ import { rng, hashSeed } from '../../../engine/core/rng.js';
 
 export const GROSSZAUBER = {
   meteor: { name: 'Meteor', symbol: '☄', weite: 90, minAbstand: 12, text: 'Ein Meteor stürzt herab!' },
-  berg: { name: 'Berg heben', symbol: '⛰', weite: 70, minAbstand: 10, text: 'Die Erde hebt sich zu einem Berg' },
+  berg: { name: 'Berg', symbol: '⛰', weite: 70, minAbstand: 10, text: 'Die Erde hebt sich zu einem Berg' },
   wall: { name: 'Erdwall', symbol: '🧱', weite: 45, minAbstand: 4, text: 'Ein Erdwall bricht aus dem Boden' },
   riss: { name: 'Erdriss', symbol: '⚡', weite: 45, minAbstand: 3, text: 'Die Erde reißt auf' },
 };

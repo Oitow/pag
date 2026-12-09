@@ -2,13 +2,13 @@ import { createPlanetMessung } from './planet-messung.js';
 import { createPlanetSpeicher } from './planet-speicher.js';
 import { createKontextWache } from './planet-kontext.js';
 import { createHudTakt } from './planet-hud.js';
-import { createPlanetMenue } from './planet-menue.js';
+import { createPlanetMenue } from './planet-menue.js?v=20261209-ui';
 import { createPlanetUi } from './planet-ui.js?v=20261209-ui';
 import { createPlanetGrafik } from './planet-grafik.js';
 import { createPlanetEingabe } from './planet-eingabe.js';
 import { richteStartEin } from './planet-startorte.js';
 import { createPlanetGelaende } from './planet-gelaende.js?v=20261209-zauber';
-import { createGehen } from './planet-gehen.js?v=20261209-fundorte';
+import { createGehen } from './planet-gehen.js?v=20261209-ui';
 // Erde-Labor: erfundener Planet mit Detailstufen, nahtlos vom Orbit bis zum Boden – und zu Fuß begehbar.
 // Würfel-Kugel + Quadtree-Kacheln (planet-baum), Geologie/Klima/Gestein einmal beim Start (geologie),
 // Höhe/Farbe je Punkt (planet-hoehe), Natur aus dem Naturfundus (natur-streu → natur),
@@ -39,7 +39,7 @@ import { baueKachel, ZELLEN } from './kachel-bau.js';
 import { createKachelStrom } from './kachel-strom.js';
 import { createKachelDispatch } from './kachel-dispatch.js';
 import { laenge } from './mass.js';
-import { createErweiterungen } from './erweiterungen.js?v=20261209-zauber';
+import { createErweiterungen } from './erweiterungen.js?v=20261209-ui';
 import { createVulkanRauch } from './vulkan-rauch.js';
 import { createWolken } from './wolken.js';
 import { WERKZEUGE } from './herstellen-daten.js';
@@ -59,7 +59,7 @@ import { lichtProbe, wildgrundLicht } from './planet-lichtstil.js';
 import { WALDRAND_METER, waldrandSchalter } from './waldrand.js';
 import { kuestenLichtModus, kuestenDunst } from './kuestenlicht.js';
 import { BODEN_PER, createPlanetOberflaeche, SCHICHT_PER } from './planet-oberflaeche.js?v=20261208-pegel';
-import { createPlanetMinikarte } from './planet-minikarte.js';
+import { createPlanetMinikarte } from './planet-minikarte.js?v=20261209-ui';
 import { findePlanetSpawn, landepunktVon } from './planet-spawn.js';
 import { createAutoAufloesung, ZIELE } from './leistung.js';
 import { createMessfahrt } from './messfahrt.js';
@@ -812,6 +812,7 @@ function nachtAktualisieren() {
   if (nachtKnopf) {
     const text = nachtProbe.wartet ? 'Warten beenden' : 'Am Feuer warten';
     if (nachtKnopf.textContent !== text) { nachtKnopf.textContent = text; nachtKnopf.classList.toggle('on', nachtProbe.wartet); }
+    nachtKnopf.hidden = !(nachtProbe.wartet || (lage.feuer >= 12 && nachtProbe.status === 'offen'));   // nur am warmen Feuer zeigen
   }
   if (status !== vorher) melde(status === 'geschafft' ? 'Die erste Nacht ist überstanden.' : ERSTE_STUNDE ? 'Die Nacht hat dich erwischt. Mach ein Feuer, bevor es dunkel wird.' : 'Erste Nacht gescheitert. Neu laden zum Wiederholen.', status === 'geschafft');
   if (ERSTE_STUNDE) { nachtStatus = ''; return; }   // im Standardspiel spricht nur die Ziel-Zeile
@@ -829,6 +830,7 @@ if (nachtProbe) nachtKnopf = erwWelt.knopf('aNacht', 'Am Feuer warten', () => {
   nachtTempoVorher = zw.tempo;
   zw.tempo = NACHT_TEMPO;
 }, { gruppe: 'kontext' });
+if (nachtKnopf) nachtKnopf.hidden = true;   // erscheint am warmen Feuer (nachtAktualisieren)
 
 if (WILDSTART && !(ERSTE_STUNDE && stand?.inventar)) inventar.leere();   // Startgeschenke weg – aber einen gespeicherten Rucksack behalten
 if (ersteStunde && stand?.stunde) {

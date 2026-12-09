@@ -3,7 +3,7 @@
 // und Stoß für Stoß über welt.verformeViele ins Gelände-Journal geschrieben → Neuladen gleich, Bauten in der Nähe prüfen sich
 // über den Journal-Abhorcher von bauen.js selbst (Einsturz). Brocken über welt.dienste.physik (F3), Meteor-Einschlag = physik.einschlag.
 // Kein eigener Spielstand: alles Bleibende steckt im Journal bzw. in lose-dinge.
-import { GROSSZAUBER, ARTEN, METEOR_FLUG, planeZauber } from './grosszauber-plan.js?v=20261209-zauber';
+import { GROSSZAUBER, ARTEN, METEOR_FLUG, planeZauber } from './grosszauber-plan.js?v=20261209-zauber2';
 
 const ABKLINGEN = 1.2, MAX_LAUFEND = 2;
 
@@ -63,8 +63,8 @@ export function createGrosszauberErw(welt) {
     const lauf = { art, schritte, i: 0, t: 0, dauer: plan.dauer, mitte: V(nah.zuWelt(t.x, t.y, t.z)) };
     if (art === 'meteor') {
       const { U } = rahmen(), l = Math.hypot(t.x - p.x, t.z - p.z) || 1, fx = (t.x - p.x) / l, fz = (t.z - p.z) / l;
-      // Start weit hinter dem Ziel, flach von vorn-seitlich: man sieht ihn über den Himmel kommen
-      lauf.von = V(nah.zuWelt(t.x + fx * 170 - fz * 40, t.y + 55, t.z + fz * 170 + fx * 40));
+      // Start weit hinter dem Ziel, flach von vorn: er fliegt übers Fadenkreuz herein
+      lauf.von = V(nah.zuWelt(t.x + fx * 170, t.y + 50, t.z + fz * 170));
       lauf.bis = lauf.mitte.clone(); lauf.oben = U.clone();
     }
     laufend.push(lauf); abkling = ABKLINGEN; gewirkt++;
