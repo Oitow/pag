@@ -74,3 +74,19 @@ Reihenfolge: F0 → F1 → F2 → (F3 ∥ F5) → F4 → F6. Grob 1–2 Sitzunge
 
 ## 7 · Bewusst nicht jetzt
 Grafik-/Shader-Feinschliff, Voll-Voxel, Mehrspieler-Netz, Raumfahrt, Umzug von Wildgrund aus `labore/erde/` (Links bleiben).
+
+## 8 · Stand
+**F0 (09.12.):** Kurzbrief, `SUPERWORLD.md`, `ENTSCHEIDUNGEN.md` auf „Fundament vor Grafik“; `ARBEIT.md` gesäubert.
+Offen: 8 überholte PRs (#8, #9, #11, #52, #70, #77, #88, #106) schließen – braucht Gois Klick oder ausdrückliches Ja; Handy-Messfahrt.
+
+**F1 (09.12.):** `engine/world/nahwelt.js` (5 Tests) · `labore/erde/js/lose-dinge.js`: „🪨 Werfen“ (unter Werkzeuge), Steine rollen
+über `koerper` + Nahwelt den echten Hang hinab, liegen auf dem sichtbaren Netz, „Nehmen“ hebt sie auf, Spielstand merkt sie.
+Bild: `docs/bilder/fundament-f1-steine-1337.png`. Headless: Seed 7 Stein am 51°-Hang 18 m gerollt, Seed 1337 Steine ruhen mit
+Abstand = Radius zum Boden. Physik-Kosten ohne Steine ≈ 0 (nur `folge()` je Bild). **Nicht gemessen:** Handy-Bildrate mit Steinen.
+
+**`planet.js` aufteilen – Schnittkarte** (je Schritt Verhalten gleich, `npm test` + `npm run durchlauf` grün):
+1. Startorte/Testszenen → `planet-startorte.js` (Kontext-Objekt mit Accessoren für geteilte `let`-Variablen).
+2. Spieler-Zustand (`gehen`, `fallV`, `amBoden`, `schwimmt`, `neigung`, …) als ein Objekt + Gehphysik aus `bild()` → `planet-gehen.js`
+   (später: Engine-`character-motor` über die Nahwelt).
+3. Gelände-Eingriffe (Abschnitt „Voxel-Nahzone“, `verforme`, Nahwelt-Invalidierung) → `planet-gelaende.js` = Heimat des Journals (F2).
+4. Fernwald + Natur-Streu → eigene Dienste · 5. HUD-/Messtext aus `bild()` → `planet-hud.js` · 6. Aktionen zu Fuß → `planet-aktionen.js`.
