@@ -337,7 +337,7 @@ const { h: ah, inventarText, zielAnzeigen } = aktionenHud;
 const { M: MENUE, zeigen: menueZeigen, sichern: menueSichern } = createPlanetMenue({ P, storage: GRIFFPROBE || WALDRAND.probe || PILOT ? null : undefined });
 const bildzeiten = P.get('messung') === '1' ? createPlanetMessung() : null;
 if (bildzeiten) document.addEventListener('visibilitychange', bildzeiten.pausieren);
-if (P.get('debug') || bildzeiten) window.__erde = { ui, gelaende, journal, natur, erweiterung: (n) => erw?.module.find((m) => m.name === n) ?? null, renderer, scene, grasTeppich, schatten, zw, camera, cam, nahwelt, get loseDinge() { return erw?.module.find((m) => m.name === 'loseDinge') ?? null; }, get kacheln() { return info; }, get dispatch() { return { ...dispatch.bericht(), aktiv: kz.worker.reduce((n,w)=>n+w.offen.size,0), worker:kz.worker.length }; }, get hofprobe() { return S.hofprobe; }, get daemmerwald() { return S.daemmerwald?.info ?? null; },
+if (P.get('debug') || bildzeiten) window.__erde = { ui, gelaende, journal, natur, erweiterung: (n) => erw?.module.find((m) => m.name === n) ?? null, renderer, scene, grasTeppich, schatten, zw, camera, cam, blick, nahwelt, get loseDinge() { return erw?.module.find((m) => m.name === 'loseDinge') ?? null; }, get kacheln() { return info; }, get dispatch() { return { ...dispatch.bericht(), aktiv: kz.worker.reduce((n,w)=>n+w.offen.size,0), worker:kz.worker.length }; }, get hofprobe() { return S.hofprobe; }, get daemmerwald() { return S.daemmerwald?.info ?? null; },
   hofBlick: wert => { if (Number.isFinite(wert)) { S.hoflauf = null; hofBlick(wert); } },
   get hangbild() { return wasserU.uHangBild?.value === 1; }, schalteHangbild(neu,bedeckt) {
     if (!HANGAUSSCHNITT) return;

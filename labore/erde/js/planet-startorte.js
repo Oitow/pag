@@ -28,7 +28,7 @@ export async function richteStartEin(k) {
   }
   // Feuer von Hand + (Standardspiel) erste Stunde: Uhr, Nacht-Bezug, Begrüßung
   async function richteFeuerHandEin(richtung) {
-    const {richteHandfeuerEin}=await import('./handfeuer.js?v=20261206-handfeuer');
+    const {richteHandfeuerEin}=await import('./handfeuer.js?v=20261210-zielweite');
     k.handfeuer=richteHandfeuerEin({THREE,scene,planet:k.planet,seed:SEED,cam,blick,inv:inventar,knopf:document.getElementById('bHandfeuer'),
       spieler:()=>({gehen:k.gehen,schwimmt:k.schwimmt,tot:erwWelt.dienste.ueberleben?.tot,menue:MENUE.auf||document.getElementById('grafikBox').classList.contains('auf')}),
       regen:()=>zw.wetter.regen,tempo:()=>zw.tempo,bodenTreffer:()=>loch.strahl(cam,blick,4.4)?.p,melden:melde});

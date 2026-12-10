@@ -109,9 +109,27 @@ async function lauf(seed) {
       await klick(); await warte(1200); p1 = await phase();
     }            // leer → ring (2 Steine) – braucht Bodentreffer ≤ 4,4 m
     if (p1 !== 'ring') return { ok: false, text: `Phase nach 1. Klick: ${p1} (erwartet ring) | Meldung: ${await E(() => document.getElementById('meldung')?.textContent)} | Inventar ${await E(() => [window.__erde.inventar.zaehle('steine'), window.__erde.inventar.zaehle('stoecke')])}` };
-    let p2 = 'ring';   // ring → holz (2 Stöcke) – Feuerstelle muss im Blick sein; sonst Blick leicht heben/senken
+    let p2 = 'ring';   // ring → holz (2 Stöcke) – Feuerstelle muss im Blick sein: wie ein Spieler gezielt nachzielen
+    // Winkel (rad) vom Blick der Figur (`blick`, damit prüft das Spiel) zur Feuerstelle, waagerecht und senkrecht.
+    // Nicht die Render-Kamera: Die Schulterkamera blickt auf einen Punkt 12 m voraus, nah weicht sie vom Blick ab.
+    const winkelZumRing = () => E(() => {
+      const e = window.__erde, o = e.handfeuer?.ort; if (!o || !e.blick) return null;
+      const V = e.cam.constructor, c = e.cam, f = e.blick.clone().normalize(), oben = c.clone().normalize();
+      const re = new V().crossVectors(f, oben).normalize(), hoch = new V().crossVectors(re, f);
+      const r = Math.hypot(o[0], o[1], o[2]);
+      const d = new V(o[0] + o[0] / r * 0.2 - c.x, o[1] + o[1] / r * 0.2 - c.y, o[2] + o[2] / r * 0.2 - c.z);
+      return [Math.atan2(d.dot(re), d.dot(f)), Math.atan2(d.dot(hoch), d.dot(f))];
+    });
+    const vz = [1, 1];   // Zieh-Vorzeichen je Achse; dreht sich um, wenn der Winkel wächst
     for (let versuch = 0; versuch < 8 && p2 !== 'holz'; versuch++) {
-      if (versuch) { await ziehe(120, 80, 120, 80 + (versuch % 2 ? -25 : 45)); await warte(500); }
+      if (versuch) {
+        const w = await winkelZumRing();
+        if (w) {
+          await ziehe(120, 80, 120 - vz[0] * w[0] / 0.004, 80 + vz[1] * w[1] / 0.004); await warte(800);
+          const w2 = await winkelZumRing();
+          for (let a = 0; a < 2; a++) if (w2 && Math.abs(w2[a]) > Math.abs(w[a]) + 0.02) vz[a] = -vz[a];
+        } else { await ziehe(120, 80, 120, 80 + (versuch % 2 ? -25 : 45)); await warte(500); }
+      }
       await klick(); await warte(1200); p2 = await phase();
     }
     if (p2 !== 'holz') return { ok: false, text: `Phase nach 2. Klick: ${p2} (erwartet holz) | Meldung: ${await E(() => document.getElementById('meldung')?.textContent)}` };
