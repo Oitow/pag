@@ -1,6 +1,6 @@
 // Weltbäume: drei uralte Riesenbäume (einer lebt noch, zwei sind tot/versteinert) in den Weltbaum-Regionen.
 // Erweiterung nach erweiterungen.js-Vertrag; liest welt.regionen.weltbaeume (nur mit ?regionen=1, sonst no-op).
-// Lebend ~650–900 m hoch, Stamm 80–120 m dick, breite Krone aus wenigen Blattmassen; tot: grau, kahl, abgebrochen.
+// Lebend ~1,7–2,3 km hoch (Form ~650–900 m × MASSSTAB_LEBEND), Stamm ~300 m dick, breite Krone aus wenigen Blattmassen; tot: grau, kahl, abgebrochen.
 // Geometrie einmal gebaut (Low-Poly, ein paar tausend Dreiecke), hängt absolut in welt.anker (Floating Origin über den Anker).
 // Testschalter (nur Bildprüfung): ?wunderblick=baum[&abstand=8000] setzt die Kamera einmal vor den lebenden Baum.
 import * as THREE from 'three';
@@ -8,6 +8,8 @@ import { hashSeed } from '../../../../engine/core/rng.js';
 import { baueWeltbaum } from './weltbaum-form.js';
 
 /** Welche Weltbäume gebaut werden: Einträge mit Land unter dem Stamm (Meer → weglassen). bodenHoehe(dir[3]) → m über R. */
+export const MASSSTAB_LEBEND = 2.6, MASSSTAB_TOT = 1.8;
+
 export function planeWeltbaeume(regionen, bodenHoehe) {
   const aus = [];
   for (const b of regionen?.weltbaeume ?? []) {
@@ -39,8 +41,11 @@ export function createWeltbaum(welt) {
       const p = dir.copy(d).addScaledVector(ost, e / R).addScaledVector(nord, -n / R).normalize();
       return welt.bodenHoehe(p) - b.h;
     };
-    const f = baueWeltbaum({ seed: hashSeed('weltbaum', welt.seed, b.id), lebt: b.lebt, bodenAn: bodenAn });
+    // Maßstab: Goi will einen RIESIGEN Weltbaum – die Form wird gestreckt (lebend ~2 km hoch); Wurzeln folgen dem Boden im echten Maßstab
+    const S = b.lebt ? MASSSTAB_LEBEND : MASSSTAB_TOT;
+    const f = baueWeltbaum({ seed: hashSeed('weltbaum', welt.seed, b.id), lebt: b.lebt, bodenAn: (e, n) => bodenAn(e * S, n * S) / S });
     const gruppe = new THREE.Group();
+    gruppe.scale.setScalar(S);
     gruppe.position.copy(d).multiplyScalar(R + b.h);
     q.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d); gruppe.quaternion.copy(q);
     // lokale x/z der Form → Ost/Nord: Drehung um die Ortsnormale passend ausrichten
@@ -55,7 +60,7 @@ export function createWeltbaum(welt) {
       const m = new THREE.Mesh(g, mat); gruppe.add(m); geos.push(g);
     }
     anker.add(gruppe);
-    baeume.push({ ...b, gruppe, dir: d, hoehe: f.hoehe });
+    baeume.push({ ...b, gruppe, dir: d, hoehe: f.hoehe * S });
   }
   if (!baeume.length) { holzMat.dispose(); laubMat.dispose(); return leer; }
 

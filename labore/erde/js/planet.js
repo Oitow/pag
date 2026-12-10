@@ -28,7 +28,7 @@ import { createZeitWetter } from './zeit-wetter.js';
 import { createInventar } from '../../../engine/gameplay/inventar.js';
 import { maxStufeFuer } from './planet-baum.js';
 import { ZELLEN } from './kachel-bau.js';
-import { createErweiterungen } from './erweiterungen.js?v=20261210-wunder1';
+import { createErweiterungen } from './erweiterungen.js?v=20261210-wunder2';
 import { createVulkanRauch } from './vulkan-rauch.js';
 import { createWolken } from './wolken.js';
 import { createPlanetNacht } from './planet-nacht.js';

@@ -250,6 +250,19 @@ export async function richteStartEin(k) {
     if (!P.has('info') && MENUE.info === 'voll') MENUE.info = 'kurz';
     menueZeigen();
   } else setzeOrt(startOrt);
+  // Fantasy-Regionen testen: ?regionen=1&region=riesenberge|weltbaum|kraterland|schwebeland|wasserwelt|urwald → Aussichtspunkt mit Blick darauf
+  if (P.get('region') && erwWelt?.regionen) {
+    const { findeRegionBlick } = await import('./regionen/regionblick.js?v=20261210-regionen2');
+    const rb = findeRegionBlick({ regionen: erwWelt.regionen, geo, gitter: GITTER, typ: P.get('region'), R });
+    if (rb) {
+      const st = new THREE.Vector3(...rb.stand), zl = new THREE.Vector3(...rb.ziel);
+      const camH = rb.standH + rb.ueber + AUGE, zielP = zl.clone().multiplyScalar(R + rb.zielH + rb.zielHoch), camP = st.clone().multiplyScalar(R + camH);
+      const zuZiel = zielP.sub(camP).normalize();
+      stellePilot({ richtung: rb.stand, vorn: zuZiel.clone().projectOnPlane(st).normalize().toArray(), neigung: Math.max(-0.6, Math.min(0.5, Math.asin(zuZiel.dot(st)))) });
+      if (rb.ueber > 0 && !P.get('ueber')) { setzeGehen(false); cam.setLength(R + boden(cam) + rb.ueber); }
+      melde(`Region: ${rb.typ}`, true);
+    } else melde(`Keine Region „${P.get('region')}“ in diesem Seed`, false);
+  }
   if (P.get('nei')) k.neigung = THREE.MathUtils.degToRad(+P.get('nei'));
   if (P.get('ueber')) { setzeGehen(false); cam.setLength(R + boden(cam) + +P.get('ueber')); }   // Testschalter: so viele m über dem Boden schweben   // Testschalter: Blick-Neigung in Grad
   // Testschalter: ?wetter=regen|schnee|gewitter|nebel|sturm|klar … und ?uhr=19 (Ortszeit)

@@ -53,3 +53,14 @@ test('Typanteile grob: ~35 % gewöhnlich, alle Typen vorhanden, Nachbarn gleiche
   assert.ok(gleich / paare < 0.15, `${gleich}/${paare}`);
   assert.ok(g.zellen.every((c) => c.nachbarn.length >= 3 && c.nachbarn.length <= 9));
 });
+
+test('passeAnLand: Weltbäume auf Land, Meerzellen nur offenes Meer oder Inselmeer, Weltbaum-Liste bleibt dasselbe Array', () => {
+  const g = createRegionen({ seed: 7 }), liste = g.weltbaeume;
+  const land = g.zellen.map((c) => (c.mitte[0] > 0 ? 0.9 : 0.05));          // eine Halbkugel Land, die andere Meer
+  g.passeAnLand(land);
+  assert.equal(g.weltbaeume, liste); assert.equal(liste.length, 3); assert.equal(liste.filter((b) => b.lebt).length, 1);
+  for (const b of liste) assert.ok(land[b.id] >= 0.55, `Weltbaum ${b.id} auf Meer`);
+  for (const c of g.zellen) if (land[c.id] < 0.2) assert.ok(c.typ === 'gewoehnlich' || c.typ === 'wasserwelt', `${c.id}: ${c.typ}`);
+  const aus = { w: new Float32Array(7) }, m = liste[0].mitte;
+  assert.equal(g.am(m[0], m[1], m[2], aus).typ, 'weltbaum');                // am() nutzt die neuen Typen
+});

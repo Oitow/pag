@@ -10,7 +10,7 @@ gerechnet werden. Dadurch passen Meer, Seen, Flüsse, Gestein und Biome von selb
 das fertige Gitter – sie wissen nichts von Regionen (keine Kosten je Höhenabfrage). Wunder (Weltbaum, schwebende Brocken) sind
 Erweiterungen und lesen `welt.regionen`.
 
-Im Aufbau nur mit **`?regionen=1`**. Ohne den Schalter ist die Welt unverändert (Tests, Durchlauf, alte Links).
+Im Aufbau nur mit **`?regionen=1`**. Sprungziel zum Testen: **`&region=riesenberge|weltbaum|kraterland|schwebeland|wasserwelt|urwald`** (`regionen/regionblick.js`). Ohne den Schalter ist die Welt unverändert (Tests, Durchlauf, alte Links).
 
 ## Feste Verträge (nur additiv ändern)
 **`labore/erde/js/regionen/regionen.js`** – reine Logik, deterministisch je Seed:
@@ -20,9 +20,11 @@ createRegionen({ seed, anzahl = 72 }) → {
   anzahl, zellen: [{ id, mitte: [x,y,z] (Einheitsvektor), typ, nachbarn: [id…] }],
   am(x, y, z, aus?) → aus = { id, typ, w: Float32Array(REGION_TYPEN.length) (Summe 1, weich), kern: 0…1 (1 = Zellmitte, 0 = Grenze) },
   weltbaeume: [{ id, mitte, lebt }] (genau 3, genau einer lebt),
+  passeAnLand(land) (Typen neu nach Landanteil je Zelle; zellen/weltbaeume in place),
   dispose() }
 ```
-**`labore/erde/js/regionen/praegung.js`** – `createPraegung(regionen, { seed, R })` → `{ hoehe(ctx), klima(ctx) }`.
+**`labore/erde/js/regionen/praegung.js`** – `createPraegung(regionen, { seed, R })` → `{ hoehe(ctx), klima(ctx), spaet(ctx) }`.
+`hoehe` ruft zuerst `regionen.passeAnLand(landanteil[])` (Typen folgen Land/Meer der Platten), `spaet` läuft nach der Erosion vor der letzten Seen-Berechnung (Gipfel wieder aufsetzen).
 `ctx = { n, dir, nb, H, hub, R, zellKante, seed }` (+ `temp0`, `feuchte` bei `klima`), Arrays je Gitterzelle, **in place** ändern.
 `hoehe` läuft nach Platten/Grundhöhe/Vulkanen; `klima` nach dem Klima, vor Abfluss/Erosion. Höhe in m, Meer = H < 0.
 `hub` (Hebung) steuert `gebirge` (Fels, Schnee, Gratdetail) → Riesenberge heben `hub` mit.

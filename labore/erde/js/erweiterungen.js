@@ -46,8 +46,8 @@ import { createLoseDinge } from './lose-dinge.js?v=20261209-einsturz';
 import { createKleinzeug } from './kleinzeug.js?v=20261209-fundorte';
 import { createFundorteErw } from './fundorte.js?v=20261209-fundorte';
 import { createGrosszauberErw } from './grosszauber.js?v=20261209-zauber4';
-import { createWeltbaum } from './wunder/weltbaum.js?v=20261210-wunder1';
-import { createSchwebebrocken } from './wunder/schwebebrocken.js?v=20261210-wunder1';
+import { createWeltbaum } from './wunder/weltbaum.js?v=20261210-wunder2';
+import { createSchwebebrocken } from './wunder/schwebebrocken.js?v=20261210-wunder2';
 
 // Reihenfolge = Reihenfolge bei aktion(): wer zuerst kommt, darf zuerst übernehmen
 // flussFurt vor Überleben: wasserAmSpieler steht so schon im selben Bild bereit.

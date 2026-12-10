@@ -11,6 +11,9 @@ import { wasserwelt, urwald, weltbaum, schwebeland } from './praegung-formen.js'
 
 const I = (t) => REGION_TYPEN.indexOf(t);
 
+/** Krater-Liste wie in der Prägung (gleicher Seed) – nach passeAnLand aufrufen; für Sprungziele/Wunder. */
+export const kraterVon = (regionen, seed, R = 100_000) => erzeugeKrater(regionen, I('kraterland'), REGION_TYPEN, erzeugeRng(seed * 977 + 3), R);
+
 /** ctx = { n, dir, nb, H, hub, R, zellKante, seed } (Arrays je Gitterzelle, in place ändern).
  *  hoehe(ctx): nach Platten/Grundhöhe/Vulkanen, vor dem Klima. klima(ctx + { temp0, feuchte }): nach dem Klima, vor Abfluss/Erosion.
  *  spaet(ctx): nach der Erosion, vor der letzten Seen-Berechnung. */
@@ -35,7 +38,7 @@ export function createPraegung(regionen, { seed = 1, R = 100_000 } = {}) {
         for (let i = 0; i < land.length; i++) land[i] = alle[i] ? land[i] / alle[i] : 0;
         regionen.passeAnLand(land);
       }
-      krater = erzeugeKrater(regionen, iK, REGION_TYPEN, erzeugeRng(seed * 977 + 3), R);
+      krater = kraterVon(regionen, seed, R);
       sGitter = new Float32Array(n * T);
       for (let c = 0; c < n; c++) {
         const x = dir[c * 3], y = dir[c * 3 + 1], z = dir[c * 3 + 2];
