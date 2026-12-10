@@ -26,7 +26,9 @@ export function createPlanetKacheln(k) {
   // Kachelwahl hängt nur von Position, Geländehöhe und Einstellungen ab, auch beim Drehen im Stand.
   let wahlT = 1, kachelWunsch = [];
   const kachelFokus = new THREE.Vector3(Infinity, 0, 0);
-  const suchOptionen = { R, maxStufe: MAX_STUFE, hBoden: 0, teilung: 0, fein: (kk) => feld.inFleck(kk.f, kk.L, kk.ix, kk.iy) };
+  // Horizont aus dem höchsten Gipfel der Geologie (Fantasy-Riesenberge können weit über 4500 m reichen); sonst wie bisher 4500 m
+  let geoMax = 0; for (let c = 0; c < geo.hoehe.length; c++) if (geo.hoehe[c] > geoMax) geoMax = geo.hoehe[c];
+  const suchOptionen = { R, maxStufe: MAX_STUFE, hBoden: 0, teilung: 0, maxBerg: geoMax > 4400 ? geoMax + 600 : 4500, fein: (kk) => feld.inFleck(kk.f, kk.L, kk.ix, kk.iy) };
 // ---------- Kacheln ----------
 const welt = new THREE.Group();
 scene.add(welt);

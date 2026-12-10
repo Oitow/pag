@@ -28,7 +28,7 @@ import { createZeitWetter } from './zeit-wetter.js';
 import { createInventar } from '../../../engine/gameplay/inventar.js';
 import { maxStufeFuer } from './planet-baum.js';
 import { ZELLEN } from './kachel-bau.js';
-import { createErweiterungen } from './erweiterungen.js?v=20261209-ui';
+import { createErweiterungen } from './erweiterungen.js?v=20261210-wunder1';
 import { createVulkanRauch } from './vulkan-rauch.js';
 import { createWolken } from './wolken.js';
 import { createPlanetNacht } from './planet-nacht.js';
@@ -64,7 +64,8 @@ const S = { griffprobe: null, handfeuer: null, wildgrundClutter: null, clutterTa
   waldrandRoute: null, waldrandMeter: null, waldrandLaeuft: false, kuestenSonne: null, taldemo: undefined };
 const SONNE = new THREE.Vector3(0.75, 0.45, 0.48).normalize();
 const MAX_STUFE = maxStufeFuer(R, ZELLEN, 1.0);    // feinste Kacheln: ~1 m Punktabstand
-const { ladeText, GITTER, geo, geoMs } = await ladeGeologie({ SEED, R });
+// Fantasy-Regionen: im Aufbau nur mit ?regionen=1 (docs/plaene/FANTASY-REGIONEN.md)
+const { ladeText, GITTER, geo, geoMs, regionen } = await ladeGeologie({ SEED, R, regionenAn: new URLSearchParams(location.search).get('regionen') === '1' });
 // Spielstand (Graben, Gefälltes, Inventar, Uhr) je Seed im Browser – ?neu=1 fängt frisch an
 // Testflug und automatische Tests sind temporär (aus). Speichern: planet-speicher.js (engine/core/speicher, sofort beim App-Wechsel).
 const spielstand = createPlanetSpeicher({
@@ -298,7 +299,7 @@ scene.add(anker);
 const rauch = createVulkanRauch(anker, { vulkane: geo.vulkane, planet, R });
 const wolkenDecke = P.get('wolken') === 'aus' ? null : createWolken(scene, { R });
 const { erwWelt, nahwelt, ui } = createErwWelt({
-  scene, R, SEED, WILDSTART, anker, cam, oben, vorn, blick, inventar, zw, natur, eingriffe, spieler, boden, geo, GITTER, schatten, AUGE, melde, speichern,
+  scene, R, SEED, WILDSTART, anker, cam, oben, vorn, blick, inventar, zw, natur, eingriffe, spieler, boden, geo, GITTER, regionen, schatten, AUGE, melde, speichern,
   verforme, verformeViele, ebne, aktionen, journal, fussHoehe, setzeGehen,
   aufTurm: () => turmT.turmHeimat && sprungZumTurm(),   // Turm-Modul kommt weiter unten
   get planet() { return planet; }, get massiv() { return massiv; }, get heimat() { return heimat; }, get MENUE() { return MENUE; }, get daemmerwald() { return S.daemmerwald; },
@@ -337,7 +338,7 @@ const { h: ah, inventarText, zielAnzeigen } = aktionenHud;
 const { M: MENUE, zeigen: menueZeigen, sichern: menueSichern } = createPlanetMenue({ P, storage: GRIFFPROBE || WALDRAND.probe || PILOT ? null : undefined });
 const bildzeiten = P.get('messung') === '1' ? createPlanetMessung() : null;
 if (bildzeiten) document.addEventListener('visibilitychange', bildzeiten.pausieren);
-if (P.get('debug') || bildzeiten) window.__erde = { ui, gelaende, journal, natur, erweiterung: (n) => erw?.module.find((m) => m.name === n) ?? null, renderer, scene, grasTeppich, schatten, zw, camera, cam, blick, nahwelt, get loseDinge() { return erw?.module.find((m) => m.name === 'loseDinge') ?? null; }, get kacheln() { return info; }, get dispatch() { return { ...dispatch.bericht(), aktiv: kz.worker.reduce((n,w)=>n+w.offen.size,0), worker:kz.worker.length }; }, get hofprobe() { return S.hofprobe; }, get daemmerwald() { return S.daemmerwald?.info ?? null; },
+if (P.get('debug') || bildzeiten) window.__erde = { ui, gelaende, journal, natur, erweiterung: (n) => erw?.module.find((m) => m.name === n) ?? null, renderer, scene, grasTeppich, schatten, zw, camera, cam, blick, regionen, nahwelt, get loseDinge() { return erw?.module.find((m) => m.name === 'loseDinge') ?? null; }, get kacheln() { return info; }, get dispatch() { return { ...dispatch.bericht(), aktiv: kz.worker.reduce((n,w)=>n+w.offen.size,0), worker:kz.worker.length }; }, get hofprobe() { return S.hofprobe; }, get daemmerwald() { return S.daemmerwald?.info ?? null; },
   hofBlick: wert => { if (Number.isFinite(wert)) { S.hoflauf = null; hofBlick(wert); } },
   get hangbild() { return wasserU.uHangBild?.value === 1; }, schalteHangbild(neu,bedeckt) {
     if (!HANGAUSSCHNITT) return;

@@ -4,18 +4,22 @@ import { createPlanetHoehe } from './planet-hoehe.js?v=20261210-formen4';
 import { berechneGeologie } from './geologie.js';
 import { createGeoGitter } from './geo-gitter.js';
 import { altesGelaende } from './gelaende-arten.js';
+import { createRegionen } from './regionen/regionen.js?v=20261210-regionen1';
+import { createPraegung } from './regionen/praegung.js?v=20261210-regionen1';
 
 /** Geologie einmal beim Start, danach Feinheiten je Kachel. Meldet den Fortschritt im Ladetext. */
-export async function ladeGeologie({ SEED, R }) {
+export async function ladeGeologie({ SEED, R, regionenAn = false }) {
   const ladeText = document.querySelector('#load div');
   ladeText.textContent = 'Berechne Geologie…';
   await new Promise((r) => setTimeout(r, 30));
   const tGeo = performance.now();
   const GITTER = createGeoGitter(192);
-  const geo = berechneGeologie({ seed: SEED, radius: R, G: GITTER });
+  // Fantasy-Regionen (docs/plaene/FANTASY-REGIONEN.md): prägen die Geologie einmal beim Start; Worker bekommen das fertige Gitter.
+  const regionen = regionenAn ? createRegionen({ seed: SEED }) : null;
+  const geo = berechneGeologie({ seed: SEED, radius: R, G: GITTER, praegung: regionen ? createPraegung(regionen, { seed: SEED, R }) : null });
   const geoMs = performance.now() - tGeo;
   ladeText.textContent = 'Erschaffe Planet…';
-  return { ladeText, GITTER, geo, geoMs };
+  return { ladeText, GITTER, geo, geoMs, regionen };
 }
 
 /** ?ort=gebirgspilot&grat=schulter: Gebirgs-Pilot suchen und den Planeten mit dem Massiv neu bauen. → { planet, gebirgspilot, massiv } */
