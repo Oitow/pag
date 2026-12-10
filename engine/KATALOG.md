@@ -3346,10 +3346,10 @@ szene.add(new THREE.Mesh(geometrie, standardMaterial()));
 
 Genutzt von: erde, natur, riesenjagd · Tags: natur, baum, wald, vegetation, lowpoly, prozedural, wind, jahreszeit · THREE: ja
 
-### baumwerk-arten · `engine/models/natur/baumwerk-arten.js` · v1.0.0 · entwurf
+### baumwerk-arten · `engine/models/natur/baumwerk-arten.js` · v1.1.0 · entwurf
 Artdaten für Baumwerk (realistische Bäume): Wuchs, Astbildung, Dicke, Wind, Rinden- und Blatttyp je Art; Stile
 
-- `BAUMWERK_ARTEN {eiche,buche,ahorn,birke,kiefer,fichte,tanne}`
+- `BAUMWERK_ARTEN {eiche,buche,ahorn,birke,kiefer,fichte,tanne,weide}`
 - `BAUMWERK_STILE {natural,painterly,ps2}`
 - `BAUMWERK_STANDARD`
 - `artName(name) -> key|null`
@@ -3388,7 +3388,7 @@ const sk = baueSkelett('buche', { seed: 7, alter: 0.8 });   // sk.branches[i].ex
 
 Genutzt von: treeclaude · Tags: natur, baum, baumwerk, skelett, aeste, alter, wind · THREE: ja
 
-### baumwerk-texturen · `engine/models/natur/baumwerk-texturen.js` · v1.0.0 · entwurf
+### baumwerk-texturen · `engine/models/natur/baumwerk-texturen.js` · v1.1.0 · entwurf
 Prozedurale Baumwerk-Texturen ohne Downloads: kachelbare Rinde (Farbe + Normal) je Rindentyp und Blattgruppen-Atlas (2×2) je Blatttyp; Material-Cache je Art × Stil
 
 - `rindenTextur(art, stil, { klein, schrittweise }) -> { map, normal|null, weiter(ms) -> fertig, fertig }`
@@ -3404,7 +3404,7 @@ const m = baumwerkLook('tanne', 'natural');   // m.avg = mittlere Laubfarbe (fü
 
 Genutzt von: erde, treeclaude · Tags: natur, baum, baumwerk, textur, rinde, laub, atlas, prozedural · THREE: ja
 
-### baumwerk · `engine/models/natur/baumwerk.js` · v1.0.0 · entwurf
+### baumwerk · `engine/models/natur/baumwerk.js` · v1.1.0 · entwurf
 Realistische Bäume (EIN Baum-Generator): Rinde als Röhren mit Parallel-Transport-Rahmen + Laub als Blattgruppen-Karten mit Kugel-Normalen, kohärente Wind-Attribute, 2 LOD-Stufen
 
 - `baueBaumwerk(art, seed, { lod 0|1|2 (nah|mittel|weit), detail 0.3–1 (Laub), rinde 0–1 (Rinden-Detail Nahstufe), alter, hoehe, stil, dichte, breite, dicke, laub }) -> { rinde, laub, info, skelett }`

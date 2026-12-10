@@ -38,5 +38,8 @@ und im Impostor mit Alpha (sonst eckige Schatten). Engine-Tests: Determinismus, 
   (zwei Materialien) und ein Schattenmaterial, das nur für Laub-Pixel (Attribut `laubig`) den Alpha-Test macht – so bleiben
   Töpfe, Budget und Baumfall unverändert. Fotos aus der Mittelstufe. Rinden halb aufgelöst und schrittweise gerechnet.
   Messung (SwiftShader): Flug-Median besser (267 → 183 ms), Spitzen schlechter (p95 566 → 800 ms, GPU-seitig), Start +1,2 s.
+- **B2b Look (Goi: „bisschen unzufrieden“) → 10.12.:** Blattbüschel verzweigt statt Fiederwedel, Kronen innen heller,
+  Rinde lesbar (Kachel je Art, Birke mit Korkporen, Buche grau), Trauerweide als 8. Art, Laub blendet vor der Kamera und
+  auf der Sichtlinie Kamera → Figur gerastert aus. Rinden-Budget 10 % der Bildzeit. Prüfstand Nahaufnahmen: Tree Lab + `TL_DEMO`.
 - **B3 Aufräumen (nach Gois Ja zum Look):** `astbaum`/`nadelbaum`/`baum-skelett`/`baum-arten` – Nutzer umstellen, dann löschen.
   Offene Frage an Goi dann: `baum.js` (Low-Poly, Erlenwacht & Co.) behalten als Stil oder auch umstellen?

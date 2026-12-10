@@ -8,7 +8,7 @@
  *   const b = baueBaumwerk('eiche', 7, { lod: 0, detail: 0.6 }), m = baumwerkLook('eiche', 'natural');
  *   scene.add(new THREE.Mesh(b.rinde, m.bark), new THREE.Mesh(b.laub, m.leaf));   // pro Frame BAUMWERK_U.uTime.value = t
  * @tags     natur, baum, baumwerk, wald, lod, wind, rinde, laub, prozedural
- * @version  1.0.0
+ * @version  1.1.0
  * @status   entwurf
  * @three    ja
  */
@@ -48,7 +48,7 @@ export function baueGeometrie(sk, o) {
     if (b.level >= 3 && (lod > 0 || grob || !st.L3)) continue;
     const rBase = radiusAt(sp, b, 0) * M;
     if (lod > 0 && b.level >= 2 && rBase < 0.09) continue;
-    if (lod >= 2 && (b.level >= 2 || (b.level === 1 && (sp.leafAlong || rBase < 0.05)))) continue;   // weit: Stamm + Hauptäste (Nadelbäume: nur Stamm)
+    if (lod >= 2 && (b.level >= 2 || (b.level === 1 && (sp.blatt.typ === 'nadel' || rBase < 0.05)))) continue;   // weit: Stamm + Hauptäste (Nadelbäume: nur Stamm)
     if (grob && b.level >= 2 && rBase < 0.03) continue;
     let rad = lod >= 2 ? (b.level ? 3 : 5) : Math.max(3, Math.round(sp.lv[b.level].rad * st.rad * (lod ? 0.5 : 0.45 + 0.55 * rd))); if (rBase < 0.012) rad = 3;
     const ss = [], stride = st.ringStride * (lod >= 2 ? 3 : lod || grob ? 2 : 1);
@@ -105,6 +105,7 @@ export function baueGeometrie(sk, o) {
     for (let i = 0; i < n; i++) {
       const u = [r(), r(), r(), r(), r(), r(), r(), r()];
       const s = s0 + span * (i + 0.15 + 0.7 * u[0]) / n, at = sampleCurve(b, s);
+      if (sp.laubAb && at.p.y < sp.laubAb * H) continue;   // z. B. Weide: Vorhang endet über Kopfhöhe
       if (vnoise3(at.p.x * sp.gapScale, at.p.y * sp.gapScale, at.p.z * sp.gapScale, (S.seed * 7 + 3) | 0) < sp.gap) continue;
       out.subVectors(at.p, cr.c).divide(cr.rv); const inner = out.length(); if (inner < 1e-4) out.copy(UP); out.normalize();
       upv.copy(at.d).multiplyScalar(0.5).addScaledVector(out, 0.65); upv.x += (u[1] - 0.5) * 0.9; upv.y += (u[2] - 0.5) * 0.5 + sp.cardUp - sp.droop; upv.z += (u[3] - 0.5) * 0.9; upv.normalize();

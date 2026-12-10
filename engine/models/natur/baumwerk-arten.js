@@ -1,12 +1,12 @@
 /**
  * @modul    baumwerk-arten
  * @zweck    Artdaten für Baumwerk (realistische Bäume): Wuchs, Astbildung, Dicke, Wind, Rinden- und Blatttyp je Art; Stile
- * @api      BAUMWERK_ARTEN {eiche,buche,ahorn,birke,kiefer,fichte,tanne} ; BAUMWERK_STILE {natural,painterly,ps2} ; BAUMWERK_STANDARD ; artName(name) -> key|null ; artVon(name) -> Artdaten ; kannBaumwerk(name) -> bool
+ * @api      BAUMWERK_ARTEN {eiche,buche,ahorn,birke,kiefer,fichte,tanne,weide} ; BAUMWERK_STILE {natural,painterly,ps2} ; BAUMWERK_STANDARD ; artName(name) -> key|null ; artVon(name) -> Artdaten ; kannBaumwerk(name) -> bool
  * @beispiel
  *   import { BAUMWERK_ARTEN, artVon } from '../../engine/models/natur/baumwerk-arten.js';
  *   const h = artVon('oak').H;   // englische Namen (oak, birch, pine, …) gehen auch
  * @tags     natur, baum, baumwerk, arten, wald
- * @version  1.0.0
+ * @version  1.1.0
  * @status   entwurf
  * @three    nein
  */
@@ -165,11 +165,33 @@ export const BAUMWERK_ARTEN = {
         for (let i = 0; i < n; i++) { const t = 0.12 + 0.88 * (i + 0.4 * r()) / Math.max(1, n); out.push({ t, phi: (i % 2 ? 0 : Math.PI) + (r() - 0.5) * 0.4, ang: (48 + 18 * r()) * D, len: (0.18 + b.len * 0.3 * (1 - 0.62 * t)) * (0.8 + 0.4 * r()) }); }
       }
     }
-  }
+  },
+  weide: {   // Trauerweide am Wasser: kurzer dicker Stamm, ausladende Hauptäste, lange hängende Ruten mit schmalen Blättern
+    label: 'Weide', H: 14, years: 70, tipR: 0.0034, K: 4.4, pipe: 2.0, flare: 0.8, lobes: 6, trunkTaper: 0.35, maxLevel: 3, prune: 0.05,
+    lv: [{ seg: 0.3, wander: 0.05, kink: 0.1, kinkAmt: 0.3, trop: 0.02, rad: 16 }, { seg: 0.45, wander: 0.14, kink: 0.25, kinkAmt: 0.4, trop: 0.01, rad: 10 },
+         { seg: 0.3, wander: 0.08, kink: 0, trop: -0.2, rad: 4 }, { seg: 0.2, wander: 0.06, kink: 0, trop: -0.42, rad: 3 }],
+    grow: [0.24, 0.34, 0.26, 0.16], delay: [0, 0.01, 0.01, 0.01], wind: [0.008, 0.07, 0.16, 0.1],
+    leafMin: 2, leafAlong: true, spray: 0.085, card: 0.62, cardUp: -0.5, droop: 0.95, gap: 0.2, gapScale: 0.5, fold: 0.05, asym: 0.15, laubAb: 0.25,
+    rinde: { typ: 'furchen', seed: 91, furchen: 7, ton: [1.08, 1.06, 1.0], kachel: 0.9 },
+    blatt: { typ: 'oval', atlas: 8, n: [11, 4], laenge: [0.16, 0.05], mitteKurz: 0, breite: 0.17, knick: 0.7, stiel: '#7a6a30', bogen: -1.6, zweige: 2, proZweig: 9,
+             hsl: { natural: [80, 36, 40], painterly: [82, 40, 40], ps2: [82, 46, 40] } },
+    rindeTon(b) { return b.level >= 2 ? [0.95, 0.82, 0.48] : null; },   // gelbliche Ruten
+    trunk: (r, H) => H * (0.3 + 0.08 * r()),
+    spawn(b, r, H, S, out) {
+      if (b.level === 0) laubKrone([3, 3, 38, 22, 0.36, 0.1], [3, 16, 20, 0.42, 0.1], b, r, H, out);
+      else if (b.level === 1) {
+        const n = Math.round((9 + 5 * r()) * S.dens * Math.min(1.6, b.len / 4));
+        for (let i = 0; i < n; i++) { const t = 0.25 + 0.75 * (i + 0.4 * r()) / n; out.push({ t, phi: i * 2.4 + r(), ang: (40 + 35 * r()) * D, len: H * (0.2 + 0.12 * r()) * (1 - 0.3 * t) }); }
+      } else if (b.level === 2) {
+        const n = Math.round((3 + 3 * r()) * S.dens);
+        for (let i = 0; i < n; i++) { const t = 0.2 + 0.8 * (i + 0.4 * r()) / n; out.push({ t, phi: i * 2.4 + r(), ang: (20 + 20 * r()) * D, len: 0.6 + 0.9 * r() }); }
+      }
+    }
+  },
 };
 for (const [k, a] of Object.entries(BAUMWERK_ARTEN)) a.key = k;
 
-const ALIAS = { oak: 'eiche', beech: 'buche', maple: 'ahorn', birch: 'birke', pine: 'kiefer', spruce: 'fichte', fir: 'tanne' };
+const ALIAS = { oak: 'eiche', beech: 'buche', maple: 'ahorn', birch: 'birke', pine: 'kiefer', spruce: 'fichte', fir: 'tanne', willow: 'weide' };
 /** Name (deutsch oder englisch) → Artschlüssel oder null. */
 export function artName(name) { return BAUMWERK_ARTEN[name] ? name : (ALIAS[name] || null); }
 /** Name → Artdaten (unbekannt → Eiche). */

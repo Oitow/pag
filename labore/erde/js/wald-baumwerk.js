@@ -9,7 +9,7 @@ import { rindenTextur, laubAtlas } from '../../../engine/models/natur/baumwerk-t
 import { BAUMWERK_WIND_FN } from '../../../engine/render/baumwerk-material.js';
 import { UEBER_ZONE_VERT_KOPF, UEBER_FRAG_KOPF, UEBER_FRAG } from '../../../engine/render/ueberblenden.js';
 
-export const WALD_BAUMWERK = new Set(['eiche', 'buche', 'ahorn', 'birke', 'kiefer', 'fichte', 'tanne']);
+export const WALD_BAUMWERK = new Set(['eiche', 'buche', 'ahorn', 'birke', 'kiefer', 'fichte', 'tanne', 'weide']);
 // Stufen: nah = volle Form mit wenig Laub-/Rindendetail (Handy), mittel = Baumwerk-LOD 1, weit = Stamm + Hauptäste + große Laubkarten
 const STUFE = { nah: { lod: 0, detail: 0.35, rinde: 0.3 }, mittel: { lod: 1 }, weit: { lod: 2 } };
 const HOEHE_ZU_H = 1.13;   // Baumwerk-Bäume werden ~13 % höher als ihr H → so passt die Zielhöhe fast ohne Nachskalieren
@@ -65,6 +65,19 @@ export function waldBaumSchritt(ms = 3) {
   while (offen.length && performance.now() - t0 < ms) if (offen[0].weiter(ms - (performance.now() - t0))) offen.shift();
 }
 
+// Laub gerastert ausblenden, wo es die Sicht versperrt: direkt vor der Kamera (unter 0,7 m weg, ab 2,4 m voll)
+// und in einem Schlauch um die Sichtlinie Kamera → Figur (Figur = Szenen-Ursprung, gleitender Ursprung).
+// Sonst steckt die Kamera im Weidenvorhang oder hinter Fichtenzweigen und die Figur ist verdeckt.
+const NAH_AUS = `
+float nahF = clamp((length(vViewPosition) - 0.7) / 1.7, 0.0, 1.0);
+vec3 spV = viewMatrix[3].xyz, frV = -vViewPosition;
+float spL2 = dot(spV, spV);
+if (spL2 > 1.0) {
+  float st = clamp(dot(frV, spV) / spL2, 0.0, 1.0);
+  nahF = min(nahF, max(clamp((length(frV - spV * st) - 0.5) / 0.9, 0.0, 1.0), smoothstep(0.82, 1.0, st)));
+}
+if (nahF < 1.0 && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) > nahF) discard;
+`;
 function patche(m, wind, u, art) {
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, wind, u);
@@ -72,7 +85,8 @@ function patche(m, wind, u, art) {
     let f = UEBER_FRAG_KOPF + 'varying float vLaubig;\n' + sh.fragmentShader.replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n' + UEBER_FRAG);
     if (art === 'tiefe') f = f.replace('#include <alphatest_fragment>', 'if (vLaubig > 0.5) {\n#include <alphatest_fragment>\n}');
     else f = f.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * 0.28;');   // Streulicht wie natur.js
-    if (art === 'laub') f = f.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal *= faceDirection;')
+    if (art === 'laub') f = f.replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n' + NAH_AUS)
+      .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal *= faceDirection;')
       .replace('#include <color_fragment>', '#include <color_fragment>\nif (!gl_FrontFacing) diffuseColor.rgb *= vec3(1.12, 1.18, 0.9);');   // hellere Blattunterseiten
     sh.fragmentShader = f;
   };

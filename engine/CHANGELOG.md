@@ -1,5 +1,10 @@
 # Engine-Changelog
 
+## 2026-12-10 – Baumwerk 1.1: schönere Bäume + Weide
+- models/natur/baumwerk-texturen 1.1.0: Blattatlas zeichnet verzweigte Zweiglein mit überlappenden Blättern (hinten dunkler, vorn heller, verkürzt, helle Unterseiten) statt Fiederwedel; Birkenrinde mit feinen Korkporen statt großer Flecken; Buche mittelgrau mit Moos; Eiche/Fichte heller
+- models/natur/baumwerk-arten 1.1.0 (additiv): neue Art `weide` (Trauerweide, Alias `willow`); neue optionale Parameter `rinde.kachel` (Kachelbreite in m), `blatt.anordnung|zweige|proZweig|bogen`, `laubAb` (kein Laub unter laubAb·H); Birke mit dunklem Stammfuß
+- models/natur/baumwerk 1.1.0: Kronen innen heller (Abdunklung ≥ 50 %); `lod 2` lässt Hauptäste nur bei Nadelbäumen weg (Blatt-Typ statt `leafAlong`)
+
 ## 2026-12-10 – Baumwerk: ein Baum-Generator (Plan docs/plaene/BAUMWERK.md, B1)
 - neu 1.0.0: models/natur/baumwerk-arten, baumwerk-skelett, baumwerk, baumwerk-texturen; render/baumwerk-material – der Kern des Tree-Labors (Asthierarchie, Alter, Röhrenmodell, Rinden-Röhren, Blattgruppen-Karten, kohärenter Wind, prozedurale Rinde + Blattatlas) als Baukasten
 - 7 Arten: eiche, birke, kiefer (wie im Labor) + neu buche, ahorn, fichte, tanne; englische Namen als Alias; Option `rinde` (0–1) für eine billige Nahstufe

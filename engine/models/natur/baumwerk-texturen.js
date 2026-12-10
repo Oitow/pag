@@ -6,7 +6,7 @@
  *   import { baumwerkLook } from '../../engine/models/natur/baumwerk-texturen.js';
  *   const m = baumwerkLook('tanne', 'natural');   // m.avg = mittlere Laubfarbe (für Fern-Ersatz)
  * @tags     natur, baum, baumwerk, textur, rinde, laub, atlas, prozedural
- * @version  1.0.0
+ * @version  1.1.0
  * @status   entwurf
  * @three    ja
  */
