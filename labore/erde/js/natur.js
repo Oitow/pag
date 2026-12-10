@@ -15,7 +15,7 @@ import { baueGruppe } from '../../../engine/models/natur/landschaftsgruppen.js';
 import { baueFundmodell } from '../../../engine/models/natur/fundmodelle.js';
 import { createAssetCache } from '../../../engine/models/natur/natur-assets.js';
 import { baueAstbaum, baueAstbaumFern, kannAstbaum } from '../../../engine/models/natur/astbaum.js';
-import { createBaumImpostor } from '../../../engine/render/baum-impostor.js?v=20261210-bw1';
+import { createBaumImpostor } from '../../../engine/render/baum-impostor.js?v=20261210-bw2';
 import { UEBER_ZONE_VERT_KOPF, UEBER_FRAG_KOPF, UEBER_FRAG, ueberZone } from '../../../engine/render/ueberblenden.js';
 import { STREU_ARTEN, STRIDE } from './natur-streu.js?v=20261210-urwald1';
 import { kugelZuWuerfel } from './boden-netz.js';
@@ -23,7 +23,7 @@ import { bildPxProMeter, sichtgroessenStufe } from '../../../engine/render/sicht
 import { planeLodBudget } from '../../../engine/render/lod-budget.js';
 import { baueWildgrundPalme } from './wald-palme.js';
 import { waldAusblendMitte, waldDeckung, waldStufe } from './wald-lod.js';
-import { WALD_BAUMWERK, baueWaldBaum, waldBaumMaterial, waldBaumAufraeumen, waldBaumSchritt } from './wald-baumwerk.js?v=20261210-bw1';
+import { WALD_BAUMWERK, baueWaldBaum, waldBaumMaterial, waldBaumAufraeumen, waldBaumSchritt, waldBaumFertig } from './wald-baumwerk.js?v=20261210-bw2';
 
 const FUNDUS = new Set(['granitblock', 'schiefer', 'rohrkolben', 'seerose', 'steinpilz', 'forelle', 'barsch']);
 const VOLL = [1.08, 1.25, 0.88];
@@ -360,7 +360,7 @@ export function createNatur(scene, { istWeg = () => false, renderer = null, bode
     schmutzig = true;
   }
   function fernAtlasSchritt() {
-    if (!renderer || atlasFehler || impostor?.fertig || !atlasBaeume.length || renderer.getContext().isContextLost()) return;
+    if (!renderer || atlasFehler || impostor?.fertig || !atlasBaeume.length || !waldBaumFertig() || renderer.getContext().isContextLost()) return;
     try {
       if (!impostor) {
         impostor = createBaumImpostor({

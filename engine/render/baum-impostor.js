@@ -132,6 +132,7 @@ export function createBaumImpostor({ renderer, baeume, richtungen = 8, px = 128,
       // Rand-Farbe = mittlere Kronenfarbe mit Alpha 0 → keine dunklen Säume in den Mipmaps
       const summe = Math.max(1e-6, (mittelF[0] + mittelF[1] + mittelF[2]) / 3) ;
       const rand = new THREE.Color(mittelF[0] / summe * saum, mittelF[1] / summe * saum, mittelF[2] / summe * saum);
+      try {
       for (const [rt, mat, klar] of [[farbRT, passMat(farbMat, 0), rand], [normRT, passMat(normMat, 1), new THREE.Color(0.5, 0.5, 1)]]) {
         mesh.material = mat;
         renderer.setRenderTarget(rt);
@@ -150,7 +151,7 @@ export function createBaumImpostor({ renderer, baeume, richtungen = 8, px = 128,
           yield;
         }
       }
-      eigene?.forEach((paar) => paar?.forEach((m) => m.dispose()));
+      } finally { eigene?.forEach((paar) => paar?.forEach((m) => m.dispose())); }   // auch bei Abbruch (dispose während der Aufnahme)
       // Anzeige-Quad (um die Baummitte: x quer, y hoch; impMitte = Höhe der Mitte)
       const [qx0, qx1, qy0, qy1] = eng ? huelle(p, cy, S, richtungen, 3 * (2 * S) / px) : [-S, S, -S, S];
       const u = (x) => (x + S) / (2 * S);

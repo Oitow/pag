@@ -47,7 +47,7 @@ const KOERPER = `
 }
 `;
 
-const cache = new Map();   // Art → { rinde, rindeNormal, laub, avg }
+const cache = new Map();   // Art → { rinde, rindeNormal, laub, avg } – modulweit: es gibt nur EINE Natur je Seite (dispose räumt alles)
 const offen = [];          // Rinden, die noch gerechnet werden (halbe Auflösung, schrittweise: kein Startruckler)
 function texturen(art) {
   if (!cache.has(art)) {
@@ -57,6 +57,8 @@ function texturen(art) {
   }
   return cache.get(art);
 }
+/** true, wenn alle Rinden fertig sind (erst dann Impostor-Fotos aufnehmen, sonst steht die Platzhalterfarbe darin). */
+export const waldBaumFertig = () => offen.length === 0;
 /** Je Bild aufrufen: rechnet offene Rindentexturen höchstens ms Millisekunden weiter. */
 export function waldBaumSchritt(ms = 3) {
   const t0 = performance.now();
