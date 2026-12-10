@@ -206,7 +206,8 @@ function fernBaeume(k, planet, N, M, P, D, IF, nor, kante, abstand, cx, cy, cz) 
     const deckung = waldDeckung(D[g * 3] * r, D[g * 3 + 1] * r, D[g * 3 + 2] * r);
     const kueste = IF[g * NF + FW.kueste];
     const kuestenfaktor = kuestenWaldFaktor(D[g * 3] * r, D[g * 3 + 1] * r, D[g * 3 + 2] * r, h, kueste);
-    const dichte = (wald * 0.24 + 0.002) * deckung * kuestenfaktor / 16;
+    const urwald = biom(T, F) === BIOM.REGENWALD;
+    const dichte = (wald * (urwald ? 0.5 : 0.24) + 0.002) * deckung * kuestenfaktor / 16;
     const erwartet = dichte * flaeche;
     let anzahl = erwartet < 1 ? (z() < erwartet ? 1 : 0) : Math.min(maxJeZelle, Math.round(erwartet));
     if (!anzahl) continue;
@@ -221,7 +222,8 @@ function fernBaeume(k, planet, N, M, P, D, IF, nor, kante, abstand, cx, cy, cz) 
       const typ = fernwaldTyp(nadel, palme, wald, buendel, (a * 17.63 + b * 11.19) % 1);
       const art = typ === 2 ? 'palme' : nadel ? 'fichte' : warm > 0.5 ? 'tropenbaum' : 'buche';
       const wurf = z();
-      const hoehe = ZIEL_HOEHE[art] * waldSkala(art, wald, fl, wurf) * (1 + 0.13 * (buendel - 1))
+      const riese = urwald && art === 'tropenbaum' && wurf > 0.93;   // Urwaldriese ragt über das Dach
+      const hoehe = ZIEL_HOEHE[art] * (riese ? (45 + 25 * (wurf - 0.93) / 0.07) / ZIEL_HOEHE.tropenbaum : urwald ? 0.8 + 0.4 * wurf : waldSkala(art, wald, fl, wurf)) * (1 + 0.13 * (buendel - 1))
         * kuestenBaumSkala(kuestenfaktor, kueste, h, wurf);
       const p = [0, 0, 0];
       for (let c = 0; c < 3; c++) {

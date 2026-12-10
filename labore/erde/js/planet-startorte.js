@@ -6,7 +6,7 @@ import { zielO, zielD } from './planet-ziel.js?v=20261210-zielen1';
 import { findeWaldrand } from './waldrand.js';
 import { kuestenSonnenvektor } from './kuestenlicht.js';
 import { leseLandepunkt, planetSpawn } from './planet-spawn.js';
-import { streuKacheln, STREU_ARTEN, STRIDE } from './natur-streu.js?v=20261209-g2';
+import { streuKacheln, STREU_ARTEN, STRIDE } from './natur-streu.js?v=20261210-urwald1';
 import { ZIEL_HOEHE } from './natur.js?v=20261209-form';
 import { MARKEN_INDEX, waldmarken } from './waldmassstab.js';
 
