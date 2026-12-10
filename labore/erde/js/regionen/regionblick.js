@@ -7,7 +7,7 @@ import { kraterVon } from './praegung.js';
 const ANSICHT = {   // abstand (m) zum Ziel, ueber (m über Boden), zielHoch (Blick auf Ziel + so viel m)
   riesenberge: { abstand: 16000, ueber: 120, zielHoch: 0 },
   weltbaum: { abstand: 9000, ueber: 120, zielHoch: 900 },
-  kraterland: { abstand: 9000, ueber: 250, zielHoch: 0 },   // abstand wird auf den Kraterrand gesetzt
+  kraterland: { abstand: 9000, ueber: 200, zielHoch: -500 },   // abstand wird auf den Kraterrand gesetzt
   schwebeland: { abstand: 3000, ueber: 150, zielHoch: 250 },
   wasserwelt: { abstand: 7000, ueber: 900, zielHoch: -300 },
   urwald: { abstand: 3000, ueber: 40, zielHoch: 0 },
@@ -41,11 +41,11 @@ export function findeRegionBlick({ regionen, geo, gitter, typ, R = 100_000 }) {
   if (typ === 'kraterland') {                       // größter Krater an Land, trockene mit Zentralberg zuerst
     let bestK = null, bw = -1;
     for (const k of kraterVon(regionen, geo.seed, R)) {
-      if (!(H[gitter.zelleVon(k.d[0], k.d[1], k.d[2])] > 0)) continue;
-      const w = k.rad * (k.boden < 1 ? 2 : 1) * (k.peak ? 1.5 : 1);
+      if (!(H[gitter.zelleVon(k.d[0], k.d[1], k.d[2])] > 250)) continue;   // nicht an der Küste
+      const w = k.rad * (k.boden < 1 ? 2 : 1) * (k.peak ? 1.5 : 1) / (1 + Math.max(0, H[gitter.zelleVon(k.d[0], k.d[1], k.d[2])] - 1000) / 500);   // tiefe Lage: nicht im Hochgebirge/Schnee
       if (w > bw) { bw = w; bestK = k; }
     }
-    if (bestK) { ziel = bestK.d.slice(); kraterRand = bestK.rad * R * 1.08; }
+    if (bestK) { ziel = bestK.d.slice(); kraterRand = bestK.rad * R * 0.95; }
   }
   const hAn = (d) => Math.max(0, H[gitter.zelleVon(d[0], d[1], d[2])]);
   const zielH = hAn(ziel), A = { ...ANSICHT[typ] };
