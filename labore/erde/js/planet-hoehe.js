@@ -7,7 +7,8 @@ import { createNoise3D } from '../../../engine/core/noise.js';
 import { createGeoGitter } from './geo-gitter.js';
 import { GESTEIN_FARBE } from './geologie.js?v=20261209-g2';
 import { tempAm, bodenFarbe } from './klima.js?v=20261209-g2';
-import { createGelaendeformen } from './gelaendeformen/index.js';
+import { createGelaendeformen } from './gelaendeformen/index.js?v=20261210-formen2';
+import { createHangFeld } from './gelaendeformen/hang.js?v=20261210-formen2';
 import { kuestenProfil, kuestenRelief } from './kuestenprofil.js';
 
 const glatt = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -24,6 +25,14 @@ export function createPlanetHoehe({ seed = 1, radius = 100_000, geo, G: gitter, 
   const GF_FORMEN = formen === false ? null : createGelaendeformen({ seed, R, aus: Array.isArray(formen) ? formen : [] });
   const G = gitter || createGeoGitter(geo.N);
   const { hoehe: GH, spiegel: GF, ab: GA, flaeche: GA2, gebirge: GB, gestein: GS, temp0: GT, feuchte: GFe } = geo;
+  const HANG = GF_FORMEN ? createHangFeld({ G, GH, R }) : null;
+  const hangLaden = () => {                                              // gw gehört zur laufenden probe()
+    // Vorfilter: Grobgefälle der 4 Zellen (liegen schon im Cache). Fast eben → Hang 0, ohne die Hangtabelle anzufassen.
+    const z0 = gw.z[0], z1 = gw.z[1], z2 = gw.z[2], z3 = gw.z[3];
+    const rau = Math.max(Math.abs(GH[z1] - GH[z0]), Math.abs(GH[z3] - GH[z2]), Math.abs(GH[z2] - GH[z0]), Math.abs(GH[z3] - GH[z1])) / ZK;
+    if (rau < 0.045) { ort.hang = 0; ort.fall[0] = ort.fall[1] = ort.fall[2] = 0; }
+    else HANG.lese(gw, ort, ort.rx, ort.ry, ort.rz);
+  };
   const dir = G.dir, nb = G.nb;
   const ZK = geo.zellKante, AMIN = geo.amin;
   const gw = G.neueGewichte();
@@ -68,7 +77,14 @@ export function createPlanetHoehe({ seed = 1, radius = 100_000, geo, G: gitter, 
     return spitz;
   }
 
-  const ort = { h: 0, temp: 0, feuchte: 0, gebirge: 0, gestein: 0, see: 0, kueste: 0, meer: 0, sw: new Float64Array(5) };
+  const ort = { h: 0, temp: 0, feuchte: 0, gebirge: 0, gestein: 0, see: 0, kueste: 0, meer: 0, hang: -1, fall: new Float64Array(3), rx: 0, ry: 0, rz: 0, laden: null, ladeSw: null, swOk: false, sw: new Float64Array(5) };
+  ort.laden = hangLaden; ort.gw = gw; ort.dir = dir;
+  ort.ladeSw = () => {                                                  // Gesteinsanteile erst auf Anfrage (swVon)
+    const sw = ort.sw;
+    sw[0] = sw[1] = sw[2] = sw[3] = sw[4] = 0;
+    for (let i = 0; i < 4; i++) sw[GS[gw.z[i]]] += gw.w[i];
+    ort.swOk = true;
+  };
   const aus = { vulkan: 0, lava: 0, eingriff: 0, feld: 0, h: 0, wasser: -Infinity, ufer: 0, kueste: 0, fluss: 0, gebirge: 0, meer: 0, temp: 0, feuchte: 0, fr: 0, fg: 0, fb: 0, gestein: 0 };
 
   /** Füllt `aus`: h = Boden (m über Meer), wasser = Wasserspiegel (−∞ = kein Wasser), ufer 0…1, fluss 0/1,
@@ -179,8 +195,7 @@ export function createPlanetHoehe({ seed = 1, radius = 100_000, geo, G: gitter, 
     if (GF_FORMEN && Fm >= 0.5 && h > 8) {
       ort.h = h; ort.temp = tempAm(t0, h); ort.feuchte = fe0; ort.gebirge = gb; ort.gestein = GS[gw.naechste];
       ort.see = seeEinfluss; ort.kueste = kueste; ort.meer = 0;
-      ort.sw[0] = ort.sw[1] = ort.sw[2] = ort.sw[3] = ort.sw[4] = 0;
-      for (let i = 0; i < 4; i++) ort.sw[GS[gw.z[i]]] += gw.w[i];
+      ort.swOk = false; ort.hang = -1; ort.rx = dx; ort.ry = dy; ort.rz = dz;                           // Hang erst auf Anfrage rechnen (hangVon)
       h += GF_FORMEN.anwenden(x, y, z, ort, feinste);
     }
     let vulkan = 0, lava = 0;

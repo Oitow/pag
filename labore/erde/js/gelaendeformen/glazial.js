@@ -1,7 +1,7 @@
 // Glazial: Kare (Mulden mit Rand), abgeflachte U-Trogtäler und Moränenwälle bei kalt + hoch.
 // Über ~2000 m (Gipfelzone, Grat-System) blendet es aus: Gipfel bleiben unangetastet.
 import { createNoise3D } from '../../../../engine/core/noise.js';
-import { glatt, trocken } from './hilfen.js';
+import { glatt, trockenVon } from './hilfen.js?v=20261210-formen2';
 
 export function createGlazial({ seed }) {
   const n = createNoise3D(seed * 7 + 503);
@@ -10,7 +10,7 @@ export function createGlazial({ seed }) {
     welle: 120,
     gewicht(ort) {
       if (ort.temp > 4 || ort.h < 500 || ort.h > 2600) return 0;                                       // schneller Ausschluss
-      return trocken(ort) * glatt(4, -4, ort.temp) * glatt(500, 1100, ort.h) * (1 - glatt(1900, 2600, ort.h)) * (0.35 + 0.65 * glatt(0.1, 0.5, ort.gebirge));
+      return trockenVon(ort) * glatt(4, -4, ort.temp) * glatt(500, 1100, ort.h) * (1 - glatt(1900, 2600, ort.h)) * (0.35 + 0.65 * glatt(0.1, 0.5, ort.gebirge));
     },
     dh(x, y, z, ort, feinste) {
       const t = Math.abs(n(x / 2600 + 4, y / 2600, z / 2600 - 6));                 // Nulllinie = Talachse
