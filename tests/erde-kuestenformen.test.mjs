@@ -7,12 +7,12 @@ const R = 100_000;
 const punkt = (i) => { const a = i * 0.37, b = i * 0.91; const c = Math.cos(b); return [R * c * Math.cos(a), R * Math.sin(b), R * c * Math.sin(a)]; };
 const ort = (h, sanft, fels) => ({ h, temp: 12, feuchte: 0.5, gebirge: 0, see: 0, kueste: 0.8, kuesteSanft: sanft, kuesteFels: fels, meer: 0 });
 
-test('Land bleibt Land: h + dh ≥ 0,3 m, |dh| ≤ 30 m, auch mit vollem Gewicht', () => {
+test('Land bleibt Land: h + dh ≥ 0,3 m, |dh| ≤ 38 m, auch mit vollem Gewicht', () => {
   const f = createKuestenformen({ seed: 5 });
   for (let h = 0.3; h < 200; h += 0.37) for (let i = 0; i < 40; i++) {
     for (const o0 of [ort(h, 0.9, 0), ort(h, 0, 0.9), ort(h, 0.5, 0.5)]) {
       const [x, y, z] = punkt(i), d = f.dh(x, y, z, o0);
-      assert.ok(Number.isFinite(d) && Math.abs(d) <= 30, `dh=${d}`);
+      assert.ok(Number.isFinite(d) && Math.abs(d) <= 38, `dh=${d}`);
       assert.ok(h + d >= 0.3 - 1e-9, `h=${h} dh=${d}`);
     }
   }

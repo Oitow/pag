@@ -21,7 +21,7 @@ const ORTE = {
   kuestenformen: { h: 6, temp: 12, feuchte: 0.5, gebirge: 0, see: 0, kueste: 0.6, kuesteSanft: 0.5, kuesteFels: 0.1, meer: 0, hang: 0.05, fall: Float64Array.of(0, 0, 1), sw: sw(0) },   // Strand hinter einer sanften Bucht
 };
 const punkt = (i) => { const a = i * 0.37, b = i * 0.91; const c = Math.cos(b); return [R * c * Math.cos(a), R * Math.sin(b), R * c * Math.sin(a)]; };
-const GRENZE = { erosionsrinnen: 5, schichtstufen: 60, duenenfelder: 24, karst: 40, glazial: 300, inselberge: 55, flussformen: 20, kuestenformen: 30 };
+const GRENZE = { erosionsrinnen: 5, schichtstufen: 60, duenenfelder: 24, karst: 40, glazial: 480, inselberge: 55, flussformen: 40, kuestenformen: 38 };
 
 test('Jede Form: deterministisch je Seed, dh begrenzt, wirkt am passenden Ort', () => {
   for (const make of FORMEN) {

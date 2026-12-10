@@ -9,7 +9,7 @@ const MIN_LAND = 0.3;                                                          /
 export function createKuestenformen({ seed }) {
   const n = createNoise3D(seed * 7 + 607);
   const wallGew = (ort) => glatt(0.05, 0.4, ort.kueste) * glatt(0.12, 0.5, ort.kuesteSanft) * (1 - glatt(14, 26, ort.h)) * (1 - 0.7 * glatt(0.15, 0.5, ort.kuesteFels));
-  const terrGew = (ort) => glatt(0.05, 0.4, ort.kueste) * glatt(0.15, 0.5, ort.kuesteFels) * glatt(18, 30, ort.h) * (1 - glatt(120, 170, ort.h));
+  const terrGew = (ort) => glatt(0.05, 0.4, ort.kueste) * glatt(0.15, 0.5, ort.kuesteFels) * (1 - glatt(110, 160, ort.h));
   return {
     name: 'kuestenformen',
     kueste: true,                                                              // läuft auch am Strand (index.js)
@@ -29,19 +29,20 @@ export function createKuestenformen({ seed }) {
         const bog = n(x / 260, y / 260, z / 260);
         const luecke = glatt(-0.35, 0.15, n(x / 120 + 9, y / 120, z / 120));
         const luecke2 = glatt(-0.45, 0.1, n(x / 150, y / 150 - 4, z / 150 + 2));
-        const w1 = (h - (3.2 + 1.4 * bog)) / 1.7, w2 = (h - (8.5 + 2.4 * bog)) / 2.4;
-        d += gw / g * (4.5 * luecke * Math.exp(-w1 * w1) + 6.5 * luecke2 * Math.exp(-w2 * w2) * glatt(1.5, 6, h));
+        const w1 = (h - (2.4 + 1.0 * bog)) / 1.5, w2 = (h - (6 + 1.6 * bog)) / 2.2;
+        d += gw / g * (1.6 * luecke * Math.exp(-w1 * w1) + 2.4 * luecke2 * Math.exp(-w2 * w2) * glatt(1.5, 6, h));   // Wälle ≤ ~2,5 m: Meerblick bleibt
       }
       if (gt > 0) {
-        // Brandungsterrasse: Hang wird zu einem Absatz abgeflacht (Trittfläche), darüber steigt der Hang wieder an
-        const dick = 9 + 6 * (n(x / 300 + 3, y / 300, z / 300) * 0.5 + 0.5);                // Stufenhöhe 9…15 m
-        const c = 34 + 10 * n(x / 400, y / 400 + 5, z / 400);                                 // Höhe der Trittfläche
-        const da = 1.7 * dick, an = c + da + 14 + 20 * (n(x / 180, y / 180, z / 180 + 8) * 0.5 + 0.5);
+        // Brandungsplattform: Hang bis zur Kliffkante wird zu einer fast ebenen Platte knapp über dem Meer (Höhe P) gekappt,
+        // dahinter steigt ein steiles Kliff von P bis zur Oberkante hB (Stufe 12…40 m) und geht ins natürliche Gelände über.
+        const P = 3.5 + 2.5 * (n(x / 300 + 3, y / 300, z / 300) * 0.5 + 0.5);                // Plattformhöhe 3,5…6,5 m
+        const hA = 20 + 14 * (n(x / 400, y / 400 + 5, z / 400) * 0.5 + 0.5);                  // Plattform reicht bis natürliche Höhe 20…34 m
+        const hB = hA + 14 + 14 * (n(x / 180, y / 180, z / 180 + 8) * 0.5 + 0.5);             // Kliff-Oberkante: natürliche Höhe
         const vorh = glatt(-0.5, 0.2, n(x / 220 - 6, y / 220, z / 220));                     // Terrasse läuft aus
-        const absatz = glatt(c, c + da, h) * (1 - glatt(an, an + 0.8 * dick, h));
-        d -= gt / g * vorh * dick * absatz;
+        const ziel = h >= hB ? h : P * glatt(0.3, 3, h) + (h > hA ? (hB - P) * glatt(hA, hB, h) * (0.4 + 0.6 * glatt(hA, hB, h)) : 0) + 0.04 * Math.max(0, h - 3);
+        d += gt / g * vorh * (Math.min(ziel, h) - h);
       }
-      return Math.max(Math.min(d, 30), -(h - MIN_LAND) * 0.98);                // harte Regel: Land bleibt Land
+      return Math.max(Math.min(d, 8), -Math.min(38, (h - MIN_LAND) * 0.98));                // harte Regel: Land bleibt Land
     },
   };
 }

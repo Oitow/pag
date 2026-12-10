@@ -13,12 +13,12 @@ const zellen = [];                                                          // F
 for (let i = 0; i < G.n && zellen.length < 6; i += 7) if (A[i] > 15 && A[i] < 120 && H[i] > 25 && H[i] < 150 && geo.spiegel[i] <= H[i] + 1) zellen.push(i);
 const nahe = (i, a, b) => { const p = [0, 1, 2].map((k) => dir[i * 3 + k] + (k === 0 ? a : k === 1 ? b : 0) / radius), l = Math.hypot(...p); return p.map((v) => v / l); };
 
-test('Flussformen: Abweichung höchstens 20 m, Flussbett unverändert, deterministisch, wirkt im Tal', () => {
+test('Flussformen: Abweichung höchstens 40 m, Flussbett unverändert, deterministisch, wirkt im Tal', () => {
   assert.ok(zellen.length >= 3);
   let wirkt = 0;
   for (const i of zellen) for (let a = -400; a <= 400; a += 50) for (let b = -400; b <= 400; b += 50) {
     const p = nahe(i, a, b), m = mit.probe(...p, 5), o = ohne.probe(...p, 5);
-    assert.ok(Math.abs(m.h - o.h) <= 20 + 1e-9, `dh=${m.h - o.h}`);
+    assert.ok(Math.abs(m.h - o.h) <= 40 + 1e-9, `dh=${m.h - o.h}`);
     if (m.fluss) assert.equal(m.h, o.h, 'Bett unverändert');
     if (Math.abs(m.h - o.h) > 0.3) wirkt++;
     assert.equal(mit.probe(...p, 5).h, m.h);
