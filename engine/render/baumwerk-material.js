@@ -1,0 +1,98 @@
+/**
+ * @modul    baumwerk-material
+ * @zweck    Shader-Teil von Baumwerk: kohärenter Wind (aWindW/aWindP), LOD-Überblendung per Dither (aFade), Durchscheinen + helle Unterseiten fürs Laub; Materialien je Stil aus fertigen Texturen
+ * @api      BAUMWERK_U (geteilte Uniforms: uTime, uWindDir, uWindStr, uWindQ, uSunView, uSunI, uTransCol) ; baumwerkPatch(mat, art) -> mat ; baumwerkMaterialien({ rinde, rindeNormal, laub }, stil) -> { bark, leaf, barkDepth, leafDepth } ; BAUMWERK_WIND_GLSL ; BAUMWERK_DITHER_GLSL
+ * @beispiel
+ *   import { BAUMWERK_U, baumwerkMaterialien } from '../../engine/render/baumwerk-material.js';
+ *   const m = baumwerkMaterialien({ rinde, rindeNormal, laub }, 'natural');
+ *   // pro Frame: BAUMWERK_U.uTime.value = t; BAUMWERK_U.uSunView.value.copy(sonneImKameraraum);
+ * @tags     natur, baum, baumwerk, wind, shader, material, laub, lod
+ * @version  1.0.0
+ * @status   entwurf
+ * @three    ja
+ */
+import * as THREE from 'three';
+
+const V3 = THREE.Vector3;
+export const BAUMWERK_U = {   // gemeinsame Uniforms für alle Baum-Materialien
+  uTime: { value: 0 }, uWindDir: { value: new V3(1, 0, 0.35).normalize() }, uWindStr: { value: 0.6 }, uWindQ: { value: 2 },
+  uSunView: { value: new V3(0, 1, 0) }, uSunI: { value: 1 }, uTransCol: { value: new THREE.Color(0.75, 0.95, 0.25) }
+};
+const U = BAUMWERK_U;
+export const BAUMWERK_WIND_GLSL = /* glsl */`
+uniform float uTime; uniform vec3 uWindDir; uniform float uWindStr; uniform float uWindQ;
+attribute vec4 aWindW; attribute vec3 aWindP; attribute float aFade;
+varying float vFade;
+vec3 windOffset(vec3 p){
+  vec3 wd = uWindDir; float ph0 = 0.0;
+  #ifdef USE_INSTANCING
+    wd = normalize(transpose(mat3(instanceMatrix)) * uWindDir);
+    ph0 = dot(instanceMatrix[3].xz, vec2(0.11, 0.07));
+  #endif
+  float t = uTime, s = uWindStr;
+  float gust = 0.55 + 0.45 * sin(t * 0.37 + ph0 * 0.5) * sin(t * 0.21 + 1.3 + ph0 * 0.3);
+  vec3 side = normalize(cross(wd, vec3(0.0, 1.0, 0.0)));
+  vec3 o = wd * aWindW.x * s * gust * (1.6 + 0.4 * sin(t * 0.9 + ph0));
+  if (uWindQ > 0.5) {
+    float a = sin(t * 1.6 + aWindP.x + ph0);
+    o += (wd * (0.7 + 0.5 * a) + side * 0.45 * sin(t * 1.15 + aWindP.x * 1.7) + vec3(0.0, 0.35 * a, 0.0)) * aWindW.y * s * gust;
+  }
+  if (uWindQ > 1.5) {
+    float b = sin(t * 2.9 + aWindP.y + ph0);
+    o += (side * b + wd * 0.5 * (1.0 + b) + vec3(0.0, 0.5 * cos(t * 2.3 + aWindP.y), 0.0)) * aWindW.z * s * (0.4 + gust);
+    float c = sin(t * 8.0 + aWindP.z * 6.0) * (0.5 + 0.5 * sin(t * 1.3 + aWindP.z));
+    o += vec3(0.6 * c, c, -0.4 * c) * aWindW.w * s * (0.3 + gust);
+  }
+  return o;
+}`;
+const WIND_GLSL = BAUMWERK_WIND_GLSL;
+export const BAUMWERK_DITHER_GLSL = /* glsl */`
+{ float ign = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+  if (vFade < 1.5) { if (ign < vFade) discard; } else { if (ign >= vFade - 2.0) discard; } }`;
+const DITHER_GLSL = BAUMWERK_DITHER_GLSL;
+/** Hängt Wind, Dither und (bei leaf…/grass…) Durchscheinen an ein Standard/Toon/Lambert/Depth-Material. kind endet auf 'depth' → nur Wind. */
+export function baumwerkPatch(mat, kind) {
+  const leaf = kind.startsWith('leaf') || kind.startsWith('grass');
+  mat.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, U);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + WIND_GLSL)
+      .replace('#include <begin_vertex>', 'vec3 transformed = vec3(position) + windOffset(position);\nvFade = aFade;');
+    if (kind.endsWith('depth')) return;
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vFade; uniform vec3 uSunView; uniform float uSunI; uniform vec3 uTransCol;')
+      .replace('#include <alphatest_fragment>', DITHER_GLSL + '\n#include <alphatest_fragment>');
+    if (leaf) {
+      sh.fragmentShader = sh.fragmentShader
+        .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal *= faceDirection;')  // kugelige Kronen-Normale auch auf der Rückseite
+        .replace('#include <color_fragment>', '#include <color_fragment>\n if (!gl_FrontFacing) diffuseColor.rgb *= vec3(1.12, 1.18, 0.9);')  // hellere, gelblichere Blattunterseiten
+        .replace('#include <opaque_fragment>', `
+          float bl = pow(max(dot(normalize(-vViewPosition), uSunView), 0.0), 5.0);
+          float back = max(dot(-normal, uSunView), 0.0);
+          outgoingLight += diffuseColor.rgb * uTransCol * uSunI * (bl * 1.1 + back * 0.22);
+          #include <opaque_fragment>`);
+    }
+  };
+  mat.customProgramCacheKey = () => 'tl-' + kind;
+  return mat;
+}
+
+let toonGrad = null;
+function getToonGrad() { if (!toonGrad) { toonGrad = new THREE.DataTexture(new Uint8Array([70, 70, 70, 255, 150, 150, 150, 255, 215, 215, 215, 255, 255, 255, 255, 255]), 4, 1); toonGrad.magFilter = toonGrad.minFilter = THREE.NearestFilter; toonGrad.needsUpdate = true; } return toonGrad; }
+
+/** Materialien je Stil aus fertigen Texturen (rinde, rindeNormal|null, laub). Teilen sich Exemplar und alle Waldbäume. */
+export function baumwerkMaterialien(t, style = 'natural') {
+  let bark, leaf;
+  if (style === 'natural') {
+    bark = new THREE.MeshStandardMaterial({ map: t.rinde, normalMap: t.rindeNormal, normalScale: new THREE.Vector2(1.3, 1.3), roughness: 0.93, metalness: 0, vertexColors: true });
+    leaf = new THREE.MeshStandardMaterial({ map: t.laub, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.62, metalness: 0, vertexColors: true });
+  } else if (style === 'painterly') {
+    bark = new THREE.MeshToonMaterial({ map: t.rinde, normalMap: t.rindeNormal, normalScale: new THREE.Vector2(0.5, 0.5), gradientMap: getToonGrad(), vertexColors: true });
+    leaf = new THREE.MeshToonMaterial({ map: t.laub, alphaTest: 0.45, side: THREE.DoubleSide, gradientMap: getToonGrad(), vertexColors: true });
+  } else {
+    bark = new THREE.MeshLambertMaterial({ map: t.rinde, flatShading: true, vertexColors: true });
+    leaf = new THREE.MeshLambertMaterial({ map: t.laub, alphaTest: 0.5, side: THREE.DoubleSide, vertexColors: true });
+  }
+  baumwerkPatch(bark, 'bark-' + style); baumwerkPatch(leaf, 'leaf-' + style);
+  const barkDepth = baumwerkPatch(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), 'bark-depth');
+  const leafDepth = baumwerkPatch(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: t.laub, alphaTest: 0.5 }), 'leaf-depth');
+  return { bark, leaf, barkDepth, leafDepth };
+}

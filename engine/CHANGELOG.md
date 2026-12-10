@@ -1,5 +1,10 @@
 # Engine-Changelog
 
+## 2026-12-10 – Baumwerk: ein Baum-Generator (Plan docs/plaene/BAUMWERK.md, B1)
+- neu 1.0.0: models/natur/baumwerk-arten, baumwerk-skelett, baumwerk, baumwerk-texturen; render/baumwerk-material – der Kern des Tree-Labors (Asthierarchie, Alter, Röhrenmodell, Rinden-Röhren, Blattgruppen-Karten, kohärenter Wind, prozedurale Rinde + Blattatlas) als Baukasten
+- 7 Arten: eiche, birke, kiefer (wie im Labor) + neu buche, ahorn, fichte, tanne; englische Namen als Alias; Option `rinde` (0–1) für eine billige Nahstufe
+- labore/treeclaude nutzt jetzt den Baukasten statt eigener Kopie (gleicher Baum bei gleichem Seed)
+
 ## 2026-12-10 – Baum-Impostor: enges Quad
 - render/baum-impostor 1.5.0 (additiv): Option `eng` (Standard an) – Anzeige-Quad umschließt nur den Baum in allen Aufnahmen (+3 Texel) statt des ganzen Aufnahme-Quadrats; gleiches Bild, ~40–70 % weniger verworfene Pixel. Neue Hilfsfunktion `huelle()`. `eng: false` = altes Verhalten.
 
