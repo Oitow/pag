@@ -6,7 +6,7 @@ import { zielO, zielD } from './planet-ziel.js?v=20261210-zielen1';
 import { findeWaldrand } from './waldrand.js';
 import { kuestenSonnenvektor } from './kuestenlicht.js';
 import { leseLandepunkt, planetSpawn } from './planet-spawn.js';
-import { streuKacheln, STREU_ARTEN, STRIDE } from './natur-streu.js?v=20261209-g2';
+import { streuKacheln, STREU_ARTEN, STRIDE } from './natur-streu.js?v=20261210-urwald1';
 import { ZIEL_HOEHE } from './natur.js?v=20261209-form';
 import { MARKEN_INDEX, waldmarken } from './waldmassstab.js';
 
@@ -252,7 +252,7 @@ export async function richteStartEin(k) {
   } else setzeOrt(startOrt);
   // Fantasy-Regionen testen: ?regionen=1&region=riesenberge|weltbaum|kraterland|schwebeland|wasserwelt|urwald → Aussichtspunkt mit Blick darauf
   if (P.get('region') && erwWelt?.regionen) {
-    const { findeRegionBlick } = await import('./regionen/regionblick.js?v=20261210-regionen2');
+    const { findeRegionBlick } = await import('./regionen/regionblick.js?v=20261210-regionen4');
     const rb = findeRegionBlick({ regionen: erwWelt.regionen, geo, gitter: GITTER, typ: P.get('region'), R });
     if (rb) {
       const st = new THREE.Vector3(...rb.stand), zl = new THREE.Vector3(...rb.ziel);

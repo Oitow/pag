@@ -4,8 +4,8 @@ import { createPlanetHoehe } from './planet-hoehe.js?v=20261210-formen5';
 import { berechneGeologie } from './geologie.js';
 import { createGeoGitter } from './geo-gitter.js';
 import { altesGelaende } from './gelaende-arten.js';
-import { createRegionen } from './regionen/regionen.js?v=20261210-regionen2';
-import { createPraegung } from './regionen/praegung.js?v=20261210-regionen2';
+import { createRegionen } from './regionen/regionen.js?v=20261210-regionen4';
+import { createPraegung } from './regionen/praegung.js?v=20261210-regionen4';
 
 /** Geologie einmal beim Start, danach Feinheiten je Kachel. Meldet den Fortschritt im Ladetext. */
 export async function ladeGeologie({ SEED, R, regionenAn = false }) {

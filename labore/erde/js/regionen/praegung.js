@@ -6,7 +6,7 @@
 import { REGION_TYPEN } from './regionen.js';
 import { rng as erzeugeRng } from '../../../../engine/core/rng.js';
 import { glatt, mische, createRauschen } from './praegung-hilfe.js';
-import { riesenberge, riesenbergeSpaet, erzeugeKrater, kraterDelta } from './praegung-berge.js';
+import { riesenberge, riesenbergeSpaet, erzeugeKrater, kraterDelta, kraterWall, kraterTrocken, kraterSeeTief } from './praegung-berge.js';
 import { wasserwelt, urwald, weltbaum, schwebeland } from './praegung-formen.js';
 
 const I = (t) => REGION_TYPEN.indexOf(t);
@@ -53,7 +53,7 @@ export function createPraegung(regionen, { seed = 1, R = 100_000 } = {}) {
         if (sK > 0) {
           const k = sK * la, land = H[c] + k * (180 + 120 * rs.fbm(x, y, z, 14, 2, 5));   // leichte Hebung, Krater darauf
           H[c] = H0 > 0 ? Math.max(land + k * kraterDelta(x, y, z, krater), Math.min(land, 40)) : land;   // Krater bleiben Land
-          hub[c] *= 1 - 0.7 * k;
+          hub[c] = Math.max(hub[c] * (1 - 0.7 * k), k * 900 * kraterWall(x, y, z, krater));   // Fels/Grat am Ringwall
         }
         if (sW > 0) wasserwelt(c, x, y, z, sW, H, hub, rs);
         if (sU > 0) urwald(c, x, y, z, sU * la, H, hub, rs);
@@ -62,7 +62,7 @@ export function createPraegung(regionen, { seed = 1, R = 100_000 } = {}) {
       }
     },
     klima(ctx) {
-      const { n, temp0, feuchte } = ctx;
+      const { n, dir, temp0, feuchte } = ctx;
       if (!sGitter || sGitter.length !== n * T) return;
       for (let c = 0; c < n; c++) {
         const s = sGitter[c * T + iU];
@@ -70,6 +70,8 @@ export function createPraegung(regionen, { seed = 1, R = 100_000 } = {}) {
           feuchte[c] = mische(feuchte[c], 0.92, s);
           temp0[c] = mische(temp0[c], Math.min(Math.max(temp0[c], 20), 25), s * 0.8);   // mild-warm
         }
+        const sk = sGitter[c * T + iK];
+        if (sk > 0 && krater) feuchte[c] = mische(feuchte[c], 0.15, sk * kraterTrocken(dir[c * 3], dir[c * 3 + 1], dir[c * 3 + 2], krater));   // trockener Kesselboden: Steppe
         const sw = sGitter[c * T + iW];
         if (sw > 0) feuchte[c] = mische(feuchte[c], 0.85, sw * 0.7);
         const st = sGitter[c * T + iT];
@@ -83,6 +85,8 @@ export function createPraegung(regionen, { seed = 1, R = 100_000 } = {}) {
       for (let c = 0; c < n; c++) {
         const s = sGitter[c * T + iB];
         if (s > 0) riesenbergeSpaet(c, dir[c * 3], dir[c * 3 + 1], dir[c * 3 + 2], s, H, rs);
+        const sk = sGitter[c * T + iK];
+        if (sk > 0 && krater) H[c] = kraterSeeTief(dir[c * 3], dir[c * 3 + 1], dir[c * 3 + 2], krater, H[c], sk);
       }
       sGitter = null;
     },

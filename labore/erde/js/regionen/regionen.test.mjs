@@ -64,3 +64,11 @@ test('passeAnLand: Weltbäume auf Land, Meerzellen nur offenes Meer oder Inselme
   const aus = { w: new Float32Array(7) }, m = liste[0].mitte;
   assert.equal(g.am(m[0], m[1], m[2], aus).typ, 'weltbaum');                // am() nutzt die neuen Typen
 });
+
+test('Regions-Melder: meldet beim Betreten einmal, nicht im selben Gebiet erneut', async () => {
+  const { createRegionMelder } = await import('./regionen-anzeige.js');
+  const g = createRegionen({ seed: 7 }), m = createRegionMelder(g);
+  const wb = g.weltbaeume.find((b) => b.lebt).mitte;
+  assert.equal(m.pruefe(wb[0] * 1e5, wb[1] * 1e5, wb[2] * 1e5), 'Land des lebenden Weltbaums');
+  assert.equal(m.pruefe(wb[0] * 1e5, wb[1] * 1e5, wb[2] * 1e5), null);
+});

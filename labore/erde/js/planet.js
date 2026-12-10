@@ -6,10 +6,10 @@ import { createPlanetMenue } from './planet-menue.js?v=20261209-ui';
 import { createErwWelt } from './planet-erwwelt.js';
 import { createPlanetGrafik } from './planet-grafik.js';
 import { createPlanetEingabe } from './planet-eingabe.js';
-import { richteStartEin } from './planet-startorte.js';
+import { richteStartEin } from './planet-startorte.js?v=20261210-regionen4';
 import { createPlanetGelaende } from './planet-gelaende.js?v=20261209-zauber';
 import { createPlanetMaterialien } from './planet-materialien.js';
-import { createPlanetKacheln } from './planet-kacheln.js';
+import { createPlanetKacheln } from './planet-kacheln.js?v=20261210-regionen4';
 import { createGehen } from './planet-gehen.js?v=20261209-ui';
 // Erde-Labor: erfundener Planet mit Detailstufen, nahtlos vom Orbit bis zum Boden – und zu Fuß begehbar.
 // Würfel-Kugel + Quadtree-Kacheln (planet-baum), Geologie/Klima/Gestein einmal beim Start (geologie),
@@ -17,9 +17,9 @@ import { createGehen } from './planet-gehen.js?v=20261209-ui';
 // Kachelbau + Streuung im Worker (kachel-worker, Rückfall: Hauptthread), Kamera bleibt im Ursprung (Floating Origin).
 import * as THREE from 'three';
 import { createPlanetHoehe } from './planet-hoehe.js?v=20261210-formen5';
-import { ladeGeologie, sucheGratMassiv, spieleStandNach } from './planet-welt.js?v=20261210-regionen2';
+import { ladeGeologie, sucheGratMassiv, spieleStandNach } from './planet-welt.js?v=20261210-regionen4';
 import { createNatur } from './natur.js?v=20261209-form';
-import { installiereDunst, aktualisiereDunst } from './dunst.js';
+import { installiereDunst, aktualisiereDunst } from './dunst.js?v=20261210-dunst1';
 import { DAEMMER_FERN, daemmerFaktor, findeDaemmerHain } from './daemmerwald-ort.js';
 import { createMond } from '../../../engine/render/mond.js';
 import { createEingriffe } from './eingriffe.js';
@@ -28,7 +28,7 @@ import { createZeitWetter } from './zeit-wetter.js';
 import { createInventar } from '../../../engine/gameplay/inventar.js';
 import { maxStufeFuer } from './planet-baum.js';
 import { ZELLEN } from './kachel-bau.js';
-import { createErweiterungen } from './erweiterungen.js?v=20261210-wunder2';
+import { createErweiterungen } from './erweiterungen.js?v=20261210-regionen4';
 import { createVulkanRauch } from './vulkan-rauch.js';
 import { createWolken } from './wolken.js';
 import { createPlanetNacht } from './planet-nacht.js';
@@ -568,7 +568,7 @@ S.clutterTasche?.update(cam,naturAn,jetzt / 1000);
   const daemmer = daemmerAnOrt(oben, hoeheBoden);
   if (daemmer > 0) himmel.lerp(daemmerHimmel, daemmer * tag * 0.64);
   scene.background = himmel;
-  aktualisiereDunst({ fog: scene.fog, himmel, hs, tag, raum, hoehe: hoeheBoden, W, R });
+  aktualisiereDunst({ fog: scene.fog, himmel, hs, tag, raum, hoehe: hoeheBoden, W, R, camera, oben, hMeer: ueberMeer });
   // Auch bei klarem Wetter trennen Aerosole die Bergketten. In der Höhe dünnt die Luft aus.
   // G3: dichter (5300 → 2600 m), damit Nah (< 300 m klar), Mitte (1–3 km) und Ferne (> 5 km) als Ebenen lesbar werden.
   const talDunst = 1 / (2600 + Math.max(0, ueberMeer) * 3.0);

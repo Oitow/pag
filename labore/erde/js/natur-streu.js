@@ -47,7 +47,7 @@ const BODEN = {
   [BIOM.STEPPE]: [['ginster', 0.05, 1], ['busch', 0.015, 0.8], ['geroell', 0.03, 1], ['agave', 0.01, 1]],
   [BIOM.WUESTE]: [['kaktus', 0.012, 1], ['saeulenkaktus', 0.012, 1.3], ['agave', 0.02, 1], ['geroell', 0.04, 1]],
   [BIOM.SAVANNE]: [['busch', 0.03, 1], ['ginster', 0.02, 1], ['blume', 0.03, 1]],
-  [BIOM.REGENWALD]: [['wedelfarn', 0.35, 1.2], ['busch_unterholz', 0.12, 1.2], ['farn', 0.1, 1.3], ['liegenderStamm', 0.015, 1.2], ['pilz', 0.02, 1]],
+  [BIOM.REGENWALD]: [['wedelfarn', 0.4, 1.2], ['busch_unterholz', 0.24, 1.3], ['farn', 0.16, 1.3], ['liegenderStamm', 0.012, 1.2], ['pilz', 0.015, 1]],
 };
 // Gras-Büschel je Kandidat (0…GRAS_MAX) nach Biom
 const GRAS = { [BIOM.TUNDRA]: 1, [BIOM.NADELWALD]: 0.5, [BIOM.MISCHWALD]: 1.5, [BIOM.LAUBWALD]: 1, [BIOM.GRASLAND]: 4, [BIOM.STEPPE]: 2.5, [BIOM.SAVANNE]: 3.5, [BIOM.REGENWALD]: 0.5 };
@@ -180,14 +180,18 @@ export function streueKachel(k, planet, { waldboden = false } = {}) {
     const wald = waldDichte(p.temp, p.feuchte, p.v) * (1 - glatt(0.45, 0.8, steil));
     const einzeln = bi === BIOM.SAVANNE ? 0.025 : bi === BIOM.GRASLAND ? 0.006 : bi === BIOM.STEPPE ? 0.004 : 0.002;
     const w2 = z();
-    if (w2 < wald * 0.24 + einzeln * (1 - glatt(0.6, 1, steil))) {
+    const urwald = bi === BIOM.REGENWALD;   // Urwald: doppelt so dicht, mehrstöckig
+    if (w2 < wald * (urwald ? 0.5 : 0.24) + einzeln * (1 - glatt(0.6, 1, steil))) {
       // Klimaansprüche nach Jahresmittel am Ort (p.temp ist schon höhenkorrigiert); Ufer zählt als feucht
       const art = waehleBaum(p.temp, Math.min(1, p.feuchte + (amSee ? 0.3 : 0)), z());
       if (art) {
         const g = 0.85 + 0.3 * z();
         const tot = z() < 0.015;                         // ab und zu ein toter Baum
         const wurf = z();
-        const skala = kiesbank || tot ? 0.75 + 0.5 * wurf : waldSkala(art, wald, p.v, wurf);
+        const riese = urwald && !kiesbank && !tot && art === 'tropenbaum' && wurf > 0.93;   // Urwaldriese 45–70 m über dem Dach
+        const skala = kiesbank || tot ? 0.75 + 0.5 * wurf
+          : riese ? (45 + 25 * (wurf - 0.93) / 0.07) / ZIEL_HOEHE.tropenbaum
+          : urwald ? 0.55 + 0.65 * wurf : waldSkala(art, wald, p.v, wurf);
         // G2 Farbstreuung ohne neue Zufallszahl (Ernte-IDs bleiben): Bestände über p.v, Einzelbaum aus g abgeleitet –
         // zwischen oliv-gelblich (+1) und blaugrün (−1) statt Einheitsgrün.
         const ton = Math.max(-1, Math.min(1, (p.v - 0.5) * 2.2 + ((((g - 0.85) * 24.3) % 1) - 0.5) * 0.9));

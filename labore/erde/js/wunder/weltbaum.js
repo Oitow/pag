@@ -2,7 +2,7 @@
 // Erweiterung nach erweiterungen.js-Vertrag; liest welt.regionen.weltbaeume (nur mit ?regionen=1, sonst no-op).
 // Lebend ~1,7–2,3 km hoch (Form ~650–900 m × MASSSTAB_LEBEND), Stamm ~300 m dick, breite Krone aus wenigen Blattmassen; tot: grau, kahl, abgebrochen.
 // Geometrie einmal gebaut (Low-Poly, ein paar tausend Dreiecke), hängt absolut in welt.anker (Floating Origin über den Anker).
-// Testschalter (nur Bildprüfung): ?wunderblick=baum[&abstand=8000] setzt die Kamera einmal vor den lebenden Baum.
+// Testschalter (nur Bildprüfung): ?wunderblick=baum|tot[&abstand=8000] setzt die Kamera einmal vor den lebenden bzw. einen toten Baum.
 import * as THREE from 'three';
 import { hashSeed } from '../../../../engine/core/rng.js';
 import { baueWeltbaum } from './weltbaum-form.js';
@@ -65,7 +65,8 @@ export function createWeltbaum(welt) {
   if (!baeume.length) { holzMat.dispose(); laubMat.dispose(); return leer; }
 
   // Bildprüfung: Kamera einmal vor den lebenden Baum stellen (Schritt 0 verschieben, Schritt 1 Blick drehen, wenn oben/blick nachgezogen sind)
-  let schritt = P.get('wunderblick') === 'baum' ? 0 : 2;
+  const blick = P.get('wunderblick'), tot = blick === 'tot';
+  let schritt = blick === 'baum' || tot ? 0 : 2;
   const abstand = +(P.get('abstand') || 8000);
   const tmp = new THREE.Vector3(), t2 = new THREE.Vector3();
 
@@ -76,14 +77,14 @@ export function createWeltbaum(welt) {
       const hs = zw?.sonne ? zw.sonne.dot(oben) : 1;
       laubMat.emissiveIntensity = THREE.MathUtils.smoothstep(-hs, -0.02, 0.14) * 0.22;
       if (schritt === 0) {
-        const b = baeume.find((x) => x.lebt) ?? baeume[0];
+        const b = baeume.find((x) => x.lebt === !tot) ?? baeume[0];
         tmp.crossVectors(new THREE.Vector3(0, 1, 0), b.dir).normalize();
         t2.copy(b.dir).addScaledVector(tmp, abstand / R).normalize();
         const h = welt.bodenHoehe(t2);
         cam.copy(t2).multiplyScalar(R + Math.max(h, 0) + +(P.get('ueber') || 1.8));
         schritt = 1;
       } else if (schritt === 1) {
-        const b = baeume.find((x) => x.lebt) ?? baeume[0];
+        const b = baeume.find((x) => x.lebt === !tot) ?? baeume[0];
         t2.copy(b.dir).addScaledVector(oben, -b.dir.dot(oben)).normalize();     // Richtung zum Baum, waagerecht
         const w = Math.atan2(new THREE.Vector3().crossVectors(vorn, t2).dot(oben), vorn.dot(t2));
         welt.drehe(w); schritt = 2;
