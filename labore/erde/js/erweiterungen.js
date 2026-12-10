@@ -27,6 +27,7 @@
 //   melde(text, gut), knopf(id, text, onklick, { gruppe }?) → Element in der Werkzeug-Leiste ('zauber' → Zauber-Fächer), speichern()
 //   verforme(d, r, dh) / verformeViele([[d, r, dh], …]) / ebne(d, r, ziel): Gelände übers Journal ändern (dauerhaft)
 //   dienste      {} – gemeinsames Brett der Module
+//   regionen     Fantasy-Regionen oder null (nur ?regionen=1): am(x,y,z) → { id, typ, w, kern }, weltbaeume, zellen
 
 import { createUeberleben } from './ueberleben.js?v=20261206-handfeuer';
 import { createBauen } from './bauen.js?v=20261209-einsturz';
@@ -45,10 +46,12 @@ import { createLoseDinge } from './lose-dinge.js?v=20261209-einsturz';
 import { createKleinzeug } from './kleinzeug.js?v=20261209-fundorte';
 import { createFundorteErw } from './fundorte.js?v=20261209-fundorte';
 import { createGrosszauberErw } from './grosszauber.js?v=20261209-zauber4';
+import { createWeltbaum } from './wunder/weltbaum.js?v=20261210-wunder2';
+import { createSchwebebrocken } from './wunder/schwebebrocken.js?v=20261210-wunder2';
 
 // Reihenfolge = Reihenfolge bei aktion(): wer zuerst kommt, darf zuerst übernehmen
 // flussFurt vor Überleben: wasserAmSpieler steht so schon im selben Bild bereit.
-const LISTE = [createTiere, createBaumfall, createLoseDinge, createKleinzeug, createFundorteErw, createGrosszauberErw, createBauen, createFelder, createHerstellen, createFlussFurt, createUeberleben, createGleiter, createTagebuch, createSpielerfigur, createKlangKulisse, createVoegel, createGluehen];
+const LISTE = [createWeltbaum, createSchwebebrocken, createTiere, createBaumfall, createLoseDinge, createKleinzeug, createFundorteErw, createGrosszauberErw, createBauen, createFelder, createHerstellen, createFlussFurt, createUeberleben, createGleiter, createTagebuch, createSpielerfigur, createKlangKulisse, createVoegel, createGluehen];
 
 export function createErweiterungen(welt, stand = {}) {
   const module = [];

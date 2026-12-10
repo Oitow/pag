@@ -3,6 +3,7 @@
 // `ka` hält die geglätteten Werte (Wackeln, FOV, Landestoß – den setzt planet-gehen.js über planet.js).
 import * as THREE from 'three';
 import { P } from './planet-schalter.js';
+import { zielO, zielD } from './planet-ziel.js?v=20261210-zielen1';
 
 /**
  * k: { camera, spieler, MENUE, erwWelt, cam, oben, blick, rechts, tmp, loch, stollen, VOXEL_MODUS, R, GEH_TEMPO, Getter: planet, auto }
@@ -49,6 +50,9 @@ export function createPlanetKamera(k) {
       } else if (unter > 0) kamOff.addScaledVector(oben, unter);
       camera.position.copy(kamOff);
       camera.lookAt(kamZiel.copy(blick).multiplyScalar(12).addScaledVector(oben, fliegt ? 1.2 : -0.6));
+      // Zielstrahl = Bildmitte: Richtung Kamera→Blickpunkt, Start am Strahlpunkt nächst dem Spieler (cam = Ursprung der Szene)
+      zielD.copy(kamZiel).sub(camera.position).normalize();
+      zielO.copy(camera.position).addScaledVector(zielD, Math.max(0, -camera.position.dot(zielD))).add(cam);
     } else {
       ka.kamGlatt = null;
       // 1. Person: Kopfwippen beim Gehen am Boden + Landestoß, nur als Darstellungsversatz
@@ -62,6 +66,7 @@ export function createPlanetKamera(k) {
       const bobY = Math.sin(ka.wackelPhase * 2) * 0.035 * ka.wackelAmp, bobX = Math.sin(ka.wackelPhase) * 0.02 * ka.wackelAmp;
       camera.position.set(0, 0, 0).addScaledVector(oben, bobY + dip).addScaledVector(rechts, bobX);
       camera.lookAt(tmp.copy(blick).add(camera.position));
+      zielD.copy(blick); zielO.copy(cam);
     }
     // Blickfeld: schneller Gleitflug / Sprint weitet leicht, sonst normal
     const gl = !!erwWelt.dienste.gleiter?.fliegt?.();

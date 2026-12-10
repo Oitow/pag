@@ -17,7 +17,8 @@ export const GESTEIN_FARBE = [[0.58, 0.44, 0.33], [0.64, 0.62, 0.55], [0.56, 0.5
 
 const glatt = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
-export function berechneGeologie({ seed = 1, radius = 100_000, N = 192, platten = 14, erosion = 7, G: gitter } = {}) {
+// praegung (optional, Fantasy-Regionen): { hoehe(ctx), klima(ctx), spaet?(ctx) } – siehe regionen/praegung.js und docs/plaene/FANTASY-REGIONEN.md
+export function berechneGeologie({ seed = 1, radius = 100_000, N = 192, platten = 14, erosion = 7, G: gitter, praegung = null } = {}) {
   const G = gitter || createGeoGitter(N);
   const { n, dir, nb } = G;
   const zufall = erzeugeRng(seed * 7919 + 13);
@@ -143,6 +144,7 @@ export function berechneGeologie({ seed = 1, radius = 100_000, N = 192, platten 
     }
   }
   glaette(2, 0.35);
+  if (praegung) praegung.hoehe({ n, dir, nb, H, hub, R, zellKante, seed });   // Fantasy-Regionen: vor Klima, Abfluss und Erosion
 
   // ---------- Klima: Temperatur auf Meereshöhe + Feuchte (vor der Erosion: trockene Gebiete haben weniger Flüsse) ----------
   // Temperatur nach Breite; Feuchte aus Meeresnähe, Wind-Gürteln (Tropen nass, Wendekreise trocken) und Rauschen.
@@ -171,6 +173,7 @@ export function berechneGeologie({ seed = 1, radius = 100_000, N = 192, platten 
     f += 0.25 * gauss(breite, 11) - 0.5 * gauss(breite - 27, 10) + 0.1 * gauss(breite - 55, 12);
     feuchte[c] = Math.min(1, Math.max(0, f));
   }
+  if (praegung) praegung.klima({ n, dir, nb, H, hub, R, zellKante, seed, temp0, feuchte });
 
   // ---------- 4. Abfluss + Erosion ----------
   const F = new Float32Array(n), ab = new Int32Array(n), reihe = new Int32Array(n), A = new Float32Array(n);
@@ -231,6 +234,7 @@ export function berechneGeologie({ seed = 1, radius = 100_000, N = 192, platten 
     }
     glaette(1, 0.18, true); // Hangabtrag
   }
+  if (praegung?.spaet) praegung.spaet({ n, dir, nb, H, hub, R, zellKante, seed });   // Fantasy: Gipfel nach der Erosion (Seen folgen unten)
   fluten();
   // Flache Senken sind mit Sediment gefüllt (Ebene statt Tümpel); nur tiefe, große Becken bleiben Seen
   const komp = new Int32Array(n).fill(-1), stapel = [];

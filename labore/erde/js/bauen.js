@@ -4,6 +4,7 @@
 //
 // Bauplatz = lokaler Tangentenrahmen auf der Kugel (Mitte C, Achsen E/U/N = x/y/z): alle Teile im Umkreis PLATZ_R teilen
 // sein Raster. Gespeichert wird C/U/N absolut (Planetenkoordinaten) + die Teile lokal. Je Bauplatz und Teil-Art ein InstancedMesh.
+import { zielO, zielD } from './planet-ziel.js?v=20261210-zielen1';
 import { TEILE, ARTEN, einrasten, pruefe, abriss, statik, oberflaeche, dachUeber, fehlt, ausrichtung, huelle } from './bauen-regeln.js';
 import { createEinsturz } from './einsturz.js';
 import { bauteilGeometrie, disposeBauteile } from './bauteile.js';
@@ -199,7 +200,7 @@ export function createBauen(welt) {
   }
   function anvisiert() {   // erstes Teil auf dem Blickstrahl (bis 6 m)
     for (let s = 0.3; s <= 6; s += 0.1) {
-      t1.copy(cam).addScaledVector(blick, s);
+      t1.copy(zielO).addScaledVector(zielD, s);
       const pl = platzBei(t1);
       if (!pl) continue;
       const p = lokal(pl, t1);

@@ -3,7 +3,7 @@
 // auf einer flachen Karte um den Spieler). Vertrag der Erweiterungen: erweiterungen.js.
 import * as THREE from 'three';
 import { createNahwelt } from '../../../engine/world/nahwelt.js';
-import { createPlanetHoehe } from './planet-hoehe.js?v=20261210-formen4';
+import { createPlanetHoehe } from './planet-hoehe.js?v=20261210-formen5';
 import { createPlanetUi } from './planet-ui.js?v=20261209-ui';
 
 /**
@@ -11,12 +11,13 @@ import { createPlanetUi } from './planet-ui.js?v=20261209-ui';
  *      verforme, verformeViele, ebne, aktionen, journal, fussHoehe, setzeGehen, aufTurm, Getter: planet, massiv, heimat, MENUE, daemmerwald }
  */
 export function createErwWelt(k) {
-  const { scene, R, SEED, WILDSTART, anker, cam, oben, vorn, blick, inventar, zw, natur, eingriffe, spieler, boden, geo, GITTER, schatten, AUGE, melde, speichern,
+  const { scene, R, SEED, WILDSTART, anker, cam, oben, vorn, blick, inventar, zw, natur, eingriffe, spieler, boden, geo, GITTER, regionen = null, schatten, AUGE, melde, speichern,
     verforme, verformeViele, ebne, aktionen, journal, fussHoehe, setzeGehen } = k;
   let urPlanet = null;
   const ui = createPlanetUi();
 const erwWelt = {
   THREE, scene, R, seed: SEED, anker, cam, oben, vorn, blick, planet: k.planet, inventar, zw, natur, eingriffe, dienste: {}, ohneStartgeschenke: WILDSTART,
+  regionen,   // Fantasy-Regionen (null ohne ?regionen=1): am(x,y,z) → { id, typ, w, kern }, weltbaeume, zellen
   bodenHoehe: (d) => boden(d),
   bodenPunkt(d, out = new THREE.Vector3()) {
     out.copy(d).normalize();

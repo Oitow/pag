@@ -26,7 +26,9 @@ export function createPlanetKacheln(k) {
   // Kachelwahl hängt nur von Position, Geländehöhe und Einstellungen ab, auch beim Drehen im Stand.
   let wahlT = 1, kachelWunsch = [];
   const kachelFokus = new THREE.Vector3(Infinity, 0, 0);
-  const suchOptionen = { R, maxStufe: MAX_STUFE, hBoden: 0, teilung: 0, fein: (kk) => feld.inFleck(kk.f, kk.L, kk.ix, kk.iy) };
+  // Horizont aus dem höchsten Gipfel der Geologie (Fantasy-Riesenberge können weit über 4500 m reichen); sonst wie bisher 4500 m
+  let geoMax = 0; for (let c = 0; c < geo.hoehe.length; c++) if (geo.hoehe[c] > geoMax) geoMax = geo.hoehe[c];
+  const suchOptionen = { R, maxStufe: MAX_STUFE, hBoden: 0, teilung: 0, maxBerg: geoMax > 4400 ? geoMax + 600 : 4500, fein: (kk) => feld.inFleck(kk.f, kk.L, kk.ix, kk.iy) };
 // ---------- Kacheln ----------
 const welt = new THREE.Group();
 scene.add(welt);
@@ -126,7 +128,7 @@ function workerVerloren(w) {
 function starteWorker() {
   const n = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 4) - 1));
   for (let i = 0; i < n; i++) try {
-    const w = new Worker(new URL('./kachel-worker.js?v=20261210-marken', import.meta.url), { type: 'module' });
+    const w = new Worker(new URL('./kachel-worker.js?v=20261210-formen5', import.meta.url), { type: 'module' });
     w.offen = new Map();
     w.onmessage = ({ data: d }) => {
       if (!z.worker.includes(w)) return;

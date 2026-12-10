@@ -2,6 +2,7 @@
 // Aus planet.js ausgelagert; läuft einmal nach dem Aufbau der Welt, vor dem ersten Bild. Verhalten unverändert.
 // k = Kontext von planet.js: feste Werte direkt, veränderliche Modul-Variablen (let) als Zugriffsfunktionen (k.neigung usw.).
 import * as THREE from 'three';
+import { zielO, zielD } from './planet-ziel.js?v=20261210-zielen1';
 import { findeWaldrand } from './waldrand.js';
 import { kuestenSonnenvektor } from './kuestenlicht.js';
 import { leseLandepunkt, planetSpawn } from './planet-spawn.js';
@@ -31,7 +32,7 @@ export async function richteStartEin(k) {
     const {richteHandfeuerEin}=await import('./handfeuer.js?v=20261210-zielweite');
     k.handfeuer=richteHandfeuerEin({THREE,scene,planet:k.planet,seed:SEED,cam,blick,inv:inventar,knopf:document.getElementById('bHandfeuer'),
       spieler:()=>({gehen:k.gehen,schwimmt:k.schwimmt,tot:erwWelt.dienste.ueberleben?.tot,menue:MENUE.auf||document.getElementById('grafikBox').classList.contains('auf')}),
-      regen:()=>zw.wetter.regen,tempo:()=>zw.tempo,bodenTreffer:()=>loch.strahl(cam,blick,4.4)?.p,melden:melde});
+      regen:()=>zw.wetter.regen,tempo:()=>zw.tempo,bodenTreffer:()=>loch.strahl(zielO,zielD,4.4)?.p,melden:melde});
     erwWelt.dienste.handfeuer=k.handfeuer;
     if (ERSTE_STUNDE) {
       k.nachtHerkunft = oben.clone();
@@ -172,7 +173,7 @@ export async function richteStartEin(k) {
         MENUE.person = 1;
         k.neigung = -.78;
         k.griffprobe = createGriffprobe({ THREE, scene, cam, blick, oben, vorn, boden, radius: R,
-          bodenziel: () => loch.strahl(cam, blick, 4)?.p, melde,
+          bodenziel: () => loch.strahl(zielO, zielD, 4)?.p, melde,
           aktiv: () => k.gehen && !MENUE.auf && !k.schwimmt && !erwWelt.dienste.ueberleben?.tot });
         zw.stelleOrtszeit(station.richtung, 12);
         zw.wetter.setze('klar', true);
@@ -249,6 +250,19 @@ export async function richteStartEin(k) {
     if (!P.has('info') && MENUE.info === 'voll') MENUE.info = 'kurz';
     menueZeigen();
   } else setzeOrt(startOrt);
+  // Fantasy-Regionen testen: ?regionen=1&region=riesenberge|weltbaum|kraterland|schwebeland|wasserwelt|urwald → Aussichtspunkt mit Blick darauf
+  if (P.get('region') && erwWelt?.regionen) {
+    const { findeRegionBlick } = await import('./regionen/regionblick.js?v=20261210-regionen2');
+    const rb = findeRegionBlick({ regionen: erwWelt.regionen, geo, gitter: GITTER, typ: P.get('region'), R });
+    if (rb) {
+      const st = new THREE.Vector3(...rb.stand), zl = new THREE.Vector3(...rb.ziel);
+      const camH = rb.standH + rb.ueber + AUGE, zielP = zl.clone().multiplyScalar(R + rb.zielH + rb.zielHoch), camP = st.clone().multiplyScalar(R + camH);
+      const zuZiel = zielP.sub(camP).normalize();
+      stellePilot({ richtung: rb.stand, vorn: zuZiel.clone().projectOnPlane(st).normalize().toArray(), neigung: Math.max(-0.6, Math.min(0.5, Math.asin(zuZiel.dot(st)))) });
+      if (rb.ueber > 0 && !P.get('ueber')) { setzeGehen(false); cam.setLength(R + boden(cam) + rb.ueber); }
+      melde(`Region: ${rb.typ}`, true);
+    } else melde(`Keine Region „${P.get('region')}“ in diesem Seed`, false);
+  }
   if (P.get('nei')) k.neigung = THREE.MathUtils.degToRad(+P.get('nei'));
   if (P.get('ueber')) { setzeGehen(false); cam.setLength(R + boden(cam) + +P.get('ueber')); }   // Testschalter: so viele m über dem Boden schweben   // Testschalter: Blick-Neigung in Grad
   // Testschalter: ?wetter=regen|schnee|gewitter|nebel|sturm|klar … und ?uhr=19 (Ortszeit)
