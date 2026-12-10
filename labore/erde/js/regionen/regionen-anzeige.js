@@ -4,7 +4,7 @@
 import { REGION_TYPEN } from './regionen.js';
 
 const NAMEN = {
-  riesenberge: 'Riesenberge', kraterland: 'Kraterland', urwald: 'Urwald', wasserwelt: 'Inselmeer', schwebeland: 'Schwebeland',
+  riesenberge: 'Riesenberge', kraterland: 'Kraterland', urwald: 'Urwald', wasserwelt: 'Inselmeer', schwebeland: 'Schluchtenland',
 };
 
 /** Name einer Region für die Meldung; gewöhnliche Regionen haben keinen. */

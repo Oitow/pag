@@ -1,13 +1,13 @@
 /**
  * @modul    baum-impostor
  * @zweck    Ferne Bäume als „Foto“ des echten Modells: jede Art wird aus N Richtungen und 2 Höhen (seitlich, 40° von oben) in einen Atlas (Farbe + Normale) gerendert und fern als EIN Quad (2 Dreiecke) gezeigt, das sich zur Kamera dreht; Licht aus der gebackenen Normale → sieht aus wie der nahe Baum, kostet fast nichts
- * @api      createBaumImpostor({ renderer, baeume: [{ art, geometrie }], richtungen = 8, px = 128, streulicht = 0.28, alphaTest = 0.42, spalten = 1, zone = false, saum = 0.25, mipAlpha = 0, normalStaerke = 1, schrittweise = false }) (Instanz-Attribut `ueber` optional, engine/render/ueberblenden, mit Option zone das Attribut `ueberZone` und Abstand im Shader, mit Option spalten liegen Einträge nebeneinander im Atlas, z. B. Varianten – `art` ist nur ein Schlüssel) -> { material, geometrie(art) -> BufferGeometry (Quad, für InstancedMesh), hat(art), weiter(maxBilder = 8) -> fertig, fertig, dispose() }
+ * @api      createBaumImpostor({ renderer, baeume: [{ art, geometrie }], richtungen = 8, px = 128, streulicht = 0.28, alphaTest = 0.42, spalten = 1, zone = false, saum = 0.25, mipAlpha = 0, normalStaerke = 1, schrittweise = false, eng = true }) · huelle(p, cy, S, richtungen, rand) → [x0, x1, y0, y1] (Instanz-Attribut `ueber` optional, engine/render/ueberblenden, mit Option zone das Attribut `ueberZone` und Abstand im Shader, mit Option spalten liegen Einträge nebeneinander im Atlas, z. B. Varianten – `art` ist nur ein Schlüssel) -> { material, geometrie(art) -> BufferGeometry (Quad, für InstancedMesh), hat(art), weiter(maxBilder = 8) -> fertig, fertig, dispose() }
  * @beispiel
  *   import { createBaumImpostor } from '../../engine/render/baum-impostor.js';
  *   const imp = createBaumImpostor({ renderer, baeume: [{ art: 'eiche', geometrie: eicheGeo }] });
  *   const fern = new THREE.InstancedMesh(imp.geometrie('eiche'), imp.material, 500);   // Instanz-Matrix: Fußpunkt, +Y = oben, Drehung, Skala
  * @tags     render, baum, impostor, billboard, atlas, lod, fern, wald, performance, handy
- * @version  1.4.0
+ * @version  1.5.0
  * @status   entwurf
  * @three    ja
  */
@@ -52,12 +52,32 @@ gl_Position = projectionMatrix * mvPosition;
 ${zone ? 'if (vUeber < 0.0) gl_Position = vec4(0.0, 0.0, -2.0, 1.0);' : ''}
 `;
 
+/** Rechteck (x0, x1, y0, y1) in der Bildebene, das den Baum in ALLEN Aufnahmen umschließt (Punkte p wie bei der Aufnahme
+ *  projiziert: Kamera-Achsen von lookAt mit oben = +Y), plus Rand, höchstens ±S. */
+export function huelle(p, cy, S, richtungen, rand = 0) {
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  for (let k = 0; k < richtungen * 2; k++) {
+    const th = ((k % richtungen) / richtungen) * Math.PI * 2, e = k < richtungen ? 0 : HOCH;
+    const wx = Math.sin(th) * Math.cos(e), wy = Math.sin(e), wz = Math.cos(th) * Math.cos(e);
+    const l = Math.hypot(wz, wx), ax = wz / l, az = -wx / l;          // Bild-x = oben × w
+    const bx = wy * az, by = wz * ax - wx * az, bz = -wy * ax;         // Bild-y = w × x
+    for (let i = 0; i < p.length; i += 3) {
+      const X = p[i] * ax + p[i + 2] * az, Y = p[i] * bx + (p[i + 1] - cy) * by + p[i + 2] * bz;
+      if (X < x0) x0 = X; if (X > x1) x1 = X; if (Y < y0) y0 = Y; if (Y > y1) y1 = Y;
+    }
+  }
+  if (!(x0 <= x1 && y0 <= y1)) return [-S, S, -S, S];
+  return [Math.max(-S, x0 - rand), Math.min(S, x1 + rand), Math.max(-S, y0 - rand), Math.min(S, y1 + rand)];
+}
+
 /** Atlas bauen: Zeile = Art, Spalte = Richtung. Ursprung der Geometrien am Fußpunkt, +Y oben, Meter. */
 // saum: Helligkeit der Randfarbe (× mittlere Kronenfarbe) – 1 = keine dunklen Umrisse in der Ferne (alt 0.25)
 // normalStaerke: < 1 mischt die gebackene Normale mit „zur Kamera“ → keine dunklen Ränder an der Krone (1 = wie bisher)
 // kantenfarbe: RGB und Normale nur aus bedeckten Atlas-Texeln mitteln, nicht mit dem leeren Rand.
 // mipAlpha: Deckkraft mit der Entfernung (Mip-Stufe) anheben → Kronen bleiben geschlossen statt zu „Krümeln“ zu zerfallen
-export function createBaumImpostor({ renderer, baeume, richtungen = 8, px = 128, streulicht = 0.28, alphaTest = 0.42, spalten = 1, zone = false, saum = 0.25, mipAlpha = 0, normalStaerke = 1, kantenfarbe = false, schrittweise = false } = {}) {
+// eng: Anzeige-Quad nur so groß wie der Baum in irgendeiner Aufnahme (+3 Texel Rand) statt des ganzen Quadrats –
+//      gleiches Bild, aber ~40–70 % weniger Pixel, die Atlas lesen und dann verworfen werden (Wald: Überzeichnen sinkt)
+export function createBaumImpostor({ renderer, baeume, richtungen = 8, px = 128, streulicht = 0.28, alphaTest = 0.42, spalten = 1, zone = false, saum = 0.25, mipAlpha = 0, normalStaerke = 1, kantenfarbe = false, schrittweise = false, eng = true } = {}) {
   spalten = Math.max(1, Math.min(spalten | 0, baeume.length));
   const n = Math.max(1, Math.ceil(baeume.length / spalten));
   const limit = renderer.capabilities.maxTextureSize;
@@ -122,11 +142,13 @@ export function createBaumImpostor({ renderer, baeume, richtungen = 8, px = 128,
         }
       }
       // Anzeige-Quad (um die Baummitte: x quer, y hoch; impMitte = Höhe der Mitte)
+      const [qx0, qx1, qy0, qy1] = eng ? huelle(p, cy, S, richtungen, 3 * (2 * S) / px) : [-S, S, -S, S];
+      const u = (x) => (x + S) / (2 * S);
       const q = new THREE.BufferGeometry();
-      q.setAttribute('position', new THREE.Float32BufferAttribute([-S, -S, 0, S, -S, 0, S, S, 0, -S, S, 0], 3));
+      q.setAttribute('position', new THREE.Float32BufferAttribute([qx0, qy0, 0, qx1, qy0, 0, qx1, qy1, 0, qx0, qy1, 0], 3));
       q.setAttribute('impMitte', new THREE.Float32BufferAttribute([cy, cy, cy, cy], 1));
       q.setAttribute('normal', new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1], 3));
-      q.setAttribute('impUv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2));
+      q.setAttribute('impUv', new THREE.Float32BufferAttribute([u(qx0), u(qy0), u(qx1), u(qy0), u(qx1), u(qy1), u(qx0), u(qy1)], 2));
       q.setAttribute('impZeile', new THREE.Float32BufferAttribute([zeile, zeile, zeile, zeile], 1));
       q.setAttribute('impSpalte', new THREE.Float32BufferAttribute([spalte, spalte, spalte, spalte], 1));
       q.setIndex([0, 1, 2, 0, 2, 3]);

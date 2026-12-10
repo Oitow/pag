@@ -40,7 +40,7 @@ createRegionen({ seed, anzahl = 72 }) → {
 |---|---|---|
 | Regionen-Kern | `regionen/regionen.js` + Test | Sechseckartige Zellen (Lloyd-entspannt), verwirbelte Grenzen, weiche Gewichte (~6–10 km Übergang), Typen nach Regeln (3 Weltbäume weit auseinander, ~35 % gewöhnlich), schnelle Abfrage |
 | Prägungen | `regionen/praegung*.js` + Test | Riesenberge (bis ~7 km), Kraterland (Krater 3–20 km, manche mit See), Wasserwelt (Inselmeer, viele Seen), Urwald (feucht, mild), Weltbaum-Hügel, Schwebeland (Schluchten/Abbrüche) |
-| Wunder | `wunder/weltbaum.js`, `wunder/schwebebrocken.js` + Test | Weltbaum als Riesen-Silhouette (lebend/tot), schwebende Brocken instanziert mit LOD |
+| Wunder | `wunder/weltbaum.js` (+ `schwebebrocken.js`, am 10.12. auf Gois Wunsch entfernt: „sehen bescheuert aus“) + Test | Weltbaum als Riesen-Silhouette (lebend/tot), schwebende Brocken instanziert mit LOD |
 | Formen kräftiger | `gelaendeformen/flussformen.js`, `kuestenformen.js`, `glazial.js` | Terrassen, Brandungsterrassen, U-Täler deutlich sichtbar |
 | Zielen | Kamera/Zielstrahl (`planet-kamera.js`, Nutzer von `loch.strahl(cam, blick …)`) | Fadenkreuz und Spiel treffen in der Schulteransicht dasselbe |
 

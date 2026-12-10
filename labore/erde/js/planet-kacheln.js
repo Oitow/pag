@@ -12,6 +12,7 @@ import { createKachelDispatch } from './kachel-dispatch.js';
 import { createBodenNetz } from './boden-netz.js';
 import { createGehboden } from './planet-gehboden.js';
 import { GRAS_EBENE } from './gras-teppich.js';
+import { EBENE_FERN } from './fernschatten.js?v=20261210-perf1';
 import { baueFernmarken, createPlanetFernwald } from './planet-fernwald.js';
 import { MARKEN_BLENDE, MARKEN_INDEX, STREU_FERN } from './waldmassstab.js';
 
@@ -43,6 +44,25 @@ function markenAktualisieren(mesh) {
   for (let i = 0; i < keys.length; i++) g.setX(i, eingriffe.istWeg(keys[i], MARKEN_INDEX) ? 0 : hoehen[i]);
   g.data.needsUpdate = true;
 }
+// Grober Gelände-Stellvertreter für die Fernschatten-Karte: dieselben Punkte, nur jede 2. Gitterzeile/-spalte (+ Schürze),
+// ~640 statt 2304 Dreiecke. Punkt-Reihenfolge wie kachel-bau.js: Gitter j·(N+1)+i, danach 4·N Schürzenpunkte im Umlauf.
+const GROB_IDX = (() => {
+  const N = ZELLEN, innen = (N + 1) * (N + 1), rand = 4 * N, idx = [];
+  for (let j = 0; j < N; j += 2) for (let i = 0; i < N; i += 2) {
+    const a = j * (N + 1) + i, b = a + 2, c = a + 2 * (N + 1), d = c + 2;
+    idx.push(a, b, d, a, d, c);
+  }
+  const umlauf = [];
+  for (let i = 0; i < N; i++) umlauf.push(i);
+  for (let j = 0; j < N; j++) umlauf.push(j * (N + 1) + N);
+  for (let i = N; i > 0; i--) umlauf.push(N * (N + 1) + i);
+  for (let j = N; j > 0; j--) umlauf.push(j * (N + 1));
+  for (let q = 0; q < rand; q += 2) {   // gerade Umlauf-Plätze liegen auf dem groben Gitter
+    const a = umlauf[q], b = umlauf[(q + 2) % rand], sa = innen + q, sb = innen + ((q + 2) % rand);
+    idx.push(a, sa, b, b, sa, sb);
+  }
+  return new Uint16Array(idx);
+})();
 function erzeuge(d) {
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(d.pos, 3));
@@ -60,9 +80,19 @@ function erzeuge(d) {
   m.receiveShadow = true;
   m.customDepthMaterial = bodenTiefe;
   m.layers.enable(GRAS_EBENE);   // Höhenkarte des Gras-Teppichs liest nur die Gelände-Kacheln
-  m.castShadow = true;   // nah: feine Kacheln (Böschungen, Grubenränder); fern: Berge in die Fernschatten-Karte
+  m.castShadow = true;   // nah: feine Kacheln (Böschungen, Grubenränder) in die Sonnenkarte
   m.userData = { mitte: d.mitte, L: d.L, netz: netzDaten(d) };
   m.visible = false;
+  { // fern: Berge über den groben Stellvertreter in die Fernschatten-Karte (eigener Index je Kachel: dispose() löscht ihn mit)
+    const sg = new THREE.BufferGeometry();
+    sg.setAttribute('position', geo.attributes.position);
+    sg.setIndex(new THREE.BufferAttribute(GROB_IDX.slice(), 1));
+    sg.boundingSphere = geo.boundingSphere;
+    const stell = new THREE.Mesh(sg, m.material);
+    stell.layers.set(EBENE_FERN);
+    stell.castShadow = true;
+    m.add(stell);
+  }
   if (d.baeume) {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(d.baeume.pos, 3));
