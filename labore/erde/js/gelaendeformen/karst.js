@@ -2,7 +2,7 @@
 // Dolinen: je 3D-Gitterzelle (C m) mehrere Mittelpunkte; Abstand wird nur seitlich gemessen, Punkte nahe der Oberfläche zählen.
 import { createNoise3D } from '../../../../engine/core/noise.js';
 import { hash3 } from '../../../../engine/core/rng.js';
-import { glatt, trockenVon, swVon } from './hilfen.js?v=20261210-formen3';
+import { glatt, trockenVon, swVon } from './hilfen.js?v=20261210-formen4';
 
 const C = 260, kegel = (v) => { const q = glatt(0.2, 0.85, v); return q * Math.sqrt(q); };   // q^1.5 statt Math.pow (schneller)
 export function createKarst({ seed }) {

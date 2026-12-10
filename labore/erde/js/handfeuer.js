@@ -41,7 +41,7 @@ export function richteHandfeuerEin({THREE,scene,planet,seed,knopf,spieler,cam,bl
     if(!steht||!darf())return false;
     q.copy(ziel).addScaledVector(richt,.20).sub(cam);
     const l=q.dot(blick);
-    return l>0&&l<4.2&&q.lengthSq()-l*l<.76**2;
+    return l>0&&l<4.7&&q.lengthSq()-l*l<.76**2;   // ≥ Legeweite 4,4 m (+ Ringhöhe): ein gelegter Ring muss ohne Näherkommen anzielbar sein
   }
   function aktion(){
     if(!darf())return;

@@ -2,7 +2,7 @@
 // Flanken steigen als Parabel steil an (Trogschulter); das Gelände wird nur abgetragen, nie aufgeschüttet. Dazu Moränenwälle.
 // Über ~2000 m (Gipfelzone, Grat-System) blendet es aus: Gipfel bleiben unangetastet.
 import { createNoise3D } from '../../../../engine/core/noise.js';
-import { glatt, trockenVon } from './hilfen.js?v=20261210-formen3';
+import { glatt, trockenVon } from './hilfen.js?v=20261210-formen4';
 
 const KAP = 260;                                                            // größter Abtrag (m); darüber bleibt der Grat stehen
 export function createGlazial({ seed }) {

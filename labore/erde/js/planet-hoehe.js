@@ -7,8 +7,8 @@ import { createNoise3D } from '../../../engine/core/noise.js';
 import { createGeoGitter } from './geo-gitter.js';
 import { GESTEIN_FARBE } from './geologie.js?v=20261209-g2';
 import { tempAm, bodenFarbe } from './klima.js?v=20261209-g2';
-import { createGelaendeformen } from './gelaendeformen/index.js?v=20261210-formen3';
-import { createHangFeld } from './gelaendeformen/hang.js?v=20261210-formen3';
+import { createGelaendeformen } from './gelaendeformen/index.js?v=20261210-formen4';
+import { createHangFeld } from './gelaendeformen/hang.js?v=20261210-formen4';
 import { kuestenProfil, kuestenRelief } from './kuestenprofil.js';
 
 const glatt = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -77,7 +77,7 @@ export function createPlanetHoehe({ seed = 1, radius = 100_000, geo, G: gitter, 
     return spitz;
   }
 
-  const ort = { h: 0, temp: 0, feuchte: 0, gebirge: 0, gestein: 0, see: 0, kueste: 0, meer: 0, hang: -1, fall: new Float64Array(3), rx: 0, ry: 0, rz: 0, laden: null, ladeSw: null, swOk: false, sw: new Float64Array(5) };
+  const ort = { h: 0, temp: 0, feuchte: 0, gebirge: 0, gestein: 0, see: 0, kueste: 0, kuesteFels: 0, kuesteSanft: 0, meer: 0, hang: -1, fall: new Float64Array(3), rx: 0, ry: 0, rz: 0, laden: null, ladeSw: null, swOk: false, sw: new Float64Array(5) };
   ort.laden = hangLaden; ort.gw = gw; ort.dir = dir;
   ort.talD = Infinity; ort.talW = 0; ort.talH = 0;                       // Talachse (Abfluss-Strecken ab flaeche ≥ amin): Abstand m, Breite m, Höhe der Sohle (Formen: glazial)
   ort.talSuche = (qx, qy, qz, amin) => {                                 // q = verwirbelte Richtung der laufenden probe(), gw gehört dazu
@@ -207,9 +207,10 @@ export function createPlanetHoehe({ seed = 1, radius = 100_000, geo, G: gitter, 
       h += (hr - h) * mfein;
     }
     // Geländeformen-Baukasten (einzige Einbaustelle): vor den Flüssen, damit Bett und Talsohle sie überschreiben.
-    if (GF_FORMEN && Fm >= 0.5 && h > 8) {
+    // Landformen ab 8 m; Küstenformen (kueste: true) schon ab 0,3 m am Strand.
+    if (GF_FORMEN && Fm >= 0.5 && (h > 8 || (kueste > 0.01 && h > 0.3))) {
       ort.h = h; ort.temp = tempAm(t0, h); ort.feuchte = fe0; ort.gebirge = gb; ort.gestein = GS[gw.naechste];
-      ort.see = seeEinfluss; ort.kueste = kueste; ort.meer = 0;
+      ort.see = seeEinfluss; ort.kueste = kueste; ort.kuesteFels = kuesteFels; ort.kuesteSanft = kuesteSanft; ort.meer = 0;
       ort.swOk = false; ort.hang = -1; ort.rx = dx; ort.ry = dy; ort.rz = dz; ort.qx = qx; ort.qy = qy; ort.qz = qz;                         // Hang erst auf Anfrage rechnen (hangVon)
       h += GF_FORMEN.anwenden(x, y, z, ort, feinste);
     }
