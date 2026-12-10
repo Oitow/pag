@@ -26,10 +26,10 @@
 - Echte Handy-Bildrate fehlt weiterhin (Wolken-Pixelkosten, Teilung 0.95 beim Gehen: Aufpoppen?).
 
 ## Nächster Schritt
-- Branch `ccr-a0958b94-kpnwzd` als PR mergen (G3 + Meteor + Geländeformen + Zerlegung), dann Kachel-Löcher in der Ferne angehen (schwebende Fernbäume, Löcher in Tafel-Bildern; siehe Parkplatz).
+- Branch `ccr-a0958b94-kpnwzd` als PR mergen (G3 + Meteor + Geländeformen + Zerlegung), dann Branch mit Rinnen-Hangrichtung + Fern-Altbaum-Fix als neuen PR mergen.
 
 ## Ideen-Parkplatz
-- Startblick Seed 7: ferne Baum-Silhouetten schweben vor einer weißen Fläche (`test-results/bild-start-fix2.png`). 10.12. eingegrenzt: **nicht der Dunst** (Gelände und Fernwald nutzen dieselbe Formel `dunstAnteil`, im klaren Panorama sitzen die Fernbäume richtig), die weiße Fläche hat senkrechte Kanten → vermutlich **fehlende ferne Geländekacheln** (Himmel scheint durch), während die Fernwald-Punkte schon/noch da sind. Nächster Test: im selben Blick `__erde.kacheln` (offen/laufend) prüfen und die Kachel unter den Bäumen suchen. Blick ist schwer nachzustellen (Start liegt seit den Rinnen anders, Wald verdeckt).
+- Startblick Seed 7: ferne Baum-Silhouetten schwebten vor einer weißen Fläche (`test-results/bild-start-fix2.png`, nach 40 s – da fehlten noch ~40 von 289 Kacheln; unter SwiftShader ist alles erst nach ~55 s geladen). 10.12. **behoben, was messbar war**: Waldmarken (71–95-m-Altbäume) standen auf der echten Höhe statt auf dem gezeichneten Boden – auf groben Fernkacheln bis 26 m darüber (7 von 215 > 10 m). Jetzt 0 m (`kachel-bau.js` `gezeichneteHoehe`, Test). Der alte Blick ließ sich nicht genau nachstellen (Start liegt seit den Rinnen anders) – falls es wieder auftaucht: Bild erst nach vollem Laden machen und `__erde.kacheln.offen` prüfen.
 - Smoke-Test merkt kaputten Kachel-Worker nicht (Syntaxfehler in `kachel-bau.js` blieb grün) → Worker-Fehler im Smoke abfangen
 - SDF-Kreaturen und -Zauber, Splat-LOD nach Entfernung, Koloss-Silhouette fern zwischen den Stämmen
 - Sammelspiel mit den Voxel-Tieren; Händler in Erlenwacht; Dungeons

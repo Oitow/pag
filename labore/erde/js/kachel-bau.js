@@ -178,7 +178,7 @@ export function baueKachel(k, planet, N = ZELLEN, walderdeAn = false) {
   const kugel = [kx, ky, kz, Math.sqrt(kr)];
 
   const baeume = fernBaeume(k, planet, N, M, P, D, IF, nor, kante, abstand, cx, cy, cz);
-  const marken = kante <= 2500 ? fernMarken(k, planet, [cx, cy, cz]) : null;
+  const marken = kante <= 2500 ? fernMarken(k, planet, [cx, cy, cz], { H, M, N, u0, v0, s }) : null;
   return { key: k.key, L: k.L, pos, nor, col, land, nass, flut, hohl, gras, walderde, idx, radien, kugel, mitte: [cx, cy, cz], minH, maxH, kante, baeume, marken };
 }
 
@@ -241,12 +241,22 @@ function fernBaeume(k, planet, N, M, P, D, IF, nor, kante, abstand, cx, cy, cz) 
   return { pos: new Float32Array(pos), groesse: new Float32Array(gr), farbe: new Uint8Array(col.map((x) => Math.min(255, x * 255))) };
 }
 
-function fernMarken(k, planet, mitte) {
+// Höhe des GEZEICHNETEN Bodens bei (u, v): dasselbe Dreieck wie im Index (Diagonale a–d), nicht die echte Höhe.
+// Grobe ferne Kacheln schneiden Grate um bis zu ~26 m ab – Altbäume auf echter Höhe schwebten dort über dem Kamm (Seed 7, 10.12.).
+function gezeichneteHoehe(u, v, { H, M, N, u0, v0, s }) {
+  const fx = Math.min(N - 1e-9, Math.max(0, ((u - u0) / s) * N)), fy = Math.min(N - 1e-9, Math.max(0, ((v - v0) / s) * N));
+  const i = Math.floor(fx), j = Math.floor(fy), x = fx - i, y = fy - j;
+  const h = (ii, jj) => H[(jj + 1) * M + (ii + 1)];
+  const ha = h(i, j), hd = h(i + 1, j + 1);
+  return x >= y ? ha + x * (h(i + 1, j) - ha) + y * (hd - h(i + 1, j)) : ha + y * (h(i, j + 1) - ha) + x * (hd - h(i, j + 1));
+}
+
+function fernMarken(k, planet, mitte, gitter) {
   const marken = waldmarken(k, planet);
   if (!marken.length) return null;
   const pos = [], groesse = [], farbe = [], keys = [];
-  for (const { d, art, hoehe, boden, key } of marken) {
-    const h = planet.radius + boden - 0.3 + hoehe * 0.45;
+  for (const { d, u, v, art, hoehe, key } of marken) {
+    const h = planet.radius + gezeichneteHoehe(u, v, gitter) - 0.3 + hoehe * 0.45;
     pos.push(...d.map((v, i) => v * h - mitte[i]));
     const nadel = art === 'fichte' || art === 'tanne';
     groesse.push(hoehe, nadel ? 0 : 1);
