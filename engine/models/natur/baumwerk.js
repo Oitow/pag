@@ -57,7 +57,8 @@ export function baueGeometrie(sk, o) {
     if (b.level > 0 && lod === 0 && !grob && b.cl > 0.2) ss.push(Math.min(b.cl * 0.5, (b.parR || 0.05) * 1.2));
     ss.push(b.cl); ss.sort((a, c) => a - c);
     const ring = ss.filter((s, i) => i === 0 || s - ss[i - 1] > 0.015);
-    const uRep = Math.max(1, Math.round(2 * Math.PI * rBase / 0.5)), vScale = 1 / (2 * Math.PI * rBase / uRep * 2);
+    const uRep = Math.max(1, Math.round(2 * Math.PI * rBase / (sp.rinde?.kachel ?? 0.5))),   // kachel = Rindenkachel-Breite in m (größer = im Spiel lesbarer)
+      vScale = 1 / (2 * Math.PI * rBase / uRep * 2);
     let Nn = null; const start = vtx;
     for (const s of ring) {
       const at = sampleCurve(b, s), T = at.d;
@@ -110,7 +111,7 @@ export function baueGeometrie(sk, o) {
       rnd.set(u[4] - 0.5, u[5] - 0.5, u[6] - 0.5); side.crossVectors(upv, rnd); if (side.lengthSq() < 1e-6) side.set(1, 0, 0); side.normalize(); nn.crossVectors(side, upv);
       if (nn.dot(out) + 0.4 * nn.y < 0) { side.negate(); nn.negate(); }
       const size = sp.card * (0.75 + 0.5 * u[7]) * sizeMul, tile = Math.floor(u[0] * 97) % 4, col = tile % 2, row = tile >> 1;
-      const ao = 0.36 + 0.64 * sstep(0.2, 1.0, inner);
+      const ao = 0.5 + 0.5 * sstep(0.15, 0.95, inner);   // innen dunkler, aber nicht schwarz
       let tr = 0.93 + 0.14 * u[4], tg = 0.93 + 0.14 * u[5], tb = 0.9 + 0.12 * u[6];
       if (paint) { const h = clamp((at.p.y - cr.c.y) / cr.rv.y * 0.5 + 0.5, 0, 1); tr *= 0.78 + 0.42 * h; tg *= 0.95 + 0.1 * h; tb *= 1.12 - 0.42 * h; }
       const wB = windAt(sp, b, s), ph = u[5] * 6.283, fold = sp.fold * st.fold * size;

@@ -49,17 +49,19 @@ export function rindenTextur(art, style = 'natural', o = {}) {
       const brk = pfbm(u, v, 6, 7, 3, seed + 5); f *= 0.55 + 0.45 * sstep(0.3, 0.55, brk);
       h = f * 0.85 + pfbm(u, v, 24, 24, 2, seed + 9) * 0.15;
       const lich = sstep(0.6, 0.7, pfbm(u, v, 5, 5, 3, seed + 40)) * h;
-      r = 0.15 + 0.3 * h; g = 0.125 + 0.27 * h; b = 0.105 + 0.22 * h;
+      r = 0.19 + 0.3 * h; g = 0.165 + 0.27 * h; b = 0.14 + 0.22 * h;
       r += (0.42 - r) * lich * 0.6; g += (0.47 - g) * lich * 0.6; b += (0.3 - b) * lich * 0.6;
       r *= ton[0]; g *= ton[1]; b *= ton[2];
       if (paint) { const q = Math.floor(h * 4) / 3; r = 0.22 + 0.33 * q; g = 0.15 + 0.27 * q; b = 0.2 + 0.2 * q; }
     } else if (typ === 'birke') {
+      // weiß mit feinen, kurzen Korkporen (quer), wenigen dunklen Narben und leicht grauen, abblätternden Bändern
       const base = 0.5 + 0.1 * pfbm(u, v, 12, 12, 2, seed);
-      const len = pfbm(u, v, 3, 36, 2, seed + 1), dark = sstep(0.66, 0.72, len), patch = sstep(0.6, 0.66, pfbm(u, v, 4, 6, 3, seed + 3));
-      h = base - 0.35 * dark - 0.25 * patch;
+      const pore = sstep(0.7, 0.76, pfbm(u, v, 8, 120, 2, seed + 1)), narbe = sstep(0.69, 0.74, pfbm(u, v, 5, 16, 3, seed + 3));
+      const band = sstep(0.45, 0.75, pfbm(u, v, 2, 22, 2, seed + 11));
+      h = base - 0.3 * pore - 0.25 * narbe;
       const nz = pfbm(u, v, 16, 32, 2, seed + 7);
-      r = 0.84 + 0.08 * nz; g = 0.83 + 0.07 * nz; b = 0.78 + 0.07 * nz;
-      const dk = Math.max(dark * 0.85, patch); r += (0.14 - r) * dk; g += (0.13 - g) * dk; b += (0.13 - b) * dk;
+      r = 0.86 + 0.07 * nz - 0.1 * band; g = 0.85 + 0.06 * nz - 0.1 * band; b = 0.8 + 0.06 * nz - 0.08 * band;
+      const dk = Math.max(pore * 0.75, narbe * 0.9); r += (0.2 - r) * dk; g += (0.19 - g) * dk; b += (0.19 - b) * dk;
       if (paint) { r = r * 0.95 + 0.04; g = g * 0.95 + 0.02; b = b * 0.9 + 0.08; if (dk > 0.5) { r = 0.2; g = 0.22; b = 0.3; } }
     } else if (typ === 'glatt') {   // glatte Rinde mit Flecken, Flechten und (Tanne) quer liegenden Korkporen
       const nz = pfbm(u, v, 8, 8, 3, seed), fein = pfbm(u, v, 32, 48, 2, seed + 2), fleck = sstep(0.55, 0.7, pfbm(u, v, 3, 5, 3, seed + 6));
@@ -67,7 +69,7 @@ export function rindenTextur(art, style = 'natural', o = {}) {
       h = 0.5 + 0.3 * (nz - 0.5) + 0.12 * (fein - 0.5) - 0.3 * strich;
       const [fr, fg, fb] = rp.farbe, k = 0.82 + 0.36 * nz;
       r = fr * k; g = fg * k; b = fb * k;
-      r += (0.5 - r) * fleck * 0.35; g += (0.56 - g) * fleck * 0.35; b += (0.45 - b) * fleck * 0.35;
+      r += (0.33 - r) * fleck * 0.45; g += (0.4 - g) * fleck * 0.45; b += (0.3 - b) * fleck * 0.45;   // Moos-/Algenflecken
       r *= 1 - 0.5 * strich; g *= 1 - 0.5 * strich; b *= 1 - 0.45 * strich;
       if (paint) { const q = Math.floor(h * 4) / 3; r = fr * (0.7 + 0.45 * q); g = fg * (0.7 + 0.45 * q); b = fb * (0.78 + 0.45 * q); }
     } else {
@@ -78,7 +80,7 @@ export function rindenTextur(art, style = 'natural', o = {}) {
         if (d < f1) { f2 = f1; f1 = d; id = c[2]; } else if (d < f2) f2 = d;
       }
       h = sstep(0.0, 0.025, f2 - f1) * (0.55 + 0.45 * pfbm(u, v, 14, 20, 3, seed + 2));
-      r = 0.13 + (0.26 + 0.1 * id) * h; g = 0.11 + (0.18 + 0.05 * id) * h; b = 0.1 + (0.14 + 0.03 * id) * h;
+      r = 0.19 + (0.3 + 0.1 * id) * h; g = 0.155 + (0.22 + 0.05 * id) * h; b = 0.135 + (0.17 + 0.03 * id) * h;   // heller: im Waldschatten sonst schwarz
       r *= ton[0]; g *= ton[1]; b *= ton[2];
       if (paint) { const q = Math.floor(h * 3.99) / 3; r = 0.2 + 0.45 * q; g = 0.12 + 0.25 * q; b = 0.12 + 0.12 * q; }
     }
@@ -120,6 +122,77 @@ function leafShape(ctx, len, wid, type, r) {
   }
   ctx.moveTo(0, 0); for (const p of up) ctx.lineTo(p[0], p[1]); for (let k = dn.length - 1; k >= 0; k--) ctx.lineTo(dn[k][0], dn[k][1]); ctx.closePath();
 }
+// Blattgruppe als kleiner verzweigter Zweig (statt Fiederwedel): Seitenzweige fächern auf, Blätter überlappen,
+// hintere dunkler, vordere heller, manche verkürzt (schräg gesehen) oder mit hellerer Unterseite. Bleibt im Sechseck.
+const halbBreite = (y) => y < 0.38 ? 0.1 + 0.4 * y / 0.38 : 0.5 - 0.08 * (y - 0.38) / 0.59;
+const imSechseck = (x, y, m) => y > 0.03 + m && y < 0.95 - m && Math.abs(x) < halbBreite(y) - m;
+function zweigBueschel(ctx, T, bp, r, hsl, P) {
+  const anordnung = bp.anordnung || { gelappt: 'spitze', hand: 'gegen' }[bp.typ] || 'wechsel', bogen = bp.bogen ?? 0.35;
+  const zweige = [], blaetter = [];
+  const zweig = (x, y, an, len, krumm, dicke) => {   // an: Winkel zur Senkrechten (Kartenraum, y nach oben)
+    const pts = [[x, y]];
+    for (let k = 1; k <= 8; k++) {
+      const a = an + krumm * k / 8, nx = x + Math.sin(a) * len / 8, ny = y + Math.cos(a) * len / 8;
+      if (!imSechseck(nx, ny, 0.04)) break;
+      x = nx; y = ny; pts.push([x, y]);
+    }
+    if (pts.length > 2) zweige.push({ pts, dicke }); return pts;
+  };
+  const an0 = (r() - 0.5) * 0.25, haupt = zweig(0, 0.03, an0, 0.82, (r() - 0.5) * 0.5, 1);
+  const nSeite = bp.zweige ?? 4;
+  for (let k = 0; k < nSeite; k++) {
+    const t = 0.16 + 0.56 * (k + 0.3 + 0.4 * r()) / nSeite, q = haupt[Math.min(haupt.length - 1, Math.round(t * (haupt.length - 1)))];
+    const seite = (k % 2 ? 1 : -1) * (r() < 0.12 ? -1 : 1), an = an0 + seite * (0.55 + 0.45 * r());
+    zweig(q[0], q[1], an, (0.3 + 0.2 * r()) * (1.15 - 0.5 * t), seite * bogen * (0.6 + 0.6 * r()), 0.6);
+  }
+  const L = (f = 1) => (bp.laenge[0] + bp.laenge[1] * r()) * f;
+  const blatt = (x, y, an, len, stiel = 0) => blaetter.push({ x, y, an, len, stiel, z: r() });
+  for (const z of zweige) {
+    const n = z.pts.length - 1, ende = z.pts[n], vor = z.pts[n - 1], anEnde = Math.atan2(ende[0] - vor[0], ende[1] - vor[1]);
+    const anAn = (i) => { const a = z.pts[Math.max(0, i - 1)], b = z.pts[Math.min(n, i + 1)]; return Math.atan2(b[0] - a[0], b[1] - a[1]); };
+    if (anordnung === 'spitze') {   // Eiche: Rosette an der Zweigspitze, einzelne Blätter davor
+      const m = 4 + Math.floor(r() * 2);
+      for (let k = 0; k < m; k++) blatt(ende[0], ende[1], anEnde + (k / (m - 1) - 0.5) * 2.4 + (r() - 0.5) * 0.3, L(0.95));
+      for (let i = 2; i < n - 1; i += 2) blatt(z.pts[i][0], z.pts[i][1], anAn(i) + (i % 4 ? 1 : -1) * (0.8 + 0.4 * r()), L(0.8));
+    } else if (anordnung === 'gegen') {   // Ahorn: gegenständige Paare an langen Stielen
+      for (let i = 3; i < n; i += 3) for (const s2 of [-1, 1]) blatt(z.pts[i][0], z.pts[i][1], anAn(i) + s2 * (0.9 + 0.3 * r()), L(0.85), 0.35);
+      blatt(ende[0], ende[1], anEnde + (r() - 0.5) * 0.3, L(1), 0.3);
+    } else {   // Buche, Birke: wechselständig, zur Spitze kleiner
+      const proZweig = bp.proZweig ?? 6;
+      for (let k = 0; k < proZweig; k++) {
+        const t = (k + 0.6) / proZweig, i = Math.min(n, Math.max(1, Math.round(t * n))), seite = k % 2 ? 1 : -1;
+        blatt(z.pts[i][0], z.pts[i][1], anAn(i) + seite * (0.75 + 0.35 * r()) * (1 - bp.knick * 0.5), L(1 - 0.3 * t), 0.08);
+      }
+      blatt(ende[0], ende[1], anEnde + (r() - 0.5) * 0.2, L(0.75), 0.05);
+    }
+  }
+  blaetter.sort((a, b) => a.z - b.z);
+  const zeichneBlatt = (b) => {
+    const [x, y] = P(b.x, b.y), dx = Math.sin(b.an), dy = Math.cos(b.an);
+    let len = b.len * (0.85 + 0.15 * r());
+    const st = len * b.stiel, kurz = 0.55 + 0.45 * r(), unten = r() < 0.16;
+    // Blatt-Spitze im Sechseck halten (sonst harte Schnittkanten), notfalls kürzen
+    for (let k = 0; k < 4 && !imSechseck(b.x + dx * (len + st), b.y + dy * (len + st), 0.01); k++) len *= 0.75;
+    ctx.save(); ctx.translate(x, y); ctx.rotate(Math.atan2(-dy, dx));
+    if (st > 0) { ctx.strokeStyle = bp.stiel; ctx.lineWidth = Math.max(0.8, T * 0.005); ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(st * T, 0); ctx.stroke(); ctx.translate(st * T, 0); }
+    const lp = len * T; ctx.scale(1, kurz);
+    leafShape(ctx, lp, lp * bp.breite, bp.typ, r);
+    const dl = -9 + 16 * b.z + (unten ? 9 : 0), ds = unten ? -16 : -4 + 6 * b.z;
+    const g = ctx.createLinearGradient(0, -lp * 0.3, 0, lp * 0.3); g.addColorStop(0, hsl(-4, ds, dl + 6)); g.addColorStop(1, hsl(4, ds, dl - 5));
+    ctx.fillStyle = g; ctx.fill(); ctx.strokeStyle = 'rgba(20,35,10,.3)'; ctx.lineWidth = 1; ctx.stroke();
+    ctx.save(); ctx.clip(); ctx.fillStyle = 'rgba(10,25,5,0.13)'; ctx.fillRect(0, 0, lp * 1.2, lp); ctx.restore();   // Blatthälfte im Schatten der Mittelrippe
+    ctx.strokeStyle = hsl(-10, -10, unten ? 22 : 14); ctx.lineWidth = Math.max(0.6, T * 0.004); ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(lp * (bp.typ === 'hand' ? 0.5 : 0.88), 0); ctx.stroke();
+    ctx.restore();
+  };
+  const hinten = blaetter.filter((b) => b.z < 0.35);
+  hinten.forEach(zeichneBlatt);
+  ctx.strokeStyle = bp.stiel; ctx.lineCap = 'round';
+  for (const z of zweige) {
+    ctx.lineWidth = Math.max(0.8, T * (z.dicke > 0.8 ? 0.013 : 0.008)); ctx.beginPath();
+    z.pts.forEach(([x, y], k) => { const [a, b] = P(x, y); k ? ctx.lineTo(a, b) : ctx.moveTo(a, b); }); ctx.stroke();
+  }
+  blaetter.filter((b) => b.z >= 0.35).forEach(zeichneBlatt);
+}
 function drawSpray(ctx, T, sp, style, r) {
   const bp = sp.blatt, nadel = bp.typ === 'nadel';
   const P = (lx, ly) => [(lx + 0.5) * T, (1 - ly) * T];
@@ -127,8 +200,10 @@ function drawSpray(ctx, T, sp, style, r) {
   const [hh, ss, ll] = bp.hsl[style] || bp.hsl.natural;
   const hsl = (dh = 0, ds = 0, dl = 0) => `hsl(${hh + dh + (r() - 0.5) * 16},${clamp(ss + ds + (r() - 0.5) * 12, 0, 100)}%,${clamp(ll + dl + (r() - 0.5) * 9, 0, 100)}%)`;
   const bend = (r() - 0.5) * 0.25, stem = t => P(bend * Math.sin(t * Math.PI * 0.9), 0.02 + t * 0.86);
-  ctx.strokeStyle = bp.stiel; ctx.lineWidth = Math.max(1, T * 0.012); ctx.beginPath();
-  for (let k = 0; k <= 12; k++) { const [x, y] = stem(k / 12); k ? ctx.lineTo(x, y) : ctx.moveTo(x, y); } ctx.stroke();
+  if (nadel || style === 'painterly') {   // durchgehender Mittelstiel (Laub zeichnet eigene Zweige)
+    ctx.strokeStyle = bp.stiel; ctx.lineWidth = Math.max(1, T * 0.012); ctx.beginPath();
+    for (let k = 0; k <= 12; k++) { const [x, y] = stem(k / 12); k ? ctx.lineTo(x, y) : ctx.moveTo(x, y); } ctx.stroke();
+  }
   if (style === 'painterly' && !nadel) {   // gemalte Laubballen statt Einzelblättern
     for (let k = 0; k < 13; k++) {
       const t = 0.25 + 0.7 * r(), [sx, sy] = stem(t), rr = T * (0.1 + 0.08 * r()), ox = (r() - 0.5) * T * 0.55 * (0.4 + t), oy = (r() - 0.5) * T * 0.25;
@@ -144,23 +219,10 @@ function drawSpray(ctx, T, sp, style, r) {
     ctx.lineCap = 'round';
     for (let k = 0; k < 70; k++) {
       const t = 0.08 + 0.9 * (k / 70), [sx, sy] = stem(t), side = k % 2 ? 1 : -1, an = -Math.PI / 2 + side * (0.5 + 0.5 * r()), len = T * (0.13 + 0.08 * r()) * (1 - 0.35 * t);
-      ctx.strokeStyle = hsl(0, 0, (r() - 0.3) * 10); ctx.lineWidth = Math.max(1, T * (style === 'painterly' ? 0.02 : 0.008));
+      ctx.strokeStyle = hsl(0, 0, (r() - 0.3) * 10 + 3); ctx.lineWidth = Math.max(1, T * (style === 'painterly' ? 0.02 : 0.011));   // etwas kräftiger: bleibt in den Mipmaps sichtbar
       ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(sx + Math.cos(an) * len, sy + Math.sin(an) * len); ctx.stroke();
     }
-  } else {
-    const n = bp.n[0] + Math.floor(r() * bp.n[1]);
-    for (let k = 0; k < n; k++) {
-      const t = 0.12 + 0.84 * (k + 0.5) / n, [sx, sy] = stem(t), side = k % 2 ? 1 : -1;
-      const len = T * (bp.laenge[0] + bp.laenge[1] * r()) * (1 - bp.mitteKurz * Math.abs(t - 0.6));
-      const an = -Math.PI / 2 + side * (0.6 + 0.6 * r()) + side * bp.knick;
-      ctx.save(); ctx.translate(sx, sy); ctx.rotate(an);
-      leafShape(ctx, len, len * bp.breite, bp.typ, r);
-      const g = ctx.createLinearGradient(0, -len * 0.3, 0, len * 0.3); g.addColorStop(0, hsl(-4, 0, 7)); g.addColorStop(1, hsl(4, 0, -6));
-      ctx.fillStyle = g; ctx.fill(); ctx.strokeStyle = 'rgba(20,35,10,.35)'; ctx.lineWidth = 1; ctx.stroke();
-      ctx.strokeStyle = hsl(-10, -10, 16); ctx.lineWidth = Math.max(0.6, T * 0.004); ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(len * 0.9, 0); ctx.stroke();
-      ctx.restore();
-    }
-  }
+  } else zweigBueschel(ctx, T, bp, r, hsl, P);
   ctx.restore();
 }
 /** Atlas mit 4 Blattgruppen (2×2), Alpha + vorgezogene Randfarbe; avg = mittlere Laubfarbe. */

@@ -53,7 +53,7 @@ export const BAUMWERK_ARTEN = {
          { seg: 0.32, wander: 0.24, kink: 0.22, kinkAmt: 0.35, trop: -0.012, rad: 6 }, { seg: 0.2, wander: 0.3, kink: 0, trop: 0.05, rad: 3 }],
     grow: [0.22, 0.36, 0.28, 0.16], delay: [0, 0.01, 0.015, 0.015], wind: [0.006, 0.05, 0.09, 0.07],
     leafMin: 2, leafAlong: false, spray: 0.1, card: 0.78, cardUp: 0.25, droop: 0, gap: 0.34, gapScale: 0.42, fold: 0.14, asym: 0.3,
-    rinde: { typ: 'furchen', seed: 11, furchen: 9, ton: [1, 1, 1] },
+    rinde: { typ: 'furchen', seed: 11, furchen: 9, ton: [1, 1, 1], kachel: 1.0 },
     blatt: { typ: 'gelappt', atlas: 1, n: [8, 3], laenge: [0.2, 0.08], mitteKurz: 0.25, breite: 0.36, knick: 0, stiel: '#4a3a24',
              hsl: { natural: [98, 42, 30], painterly: [112, 44, 27], ps2: [100, 50, 28] } },
     trunk: (r, H) => H * (0.28 + 0.1 * r()),
@@ -65,7 +65,7 @@ export const BAUMWERK_ARTEN = {
          { seg: 0.3, wander: 0.18, kink: 0.12, kinkAmt: 0.25, trop: 0, rad: 6 }, { seg: 0.2, wander: 0.22, kink: 0, trop: 0.03, rad: 3 }],
     grow: [0.26, 0.34, 0.26, 0.14], delay: [0, 0.01, 0.015, 0.015], wind: [0.006, 0.05, 0.09, 0.07],
     leafMin: 2, leafAlong: false, spray: 0.09, card: 0.76, cardUp: 0.1, droop: 0.15, gap: 0.22, gapScale: 0.45, fold: 0.12, asym: 0.2,
-    rinde: { typ: 'glatt', seed: 51, farbe: [0.5, 0.5, 0.48], striche: false },
+    rinde: { typ: 'glatt', seed: 51, farbe: [0.4, 0.41, 0.38], striche: false },
     blatt: { typ: 'oval', atlas: 4, n: [9, 3], laenge: [0.17, 0.05], mitteKurz: 0, breite: 0.42, knick: 0.2, stiel: '#4a3a24',
              hsl: { natural: [95, 48, 26], painterly: [105, 46, 26], ps2: [96, 52, 26] } },
     trunk: (r, H) => H * (0.38 + 0.1 * r()),
@@ -77,8 +77,8 @@ export const BAUMWERK_ARTEN = {
          { seg: 0.32, wander: 0.2, kink: 0.16, kinkAmt: 0.3, trop: -0.004, rad: 6 }, { seg: 0.2, wander: 0.26, kink: 0, trop: 0.05, rad: 3 }],
     grow: [0.24, 0.35, 0.27, 0.15], delay: [0, 0.01, 0.015, 0.015], wind: [0.006, 0.05, 0.09, 0.08],
     leafMin: 2, leafAlong: false, spray: 0.1, card: 0.82, cardUp: 0.18, droop: 0.05, gap: 0.25, gapScale: 0.42, fold: 0.13, asym: 0.25,
-    rinde: { typ: 'furchen', seed: 61, furchen: 14, ton: [1.25, 1.24, 1.3] },
-    blatt: { typ: 'hand', atlas: 5, n: [6, 2], laenge: [0.24, 0.06], mitteKurz: 0.15, breite: 0.5, knick: 0, stiel: '#5a3a24',
+    rinde: { typ: 'furchen', seed: 61, furchen: 14, ton: [1.12, 1.12, 1.16], kachel: 0.9 },
+    blatt: { typ: 'hand', atlas: 5, n: [6, 2], laenge: [0.3, 0.08], mitteKurz: 0.15, breite: 0.5, knick: 0, stiel: '#5a3a24',
              hsl: { natural: [86, 50, 33], painterly: [100, 48, 32], ps2: [88, 54, 32] } },
     trunk: (r, H) => H * (0.3 + 0.08 * r()),
     spawn(b, r, H, S, out) { if (b.level === 0) laubKrone([0, 2, 56, 14, 0.4, 0.14], [4, 26, 26, 0.52, 0.14], b, r, H, out); else laubZweige(b, r, H, S, out); }
@@ -90,12 +90,12 @@ export const BAUMWERK_ARTEN = {
     grow: [0.36, 0.3, 0.22, 0.14], delay: [0, 0.01, 0.01, 0.01], wind: [0.012, 0.08, 0.13, 0.07],
     leafMin: 2, leafAlong: false, spray: 0.09, card: 0.55, cardUp: -0.1, droop: 0.55, gap: 0.3, gapScale: 0.5, fold: 0.08, asym: 0.12,
     rinde: { typ: 'birke', seed: 23 },
-    blatt: { typ: 'oval', atlas: 2, n: [11, 4], laenge: [0.13, 0.05], mitteKurz: 0, breite: 0.32, knick: 0.5, stiel: '#3b2a22',
+    blatt: { typ: 'oval', atlas: 2, n: [11, 4], laenge: [0.13, 0.05], mitteKurz: 0, breite: 0.32, knick: 0.5, stiel: '#3b2a22', bogen: -1.1, proZweig: 7,
              hsl: { natural: [80, 52, 36], painterly: [82, 48, 36], ps2: [82, 58, 36] } },
-    rindeTon(b, s) {   // dunkle Zweige, Äste nach außen dunkler
+    rindeTon(b, s, y, H) {   // dunkle Zweige, Äste nach außen dunkler, Stammfuß grau-schwarz
       if (b.level >= 2) return [0.5, 0.38, 0.33];
       if (b.level === 1) { const k = sstep(0.1, 0.6, s / b.cl); return [1 - 0.5 * k, 1 - 0.6 * k, 1 - 0.65 * k]; }
-      return null;
+      const k = 1 - sstep(0.015, 0.075, y / H); return k > 0 ? [1 - 0.6 * k, 1 - 0.6 * k, 1 - 0.58 * k] : null;
     },
     trunk: (r, H) => H * 0.97,
     spawn(b, r, H, S, out) {
@@ -117,7 +117,7 @@ export const BAUMWERK_ARTEN = {
          { seg: 0.25, wander: 0.1, kink: 0, trop: 0.035, rad: 3 }],
     grow: [0.62, 0.3, 0.18], delay: [0, 0.01, 0.01], wind: [0.009, 0.05, 0.07, 0.03],
     leafMin: 1, leafAlong: true, spray: 0.09, card: 0.85, cardUp: 0.1, droop: 0, gap: 0.25, gapScale: 0.6, fold: 0.05, asym: 0.05,
-    rinde: { typ: 'platten', seed: 37, ton: [1, 1, 1] },
+    rinde: { typ: 'platten', seed: 37, ton: [1, 1, 1], kachel: 0.9 },
     blatt: { typ: 'nadel', atlas: 3, stiel: '#4a3a24', hsl: { natural: [140, 30, 20], painterly: [172, 34, 22], ps2: [140, 36, 20] } },
     rindeTon(b, s, y, H) {   // Spiegelrinde: oberer Stamm orange
       if (b.level !== 0) return null;
@@ -138,7 +138,7 @@ export const BAUMWERK_ARTEN = {
          { seg: 0.22, wander: 0.08, kink: 0, trop: -0.01, rad: 3 }],
     grow: [0.62, 0.3, 0.18], delay: [0, 0.01, 0.01], wind: [0.008, 0.045, 0.06, 0.03],
     leafMin: 1, leafAlong: true, spray: 0.1, card: 1.25, cardUp: 0, droop: 0.3, gap: 0.08, gapScale: 0.7, fold: 0.04, asym: 0.03,
-    rinde: { typ: 'platten', seed: 71, ton: [1.02, 0.94, 0.92] },
+    rinde: { typ: 'platten', seed: 71, ton: [0.9, 0.9, 0.95], kachel: 0.9 },   // Fichte: graubraun
     blatt: { typ: 'nadel', atlas: 6, stiel: '#3e2e22', hsl: { natural: [150, 30, 17], painterly: [170, 34, 20], ps2: [150, 36, 18] } },
     trunk: (r, H) => H,
     spawn(b, r, H, S, out) {
