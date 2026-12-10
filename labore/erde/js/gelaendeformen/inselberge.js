@@ -1,6 +1,6 @@
 // Granit-Inselberge und Felsburgen: runde Kuppen mit aufgesetzten Blöcken bei Granit.
 import { createNoise3D } from '../../../../engine/core/noise.js';
-import { glatt, trockenVon, swVon } from './hilfen.js?v=20261210-formen2';
+import { glatt, trockenVon, swVon } from './hilfen.js?v=20261210-formen3';
 
 export function createInselberge({ seed }) {
   const n = createNoise3D(seed * 7 + 601);

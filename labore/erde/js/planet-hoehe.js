@@ -7,8 +7,8 @@ import { createNoise3D } from '../../../engine/core/noise.js';
 import { createGeoGitter } from './geo-gitter.js';
 import { GESTEIN_FARBE } from './geologie.js?v=20261209-g2';
 import { tempAm, bodenFarbe } from './klima.js?v=20261209-g2';
-import { createGelaendeformen } from './gelaendeformen/index.js?v=20261210-formen2';
-import { createHangFeld } from './gelaendeformen/hang.js?v=20261210-formen2';
+import { createGelaendeformen } from './gelaendeformen/index.js?v=20261210-formen3';
+import { createHangFeld } from './gelaendeformen/hang.js?v=20261210-formen3';
 import { kuestenProfil, kuestenRelief } from './kuestenprofil.js';
 
 const glatt = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -79,6 +79,21 @@ export function createPlanetHoehe({ seed = 1, radius = 100_000, geo, G: gitter, 
 
   const ort = { h: 0, temp: 0, feuchte: 0, gebirge: 0, gestein: 0, see: 0, kueste: 0, meer: 0, hang: -1, fall: new Float64Array(3), rx: 0, ry: 0, rz: 0, laden: null, ladeSw: null, swOk: false, sw: new Float64Array(5) };
   ort.laden = hangLaden; ort.gw = gw; ort.dir = dir;
+  ort.talD = Infinity; ort.talW = 0; ort.talH = 0;                       // Talachse (Abfluss-Strecken ab flaeche ≥ amin): Abstand m, Breite m, Höhe der Sohle (Formen: glazial)
+  ort.talSuche = (qx, qy, qz, amin) => {                                 // q = verwirbelte Richtung der laufenden probe(), gw gehört dazu
+    let best = Infinity, w = 0, lv = 0;
+    const c0 = gw.naechste;
+    for (let k = -1; k < 8; k++) {
+      const c = k < 0 ? c0 : nb[c0 * 8 + k];
+      if (c < 0 || GA2[c] < amin || GA[c] < 0 || GF[c] > GH[c] + 1) continue;
+      const d = GA[c], ax = dir[c * 3], ay = dir[c * 3 + 1], az = dir[c * 3 + 2];
+      const bx = dir[d * 3] - ax, by = dir[d * 3 + 1] - ay, bz = dir[d * 3 + 2] - az;
+      const t = Math.max(0, Math.min(1, ((qx - ax) * bx + (qy - ay) * by + (qz - az) * bz) / (bx * bx + by * by + bz * bz)));
+      const ex = qx - ax - bx * t, ey = qy - ay - by * t, ez = qz - az - bz * t, dd = Math.sqrt(ex * ex + ey * ey + ez * ez) * R;
+      if (dd < best) { best = dd; w = GA2[c]; lv = GH[c] + (GH[d] - GH[c]) * t; }
+    }
+    ort.talD = best; ort.talW = w; ort.talH = lv;
+  };
   ort.ladeSw = () => {                                                  // Gesteinsanteile erst auf Anfrage (swVon)
     const sw = ort.sw;
     sw[0] = sw[1] = sw[2] = sw[3] = sw[4] = 0;
@@ -195,7 +210,7 @@ export function createPlanetHoehe({ seed = 1, radius = 100_000, geo, G: gitter, 
     if (GF_FORMEN && Fm >= 0.5 && h > 8) {
       ort.h = h; ort.temp = tempAm(t0, h); ort.feuchte = fe0; ort.gebirge = gb; ort.gestein = GS[gw.naechste];
       ort.see = seeEinfluss; ort.kueste = kueste; ort.meer = 0;
-      ort.swOk = false; ort.hang = -1; ort.rx = dx; ort.ry = dy; ort.rz = dz;                           // Hang erst auf Anfrage rechnen (hangVon)
+      ort.swOk = false; ort.hang = -1; ort.rx = dx; ort.ry = dy; ort.rz = dz; ort.qx = qx; ort.qy = qy; ort.qz = qz;                         // Hang erst auf Anfrage rechnen (hangVon)
       h += GF_FORMEN.anwenden(x, y, z, ort, feinste);
     }
     let vulkan = 0, lava = 0;

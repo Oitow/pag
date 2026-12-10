@@ -1,12 +1,12 @@
 // Geländeformen-Baukasten: jede Form ist ein eigenes Modul { name, welle, gewicht(ort), dh(x,y,z,ort,feinste) }.
 // ort = { h, gestein, sw[5] (Gesteinsanteile), temp, feuchte, gebirge, see, kueste, meer, hang? }.
-import { glatt, trocken } from './hilfen.js?v=20261210-formen2';
-import { createErosionsrinnen } from './erosionsrinnen.js?v=20261210-formen2';
-import { createSchichtstufen } from './schichtstufen.js?v=20261210-formen2';
-import { createDuenenfelder } from './duenenfelder.js?v=20261210-formen2';
-import { createKarst } from './karst.js?v=20261210-formen2';
-import { createGlazial } from './glazial.js?v=20261210-formen2';
-import { createInselberge } from './inselberge.js?v=20261210-formen2';
+import { glatt, trocken } from './hilfen.js?v=20261210-formen3';
+import { createErosionsrinnen } from './erosionsrinnen.js?v=20261210-formen3';
+import { createSchichtstufen } from './schichtstufen.js?v=20261210-formen3';
+import { createDuenenfelder } from './duenenfelder.js?v=20261210-formen3';
+import { createKarst } from './karst.js?v=20261210-formen3';
+import { createGlazial } from './glazial.js?v=20261210-formen3';
+import { createInselberge } from './inselberge.js?v=20261210-formen3';
 
 export const FORMEN = [createErosionsrinnen, createSchichtstufen, createDuenenfelder, createKarst, createGlazial, createInselberge];
 

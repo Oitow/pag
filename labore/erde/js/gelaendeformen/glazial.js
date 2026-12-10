@@ -1,8 +1,10 @@
-// Glazial: Kare (Mulden mit Rand), abgeflachte U-Trogtäler und Moränenwälle bei kalt + hoch.
+// Glazial: U-Trogtäler entlang der Abfluss-Täler (Talachse aus der Geologie) und Kare. Flacher Boden auf Höhe der Talsohle,
+// Flanken steigen als Parabel steil an (Trogschulter); das Gelände wird nur abgetragen, nie aufgeschüttet. Dazu Moränenwälle.
 // Über ~2000 m (Gipfelzone, Grat-System) blendet es aus: Gipfel bleiben unangetastet.
 import { createNoise3D } from '../../../../engine/core/noise.js';
-import { glatt, trockenVon } from './hilfen.js?v=20261210-formen2';
+import { glatt, trockenVon } from './hilfen.js?v=20261210-formen3';
 
+const KAP = 260;                                                            // größter Abtrag (m); darüber bleibt der Grat stehen
 export function createGlazial({ seed }) {
   const n = createNoise3D(seed * 7 + 503);
   return {
@@ -10,20 +12,28 @@ export function createGlazial({ seed }) {
     welle: 120,
     gewicht(ort) {
       if (ort.temp > 4 || ort.h < 500 || ort.h > 2600) return 0;                                       // schneller Ausschluss
-      return trockenVon(ort) * glatt(4, -4, ort.temp) * glatt(500, 1100, ort.h) * (1 - glatt(1900, 2600, ort.h)) * (0.35 + 0.65 * glatt(0.1, 0.5, ort.gebirge));
+      const g = trockenVon(ort) * glatt(4, -4, ort.temp) * glatt(500, 1000, ort.h) * (1 - glatt(1900, 2600, ort.h));
+      if (g < 0.12) return 0;
+      ort.talSuche(ort.qx, ort.qy, ort.qz, 1.1);
+      return g * (0.55 + 0.45 * glatt(0.05, 0.4, ort.gebirge));
     },
     dh(x, y, z, ort, feinste) {
-      const t = Math.abs(n(x / 2600 + 4, y / 2600, z / 2600 - 6));                 // Nulllinie = Talachse
-      const trog = 1 - glatt(0.04, 0.22, t);                                        // flacher Boden, steile Wände
-      const kv = 0.5 + 0.5 * n(x / 1100 + 11, y / 1100, z / 1100);
-      const kar = glatt(0.55, 0.8, kv) * glatt(900, 1500, ort.h);
-      const rand = Math.exp(-(((kv - 0.55) / 0.05) ** 2)) * 12;                      // Karschwelle
-      let h = -trog * 28 - kar * 34 + rand;
+      let h = 0;
+      const breite = Math.min(1150, 380 + 330 * Math.sqrt(ort.talW)), u = ort.talD / breite;       // u = Abstand/Trogbreite
+      if (u < 1.15) {
+        const wand = Math.max(0, (u - 0.3) / 0.7), hw = 130 + 50 * n(x / 6000 + 4, y / 6000, z / 6000 - 6);   // Wandhöhe bei u = 1
+        const env = ort.talH + 5 + hw * wand * wand * (1 + 0.8 * wand);                          // U-Profil: flacher Boden, steile Wand
+        const v = ort.h - env, w = 0.5 * (v + Math.sqrt(v * v + 225));                            // weiches Max(v, 0)
+        const q = w / KAP, q3 = q * q * q;
+        h -= w / Math.pow(1 + q3 * q3, 1 / 6) * (1 - glatt(1, 1.15, u));                      // weiche Obergrenze (≈ w bis ~0,8·KAP, dann KAP)
+      }
+      const kv = 0.5 + 0.5 * n(x / 1100 + 11, y / 1100, z / 1100);                  // Kare: Mulden mit flachem Boden unter den Graten
+      h -= glatt(0.55, 0.8, kv) * glatt(900, 1500, ort.h) * 40;
       if (feinste < 80) {                                                           // Moränenwälle am Talausgang
         const m = 1 - Math.abs(n(x / 330 + 2, y / 330, z / 330 + 9));
         h += (m ** 7) * 10 * glatt(0.0, 0.4, 1 - ort.gebirge) * glatt(2200, 1400, ort.h);
       }
-      return Math.max(-45, Math.min(30, h));
+      return Math.max(-KAP - 40, Math.min(25, h));
     },
   };
 }

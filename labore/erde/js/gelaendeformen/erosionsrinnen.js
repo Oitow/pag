@@ -1,6 +1,6 @@
 // Erosionsrinnen: Rinnen und Grate laufen hangabwärts (Richtung ort.fall aus dem Hangfeld), Stärke wächst mit der Steilheit.
 import { createNoise3D } from '../../../../engine/core/noise.js';
-import { glatt, trockenVon, hangVon } from './hilfen.js?v=20261210-formen2';
+import { glatt, trockenVon, hangVon } from './hilfen.js?v=20261210-formen3';
 export function createErosionsrinnen({ seed, R }) {
   const m = createNoise3D(seed * 7 + 103);
   const LAM = 34, ST = 5;                                  // Querabstand der Rinnen (m); Streckung längs des Hangs

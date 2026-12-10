@@ -1,7 +1,7 @@
 // Baut die Daten einer Planeten-Kachel (reine Logik, ohne THREE, läuft im Worker oder im Hauptthread).
 // Ergebnis: Typed Arrays, Lage relativ zum Kachel-Mittelpunkt auf Meereshöhe (genau genug für Float32).
 import { kachelUV, kachelMitte, wuerfelZuKugel } from './planet-baum.js';
-import { FELDER } from './planet-hoehe.js?v=20261210-formen2';
+import { FELDER } from './planet-hoehe.js?v=20261210-formen3';
 import { waldDichte, nadelAnteil, biom, BIOM } from './klima.js';
 import { fernwaldTyp, waldDeckung } from './wald-lod.js';
 import { eignung } from './wachstum.js';
