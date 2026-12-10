@@ -37,4 +37,7 @@ test('Baumform: lebend hat Krone, tot nicht; deterministisch', () => {
   assert.ok(l.laub.pos.length > 0 && t.laub.pos.length === 0);
   assert.ok(l.hoehe > 600);
   assert.deepEqual(l.holz.pos, baueWeltbaum({ seed: 5, lebt: true }).holz.pos);
+  assert.ok(l.breite >= l.hoehe, 'Krone mindestens so breit wie hoch');
+  const tris = (b) => (b.holz.pos.length + b.laub.pos.length) / 9;
+  assert.ok(tris(l) <= 6000 && tris(t) <= 6000, `Dreiecke: ${tris(l)} / ${tris(t)}`);
 });
