@@ -23,7 +23,7 @@ import { bildPxProMeter, sichtgroessenStufe } from '../../../engine/render/sicht
 import { planeLodBudget } from '../../../engine/render/lod-budget.js';
 import { baueWildgrundPalme } from './wald-palme.js';
 import { waldAusblendMitte, waldDeckung, waldStufe } from './wald-lod.js';
-import { WALD_BAUMWERK, baueWaldBaum, waldBaumMaterial, waldBaumAufraeumen, waldBaumSchritt, waldBaumFertig } from './wald-baumwerk.js?v=20261210-bw2';
+import { WALD_BAUMWERK, baueWaldBaum, waldBaumMaterial, waldBaumAufraeumen, waldBaumSchritt, waldBaumFertig } from './wald-baumwerk.js?v=20261210-bw3';
 
 const FUNDUS = new Set(['granitblock', 'schiefer', 'rohrkolben', 'seerose', 'steinpilz', 'forelle', 'barsch']);
 const VOLL = [1.08, 1.25, 0.88];
@@ -344,7 +344,7 @@ export function createNatur(scene, { istWeg = () => false, renderer = null, bode
     art: art + '#' + v, geometrie: t.atlasGeo ?? (t.mat.karten && MITTEL_T[art] ? MITTEL_T[art][v].geo : t.geo),
     ...(t.mat.karten ? { karten: t.mat.karten, mittelFarbe: t.mat.avg } : {}),
   })));
-  let impostor = null, atlasFehler = false;
+  let impostor = null, atlasFehler = false, letzteBildzeit = 0;
   function setzeFernformen(art, neue) {
     if (FERN[art] === neue) return;
     for (const alt of FERN[art]) {
@@ -476,7 +476,11 @@ export function createNatur(scene, { istWeg = () => false, renderer = null, bode
   function update(cam, kacheln, zeit, aktiv, hoehe = 0, blick = null) {
     gruppe.visible = aktiv;
     if (!aktiv) return;
-    waldBaumSchritt(5);   // Baumwerk-Rinden fertig rechnen (Platzhalterfarbe bis dahin)
+    // Baumwerk-Rinden fertig rechnen (Platzhalterfarbe bis dahin): 10 % der letzten Bildzeit, mind. 5 ms
+    // → am Handy (16–33 ms) kaum spürbar, auf langsamen Geräten trotzdem nach wenigen Bildern fertig
+    const jetzt = performance.now(), bildMs = letzteBildzeit ? jetzt - letzteBildzeit : 16;
+    letzteBildzeit = jetzt;
+    if (!waldBaumFertig()) waldBaumSchritt(Math.max(5, Math.min(120, bildMs * 0.1)));
     wind.kwZeit.value = zeit;
     wind.kwCam.value.copy(cam);
     const neuAb = NEU_AB + Math.max(0, hoehe - 4) * 0.3;
