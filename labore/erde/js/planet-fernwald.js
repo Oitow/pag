@@ -1,7 +1,7 @@
 // Ferne Baumkronen aus den vorhandenen, an Geländekacheln gebundenen Punkten.
 // Ein Punkt je Baum oder Baumgruppe, mit Silhouetten statt zusätzlicher Geometrie.
 import * as THREE from 'three';
-import { DUNST_GLSL } from './dunst.js';
+import { DUNST_GLSL } from './dunst.js?v=20261210-dunst1';
 import { UEBER_FRAG_KOPF } from '../../../engine/render/ueberblenden.js';
 
 const vertexShader = `
