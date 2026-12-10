@@ -2,7 +2,7 @@
 // Die Höhe über dem Meer (ort.h) ist hier die Querachse zur Küste: Wälle und Terrassen hängen an Höhenbändern,
 // Rauschen entlang der Küste biegt sie, öffnet Durchbrüche und lässt Terrassen auslaufen. Küstenlinie bleibt (h ≥ 0,3 m bleibt h ≥ 0,3 m).
 import { createNoise3D } from '../../../../engine/core/noise.js';
-import { glatt } from './hilfen.js?v=20261210-formen4';
+import { glatt } from './hilfen.js?v=20261210-formen5';
 
 const MIN_LAND = 0.3;                                                          // Küstenlinie von planet-hoehe.js: darunter ist Wasser
 

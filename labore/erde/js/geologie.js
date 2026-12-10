@@ -17,7 +17,7 @@ export const GESTEIN_FARBE = [[0.58, 0.44, 0.33], [0.64, 0.62, 0.55], [0.56, 0.5
 
 const glatt = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
-// praegung (optional, Fantasy-Regionen): { hoehe(ctx), klima(ctx) } – siehe regionen/praegung.js und docs/plaene/FANTASY-REGIONEN.md
+// praegung (optional, Fantasy-Regionen): { hoehe(ctx), klima(ctx), spaet?(ctx) } – siehe regionen/praegung.js und docs/plaene/FANTASY-REGIONEN.md
 export function berechneGeologie({ seed = 1, radius = 100_000, N = 192, platten = 14, erosion = 7, G: gitter, praegung = null } = {}) {
   const G = gitter || createGeoGitter(N);
   const { n, dir, nb } = G;
@@ -234,6 +234,7 @@ export function berechneGeologie({ seed = 1, radius = 100_000, N = 192, platten 
     }
     glaette(1, 0.18, true); // Hangabtrag
   }
+  if (praegung?.spaet) praegung.spaet({ n, dir, nb, H, hub, R, zellKante, seed });   // Fantasy: Gipfel nach der Erosion (Seen folgen unten)
   fluten();
   // Flache Senken sind mit Sediment gefüllt (Ebene statt Tümpel); nur tiefe, große Becken bleiben Seen
   const komp = new Int32Array(n).fill(-1), stapel = [];

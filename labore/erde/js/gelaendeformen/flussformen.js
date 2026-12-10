@@ -2,7 +2,7 @@
 // Alle Maße relativ zur Sohlenhöhe des Haupttals (ort.talH). Am Fluss (< ~1,5 × Breite + Talsohle) wirkt nichts; Bett und Talsohle
 // in planet-hoehe.js überschreiben ohnehin. Nie unter die Sohle: Abtrag ist durch (Höhe über Sohle − 0,6 m) begrenzt.
 import { createNoise3D } from '../../../../engine/core/noise.js';
-import { glatt, trockenVon } from './hilfen.js?v=20261210-formen4';
+import { glatt, trockenVon } from './hilfen.js?v=20261210-formen5';
 
 const A_HAUPT = 3, A_NEBEN = 0.5;                                          // Einzugsfläche (km²): Haupttal / Seitenbach
 const breiteVon = (a) => Math.min(140, 3 + 2.4 * Math.sqrt(a));              // wie flussBreite() in planet-hoehe.js

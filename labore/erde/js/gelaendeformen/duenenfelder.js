@@ -2,7 +2,7 @@
 // Kammlinie quer zum Wind parabelförmig verbogen), asymmetrischem Profil (flache Luv-, steile Leeseite); Höhe wechselt feldweise bis 0.
 // Windrichtung = Weltrichtung auf die Oberfläche projiziert (tangential am Ort); Systeme mit fast senkrechter Richtung blenden aus.
 import { createNoise3D } from '../../../../engine/core/noise.js';
-import { glatt, trockenVon } from './hilfen.js?v=20261210-formen4';
+import { glatt, trockenVon } from './hilfen.js?v=20261210-formen5';
 
 const TAU = 2 * Math.PI;
 // Wind (Einheitsvektor), Quer (⟂ Wind), Kammabstand, Sichelbreite, Sichelstärke, Höhe, Warp

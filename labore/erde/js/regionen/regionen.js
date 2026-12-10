@@ -21,7 +21,7 @@ function naechste(mitten, p) {
 }
 function bogen(a, b) { return Math.acos(Math.min(1, Math.max(-1, a[0] * b[0] + a[1] * b[1] + a[2] * b[2]))); }
 
-/** → { anzahl, zellen[{ id, mitte, typ, nachbarn }], am(x, y, z, aus?) → { id, typ, w, kern }, weltbaeume[{ id, mitte, lebt }], dispose } */
+/** → { anzahl, zellen[{ id, mitte, typ, nachbarn }], am(x, y, z, aus?) → { id, typ, w, kern }, weltbaeume[{ id, mitte, lebt }], passeAnLand(land), dispose } */
 export function createRegionen({ seed = 1, anzahl = 72 } = {}) {
   const z = erzeugeRng(seed * 31 + 7);
   const mitten = [];
@@ -45,33 +45,44 @@ export function createRegionen({ seed = 1, anzahl = 72 } = {}) {
   }
   const zellen = mitten.map((m, id) => ({ id, mitte: m, typ: 'gewoehnlich', nachbarn: [...nachbarSet[id]].sort((a, b) => a - b) }));
 
-  // Typen: 3 Weltbäume weit auseinander (bestes von vielen Zufallstripeln), einer lebt
-  let bestTri = [0, Math.floor(anzahl / 3), Math.floor((2 * anzahl) / 3)], bestMin = -1;
-  for (let k = 0; k < 400; k++) {
-    const t = [Math.floor(z() * anzahl), Math.floor(z() * anzahl), Math.floor(z() * anzahl)];
-    if (new Set(t).size < 3) continue;
-    const mn = Math.min(bogen(mitten[t[0]], mitten[t[1]]), bogen(mitten[t[0]], mitten[t[2]]), bogen(mitten[t[1]], mitten[t[2]]));
-    if (mn > bestMin) { bestMin = mn; bestTri = t; }
-  }
-  const lebend = Math.floor(z() * 3);
-  for (const i of bestTri) zellen[i].typ = 'weltbaum';
-  const weltbaeume = bestTri.map((i, k) => ({ id: i, mitte: mitten[i].slice(), lebt: k === lebend }));
-  const frei = zellen.filter((c) => c.typ !== 'weltbaum').map((c) => c.id);
-  for (let i = frei.length - 1; i > 0; i--) { const j = Math.floor(z() * (i + 1)); [frei[i], frei[j]] = [frei[j], frei[i]]; }
-  const nGew = Math.min(frei.length, Math.round(anzahl * 0.35));
-  for (let k = 0; k < nGew; k++) zellen[frei[k]].typ = 'gewoehnlich';
-  const zaehler = { riesenberge: 0, kraterland: 0, urwald: 0, wasserwelt: 0, schwebeland: 0 };
-  for (const id of frei.slice(nGew)) {
-    const c = zellen[id], nTypen = c.nachbarn.map((n) => zellen[n].typ);
-    let bestT = null, bestS = Infinity;
-    for (const t of Object.keys(zaehler)) {
-      if (t === 'wasserwelt' && nTypen.includes('weltbaum')) continue;
-      const s = nTypen.filter((x) => x === t).length * 100 + zaehler[t] * 3 + z();
-      if (s < bestS) { bestS = s; bestT = t; }
+  // Typen: 3 Weltbäume weit auseinander, einer lebt. land (optional, Landanteil 0…1 je Zelle): dann folgen die Typen dem
+  // Land/Meer der Platten – Meerzellen werden offenes Meer oder Inselmeer, Landtypen nur auf Land, Weltbäume auf viel Land.
+  const weltbaeume = [], typIdx = new Int8Array(anzahl);
+  const lebend = Math.floor(z() * 3), mischSeed = Math.floor(z() * 1e9);
+  function verteile(land) {
+    const zz = erzeugeRng(mischSeed);
+    for (const c of zellen) c.typ = 'gewoehnlich';
+    const kandW = land ? zellen.filter((c) => land[c.id] >= 0.55).map((c) => c.id) : zellen.map((c) => c.id);
+    if (kandW.length < 3) { kandW.length = 0; kandW.push(...zellen.map((c) => c.id).sort((a, b) => land[b] - land[a]).slice(0, 6)); }
+    let bestTri = kandW.slice(0, 3), bestMin = -1;
+    for (let k = 0; k < 400; k++) {
+      const t = [kandW[Math.floor(zz() * kandW.length)], kandW[Math.floor(zz() * kandW.length)], kandW[Math.floor(zz() * kandW.length)]];
+      if (new Set(t).size < 3) continue;
+      const mn = Math.min(bogen(mitten[t[0]], mitten[t[1]]), bogen(mitten[t[0]], mitten[t[2]]), bogen(mitten[t[1]], mitten[t[2]]));
+      if (mn > bestMin) { bestMin = mn; bestTri = t; }
     }
-    c.typ = bestT; zaehler[bestT]++;
+    for (const i of bestTri) zellen[i].typ = 'weltbaum';
+    weltbaeume.length = 0;
+    bestTri.forEach((i, k) => weltbaeume.push({ id: i, mitte: mitten[i].slice(), lebt: k === lebend }));
+    const frei = zellen.filter((c) => c.typ !== 'weltbaum').map((c) => c.id);
+    for (let i = frei.length - 1; i > 0; i--) { const j = Math.floor(zz() * (i + 1)); [frei[i], frei[j]] = [frei[j], frei[i]]; }
+    const meer = land ? frei.filter((id) => land[id] < 0.2) : [], festland = land ? frei.filter((id) => land[id] >= 0.2) : frei;
+    meer.forEach((id, k) => { zellen[id].typ = k % 5 < 2 ? 'wasserwelt' : 'gewoehnlich'; });   // Meer: 40 % Inselmeer
+    const nGew = Math.min(festland.length, Math.round((land ? festland.length : anzahl) * (land ? 0.25 : 0.35)));
+    const zaehler = { riesenberge: 0, kraterland: 0, urwald: 0, wasserwelt: land ? 3 : 0, schwebeland: 0 };
+    for (const id of festland.slice(nGew)) {
+      const c = zellen[id], nTypen = c.nachbarn.map((n) => zellen[n].typ);
+      let bestT = null, bestS = Infinity;
+      for (const t of Object.keys(zaehler)) {
+        if (t === 'wasserwelt' && nTypen.includes('weltbaum')) continue;
+        const s = nTypen.filter((x) => x === t).length * 100 + zaehler[t] * 3 + zz();
+        if (s < bestS) { bestS = s; bestT = t; }
+      }
+      c.typ = bestT; zaehler[bestT]++;
+    }
+    for (const c of zellen) typIdx[c.id] = REGION_TYPEN.indexOf(c.typ);
   }
-  const typIdx = zellen.map((c) => REGION_TYPEN.indexOf(c.typ));
+  verteile(null);
 
   // Nachschlagegitter (Breite × Länge): je Feld die Zellen, die nahe genug sind, um dort Gewicht zu haben
   const gitter = new Array(REIHEN * SPALTEN);
@@ -124,5 +135,7 @@ export function createRegionen({ seed = 1, anzahl = 72 } = {}) {
     aus.kern = n < 2 ? 1 : gap >= 1 ? 1 : gap * gap * (3 - 2 * gap);
     return aus;
   }
-  return { anzahl, zellen, am, weltbaeume, dispose() { gitter.length = 0; } };
+  /** Typen neu nach Landanteil je Zelle (Float32Array/Array, 0…1) verteilen; zellen/weltbaeume werden in place geändert. */
+  const passeAnLand = (land) => verteile(land);
+  return { anzahl, zellen, am, weltbaeume, passeAnLand, dispose() { gitter.length = 0; } };
 }

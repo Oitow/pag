@@ -3,7 +3,7 @@
 // auf einer flachen Karte um den Spieler). Vertrag der Erweiterungen: erweiterungen.js.
 import * as THREE from 'three';
 import { createNahwelt } from '../../../engine/world/nahwelt.js';
-import { createPlanetHoehe } from './planet-hoehe.js?v=20261210-formen4';
+import { createPlanetHoehe } from './planet-hoehe.js?v=20261210-formen5';
 import { createPlanetUi } from './planet-ui.js?v=20261209-ui';
 
 /**

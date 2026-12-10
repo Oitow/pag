@@ -1,6 +1,6 @@
 // Schichtstufen und Tafelberge: Sandstein/Kalk in trockenem, warmem Klima. Steilkanten, flache Kuppen, Terrassen.
 import { createNoise3D } from '../../../../engine/core/noise.js';
-import { glatt, trockenVon, swVon } from './hilfen.js?v=20261210-formen4';
+import { glatt, trockenVon, swVon } from './hilfen.js?v=20261210-formen5';
 
 export function createSchichtstufen({ seed }) {
   const n = createNoise3D(seed * 7 + 211);
