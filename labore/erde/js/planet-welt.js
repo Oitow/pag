@@ -1,6 +1,6 @@
 // Planet-Welt (Erde-Labor): die Dinge, die beim Start einmal aus dem Seed entstehen – Geologie (Platten, Erosion, Flüsse, Seen),
 // das Gebirgs-Massiv der Grat-Probe und das Nachspielen des Spielstands ins Gelände-Journal. Reihenfolge wie bisher in planet.js.
-import { createPlanetHoehe } from './planet-hoehe.js?v=20261210-formen';
+import { createPlanetHoehe } from './planet-hoehe.js?v=20261210-formen3';
 import { berechneGeologie } from './geologie.js';
 import { createGeoGitter } from './geo-gitter.js';
 import { altesGelaende } from './gelaende-arten.js';

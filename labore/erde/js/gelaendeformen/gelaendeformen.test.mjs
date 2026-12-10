@@ -2,20 +2,24 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createGelaendeformen, FORMEN } from './index.js';
+import { createHangFeld } from './hang.js';
+import { createGlazial } from './glazial.js';
+import { createDuenenfelder } from './duenenfelder.js';
+import { createGeoGitter } from '../geo-gitter.js';
 
 const R = 100_000;
 const sw = (i) => { const a = new Float64Array(5); a[i] = 1; return a; };
 // Orte, an denen je eine Form stark wirkt (Name → ort)
 const ORTE = {
-  erosionsrinnen: { h: 900, temp: 8, feuchte: 0.4, gebirge: 0.6, see: 0, kueste: 0, meer: 0, sw: sw(3) },
-  schichtstufen: { h: 300, temp: 15, feuchte: 0.12, gebirge: 0, see: 0, kueste: 0, meer: 0, sw: sw(0) },
-  duenenfelder: { h: 200, temp: 26, feuchte: 0.05, gebirge: 0, see: 0, kueste: 0, meer: 0, sw: sw(0) },
-  karst: { h: 300, temp: 14, feuchte: 0.8, gebirge: 0, see: 0, kueste: 0, meer: 0, sw: sw(1) },
-  glazial: { h: 1800, temp: -8, feuchte: 0.5, gebirge: 0.8, see: 0, kueste: 0, meer: 0, sw: sw(2) },
-  inselberge: { h: 300, temp: 20, feuchte: 0.3, gebirge: 0, see: 0, kueste: 0, meer: 0, sw: sw(2) },
+  erosionsrinnen: { h: 900, temp: 8, feuchte: 0.4, gebirge: 0.6, see: 0, kueste: 0, meer: 0, hang: 0.4, fall: Float64Array.of(0, 0, 1), sw: sw(3) },
+  schichtstufen: { h: 300, temp: 15, feuchte: 0.12, gebirge: 0, see: 0, kueste: 0, meer: 0, hang: 0.4, fall: Float64Array.of(0, 0, 1), sw: sw(0) },
+  duenenfelder: { h: 200, temp: 26, feuchte: 0.05, gebirge: 0, see: 0, kueste: 0, meer: 0, hang: 0.4, fall: Float64Array.of(0, 0, 1), sw: sw(0) },
+  karst: { h: 300, temp: 14, feuchte: 0.8, gebirge: 0, see: 0, kueste: 0, meer: 0, hang: 0.4, fall: Float64Array.of(0, 0, 1), sw: sw(1) },
+  glazial: { h: 1800, temp: -8, feuchte: 0.5, gebirge: 0.8, see: 0, kueste: 0, meer: 0, hang: 0.4, fall: Float64Array.of(0, 0, 1), sw: sw(2), talD: 300, talW: 3, talH: 1500, talSuche() {} },   // Talachse 300 m entfernt
+  inselberge: { h: 300, temp: 20, feuchte: 0.3, gebirge: 0, see: 0, kueste: 0, meer: 0, hang: 0.4, fall: Float64Array.of(0, 0, 1), sw: sw(2) },
 };
 const punkt = (i) => { const a = i * 0.37, b = i * 0.91; const c = Math.cos(b); return [R * c * Math.cos(a), R * Math.sin(b), R * c * Math.sin(a)]; };
-const GRENZE = { erosionsrinnen: 5, schichtstufen: 60, duenenfelder: 8, karst: 18, glazial: 45, inselberge: 55 };
+const GRENZE = { erosionsrinnen: 5, schichtstufen: 60, duenenfelder: 24, karst: 40, glazial: 300, inselberge: 55 };
 
 test('Jede Form: deterministisch je Seed, dh begrenzt, wirkt am passenden Ort', () => {
   for (const make of FORMEN) {
@@ -77,4 +81,40 @@ test('aus schaltet Formen ab', () => {
     diff += Math.abs(alle.anwenden(x, y, z, ORTE.duenenfelder, 1) - ohne.anwenden(x, y, z, ORTE.duenenfelder, 1));
   }
   assert.ok(diff > 1);
+});
+
+test('Hangfeld: Fallrichtung zeigt bergab, Steigung passt', () => {
+  const G = createGeoGitter(16), GH = new Float64Array(6 * 16 * 16);
+  for (let c = 0; c < GH.length; c++) GH[c] = 3000 * G.dir[c * 3 + 1];            // Höhe wächst zum Nordpol: 0,03 m/m am Äquator
+  const hf = createHangFeld({ G, GH, R }), gw = G.neueGewichte(), ort = { hang: 0, fall: new Float64Array(3) };
+  for (const [x, y, z] of [[1, 0.1, 0.2], [0.3, -0.2, 0.9], [-0.7, 0.3, 0.4]]) {
+    const l = Math.hypot(x, y, z), r = [x / l, y / l, z / l];
+    G.gewichte(r[0], r[1], r[2], gw);
+    hf.lese(gw, ort, r[0], r[1], r[2]);
+    assert.ok(ort.fall[1] < -0.5, 'Fall zeigt nicht nach Süden: ' + ort.fall[1]);
+    assert.ok(Math.abs(Math.hypot(...ort.fall) - 1) < 1e-6 && Math.abs(ort.fall[0] * r[0] + ort.fall[1] * r[1] + ort.fall[2] * r[2]) < 1e-6);
+    assert.ok(ort.hang > 0.01 && ort.hang < 0.06, 'hang ' + ort.hang);
+  }
+});
+
+test('Glazial: Trog hat flachen Boden an der Talachse und steigt zur Flanke an (nie über dem Gelände)', () => {
+  const f = createGlazial({ seed: 3, R }), [x, y, z] = punkt(11);
+  const hoeheBei = (talD) => { const o = { ...ORTE.glazial, h: 1700, talD }; return o.h + f.dh(x, y, z, o, 1); };   // Hochfläche 200 m über der Sohle
+  const boden = [0, 50, 100, 150].map(hoeheBei), flanke = [450, 600, 750, 900].map(hoeheBei);
+  assert.ok(Math.max(...boden) - Math.min(...boden) < 6, 'Boden nicht flach: ' + boden.join(' '));
+  assert.ok(boden[0] < 1530, 'Boden nicht abgetragen: ' + boden[0]);
+  for (let i = 1; i < flanke.length; i++) assert.ok(flanke[i] > flanke[i - 1] + 5, 'Flanke steigt nicht: ' + flanke.join(' '));
+  assert.ok(flanke.every((h) => h <= 1700 + 26), 'Trog über Gelände');
+  assert.ok(Math.abs(f.dh(x, y, z, { ...ORTE.glazial, talD: 5000 }, 1)) < 50, 'weit weg vom Tal nur Kare/Moränen, kein Trog');
+});
+
+test('Dünen: Höhe wechselt feldweise (flache und hohe Felder), kein gleichmäßiges Wellblech', () => {
+  const f = createDuenenfelder({ seed: 5, R });
+  const felder = [];
+  for (let a = 0; a < 24; a++) {                                                   // 24 Felder à 600 m, je 40 Stichproben
+    let m = 0;
+    for (let i = 0; i < 40; i++) { const p = punkt(a * 7 + 3); m = Math.max(m, Math.abs(f.dh(p[0] + i * 15, p[1], p[2] + a * 600, ORTE.duenenfelder, 1))); }
+    felder.push(m);
+  }
+  assert.ok(Math.min(...felder) < 0.4 * Math.max(...felder) && Math.max(...felder) > 8, 'Höhen: ' + felder.map((v) => v.toFixed(0)).join(' '));
 });

@@ -61,7 +61,7 @@ export function waldmarken(k, planet) {
     const hoehe = 71 + 24 * r(), dreh = r() * Math.PI * 2;
     const n = 2 ** fein;
     const key = schluessel({ f: k.f, L: fein, ix: Math.floor((u + 1) / 2 * n), iy: Math.floor((v + 1) / 2 * n) });
-    raus.push({ d, boden: p.h, art, hoehe, dreh, key });
+    raus.push({ d, u, v, boden: p.h, art, hoehe, dreh, key });   // u/v: Lage auf der Würfelseite (Fernkachel setzt den Fuß aufs gezeichnete Dreieck)
   }
   return raus;
 }

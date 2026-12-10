@@ -62,3 +62,36 @@ test('Landmarken brauchen geeigneten Wald und trockenes Gelände', () => {
   assert.deepEqual(waldmarken(k, probewald(7, { wasser: 86 })), []);
   assert.deepEqual(waldmarken(k, probewald(7, { vulkan: 0.8 })), []);
 });
+
+test('Fern-Altbaum steht auf dem gezeichneten Boden der groben Kachel, nicht auf der echten Höhe', () => {
+  // Welliges Gelände: Eine grobe Kachel (4 Zellen) schneidet die Wellen ab, wie ferne Kacheln echte Grate abschneiden.
+  const basis = probewald();
+  const welle = (x, y) => 85 + 40 * Math.sin(x * 600) * Math.sin(y * 600);
+  const planet = { ...basis, probe: (x, y, z) => ({ ...basis.probe(), h: welle(x, y) }) };
+  const { k } = makroplanet(planet);
+  const grob = { f: k.f, L: k.L - 3, ix: k.ix >> 3, iy: k.iy >> 3 };
+  const b = baueKachel({ ...grob, key: schluessel(grob) }, planet, 4);
+  assert.ok(b.marken && b.marken.keys.length > 0);
+  let echtWeg = 0;
+  for (let m = 0; m < b.marken.keys.length; m++) {
+    const p = [0, 1, 2].map((c) => b.marken.pos[m * 3 + c] + b.mitte[c]);
+    const l = Math.hypot(...p), d = p.map((x) => x / l);
+    const fuss = l - b.marken.groesse[m * 2] * 0.45 + 0.3;
+    // Strahl vom Mittelpunkt durch das gezeichnete Netz (Möller-Trumbore, nur Gitter-Dreiecke)
+    let boden = null;
+    for (let t = 0; t < 4 * 4 * 6 && boden === null; t += 3) {
+      const [A, B, C] = [0, 1, 2].map((e) => [0, 1, 2].map((c) => b.pos[b.idx[t + e] * 3 + c] + b.mitte[c]));
+      const e1 = B.map((v, i) => v - A[i]), e2 = C.map((v, i) => v - A[i]);
+      const kr = (a, c) => [a[1] * c[2] - a[2] * c[1], a[2] * c[0] - a[0] * c[2], a[0] * c[1] - a[1] * c[0]];
+      const pu = kr(d, e2), det = e1[0] * pu[0] + e1[1] * pu[1] + e1[2] * pu[2], s0 = A.map((v) => -v);
+      const u = (s0[0] * pu[0] + s0[1] * pu[1] + s0[2] * pu[2]) / det, q = kr(s0, e1);
+      const v = (d[0] * q[0] + d[1] * q[1] + d[2] * q[2]) / det;
+      if (u >= 0 && v >= 0 && u + v <= 1) boden = (e2[0] * q[0] + e2[1] * q[1] + e2[2] * q[2]) / det;
+    }
+    assert.ok(boden !== null);
+    // < 0,6 m: flache 640-m-Dreiecke hängen auf der Kugel bis ~0,5 m durch (echte Fernkacheln: 77-m-Zellen, < 1 cm)
+    assert.ok(Math.abs(fuss - boden) < 0.6, `Fuß ${fuss.toFixed(2)} vs. Boden ${boden.toFixed(2)}`);
+    if (Math.abs(fuss - (planet.radius + welle(d[0], d[1]))) > 3) echtWeg++;
+  }
+  assert.ok(echtWeg > 0, 'Testgelände zu glatt: Netz und echte Höhe unterscheiden sich nirgends');
+});
