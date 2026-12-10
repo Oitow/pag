@@ -252,7 +252,7 @@ export async function richteStartEin(k) {
   } else setzeOrt(startOrt);
   // Fantasy-Regionen testen: ?regionen=1&region=riesenberge|weltbaum|kraterland|schwebeland|wasserwelt|urwald → Aussichtspunkt mit Blick darauf
   if (P.get('region') && erwWelt?.regionen) {
-    const { findeRegionBlick } = await import('./regionen/regionblick.js?v=20261210-regionen2');
+    const { findeRegionBlick } = await import('./regionen/regionblick.js?v=20261210-regionen4');
     const rb = findeRegionBlick({ regionen: erwWelt.regionen, geo, gitter: GITTER, typ: P.get('region'), R });
     if (rb) {
       const st = new THREE.Vector3(...rb.stand), zl = new THREE.Vector3(...rb.ziel);

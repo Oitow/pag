@@ -40,7 +40,7 @@ export function planeBrocken(stufe, cam, R, seed, regionW, bodenHoehe) {
 
 function felsGeo(noise, variante) {
   const g = new THREE.IcosahedronGeometry(1, 2).toNonIndexed(), p = g.attributes.position, c = new Float32Array(p.count * 3);
-  const oben = new THREE.Color(0x9a9282), unten = new THREE.Color(0x5e564c), tmp = new THREE.Color();
+  const oben = new THREE.Color(0xb3a993), unten = new THREE.Color(0x857a6a), tmp = new THREE.Color();
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = 1 + 0.22 * noise(x * 2 + variante * 9, y * 2, z * 2) + 0.08 * noise(x * 6, y * 6 + variante, z * 6);
     const py = y > 0 ? y * 0.38 * k : -(Math.pow(-y, 1.4) * (1.8 + 0.5 * noise(x * 3, 5, z * 3 + variante))) * k;   // oben flach, unten zerklüftete Spitze
@@ -64,7 +64,7 @@ export function createSchwebebrocken(welt) {
   const P = new URLSearchParams(globalThis.location?.search || '');
   const noise = createNoise3D(hashSeed('brocken', seed));
   const MAX = 420, MAXINSEL = 60, MAXBAUM = 240;
-  const felsMat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+  const felsMat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, emissive: 0x1c1a16 });   // Unterseiten im Gegenlicht nicht schwarz
   const gruenMat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
   const geos = [felsGeo(noise, 0), felsGeo(noise, 1)];
   const kappeG = farbGeo(new THREE.IcosahedronGeometry(1, 1).toNonIndexed(), 0x6aa840, 0x3f7030); kappeG.scale(1, 0.26, 1); kappeG.computeVertexNormals();
