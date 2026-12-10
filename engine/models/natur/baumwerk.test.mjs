@@ -1,0 +1,51 @@
+// Tests für Baumwerk: Determinismus, alle Arten bauen, Alter, LOD-Budget, Verträge der Attribute.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { baueBaumwerk } from './baumwerk.js';
+import { BAUMWERK_ARTEN, artVon, kannBaumwerk } from './baumwerk-arten.js';
+import { baueSkelett } from './baumwerk-skelett.js';
+
+test('gleicher Seed → gleicher Baum, anderer Seed → anderer', () => {
+  const a = baueBaumwerk('eiche', 5, { detail: 0.4 }).rinde.attributes.position.array;
+  const b = baueBaumwerk('eiche', 5, { detail: 0.4 }).rinde.attributes.position.array;
+  const c = baueBaumwerk('eiche', 6, { detail: 0.4 }).rinde.attributes.position.array;
+  assert.deepEqual(a, b);
+  assert.notDeepEqual(a, c);
+});
+
+test('englische Namen sind Aliase, Unbekanntes → keine Baumwerk-Art', () => {
+  assert.equal(artVon('oak'), BAUMWERK_ARTEN.eiche);
+  assert.equal(artVon('spruce'), BAUMWERK_ARTEN.fichte);
+  assert.ok(kannBaumwerk('tanne') && kannBaumwerk('pine'));
+  assert.ok(!kannBaumwerk('palme'));
+});
+
+test('alle Arten: plausible Höhe, Laub vorhanden, Wind-Attribute vollständig', () => {
+  for (const art of Object.keys(BAUMWERK_ARTEN)) {
+    const b = baueBaumwerk(art, 11, { lod: 1 }), H = BAUMWERK_ARTEN[art].H;
+    assert.ok(b.info.height > 0.6 * H && b.info.height < 1.5 * H, `${art} Höhe ${b.info.height}`);
+    assert.ok(b.info.cards > 20, `${art} Laubkarten ${b.info.cards}`);
+    for (const g of [b.rinde, b.laub]) for (const [n, k] of [['position', 3], ['normal', 3], ['uv', 2], ['color', 3], ['aWindW', 4], ['aWindP', 3]]) {
+      assert.equal(g.attributes[n].itemSize, k, `${art} ${n}`);
+      assert.ok(!g.attributes[n].array.some(Number.isNaN), `${art} ${n} NaN`);
+    }
+  }
+});
+
+test('Alter: junger Baum hat weniger Äste und ist kleiner', () => {
+  const jung = baueSkelett('buche', { seed: 3, alter: 0.3 }), alt = baueSkelett('buche', { seed: 3, alter: 1 });
+  const n = sk => sk.branches.filter(b => b.ex).length;
+  assert.ok(n(jung) < n(alt) * 0.6, `${n(jung)} vs ${n(alt)}`);
+  const h = a => baueBaumwerk('buche', 3, { lod: 1, alter: a }).info.height;
+  assert.ok(h(0.3) < h(1) * 0.85, `${h(0.3)} vs ${h(1)}`);
+});
+
+test('Dreiecks-Budget: weit (lod 2) < 1,5k, mittel (lod 1) < 13k, nah (detail 0.35, rinde 0.3) < 40k (Handy)', () => {
+  for (const art of Object.keys(BAUMWERK_ARTEN)) {
+    const mittel = baueBaumwerk(art, 21, { lod: 1 }).info.tris, nah = baueBaumwerk(art, 21, { lod: 0, detail: 0.35, rinde: 0.3 }).info.tris;
+    assert.ok(mittel < 13000, `${art} mittel ${mittel}`);
+    assert.ok(nah < 40000, `${art} nah ${nah}`);
+    const weit = baueBaumwerk(art, 21, { lod: 2 }).info.tris;
+    assert.ok(weit < 1500, `${art} weit ${weit}`);
+  }
+});

@@ -1,0 +1,100 @@
+// Wildgrund-Bäume aus dem Baukasten „Baumwerk“ (engine/models/natur/baumwerk*.js, Plan docs/plaene/BAUMWERK.md B2).
+// Rinde + Laub sind EINE Geometrie mit zwei Gruppen (zwei Materialien) → natur.js behandelt sie wie jeden anderen Topf
+// (ein InstancedMesh, ein Schattenmaterial: nur Laub-Pixel brauchen den Alpha-Test, Attribut `laubig`).
+// Wind: Baumwerk-Wind (Äste schwingen zusammen) mit den Kugelwind-Uniforms aus natur.js; Überblenden wie dort.
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { baueBaumwerk } from '../../../engine/models/natur/baumwerk.js';
+import { rindenTextur, laubAtlas } from '../../../engine/models/natur/baumwerk-texturen.js';
+import { BAUMWERK_WIND_FN } from '../../../engine/render/baumwerk-material.js';
+import { UEBER_ZONE_VERT_KOPF, UEBER_FRAG_KOPF, UEBER_FRAG } from '../../../engine/render/ueberblenden.js';
+
+export const WALD_BAUMWERK = new Set(['eiche', 'buche', 'ahorn', 'birke', 'kiefer', 'fichte', 'tanne']);
+// Stufen: nah = volle Form mit wenig Laub-/Rindendetail (Handy), mittel = Baumwerk-LOD 1, weit = Stamm + Hauptäste + große Laubkarten
+const STUFE = { nah: { lod: 0, detail: 0.35, rinde: 0.3 }, mittel: { lod: 1 }, weit: { lod: 2 } };
+const HOEHE_ZU_H = 1.13;   // Baumwerk-Bäume werden ~13 % höher als ihr H → so passt die Zielhöhe fast ohne Nachskalieren
+
+/** Geometrie einer Variante in einer Stufe. Gleiche Art + v → gleiches Skelett in jeder Stufe. → { geo, stammRadius } */
+export function baueWaldBaum(art, v, stufe, zielHoehe) {
+  const b = baueBaumwerk(art, 31 + v * 977, { ...STUFE[stufe], hoehe: zielHoehe ? zielHoehe / HOEHE_ZU_H : null });
+  b.rinde.setAttribute('laubig', new THREE.BufferAttribute(new Float32Array(b.rinde.attributes.position.count), 1));
+  b.laub.setAttribute('laubig', new THREE.BufferAttribute(new Float32Array(b.laub.attributes.position.count).fill(1), 1));
+  const geo = mergeGeometries([b.rinde, b.laub], true);
+  b.rinde.dispose(); b.laub.dispose();
+  return { geo, stammRadius: b.info.trunkR };
+}
+
+const KOPF = `
+uniform float kwZeit, kwStaerke, kwWeite;
+uniform vec3 kwRicht, kwCam;
+attribute float laubig;
+varying float vLaubig;
+` + UEBER_ZONE_VERT_KOPF + BAUMWERK_WIND_FN + '\n';
+const KOERPER = `
+#include <begin_vertex>
+{
+  mat4 kwM = modelMatrix * instanceMatrix;
+  vec3 kwBasis = kwM[3].xyz;                       // Lage relativ zur Kamera (Floating Origin)
+  vUeber = ueberZoneWert(length(kwBasis));
+  vLaubig = laubig;
+  if (kwStaerke > 0.0) {
+    vec3 wd = transpose(mat3(kwM)) * kwRicht; wd.y = 0.0; wd = normalize(wd + vec3(1e-4, 0.0, 0.0));
+    float ph0 = dot(kwBasis + kwCam, vec3(0.11, 0.07, 0.09));
+    transformed += baumwerkWind(wd, ph0, kwZeit, kwStaerke * 0.6, 2.0);
+  }
+  if (kwWeite > 0.0) transformed *= 1.0 - smoothstep(kwWeite * 0.75, kwWeite, length(kwBasis));
+  if (vUeber < 0.0) transformed = vec3(0.0);
+}
+`;
+
+const cache = new Map();   // Art → { rinde, rindeNormal, laub, avg } – modulweit: es gibt nur EINE Natur je Seite (dispose räumt alles)
+const offen = [];          // Rinden, die noch gerechnet werden (halbe Auflösung, schrittweise: kein Startruckler)
+function texturen(art) {
+  if (!cache.has(art)) {
+    const r = rindenTextur(art, 'natural', { klein: true, schrittweise: true }), l = laubAtlas(art);
+    offen.push(r);
+    cache.set(art, { rinde: r.map, rindeNormal: r.normal, laub: l.tex, avg: l.avg });
+  }
+  return cache.get(art);
+}
+/** true, wenn alle Rinden fertig sind (erst dann Impostor-Fotos aufnehmen, sonst steht die Platzhalterfarbe darin). */
+export const waldBaumFertig = () => offen.length === 0;
+/** Je Bild aufrufen: rechnet offene Rindentexturen höchstens ms Millisekunden weiter. */
+export function waldBaumSchritt(ms = 3) {
+  const t0 = performance.now();
+  while (offen.length && performance.now() - t0 < ms) if (offen[0].weiter(ms - (performance.now() - t0))) offen.shift();
+}
+
+function patche(m, wind, u, art) {
+  m.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, wind, u);
+    sh.vertexShader = KOPF + sh.vertexShader.replace('#include <begin_vertex>', KOERPER);
+    let f = UEBER_FRAG_KOPF + 'varying float vLaubig;\n' + sh.fragmentShader.replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n' + UEBER_FRAG);
+    if (art === 'tiefe') f = f.replace('#include <alphatest_fragment>', 'if (vLaubig > 0.5) {\n#include <alphatest_fragment>\n}');
+    else f = f.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * 0.28;');   // Streulicht wie natur.js
+    if (art === 'laub') f = f.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal *= faceDirection;')
+      .replace('#include <color_fragment>', '#include <color_fragment>\nif (!gl_FrontFacing) diffuseColor.rgb *= vec3(1.12, 1.18, 0.9);');   // hellere Blattunterseiten
+    sh.fragmentShader = f;
+  };
+  m.customProgramCacheKey = () => 'wald-baumwerk-' + art;
+  return m;
+}
+
+/** Materialien einer Art: [rinde, laub] (Gruppen-Reihenfolge der Geometrie) + .tiefe (Schatten) + .karten (für Impostor-Fotos) + .avg (Laubfarbe). */
+export function waldBaumMaterial(art, wind, u = { kwWeite: { value: 0 } }) {
+  const t = texturen(art);
+  const rinde = patche(new THREE.MeshStandardMaterial({ map: t.rinde, normalMap: t.rindeNormal, normalScale: new THREE.Vector2(1.3, 1.3), roughness: 0.93, metalness: 0, vertexColors: true }), wind, u, 'rinde');
+  const laub = patche(new THREE.MeshStandardMaterial({ map: t.laub, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.62, metalness: 0, vertexColors: true }), wind, u, 'laub');
+  const mats = [rinde, laub];
+  mats.tiefe = patche(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: t.laub, alphaTest: 0.5 }), wind, u, 'tiefe');
+  mats.karten = [t.rinde, t.laub];
+  mats.avg = t.avg;
+  mats.dispose = () => { rinde.dispose(); laub.dispose(); mats.tiefe.dispose(); };
+  return mats;
+}
+
+/** Texturen freigeben (natur.dispose). */
+export function waldBaumAufraeumen() {
+  for (const t of cache.values()) [t.rinde, t.rindeNormal, t.laub].forEach((x) => x?.dispose());
+  cache.clear(); offen.length = 0;
+}

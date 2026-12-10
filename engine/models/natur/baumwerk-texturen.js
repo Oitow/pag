@@ -1,0 +1,207 @@
+/**
+ * @modul    baumwerk-texturen
+ * @zweck    Prozedurale Baumwerk-Texturen ohne Downloads: kachelbare Rinde (Farbe + Normal) je Rindentyp und Blattgruppen-Atlas (2×2) je Blatttyp; Material-Cache je Art × Stil
+ * @api      rindenTextur(art, stil, { klein, schrittweise }) -> { map, normal|null, weiter(ms) -> fertig, fertig } ; laubAtlas(art, stil) -> { tex, avg: THREE.Color } ; baumwerkLook(art, stil) -> { bark, leaf, barkDepth, leafDepth, avg, textures } (gecacht) ; baumwerkLookAufraeumen(stilBehalten) ; datenTextur(data, w, h, srgb, wiederholen, nearest)
+ * @beispiel
+ *   import { baumwerkLook } from '../../engine/models/natur/baumwerk-texturen.js';
+ *   const m = baumwerkLook('tanne', 'natural');   // m.avg = mittlere Laubfarbe (für Fern-Ersatz)
+ * @tags     natur, baum, baumwerk, textur, rinde, laub, atlas, prozedural
+ * @version  1.0.0
+ * @status   entwurf
+ * @three    ja
+ */
+import * as THREE from 'three';
+import { artVon } from './baumwerk-arten.js';
+import { gitter as lat, kachelRauschen as pn2, kachelFbm as pfbm, zufallAus as rngFrom, baumHash as hash2, clamp, sstep } from './baumwerk-skelett.js';
+import { LAUB_SECHSECK as HEX } from './baumwerk.js';
+import { baumwerkMaterialien } from '../../render/baumwerk-material.js';
+
+const leinwand = n => (typeof document !== 'undefined' ? Object.assign(document.createElement('canvas'), { width: n, height: n }) : new OffscreenCanvas(n, n));
+export function datenTextur(data, w, h, srgb, rep = true, nearest = false) {
+  const t = new THREE.DataTexture(data, w, h, THREE.RGBAFormat);
+  t.wrapS = t.wrapT = rep ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping;
+  t.magFilter = nearest ? THREE.NearestFilter : THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true;
+  if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.needsUpdate = true; return t;
+}
+const dataTex = datenTextur;
+function heightToNormal(h, w, hh, k) {
+  const n = new Uint8Array(w * hh * 4);
+  for (let y = 0; y < hh; y++) for (let x = 0; x < w; x++) {
+    const i = y * w + x, dx = h[y * w + (x + 1) % w] - h[y * w + (x - 1 + w) % w], dy = h[((y + 1) % hh) * w + x] - h[((y - 1 + hh) % hh) * w + x];
+    const nx = -dx * k, ny = -dy * k, l = Math.hypot(nx, ny, 1);
+    n[i * 4] = (nx / l * 0.5 + 0.5) * 255; n[i * 4 + 1] = (ny / l * 0.5 + 0.5) * 255; n[i * 4 + 2] = (1 / l * 0.5 + 0.5) * 255; n[i * 4 + 3] = 255;
+  }
+  return n;
+}
+/** Kachelbare Rinde: furchen (Eiche, Ahorn), birke, platten (Kiefer, Fichte), glatt (Buche, Tanne).
+ *  o.klein: halbe Auflösung (128×256) · o.schrittweise: sofort Platzhalterfarbe, Pixel erst mit weiter(ms) → kein Startruckler */
+export function rindenTextur(art, style = 'natural', o = {}) {
+  const rp = artVon(art).rinde, typ = rp.typ, ton = rp.ton || [1, 1, 1], f = o.klein ? 0.5 : 1;
+  const lo = style === 'ps2', W = lo ? 64 : 256 * f, Hh = lo ? 128 : 512 * f, hgt = new Float32Array(W * Hh), col = new Uint8Array(W * Hh * 4);
+  const seed = rp.seed, paint = style === 'painterly';
+  // Kiefer: Voronoi-Platten (kachelbar)
+  const NX = 7, NY = 16, cells = []; for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) cells.push([(i + 0.15 + 0.7 * lat(i, j, 1, seed)) / NX, (j + 0.15 + 0.7 * lat(i, j, 2, seed)) / NY, lat(i, j, 3, seed)]);
+  const zeile = (y) => { for (let x = 0; x < W; x++) {
+    const u = x / W, v = y / Hh, i = y * W + x; let h, r, g, b;
+    if (typ === 'furchen') {
+      const warp = pfbm(u, v, 4, 3, 3, seed) * 1.7;
+      let f = Math.pow(Math.abs(Math.sin(Math.PI * (u * rp.furchen + warp))), 0.55);
+      const brk = pfbm(u, v, 6, 7, 3, seed + 5); f *= 0.55 + 0.45 * sstep(0.3, 0.55, brk);
+      h = f * 0.85 + pfbm(u, v, 24, 24, 2, seed + 9) * 0.15;
+      const lich = sstep(0.6, 0.7, pfbm(u, v, 5, 5, 3, seed + 40)) * h;
+      r = 0.15 + 0.3 * h; g = 0.125 + 0.27 * h; b = 0.105 + 0.22 * h;
+      r += (0.42 - r) * lich * 0.6; g += (0.47 - g) * lich * 0.6; b += (0.3 - b) * lich * 0.6;
+      r *= ton[0]; g *= ton[1]; b *= ton[2];
+      if (paint) { const q = Math.floor(h * 4) / 3; r = 0.22 + 0.33 * q; g = 0.15 + 0.27 * q; b = 0.2 + 0.2 * q; }
+    } else if (typ === 'birke') {
+      const base = 0.5 + 0.1 * pfbm(u, v, 12, 12, 2, seed);
+      const len = pfbm(u, v, 3, 36, 2, seed + 1), dark = sstep(0.66, 0.72, len), patch = sstep(0.6, 0.66, pfbm(u, v, 4, 6, 3, seed + 3));
+      h = base - 0.35 * dark - 0.25 * patch;
+      const nz = pfbm(u, v, 16, 32, 2, seed + 7);
+      r = 0.84 + 0.08 * nz; g = 0.83 + 0.07 * nz; b = 0.78 + 0.07 * nz;
+      const dk = Math.max(dark * 0.85, patch); r += (0.14 - r) * dk; g += (0.13 - g) * dk; b += (0.13 - b) * dk;
+      if (paint) { r = r * 0.95 + 0.04; g = g * 0.95 + 0.02; b = b * 0.9 + 0.08; if (dk > 0.5) { r = 0.2; g = 0.22; b = 0.3; } }
+    } else if (typ === 'glatt') {   // glatte Rinde mit Flecken, Flechten und (Tanne) quer liegenden Korkporen
+      const nz = pfbm(u, v, 8, 8, 3, seed), fein = pfbm(u, v, 32, 48, 2, seed + 2), fleck = sstep(0.55, 0.7, pfbm(u, v, 3, 5, 3, seed + 6));
+      const strich = rp.striche ? sstep(0.8, 0.86, pn2(u * 12, v * 120, 12, 120, seed + 9)) : 0;
+      h = 0.5 + 0.3 * (nz - 0.5) + 0.12 * (fein - 0.5) - 0.3 * strich;
+      const [fr, fg, fb] = rp.farbe, k = 0.82 + 0.36 * nz;
+      r = fr * k; g = fg * k; b = fb * k;
+      r += (0.5 - r) * fleck * 0.35; g += (0.56 - g) * fleck * 0.35; b += (0.45 - b) * fleck * 0.35;
+      r *= 1 - 0.5 * strich; g *= 1 - 0.5 * strich; b *= 1 - 0.45 * strich;
+      if (paint) { const q = Math.floor(h * 4) / 3; r = fr * (0.7 + 0.45 * q); g = fg * (0.7 + 0.45 * q); b = fb * (0.78 + 0.45 * q); }
+    } else {
+      let f1 = 9, f2 = 9, id = 0; const gi = Math.floor(u * NX), gj = Math.floor(v * NY);
+      for (let oy = -1; oy <= 1; oy++) for (let ox = -1; ox <= 1; ox++) {
+        const ii = gi + ox, jj = gj + oy, c = cells[((jj + NY) % NY) * NX + ((ii + NX) % NX)];
+        const dx = (c[0] + Math.floor(ii / NX) - u) * 1.0, dy = (c[1] + Math.floor(jj / NY) - v) * 1.15, d = Math.hypot(dx, dy) + 0.012 * pn2(u * 24, v * 24, 24, 24, seed + 4);
+        if (d < f1) { f2 = f1; f1 = d; id = c[2]; } else if (d < f2) f2 = d;
+      }
+      h = sstep(0.0, 0.025, f2 - f1) * (0.55 + 0.45 * pfbm(u, v, 14, 20, 3, seed + 2));
+      r = 0.13 + (0.26 + 0.1 * id) * h; g = 0.11 + (0.18 + 0.05 * id) * h; b = 0.1 + (0.14 + 0.03 * id) * h;
+      r *= ton[0]; g *= ton[1]; b *= ton[2];
+      if (paint) { const q = Math.floor(h * 3.99) / 3; r = 0.2 + 0.45 * q; g = 0.12 + 0.25 * q; b = 0.12 + 0.12 * q; }
+    }
+    if (lo) { const P = 5; r = Math.round(r * P) / P; g = Math.round(g * P) / P; b = Math.round(b * P) / P; }
+    hgt[i] = h; col[i * 4] = clamp(r, 0, 1) * 255; col[i * 4 + 1] = clamp(g, 0, 1) * 255; col[i * 4 + 2] = clamp(b, 0, 1) * 255; col[i * 4 + 3] = 255;
+  } };
+  const k = (paint ? 1.2 : 4) * f;   // halbe Auflösung → doppelte Steigung je Pixel → halbe Stärke
+  if (!o.schrittweise) {
+    for (let y = 0; y < Hh; y++) zeile(y);
+    return { map: dataTex(col, W, Hh, true, true, false), normal: lo ? null : dataTex(heightToNormal(hgt, W, Hh, k), W, Hh, false), weiter: () => true, fertig: true };
+  }
+  const platz = { birke: [205, 200, 190], glatt: (rp.farbe || [0.5, 0.5, 0.5]).map((c) => c * 230) }[typ] || [62, 50, 42];
+  for (let i = 0; i < W * Hh; i++) { col[i * 4] = platz[0]; col[i * 4 + 1] = platz[1]; col[i * 4 + 2] = platz[2]; col[i * 4 + 3] = 255; }
+  const nd = new Uint8Array(W * Hh * 4); for (let i = 0; i < nd.length; i += 4) { nd[i] = nd[i + 1] = 128; nd[i + 2] = nd[i + 3] = 255; }
+  const map = dataTex(col, W, Hh, true, true, false), normal = lo ? null : dataTex(nd, W, Hh, false);
+  let y = 0;
+  const t = { map, normal, fertig: false, weiter(ms = 4) {
+    if (t.fertig) return true;
+    const t0 = performance.now();
+    while (y < Hh && performance.now() - t0 < ms) zeile(y++);
+    if (y >= Hh) { t.fertig = true; map.needsUpdate = true; if (normal) { nd.set(heightToNormal(hgt, W, Hh, k)); normal.needsUpdate = true; } }
+    return t.fertig;
+  } };
+  return t;
+}
+function leafShape(ctx, len, wid, type, r) {
+  ctx.beginPath(); const up = [], dn = [];
+  const lobes = 4 + Math.floor(r() * 2);
+  for (let k = 0; k <= 32; k++) {
+    const t = k / 32; let w;
+    if (type === 'gelappt') w = wid * Math.pow(Math.sin(Math.PI * Math.min(1, t * 1.05)), 0.7) * (0.62 + 0.38 * Math.abs(Math.sin(t * Math.PI * lobes)));
+    else w = wid * (t < 0.38 ? Math.sin(t / 0.38 * Math.PI / 2) : Math.cos((t - 0.38) / 0.62 * Math.PI / 2)) * (1 + 0.07 * (k % 2));
+    up.push([t * len, -w]); dn.push([t * len, w]);
+  }
+  if (type === 'hand') {   // Ahorn: fünf Lappen, Einbuchtung am Stiel
+    const R0 = len * 0.5;
+    for (let k = 0; k <= 60; k++) { const a = Math.PI + k / 60 * 2 * Math.PI, l = R0 * (0.5 + 0.5 * Math.pow(Math.abs(Math.cos(a * 2.5)), 0.6)) * (k % 2 ? 1 : 0.94); const x = R0 + Math.cos(a) * l, y = Math.sin(a) * l; k ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
+    ctx.closePath(); return;
+  }
+  ctx.moveTo(0, 0); for (const p of up) ctx.lineTo(p[0], p[1]); for (let k = dn.length - 1; k >= 0; k--) ctx.lineTo(dn[k][0], dn[k][1]); ctx.closePath();
+}
+function drawSpray(ctx, T, sp, style, r) {
+  const bp = sp.blatt, nadel = bp.typ === 'nadel';
+  const P = (lx, ly) => [(lx + 0.5) * T, (1 - ly) * T];
+  ctx.save(); ctx.beginPath(); HEX.forEach(([x, y], i) => { const [a, b] = P(x * 0.97, y * 0.97 + 0.01); i ? ctx.lineTo(a, b) : ctx.moveTo(a, b); }); ctx.closePath(); if (style !== 'ps2') ctx.clip();
+  const [hh, ss, ll] = bp.hsl[style] || bp.hsl.natural;
+  const hsl = (dh = 0, ds = 0, dl = 0) => `hsl(${hh + dh + (r() - 0.5) * 16},${clamp(ss + ds + (r() - 0.5) * 12, 0, 100)}%,${clamp(ll + dl + (r() - 0.5) * 9, 0, 100)}%)`;
+  const bend = (r() - 0.5) * 0.25, stem = t => P(bend * Math.sin(t * Math.PI * 0.9), 0.02 + t * 0.86);
+  ctx.strokeStyle = bp.stiel; ctx.lineWidth = Math.max(1, T * 0.012); ctx.beginPath();
+  for (let k = 0; k <= 12; k++) { const [x, y] = stem(k / 12); k ? ctx.lineTo(x, y) : ctx.moveTo(x, y); } ctx.stroke();
+  if (style === 'painterly' && !nadel) {   // gemalte Laubballen statt Einzelblättern
+    for (let k = 0; k < 13; k++) {
+      const t = 0.25 + 0.7 * r(), [sx, sy] = stem(t), rr = T * (0.1 + 0.08 * r()), ox = (r() - 0.5) * T * 0.55 * (0.4 + t), oy = (r() - 0.5) * T * 0.25;
+      const gr = ctx.createRadialGradient(sx + ox - rr * 0.3, sy + oy - rr * 0.4, rr * 0.1, sx + ox, sy + oy, rr);
+      gr.addColorStop(0, hsl(-20, 8, 18)); gr.addColorStop(0.6, hsl(0, 0, 0)); gr.addColorStop(1, hsl(15, -5, -9));
+      ctx.fillStyle = gr; ctx.beginPath();
+      for (let a = 0; a <= 12; a++) { const an = a / 12 * 6.283, w = rr * (0.85 + 0.25 * Math.sin(an * 3 + k)); a ? ctx.lineTo(sx + ox + Math.cos(an) * w, sy + oy + Math.sin(an) * w) : ctx.moveTo(sx + ox + w, sy + oy); }
+      ctx.fill();
+    }
+    ctx.lineWidth = T * 0.012; ctx.lineCap = 'round';
+    for (let k = 0; k < 26; k++) { const [sx, sy] = stem(0.3 + 0.65 * r()), ox = (r() - 0.5) * T * 0.6, oy = (r() - 0.6) * T * 0.25; ctx.strokeStyle = hsl(-30, 10, 26); ctx.beginPath(); ctx.arc(sx + ox, sy + oy, T * 0.03, 3.6, 5.2); ctx.stroke(); }
+  } else if (nadel) {
+    ctx.lineCap = 'round';
+    for (let k = 0; k < 70; k++) {
+      const t = 0.08 + 0.9 * (k / 70), [sx, sy] = stem(t), side = k % 2 ? 1 : -1, an = -Math.PI / 2 + side * (0.5 + 0.5 * r()), len = T * (0.13 + 0.08 * r()) * (1 - 0.35 * t);
+      ctx.strokeStyle = hsl(0, 0, (r() - 0.3) * 10); ctx.lineWidth = Math.max(1, T * (style === 'painterly' ? 0.02 : 0.008));
+      ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(sx + Math.cos(an) * len, sy + Math.sin(an) * len); ctx.stroke();
+    }
+  } else {
+    const n = bp.n[0] + Math.floor(r() * bp.n[1]);
+    for (let k = 0; k < n; k++) {
+      const t = 0.12 + 0.84 * (k + 0.5) / n, [sx, sy] = stem(t), side = k % 2 ? 1 : -1;
+      const len = T * (bp.laenge[0] + bp.laenge[1] * r()) * (1 - bp.mitteKurz * Math.abs(t - 0.6));
+      const an = -Math.PI / 2 + side * (0.6 + 0.6 * r()) + side * bp.knick;
+      ctx.save(); ctx.translate(sx, sy); ctx.rotate(an);
+      leafShape(ctx, len, len * bp.breite, bp.typ, r);
+      const g = ctx.createLinearGradient(0, -len * 0.3, 0, len * 0.3); g.addColorStop(0, hsl(-4, 0, 7)); g.addColorStop(1, hsl(4, 0, -6));
+      ctx.fillStyle = g; ctx.fill(); ctx.strokeStyle = 'rgba(20,35,10,.35)'; ctx.lineWidth = 1; ctx.stroke();
+      ctx.strokeStyle = hsl(-10, -10, 16); ctx.lineWidth = Math.max(0.6, T * 0.004); ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(len * 0.9, 0); ctx.stroke();
+      ctx.restore();
+    }
+  }
+  ctx.restore();
+}
+/** Atlas mit 4 Blattgruppen (2×2), Alpha + vorgezogene Randfarbe; avg = mittlere Laubfarbe. */
+export function laubAtlas(art, style = 'natural') {
+  const sp = artVon(art), T = 256;
+  if (typeof document === 'undefined' && typeof OffscreenCanvas === 'undefined') {   // ohne Canvas (Node-Tests): einfarbiger Ersatz
+    const [hh, ss, ll] = sp.blatt.hsl[style] || sp.blatt.hsl.natural, avg = new THREE.Color().setHSL(hh / 360, ss / 100, ll / 100, THREE.SRGBColorSpace);
+    const c = avg.clone().convertLinearToSRGB(), d = new Uint8Array(4 * 4 * 4);
+    for (let i = 0; i < d.length; i += 4) { d[i] = c.r * 255; d[i + 1] = c.g * 255; d[i + 2] = c.b * 255; d[i + 3] = 255; }
+    return { tex: dataTex(d, 4, 4, true, false, false), avg };
+  }
+  const cv = leinwand(2 * T), ctx = cv.getContext('2d');
+  const r = rngFrom(hash2(sp.blatt.atlas, { natural: 1, painterly: 2, ps2: 3 }[style] || 1));
+  for (let k = 0; k < 4; k++) { ctx.save(); ctx.translate((k % 2) * T, (k >> 1) * T); drawSpray(ctx, T, sp, style, r); ctx.restore(); }
+  let W = 2 * T, src = cv;
+  if (style === 'ps2') { const c2 = leinwand(128); const x2 = c2.getContext('2d'); x2.imageSmoothingEnabled = true; x2.drawImage(cv, 0, 0, 128, 128); src = c2; W = 128; }
+  const img = src.getContext('2d').getImageData(0, 0, W, W).data, data = new Uint8Array(img.length);
+  let ar = 0, ag = 0, ab = 0, an = 0;
+  for (let i = 0; i < img.length; i += 4) if (img[i + 3] > 128) { ar += img[i]; ag += img[i + 1]; ab += img[i + 2]; an++; }
+  ar /= an || 1; ag /= an || 1; ab /= an || 1;
+  for (let i = 0; i < img.length; i += 4) {
+    let a = img[i + 3];
+    if (style === 'ps2') { a = a > 110 ? 255 : 0; }
+    if (a < 8) { data[i] = ar; data[i + 1] = ag; data[i + 2] = ab; data[i + 3] = 0; continue; }   // Farbe in leere Pixel ziehen → keine dunklen Säume in Mipmaps
+    const k = 255 / a; let rr = Math.min(255, img[i] * k), gg = Math.min(255, img[i + 1] * k), bb = Math.min(255, img[i + 2] * k);
+    if (style === 'ps2') { rr = Math.round(rr / 36) * 36; gg = Math.round(gg / 36) * 36; bb = Math.round(bb / 36) * 36; }
+    data[i] = rr; data[i + 1] = gg; data[i + 2] = bb; data[i + 3] = a;
+  }
+  const tex = dataTex(data, W, W, true, false, false);
+  return { tex, avg: new THREE.Color().setRGB(ar / 255, ag / 255, ab / 255, THREE.SRGBColorSpace) };
+}
+
+/** Materialbibliothek: je Art × Stil genau ein Rinden- und ein Laubmaterial (geteilt von Exemplar + allen Waldbäumen). */
+const cache = new Map();
+export function baumwerkLook(art, style = 'natural') {
+  const key = artVon(art).key + '|' + style; if (cache.has(key)) return cache.get(key);
+  const bt = rindenTextur(art, style), la = laubAtlas(art, style);
+  const m = { ...baumwerkMaterialien({ rinde: bt.map, rindeNormal: bt.normal, laub: la.tex }, style), avg: la.avg, textures: [bt.map, bt.normal, la.tex].filter(Boolean) };
+  cache.set(key, m); return m;
+}
+/** Gibt alle gecachten Materialien frei, deren Stil nicht stilBehalten ist (ohne Argument: alle). */
+export function baumwerkLookAufraeumen(keepStyle) {
+  for (const [k, m] of cache) if (!keepStyle || !k.endsWith('|' + keepStyle)) { [m.bark, m.leaf, m.barkDepth, m.leafDepth].forEach(x => x.dispose()); m.textures.forEach(t => t.dispose()); cache.delete(k); }
+}

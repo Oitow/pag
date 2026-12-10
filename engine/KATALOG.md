@@ -137,6 +137,10 @@
 | baum-arten | `engine/models/natur/baum-arten.js` | Reine Parameter-Daten der Baumarten (Wuchs, Verzweigung, Laubform, Farben, Jahreszeiten) für baum-skelett/baum | entwurf |
 | baum-skelett | `engine/models/natur/baum-skelett.js` | Ast-Skelett eines Baums aus Art-Parametern + Seed: rekursive Verzweigung mit Tropismus, Krümmung, Verjüngung, Laub-Knoten und Nadel-Etagen (reine Logik) | entwurf |
 | baum | `engine/models/natur/baum.js` | Prozedurale Low-Poly-Bäume (14 Arten) als EINE Geometrie mit Vertexfarben + Wind-Attribut; Jahreszeit, Alter, Detailstufe | entwurf |
+| baumwerk-arten | `engine/models/natur/baumwerk-arten.js` | Artdaten für Baumwerk (realistische Bäume): Wuchs, Astbildung, Dicke, Wind, Rinden- und Blatttyp je Art; Stile | entwurf |
+| baumwerk-skelett | `engine/models/natur/baumwerk-skelett.js` | Baumwerk-Kern: Asthierarchie (Skelett) mit Seed je Ast, Alter (welche Äste existieren, Röhrenmodell-Dicke), Wind-Gewichte, Kronenbox, Rausch-Helfer | entwurf |
+| baumwerk-texturen | `engine/models/natur/baumwerk-texturen.js` | Prozedurale Baumwerk-Texturen ohne Downloads: kachelbare Rinde (Farbe + Normal) je Rindentyp und Blattgruppen-Atlas (2×2) je Blatttyp; Material-Cache je Art × Stil | entwurf |
+| baumwerk | `engine/models/natur/baumwerk.js` | Realistische Bäume (EIN Baum-Generator): Rinde als Röhren mit Parallel-Transport-Rahmen + Laub als Blattgruppen-Karten mit Kugel-Normalen, kohärente Wind-Attribute, 2 LOD-Stufen | entwurf |
 | fels-basis | `engine/models/natur/fels-basis.js` | Kleine Helfer für Felsen/Totholz: Dreiecke mit Flächenfarben sammeln → nicht-indizierte BufferGeometry (position, normal, color, wind=0), Farb-Mischen | neu |
 | fels-form | `engine/models/natur/fels-form.js` | Reine Fels-Grundform (ohne THREE): Ico- oder Säulen-Netz, verformt mit fBm/Grat, planare Bruchkanten, Schichtung, Erosion oben, flacher Boden | neu |
 | fels | `engine/models/natur/fels.js` | Prozedurale Low-Poly-Felsen (Vertrag NATUR-ASSETS): fels, felsbrocken, findling, geroell, felsplatte, felsnadel – mit Gesteinsfarben, Schichtung, Moos, Schnee | neu |
@@ -164,6 +168,7 @@
 | totholz | `engine/models/natur/totholz.js` | Prozedurales Low-Poly-Totholz (Vertrag NATUR-ASSETS): baumstumpf (Jahresringe, Wurzelansätze), liegenderStamm (Aststummel), ast | neu |
 | bau-instanzen | `engine/render/bau-instanzen.js` | Bau-Teile (Häuser, Laternen, Brunnen …) als InstancedMesh je typ#variante, ein gemeinsames Leucht-Mesh, Kollisions-Körper und Anker in Weltlage | entwurf |
 | baum-impostor | `engine/render/baum-impostor.js` | Ferne Bäume als „Foto“ des echten Modells: jede Art wird aus N Richtungen und 2 Höhen (seitlich, 40° von oben) in einen Atlas (Farbe + Normale) gerendert und fern als EIN Quad (2 Dreiecke) gezeigt, das sich zur Kamera dreht; Licht aus der gebackenen Normale → sieht aus wie der nahe Baum, kostet fast nichts | entwurf |
+| baumwerk-material | `engine/render/baumwerk-material.js` | Shader-Teil von Baumwerk: kohärenter Wind (aWindW/aWindP), LOD-Überblendung per Dither (aFade), Durchscheinen + helle Unterseiten fürs Laub; Materialien je Stil aus fertigen Texturen | entwurf |
 | figur-material | `engine/render/figur-material.js` | Weiches Figuren-Material: Standard-Material mit Randlicht (Fresnel), aufgehellter Schattenseite und kräftigeren Farben – Figuren heben sich vom Gelände ab | entwurf |
 | gauss-saat | `engine/render/gauss-saat.js` | Prozedurale Gauß-Splats erzeugen: wachsender Daten-Sammler, Quaternion aus einer Normalen und flächengleiche Aussaat flacher Scheiben auf einem Dreiecksnetz (Moos, Flechten, Laub) | entwurf |
 | gauss-sortierung | `engine/render/gauss-sortierung.js` | Tiefen-Sortierung für Gauß-Splats: 16-Bit-Zähl-Sortierung entlang der Blickrichtung (hinten→vorn), ohne Allokation je Aufruf – 120 k Splats in ~1–3 ms | entwurf |
@@ -293,13 +298,14 @@
 | adapter | kollision, nahwelt, wege-lage, worldgen-adapter |
 | adaptiv | qualitaet |
 | aendern | welt-aenderung |
-| aeste | astbaum |
+| aeste | astbaum, baumwerk-skelett |
 | affix | beute |
 | agave | pflanze-wueste |
 | agent | module-register |
 | aggro | bedrohung, gegner-lager, kampf |
 | aktion | interaktion, character-animator, character-clips |
 | alpha | laub-karten |
+| alter | baumwerk-skelett |
 | amboss | stationen, bau-uebung |
 | amulett | character-parts-zubehoer |
 | anatomie | figur-koerper |
@@ -311,10 +317,11 @@
 | ao | boden-anpassung |
 | arbeit | character-clips-mehr |
 | art | baum-arten |
+| arten | baumwerk-arten |
 | asset | bau-basis, bau-pruefung, bau-dorf-teile, gebaeude-pruefen, haus, bau-licht, bau-markt, mauer, menhir, modul-teile, ruine, schmiede, taverne, tempel, bau-uebung, bau-vorrat, wachturm, bau-wegbau, fundmodelle, landschaftsgruppen, naturfundus, riesenknochen |
 | ast | kleinzeug, totholz-form, totholz, riesenwald-teile |
 | astar | worldgen-path |
-| atlas | baum-impostor |
+| atlas | baumwerk-texturen, baum-impostor |
 | attrappe | fake-dom |
 | attribute | progression |
 | audio | klang |
@@ -345,8 +352,9 @@
 | bau | bau-basis, bau-pruefung, bau-teile, bau-dorf-teile, gebaeude-pruefen, haus, bau-licht, bau-markt, mauer, menhir, modul-teile, ruine, schmiede, taverne, tempel, bau-uebung, bau-vorrat, wachturm, bau-wegbau, bau-instanzen, bauplan |
 | bauen | welt-aenderung |
 | baukasten | modul-kern, spiel |
-| baum | kippkoerper, klettern, astbaum, baum-arten, baum-skelett, baum, laub-klumpen, nadelbaum, natur-assets, natur-basis, naturfundus, riesenbaum-form, riesenbaum-krone, riesenbaum-netz, riesenbaum, baum-impostor, natur-oberflaeche |
+| baum | kippkoerper, klettern, astbaum, baum-arten, baum-skelett, baum, baumwerk-arten, baumwerk-skelett, baumwerk-texturen, baumwerk, laub-klumpen, nadelbaum, natur-assets, natur-basis, naturfundus, riesenbaum-form, riesenbaum-krone, riesenbaum-netz, riesenbaum, baum-impostor, baumwerk-material, natur-oberflaeche |
 | baumstumpf | totholz |
+| baumwerk | baumwerk-arten, baumwerk-skelett, baumwerk-texturen, baumwerk, baumwerk-material |
 | bauplan | ruine, bauplan |
 | beben | grosszauber-riss, grosszauber-wand, grosszauber-welle, grosszauber, grosszauber-mesh |
 | bedrohung | bedrohung |
@@ -623,7 +631,7 @@
 | lagerfeuer | bau-licht, licht-pool |
 | landmarke | fundorte |
 | laterne | bau-licht, character-ausruestung, licht-pool |
-| laub | astbaum, laub-klumpen, pflanze-unterwuchs, riesenbaum-krone, gauss-saat, gauss-wolke, laub-karten, modul-riesenwald |
+| laub | astbaum, baumwerk-texturen, baumwerk, laub-klumpen, pflanze-unterwuchs, riesenbaum-krone, baumwerk-material, gauss-saat, gauss-wolke, laub-karten, modul-riesenwald |
 | laufen | character-animator, character-gang |
 | lava | grosszauber-riss, grosszauber-riss-ansicht |
 | leben | entitaeten, kampf-werte, kampf, modul-entitaeten, hud |
@@ -638,7 +646,7 @@
 | localStorage | speicher |
 | lock-on | follow-camera, ziel-wahl, modul-spieler |
 | locken | character-parts-haar, figur-haar |
-| lod | character-lod, astbaum, laub-klumpen, nadelbaum, baum-impostor, lod-budget, sichtgroessen-lod, ueberblenden, modul-bewohner, modul-riesenwald, modul-welt, riesenwald-teile, chunk-strom, fern-wald |
+| lod | character-lod, astbaum, baumwerk, laub-klumpen, nadelbaum, baum-impostor, baumwerk-material, lod-budget, sichtgroessen-lod, ueberblenden, modul-bewohner, modul-riesenwald, modul-welt, riesenwald-teile, chunk-strom, fern-wald |
 | logik | pflanze-formen, bauplan |
 | lokal | nahwelt |
 | look | character-look, figur-material, psx, splat-look, figur-editor |
@@ -653,7 +661,7 @@
 | marker | aufgaben-anzeige |
 | markt | bau-markt |
 | maske | character-pose, riesenwald-teile, worldgen-shape |
-| material | gegenstaende-daten, figur-material, natur-material |
+| material | gegenstaende-daten, baumwerk-material, figur-material, natur-material |
 | mathe | math |
 | mauer | mauer, welt-plan-formen |
 | maus | move-input |
@@ -695,7 +703,7 @@
 | nahzone | nahwelt |
 | namensschild | modul-bewohner, figur-schild |
 | nass | element-reaktionen |
-| natur | astbaum, baum-arten, baum-skelett, baum, fels-basis, fels-form, fels, kleinzeug, landschaftsgruppen, laub-klumpen, nadelbaum, natur-assets, natur-basis, naturfundus, pflanze-basis, pflanze-blume, pflanze-boden, pflanze-busch, pflanze-formen, pflanze-unterwuchs, pflanze-wueste, riesenbaum-form, riesenbaum-krone, riesenbaum-netz, riesenbaum, riesenknochen, totholz-form, totholz, laub-karten, natur-material, natur-oberflaeche, scatter-mesh |
+| natur | astbaum, baum-arten, baum-skelett, baum, baumwerk-arten, baumwerk-skelett, baumwerk-texturen, baumwerk, fels-basis, fels-form, fels, kleinzeug, landschaftsgruppen, laub-klumpen, nadelbaum, natur-assets, natur-basis, naturfundus, pflanze-basis, pflanze-blume, pflanze-boden, pflanze-busch, pflanze-formen, pflanze-unterwuchs, pflanze-wueste, riesenbaum-form, riesenbaum-krone, riesenbaum-netz, riesenbaum, riesenknochen, totholz-form, totholz, baumwerk-material, laub-karten, natur-material, natur-oberflaeche, scatter-mesh |
 | nebel | modul-himmel, himmel, wetter |
 | netz | entitaeten, sdf-netz, riesenbaum-netz, gauss-saat, worldgen-wege |
 | netzwerk | schnappschuss-puffer |
@@ -750,7 +758,7 @@
 | projektion | sichtgroessen-lod |
 | projizierung | kugel-region |
 | protokoll | befehle, chat |
-| prozedural | noise, astbaum, baum-skelett, baum, fels-form, fels, natur-assets, natur-basis, riesenbaum-form, totholz, gauss-saat, worldgen |
+| prozedural | noise, astbaum, baum-skelett, baum, baumwerk-texturen, baumwerk, fels-form, fels, natur-assets, natur-basis, riesenbaum-form, totholz, gauss-saat, worldgen |
 | pruefung | bau-pruefung, gebaeude-pruefen |
 | ps1 | psx |
 | psx | psx |
@@ -789,7 +797,7 @@
 | riesenwald | riesenwald-teile |
 | rig | character-pose, character-rig |
 | rim | figur-material |
-| rinde | nadelbaum, riesenbaum-netz, natur-oberflaeche |
+| rinde | baumwerk-texturen, baumwerk, nadelbaum, riesenbaum-netz, natur-oberflaeche |
 | ring | grosszauber-wand |
 | riss | grosszauber-riss, grosszauber-riss-ansicht, zauber-gross |
 | robe | figur-kleidung-oben, figur-kleidung-unten, figur-kleidung |
@@ -845,10 +853,10 @@
 | sekundaer | character-sekundaer |
 | seltenheit | beute, gegenstaende-daten |
 | server | befehle |
-| shader | figur-material, gauss-wolke, grosszauber-riss-ansicht, grosszauber-sturm-ansicht, grosszauber-welle-ansicht, laub-karten, natur-material, natur-oberflaeche, niederschlag, psx, splat-look, ueberblenden, zauber-effekte, fluss-mesh, himmel, wasser-glanz |
+| shader | baumwerk-material, figur-material, gauss-wolke, grosszauber-riss-ansicht, grosszauber-sturm-ansicht, grosszauber-welle-ansicht, laub-karten, natur-material, natur-oberflaeche, niederschlag, psx, splat-look, ueberblenden, zauber-effekte, fluss-mesh, himmel, wasser-glanz |
 | sicht | character-sinne |
 | siedlung | modul-bewohner, modul-dorf, dorf-plan |
-| skelett | character-rig, baum-skelett, riesenknochen |
+| skelett | character-rig, baum-skelett, baumwerk-skelett, riesenknochen |
 | skinning | figur-form, figur-haut, figur-kleidung-basis |
 | smooth-min | sdf |
 | sockel | character-ausruestung, character-rig |
@@ -919,6 +927,7 @@
 | terrain | noise, terrain-farben, terrain-mesh, welt-aenderung, welt-regionen, worldgen-chunks, worldgen-erosion, worldgen-height, worldgen-shape, worldgen |
 | test | bau-pruefung, gebaeude-pruefen, fake-dom |
 | testfeld | module-register, module |
+| textur | baumwerk-texturen |
 | third-person | follow-camera |
 | tiefe | gauss-sortierung |
 | tier | hase, reh |
@@ -973,7 +982,7 @@
 | wachturm | wachturm |
 | waffe | gegenstaende-daten, nahkampf-daten, nahkampf, character-ausruestung |
 | wahrnehmung | character-sinne |
-| wald | baum, riesenbaum, baum-impostor, kronen-lichtkarte, modul-riesenwald, fern-wald, riesenwald-plan |
+| wald | baum, baumwerk-arten, baumwerk, riesenbaum, baum-impostor, kronen-lichtkarte, modul-riesenwald, fern-wald, riesenwald-plan |
 | waldläufer | klassen-daten |
 | wand | grosszauber-wand, grosszauber, klettern, grosszauber-mesh, grosszauber-wand-ansicht, zauber-gross |
 | wandern | character-steering |
@@ -994,7 +1003,7 @@
 | whittaker | worldgen-biomes |
 | wild | hase, reh |
 | wildschwein | keiler |
-| wind | grosszauber-sturm, astbaum, baum, natur-basis, pflanze-basis, pflanze-boden, pflanze-busch, pflanze-unterwuchs, grosszauber-sturm-ansicht, laub-karten, natur-material, gras-feld, scatter-mesh, wetter |
+| wind | grosszauber-sturm, astbaum, baum, baumwerk-skelett, baumwerk, natur-basis, pflanze-basis, pflanze-boden, pflanze-busch, pflanze-unterwuchs, baumwerk-material, grosszauber-sturm-ansicht, laub-karten, natur-material, gras-feld, scatter-mesh, wetter |
 | wirbel | grosszauber-sturm |
 | wirkbalken | kampf-leiste |
 | wirkzeit | faehigkeiten |
@@ -3337,6 +3346,82 @@ szene.add(new THREE.Mesh(geometrie, standardMaterial()));
 
 Genutzt von: erde, natur, riesenjagd · Tags: natur, baum, wald, vegetation, lowpoly, prozedural, wind, jahreszeit · THREE: ja
 
+### baumwerk-arten · `engine/models/natur/baumwerk-arten.js` · v1.0.0 · entwurf
+Artdaten für Baumwerk (realistische Bäume): Wuchs, Astbildung, Dicke, Wind, Rinden- und Blatttyp je Art; Stile
+
+- `BAUMWERK_ARTEN {eiche,buche,ahorn,birke,kiefer,fichte,tanne}`
+- `BAUMWERK_STILE {natural,painterly,ps2}`
+- `BAUMWERK_STANDARD`
+- `artName(name) -> key|null`
+- `artVon(name) -> Artdaten`
+- `kannBaumwerk(name) -> bool`
+
+```js
+import { BAUMWERK_ARTEN, artVon } from '../../engine/models/natur/baumwerk-arten.js';
+const h = artVon('oak').H;   // englische Namen (oak, birch, pine, …) gehen auch
+```
+
+Genutzt von: treeclaude · Tags: natur, baum, baumwerk, arten, wald · THREE: nein
+
+### baumwerk-skelett · `engine/models/natur/baumwerk-skelett.js` · v1.0.0 · entwurf
+Baumwerk-Kern: Asthierarchie (Skelett) mit Seed je Ast, Alter (welche Äste existieren, Röhrenmodell-Dicke), Wind-Gewichte, Kronenbox, Rausch-Helfer
+
+- `baueSkelett(art, { seed, alter, hoehe, dichte, breite, dicke, laub }) -> skelett`
+- `erzeugeSkelett(art, S)`
+- `setzeAlter(sk, alter)`
+- `radiusAn(sp, ast, s)`
+- `windAn(sp, ast, s)`
+- `kronenBox(sk)`
+- `kurveAn(ast, s) -> {p, d}`
+- `baumHash(a, b) -> uint32`
+- `gitter(i, j, k, s)`
+- `wertRauschen3(x, y, z, s)`
+- `fbm2(x, z, s, o)`
+- `kachelRauschen(x, y, px, py, s)`
+- `kachelFbm(u, v, fx, fy, okt, s)`
+- `zufallAus(seed)`
+
+```js
+import { baueSkelett } from '../../engine/models/natur/baumwerk-skelett.js';
+const sk = baueSkelett('buche', { seed: 7, alter: 0.8 });   // sk.branches[i].ex = existiert bei diesem Alter
+```
+
+Genutzt von: treeclaude · Tags: natur, baum, baumwerk, skelett, aeste, alter, wind · THREE: ja
+
+### baumwerk-texturen · `engine/models/natur/baumwerk-texturen.js` · v1.0.0 · entwurf
+Prozedurale Baumwerk-Texturen ohne Downloads: kachelbare Rinde (Farbe + Normal) je Rindentyp und Blattgruppen-Atlas (2×2) je Blatttyp; Material-Cache je Art × Stil
+
+- `rindenTextur(art, stil, { klein, schrittweise }) -> { map, normal|null, weiter(ms) -> fertig, fertig }`
+- `laubAtlas(art, stil) -> { tex, avg: THREE.Color }`
+- `baumwerkLook(art, stil) -> { bark, leaf, barkDepth, leafDepth, avg, textures } (gecacht)`
+- `baumwerkLookAufraeumen(stilBehalten)`
+- `datenTextur(data, w, h, srgb, wiederholen, nearest)`
+
+```js
+import { baumwerkLook } from '../../engine/models/natur/baumwerk-texturen.js';
+const m = baumwerkLook('tanne', 'natural');   // m.avg = mittlere Laubfarbe (für Fern-Ersatz)
+```
+
+Genutzt von: erde, treeclaude · Tags: natur, baum, baumwerk, textur, rinde, laub, atlas, prozedural · THREE: ja
+
+### baumwerk · `engine/models/natur/baumwerk.js` · v1.0.0 · entwurf
+Realistische Bäume (EIN Baum-Generator): Rinde als Röhren mit Parallel-Transport-Rahmen + Laub als Blattgruppen-Karten mit Kugel-Normalen, kohärente Wind-Attribute, 2 LOD-Stufen
+
+- `baueBaumwerk(art, seed, { lod 0|1|2 (nah|mittel|weit), detail 0.3–1 (Laub), rinde 0–1 (Rinden-Detail Nahstufe), alter, hoehe, stil, dichte, breite, dicke, laub }) -> { rinde, laub, info, skelett }`
+- `baueGeometrie(skelett, { stil, lod, detail }) -> { bark, leaves, info }`
+- `netzAus(P, N, UV, C, WW, WP, I)`
+- `LAUB_SECHSECK`
+- `LAUB_VIERECK`
+
+```js
+import { baueBaumwerk } from '../../engine/models/natur/baumwerk.js';
+import { baumwerkLook } from '../../engine/models/natur/baumwerk-texturen.js';
+const b = baueBaumwerk('eiche', 7, { lod: 0, detail: 0.6 }), m = baumwerkLook('eiche', 'natural');
+scene.add(new THREE.Mesh(b.rinde, m.bark), new THREE.Mesh(b.laub, m.leaf));   // pro Frame BAUMWERK_U.uTime.value = t
+```
+
+Genutzt von: erde, treeclaude · Tags: natur, baum, baumwerk, wald, lod, wind, rinde, laub, prozedural · THREE: ja
+
 ### fels-basis · `engine/models/natur/fels-basis.js` · v1.0.0 · neu
 Kleine Helfer für Felsen/Totholz: Dreiecke mit Flächenfarben sammeln → nicht-indizierte BufferGeometry (position, normal, color, wind=0), Farb-Mischen
 
@@ -3739,10 +3824,10 @@ Teil: { id, typ, variante = 0, x, z, winkel (Drehung um Y; lokal +z zeigt nach (
 Welt = (x + lx·cos w + lz·sin w, z − lx·sin w + lz·cos w). Kasten-bx/bz der Assets sind HALBE Maße (wie in world/kollision).
 Anker-Eintrag: { teilId, typ, art (Anker-Name, bei station deren art), x, y, z, winkel, daten (Original-Anker) }.
 
-### baum-impostor · `engine/render/baum-impostor.js` · v1.5.0 · entwurf
+### baum-impostor · `engine/render/baum-impostor.js` · v1.6.0 · entwurf
 Ferne Bäume als „Foto“ des echten Modells: jede Art wird aus N Richtungen und 2 Höhen (seitlich, 40° von oben) in einen Atlas (Farbe + Normale) gerendert und fern als EIN Quad (2 Dreiecke) gezeigt, das sich zur Kamera dreht; Licht aus der gebackenen Normale → sieht aus wie der nahe Baum, kostet fast nichts
 
-- `createBaumImpostor({ renderer, baeume: [{ art, geometrie }], richtungen = 8, px = 128, streulicht = 0.28, alphaTest = 0.42, spalten = 1, zone = false, saum = 0.25, mipAlpha = 0, normalStaerke = 1, schrittweise = false, eng = true }) · huelle(p, cy, S, richtungen, rand) → [x0, x1, y0, y1] (Instanz-Attribut `ueber` optional, engine/render/ueberblenden, mit Option zone das Attribut `ueberZone` und Abstand im Shader, mit Option spalten liegen Einträge nebeneinander im Atlas, z. B. Varianten – `art` ist nur ein Schlüssel) -> { material, geometrie(art) -> BufferGeometry (Quad, für InstancedMesh), hat(art), weiter(maxBilder = 8) -> fertig, fertig, dispose() }`
+- `createBaumImpostor({ renderer, baeume: [{ art, geometrie, karten?: [Textur|null je Gruppe], mittelFarbe?: THREE.Color }], richtungen = 8, px = 128, streulicht = 0.28, alphaTest = 0.42, spalten = 1, zone = false, saum = 0.25, mipAlpha = 0, normalStaerke = 1, schrittweise = false, eng = true }) · huelle(p, cy, S, richtungen, rand) → [x0, x1, y0, y1] (Instanz-Attribut `ueber` optional, engine/render/ueberblenden, mit Option zone das Attribut `ueberZone` und Abstand im Shader, mit Option spalten liegen Einträge nebeneinander im Atlas, z. B. Varianten – `art` ist nur ein Schlüssel) -> { material, geometrie(art) -> BufferGeometry (Quad, für InstancedMesh), hat(art), weiter(maxBilder = 8) -> fertig, fertig, dispose() }`
 
 ```js
 import { createBaumImpostor } from '../../engine/render/baum-impostor.js';
@@ -3751,6 +3836,24 @@ const fern = new THREE.InstancedMesh(imp.geometrie('eiche'), imp.material, 500);
 ```
 
 Genutzt von: erde, wald-lod · Tags: render, baum, impostor, billboard, atlas, lod, fern, wald, performance, handy · THREE: ja
+
+### baumwerk-material · `engine/render/baumwerk-material.js` · v1.0.0 · entwurf
+Shader-Teil von Baumwerk: kohärenter Wind (aWindW/aWindP), LOD-Überblendung per Dither (aFade), Durchscheinen + helle Unterseiten fürs Laub; Materialien je Stil aus fertigen Texturen
+
+- `BAUMWERK_U (geteilte Uniforms: uTime, uWindDir, uWindStr, uWindQ, uSunView, uSunI, uTransCol)`
+- `baumwerkPatch(mat, art) -> mat`
+- `baumwerkMaterialien({ rinde, rindeNormal, laub }, stil) -> { bark, leaf, barkDepth, leafDepth }`
+- `BAUMWERK_WIND_GLSL`
+- `BAUMWERK_WIND_FN (Funktion baumwerkWind(wd, ph0, t, s, q) für fremde Shader)`
+- `BAUMWERK_DITHER_GLSL`
+
+```js
+import { BAUMWERK_U, baumwerkMaterialien } from '../../engine/render/baumwerk-material.js';
+const m = baumwerkMaterialien({ rinde, rindeNormal, laub }, 'natural');
+// pro Frame: BAUMWERK_U.uTime.value = t; BAUMWERK_U.uSunView.value.copy(sonneImKameraraum);
+```
+
+Genutzt von: erde, treeclaude · Tags: natur, baum, baumwerk, wind, shader, material, laub, lod · THREE: ja
 
 ### figur-material · `engine/render/figur-material.js` · v1.1.0 · entwurf
 Weiches Figuren-Material: Standard-Material mit Randlicht (Fresnel), aufgehellter Schattenseite und kräftigeren Farben – Figuren heben sich vom Gelände ab
