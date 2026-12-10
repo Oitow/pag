@@ -2,6 +2,7 @@
 // Aus planet.js ausgelagert; läuft einmal nach dem Aufbau der Welt, vor dem ersten Bild. Verhalten unverändert.
 // k = Kontext von planet.js: feste Werte direkt, veränderliche Modul-Variablen (let) als Zugriffsfunktionen (k.neigung usw.).
 import * as THREE from 'three';
+import { zielO, zielD } from './planet-ziel.js?v=20261210-zielen1';
 import { findeWaldrand } from './waldrand.js';
 import { kuestenSonnenvektor } from './kuestenlicht.js';
 import { leseLandepunkt, planetSpawn } from './planet-spawn.js';
@@ -31,7 +32,7 @@ export async function richteStartEin(k) {
     const {richteHandfeuerEin}=await import('./handfeuer.js?v=20261210-zielweite');
     k.handfeuer=richteHandfeuerEin({THREE,scene,planet:k.planet,seed:SEED,cam,blick,inv:inventar,knopf:document.getElementById('bHandfeuer'),
       spieler:()=>({gehen:k.gehen,schwimmt:k.schwimmt,tot:erwWelt.dienste.ueberleben?.tot,menue:MENUE.auf||document.getElementById('grafikBox').classList.contains('auf')}),
-      regen:()=>zw.wetter.regen,tempo:()=>zw.tempo,bodenTreffer:()=>loch.strahl(cam,blick,4.4)?.p,melden:melde});
+      regen:()=>zw.wetter.regen,tempo:()=>zw.tempo,bodenTreffer:()=>loch.strahl(zielO,zielD,4.4)?.p,melden:melde});
     erwWelt.dienste.handfeuer=k.handfeuer;
     if (ERSTE_STUNDE) {
       k.nachtHerkunft = oben.clone();
@@ -172,7 +173,7 @@ export async function richteStartEin(k) {
         MENUE.person = 1;
         k.neigung = -.78;
         k.griffprobe = createGriffprobe({ THREE, scene, cam, blick, oben, vorn, boden, radius: R,
-          bodenziel: () => loch.strahl(cam, blick, 4)?.p, melde,
+          bodenziel: () => loch.strahl(zielO, zielD, 4)?.p, melde,
           aktiv: () => k.gehen && !MENUE.auf && !k.schwimmt && !erwWelt.dienste.ueberleben?.tot });
         zw.stelleOrtszeit(station.richtung, 12);
         zw.wetter.setze('klar', true);

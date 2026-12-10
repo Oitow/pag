@@ -8,6 +8,7 @@ import { createHase } from '../../../engine/models/kreaturen/hase.js';
 import { createWolf } from '../../../engine/models/kreaturen/wolf.js';
 import { createKeiler } from '../../../engine/models/kreaturen/keiler.js';
 import { rng, hashSeed, range } from '../../../engine/core/rng.js';
+import { zielO, zielD } from './planet-ziel.js?v=20261210-zielen1';
 import { biom } from './klima.js';
 import { ARTEN, AKTIV, zellenUm, zellPunkt, wildWahl, entscheide, waffe, strahlTreffer, schlag, wiederDa, hudZeile } from './tiere-regeln.js';
 
@@ -238,9 +239,9 @@ export function createTiere(welt) {
       tmp.copy(t.pos).normalize().multiplyScalar(t.a.hoehe * t.skala).add(t.pos);
       return { x: tmp.x, y: tmp.y, z: tmp.z, r: t.a.radius * t.skala * 1.15 };
     });
-    const hit = strahlTreffer(cam, welt.blick, ziele, w.reichweite);
+    const hit = strahlTreffer(zielO, zielD, ziele, w.reichweite);
     if (!hit) return null;
-    if (ziel?.art === 'natur' && ziel.p && cam.distanceTo(ziel.p) < hit.t - 0.4) return null;   // Baum steht davor
+    if (ziel?.art === 'natur' && ziel.p && zielO.distanceTo(ziel.p) < hit.t - 0.4) return null;   // Baum steht davor
     const t = lebend[hit.i], s = schlag(t.art, t.leben, w.schaden);
     t.leben = s.leben; t.blitz = 0.3; t.gereizt = 12; t.test = false;
     if (!s.tot) {

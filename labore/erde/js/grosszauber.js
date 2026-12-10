@@ -3,6 +3,7 @@
 // und Stoß für Stoß über welt.verformeViele ins Gelände-Journal geschrieben → Neuladen gleich, Bauten in der Nähe prüfen sich
 // über den Journal-Abhorcher von bauen.js selbst (Einsturz). Brocken über welt.dienste.physik (F3), Meteor-Einschlag = physik.einschlag.
 // Kein eigener Spielstand: alles Bleibende steckt im Journal bzw. in lose-dinge.
+import { zielO, zielD } from './planet-ziel.js?v=20261210-zielen1';
 import { GROSSZAUBER, ARTEN, METEOR_FLUG, planeZauber } from './grosszauber-plan.js?v=20261209-zauber3';
 import { createMeteorEffekt } from './meteor-effekt.js?v=20261209-zauber4';
 
@@ -34,8 +35,8 @@ export function createGrosszauberErw(welt) {
 
   /** Treffpunkt im Fadenkreuz (lokal) oder null */
   function zielPunkt(weite) {
-    const { E, U, S } = rahmen(), b = welt.blick;
-    const p = nah.zuLokal(welt.cam.x, welt.cam.y, welt.cam.z);
+    const { E, U, S } = rahmen(), b = zielD;
+    const p = nah.zuLokal(zielO.x, zielO.y, zielO.z);
     return nah.strahl(p, { x: b.dot(E), y: b.dot(U), z: b.dot(S) }, weite);
   }
 

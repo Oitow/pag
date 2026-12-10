@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { gegenstandName } from './aktionen.js';
 import { WERKZEUGE } from './herstellen-daten.js';
+import { zielO, zielD } from './planet-ziel.js?v=20261210-zielen1';
 
 /**
  * k: { spieler, cam, blick, loch, natur, stollen, aktionen, inventar, zw, ns, spielstand, melde, speichern, nachtAktualisieren, VOXEL_MODUS, TALDEMO, PILOT,
@@ -20,15 +21,15 @@ export function createPlanetAktionen(k) {
   const zielP = new THREE.Vector3();
   /** Was liegt im Blick (bis 7 m)? → { art: 'natur', o } | { art: 'boden', p } | null */
   function zielSuchen() {
-    const treffer = loch.strahl(cam, blick, 7);   // Stollenwände/Voxel an Grabstellen, sonst Höhenfeld
-    const bis = treffer ? treffer.p.distanceTo(cam) : 7;
+    const treffer = loch.strahl(zielO, zielD, 7);   // Stollenwände/Voxel an Grabstellen, sonst Höhenfeld
+    const bis = treffer ? treffer.p.distanceTo(zielO) : 7;
     for (let t = 0.4; t <= bis; t += 0.15) {
-      zielP.copy(cam).addScaledVector(blick, t);
+      zielP.copy(zielO).addScaledVector(zielD, t);
       if (t <= 4.5 && k.clutterTasche?.finde(zielP)) return { art: 'fundtasche' };
       const o = natur.finde(zielP, 0.05);
       if (o) return { art: 'natur', o, p: zielP.clone() };
     }
-    return treffer ? { art: 'boden', p: treffer.p, richtung: blick.clone() } : null;
+    return treffer ? { art: 'boden', p: treffer.p, richtung: zielD.clone() } : null;
   }
   const zielEl = document.getElementById('ziel');
   function handle(was) {

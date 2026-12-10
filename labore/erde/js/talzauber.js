@@ -1,3 +1,4 @@
+import { zielO, zielD } from './planet-ziel.js?v=20261210-zielen1';
 import { createBannstein } from './bannstein.js';
 import { rng } from '../../../engine/core/rng.js';
 import { URGEWALTEN, WELTZAUBER, createWeltmagie } from './weltmagie.js';
@@ -107,7 +108,7 @@ export function createTalzauber({ anker, planet, cam, vorn, blick, seed, verform
     gesetzt = true;
   }
   function amStrahl(t) {
-    strahl.copy(cam).addScaledVector(blick, t);
+    strahl.copy(zielO).addScaledVector(zielD, t);
     const l = strahl.length();
     const p = probe(hilfe.copy(strahl).divideScalar(l));
     return l - R - Math.max(p.h, p.wasser, 0);
