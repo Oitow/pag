@@ -17,13 +17,16 @@ const ORTE = {
   karst: { h: 300, temp: 14, feuchte: 0.8, gebirge: 0, see: 0, kueste: 0, meer: 0, hang: 0.4, fall: Float64Array.of(0, 0, 1), sw: sw(1) },
   glazial: { h: 1800, temp: -8, feuchte: 0.5, gebirge: 0.8, see: 0, kueste: 0, meer: 0, hang: 0.4, fall: Float64Array.of(0, 0, 1), sw: sw(2), talD: 300, talW: 3, talH: 1500, talSuche() {} },   // Talachse 300 m entfernt
   inselberge: { h: 300, temp: 20, feuchte: 0.3, gebirge: 0, see: 0, kueste: 0, meer: 0, hang: 0.4, fall: Float64Array.of(0, 0, 1), sw: sw(2) },
+  flussformen: { h: 140, temp: 12, feuchte: 0.5, gebirge: 0.1, see: 0, kueste: 0, meer: 0, hang: 0.05, fall: Float64Array.of(0, 0, 1), sw: sw(3), talD: 120, talW: 40, talH: 125, talSuche() {} },   // 120 m neben einem Fluss (40 km² Einzugsgebiet), 15 m über der Sohle
+  kuestenformen: { h: 6, temp: 12, feuchte: 0.5, gebirge: 0, see: 0, kueste: 0.6, kuesteSanft: 0.5, kuesteFels: 0.1, meer: 0, hang: 0.05, fall: Float64Array.of(0, 0, 1), sw: sw(0) },   // Strand hinter einer sanften Bucht
 };
 const punkt = (i) => { const a = i * 0.37, b = i * 0.91; const c = Math.cos(b); return [R * c * Math.cos(a), R * Math.sin(b), R * c * Math.sin(a)]; };
-const GRENZE = { erosionsrinnen: 5, schichtstufen: 60, duenenfelder: 24, karst: 40, glazial: 300, inselberge: 55 };
+const GRENZE = { erosionsrinnen: 5, schichtstufen: 60, duenenfelder: 24, karst: 40, glazial: 300, inselberge: 55, flussformen: 20, kuestenformen: 30 };
 
 test('Jede Form: deterministisch je Seed, dh begrenzt, wirkt am passenden Ort', () => {
   for (const make of FORMEN) {
     const f = make({ seed: 3, R }), g = make({ seed: 3, R }), h = make({ seed: 4, R });
+    if (f.entwurf) continue;                                               // Form im Aufbau: noch keine Wirkung verlangt
     const ort = ORTE[f.name];
     let max = 0, verschieden = 0;
     for (let i = 0; i < 400; i++) {
@@ -39,12 +42,12 @@ test('Jede Form: deterministisch je Seed, dh begrenzt, wirkt am passenden Ort', 
   }
 });
 
-test('Gewicht 0 im Meer, See und an der Küste', () => {
+test('Gewicht 0 im Meer, See und (außer Küstenformen) an der Küste', () => {
   for (const make of FORMEN) {
     const f = make({ seed: 1, R }), o = ORTE[f.name];
     assert.equal(f.gewicht({ ...o, meer: 1 }), 0, f.name + ' Meer');
     assert.equal(f.gewicht({ ...o, see: 1 }), 0, f.name + ' See');
-    assert.equal(f.gewicht({ ...o, kueste: 0.8 }), 0, f.name + ' Küste');
+    if (!f.kueste) assert.equal(f.gewicht({ ...o, kueste: 0.8 }), 0, f.name + ' Küste');   // Küstenformen wirken genau dort
     assert.equal(f.gewicht({ ...o, h: -20 }), 0, f.name + ' unter Wasser');
   }
 });

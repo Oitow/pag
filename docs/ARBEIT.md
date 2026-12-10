@@ -8,6 +8,8 @@
 |---|---|---|---|---|
 | Wildgrund Licht & Grafik G1–G4 (`labore/erde/js/planet-lichtstil.js`, Lichtteil `planet.js`, `planet-oberflaeche.js`, `tools/bildsatz-wildgrund.mjs`; Plan `docs/plaene/LICHT-GRAFIK.md`) | Claude | `ccr-a0958b94-kpnwzd` | 09.12. | Schatten farbig lesbar, Materialien je Geologie, Tiefe, Wasser/Nacht – je Runde Bildsatz vorher/nachher |
 | Wildgrund Geländeformen-Baukasten (`labore/erde/js/planet-hoehe.js`, neu `labore/erde/js/gelaendeformen/`) | Claude-Agent (bauer) | `ccr-a0958b94-kpnwzd` | 09.12. | 6 Formen in main (PR #193); Rinnen-Hangrichtung im Folge-PR |
+| Wildgrund Flussformen (`labore/erde/js/gelaendeformen/flussformen.js` + eigener Test) | Claude-Agent (bauer) | `ccr-a0958b94-kpnwzd` | 10.12. | Flussterrassen, Schwemmkegel, Altarme – Vertrag steht (Platzhalter `entwurf`) |
+| Wildgrund Küstenformen (`labore/erde/js/gelaendeformen/kuestenformen.js` + eigener Test) | Claude-Agent (bauer) | `ccr-a0958b94-kpnwzd` | 10.12. | Strandwälle, Küstendünen, Brandungsterrassen – Vertrag steht (Platzhalter `entwurf`) |
 | Asset-Baukasten P2: Bauplan-Generator (`engine/world/bauplan.js`) | Claude | `claude/bau-bauplan` | 06.12. | Plan `docs/plaene/ASSET-BAUKASTEN.md` P2 |
 | Lebende Welt Nebenprojekt (`labore/lebende-welt/`, Plan `docs/plaene/LEBENDE-WELT.md`) | Claude (+ Agents je Phase) | `claude/lebende-welt-*` | 30.11. | Kern zerlegen, dann parallel Schönheit, Materialien, Partikel, Größe |
 
