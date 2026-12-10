@@ -1,7 +1,7 @@
 /**
  * @modul    baumwerk-texturen
  * @zweck    Prozedurale Baumwerk-Texturen ohne Downloads: kachelbare Rinde (Farbe + Normal) je Rindentyp und Blattgruppen-Atlas (2×2) je Blatttyp; Material-Cache je Art × Stil
- * @api      rindenTextur(art, stil) -> { map, normal|null } ; laubAtlas(art, stil) -> { tex, avg: THREE.Color } ; baumwerkLook(art, stil) -> { bark, leaf, barkDepth, leafDepth, avg, textures } (gecacht) ; baumwerkLookAufraeumen(stilBehalten) ; datenTextur(data, w, h, srgb, wiederholen, nearest)
+ * @api      rindenTextur(art, stil, { klein, schrittweise }) -> { map, normal|null, weiter(ms) -> fertig, fertig } ; laubAtlas(art, stil) -> { tex, avg: THREE.Color } ; baumwerkLook(art, stil) -> { bark, leaf, barkDepth, leafDepth, avg, textures } (gecacht) ; baumwerkLookAufraeumen(stilBehalten) ; datenTextur(data, w, h, srgb, wiederholen, nearest)
  * @beispiel
  *   import { baumwerkLook } from '../../engine/models/natur/baumwerk-texturen.js';
  *   const m = baumwerkLook('tanne', 'natural');   // m.avg = mittlere Laubfarbe (für Fern-Ersatz)
@@ -33,14 +33,15 @@ function heightToNormal(h, w, hh, k) {
   }
   return n;
 }
-/** Kachelbare Rinde: furchen (Eiche, Ahorn), birke, platten (Kiefer, Fichte), glatt (Buche, Tanne). */
-export function rindenTextur(art, style = 'natural') {
-  const rp = artVon(art).rinde, typ = rp.typ, ton = rp.ton || [1, 1, 1];
-  const lo = style === 'ps2', W = lo ? 64 : 256, Hh = lo ? 128 : 512, hgt = new Float32Array(W * Hh), col = new Uint8Array(W * Hh * 4);
+/** Kachelbare Rinde: furchen (Eiche, Ahorn), birke, platten (Kiefer, Fichte), glatt (Buche, Tanne).
+ *  o.klein: halbe Auflösung (128×256) · o.schrittweise: sofort Platzhalterfarbe, Pixel erst mit weiter(ms) → kein Startruckler */
+export function rindenTextur(art, style = 'natural', o = {}) {
+  const rp = artVon(art).rinde, typ = rp.typ, ton = rp.ton || [1, 1, 1], f = o.klein ? 0.5 : 1;
+  const lo = style === 'ps2', W = lo ? 64 : 256 * f, Hh = lo ? 128 : 512 * f, hgt = new Float32Array(W * Hh), col = new Uint8Array(W * Hh * 4);
   const seed = rp.seed, paint = style === 'painterly';
   // Kiefer: Voronoi-Platten (kachelbar)
   const NX = 7, NY = 16, cells = []; for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) cells.push([(i + 0.15 + 0.7 * lat(i, j, 1, seed)) / NX, (j + 0.15 + 0.7 * lat(i, j, 2, seed)) / NY, lat(i, j, 3, seed)]);
-  for (let y = 0; y < Hh; y++) for (let x = 0; x < W; x++) {
+  const zeile = (y) => { for (let x = 0; x < W; x++) {
     const u = x / W, v = y / Hh, i = y * W + x; let h, r, g, b;
     if (typ === 'furchen') {
       const warp = pfbm(u, v, 4, 3, 3, seed) * 1.7;
@@ -83,8 +84,25 @@ export function rindenTextur(art, style = 'natural') {
     }
     if (lo) { const P = 5; r = Math.round(r * P) / P; g = Math.round(g * P) / P; b = Math.round(b * P) / P; }
     hgt[i] = h; col[i * 4] = clamp(r, 0, 1) * 255; col[i * 4 + 1] = clamp(g, 0, 1) * 255; col[i * 4 + 2] = clamp(b, 0, 1) * 255; col[i * 4 + 3] = 255;
+  } };
+  const k = (paint ? 1.2 : 4) * f;   // halbe Auflösung → doppelte Steigung je Pixel → halbe Stärke
+  if (!o.schrittweise) {
+    for (let y = 0; y < Hh; y++) zeile(y);
+    return { map: dataTex(col, W, Hh, true, true, false), normal: lo ? null : dataTex(heightToNormal(hgt, W, Hh, k), W, Hh, false), weiter: () => true, fertig: true };
   }
-  return { map: dataTex(col, W, Hh, true, true, false), normal: lo ? null : dataTex(heightToNormal(hgt, W, Hh, paint ? 1.2 : 4), W, Hh, false) };
+  const platz = { birke: [205, 200, 190], glatt: (rp.farbe || [0.5, 0.5, 0.5]).map((c) => c * 230) }[typ] || [62, 50, 42];
+  for (let i = 0; i < W * Hh; i++) { col[i * 4] = platz[0]; col[i * 4 + 1] = platz[1]; col[i * 4 + 2] = platz[2]; col[i * 4 + 3] = 255; }
+  const nd = new Uint8Array(W * Hh * 4); for (let i = 0; i < nd.length; i += 4) { nd[i] = nd[i + 1] = 128; nd[i + 2] = nd[i + 3] = 255; }
+  const map = dataTex(col, W, Hh, true, true, false), normal = lo ? null : dataTex(nd, W, Hh, false);
+  let y = 0;
+  const t = { map, normal, fertig: false, weiter(ms = 4) {
+    if (t.fertig) return true;
+    const t0 = performance.now();
+    while (y < Hh && performance.now() - t0 < ms) zeile(y++);
+    if (y >= Hh) { t.fertig = true; map.needsUpdate = true; if (normal) { nd.set(heightToNormal(hgt, W, Hh, k)); normal.needsUpdate = true; } }
+    return t.fertig;
+  } };
+  return t;
 }
 function leafShape(ctx, len, wid, type, r) {
   ctx.beginPath(); const up = [], dn = [];
@@ -147,7 +165,14 @@ function drawSpray(ctx, T, sp, style, r) {
 }
 /** Atlas mit 4 Blattgruppen (2×2), Alpha + vorgezogene Randfarbe; avg = mittlere Laubfarbe. */
 export function laubAtlas(art, style = 'natural') {
-  const sp = artVon(art), T = 256, cv = leinwand(2 * T), ctx = cv.getContext('2d');
+  const sp = artVon(art), T = 256;
+  if (typeof document === 'undefined' && typeof OffscreenCanvas === 'undefined') {   // ohne Canvas (Node-Tests): einfarbiger Ersatz
+    const [hh, ss, ll] = sp.blatt.hsl[style] || sp.blatt.hsl.natural, avg = new THREE.Color().setHSL(hh / 360, ss / 100, ll / 100, THREE.SRGBColorSpace);
+    const c = avg.clone().convertLinearToSRGB(), d = new Uint8Array(4 * 4 * 4);
+    for (let i = 0; i < d.length; i += 4) { d[i] = c.r * 255; d[i + 1] = c.g * 255; d[i + 2] = c.b * 255; d[i + 3] = 255; }
+    return { tex: dataTex(d, 4, 4, true, false, false), avg };
+  }
+  const cv = leinwand(2 * T), ctx = cv.getContext('2d');
   const r = rngFrom(hash2(sp.blatt.atlas, { natural: 1, painterly: 2, ps2: 3 }[style] || 1));
   for (let k = 0; k < 4; k++) { ctx.save(); ctx.translate((k % 2) * T, (k >> 1) * T); drawSpray(ctx, T, sp, style, r); ctx.restore(); }
   let W = 2 * T, src = cv;

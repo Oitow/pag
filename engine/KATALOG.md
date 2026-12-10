@@ -3391,7 +3391,7 @@ Genutzt von: treeclaude · Tags: natur, baum, baumwerk, skelett, aeste, alter, w
 ### baumwerk-texturen · `engine/models/natur/baumwerk-texturen.js` · v1.0.0 · entwurf
 Prozedurale Baumwerk-Texturen ohne Downloads: kachelbare Rinde (Farbe + Normal) je Rindentyp und Blattgruppen-Atlas (2×2) je Blatttyp; Material-Cache je Art × Stil
 
-- `rindenTextur(art, stil) -> { map, normal|null }`
+- `rindenTextur(art, stil, { klein, schrittweise }) -> { map, normal|null, weiter(ms) -> fertig, fertig }`
 - `laubAtlas(art, stil) -> { tex, avg: THREE.Color }`
 - `baumwerkLook(art, stil) -> { bark, leaf, barkDepth, leafDepth, avg, textures } (gecacht)`
 - `baumwerkLookAufraeumen(stilBehalten)`
@@ -3402,12 +3402,12 @@ import { baumwerkLook } from '../../engine/models/natur/baumwerk-texturen.js';
 const m = baumwerkLook('tanne', 'natural');   // m.avg = mittlere Laubfarbe (für Fern-Ersatz)
 ```
 
-Genutzt von: treeclaude · Tags: natur, baum, baumwerk, textur, rinde, laub, atlas, prozedural · THREE: ja
+Genutzt von: erde, treeclaude · Tags: natur, baum, baumwerk, textur, rinde, laub, atlas, prozedural · THREE: ja
 
 ### baumwerk · `engine/models/natur/baumwerk.js` · v1.0.0 · entwurf
 Realistische Bäume (EIN Baum-Generator): Rinde als Röhren mit Parallel-Transport-Rahmen + Laub als Blattgruppen-Karten mit Kugel-Normalen, kohärente Wind-Attribute, 2 LOD-Stufen
 
-- `baueBaumwerk(art, seed, { lod 0|1, detail 0.3–1 (Laub), rinde 0–1 (Rinden-Detail Nahstufe), alter, hoehe, stil, dichte, breite, dicke, laub }) -> { rinde, laub, info, skelett }`
+- `baueBaumwerk(art, seed, { lod 0|1|2 (nah|mittel|weit), detail 0.3–1 (Laub), rinde 0–1 (Rinden-Detail Nahstufe), alter, hoehe, stil, dichte, breite, dicke, laub }) -> { rinde, laub, info, skelett }`
 - `baueGeometrie(skelett, { stil, lod, detail }) -> { bark, leaves, info }`
 - `netzAus(P, N, UV, C, WW, WP, I)`
 - `LAUB_SECHSECK`
@@ -3420,7 +3420,7 @@ const b = baueBaumwerk('eiche', 7, { lod: 0, detail: 0.6 }), m = baumwerkLook('e
 scene.add(new THREE.Mesh(b.rinde, m.bark), new THREE.Mesh(b.laub, m.leaf));   // pro Frame BAUMWERK_U.uTime.value = t
 ```
 
-Genutzt von: treeclaude · Tags: natur, baum, baumwerk, wald, lod, wind, rinde, laub, prozedural · THREE: ja
+Genutzt von: erde, treeclaude · Tags: natur, baum, baumwerk, wald, lod, wind, rinde, laub, prozedural · THREE: ja
 
 ### fels-basis · `engine/models/natur/fels-basis.js` · v1.0.0 · neu
 Kleine Helfer für Felsen/Totholz: Dreiecke mit Flächenfarben sammeln → nicht-indizierte BufferGeometry (position, normal, color, wind=0), Farb-Mischen
@@ -3824,10 +3824,10 @@ Teil: { id, typ, variante = 0, x, z, winkel (Drehung um Y; lokal +z zeigt nach (
 Welt = (x + lx·cos w + lz·sin w, z − lx·sin w + lz·cos w). Kasten-bx/bz der Assets sind HALBE Maße (wie in world/kollision).
 Anker-Eintrag: { teilId, typ, art (Anker-Name, bei station deren art), x, y, z, winkel, daten (Original-Anker) }.
 
-### baum-impostor · `engine/render/baum-impostor.js` · v1.5.0 · entwurf
+### baum-impostor · `engine/render/baum-impostor.js` · v1.6.0 · entwurf
 Ferne Bäume als „Foto“ des echten Modells: jede Art wird aus N Richtungen und 2 Höhen (seitlich, 40° von oben) in einen Atlas (Farbe + Normale) gerendert und fern als EIN Quad (2 Dreiecke) gezeigt, das sich zur Kamera dreht; Licht aus der gebackenen Normale → sieht aus wie der nahe Baum, kostet fast nichts
 
-- `createBaumImpostor({ renderer, baeume: [{ art, geometrie }], richtungen = 8, px = 128, streulicht = 0.28, alphaTest = 0.42, spalten = 1, zone = false, saum = 0.25, mipAlpha = 0, normalStaerke = 1, schrittweise = false, eng = true }) · huelle(p, cy, S, richtungen, rand) → [x0, x1, y0, y1] (Instanz-Attribut `ueber` optional, engine/render/ueberblenden, mit Option zone das Attribut `ueberZone` und Abstand im Shader, mit Option spalten liegen Einträge nebeneinander im Atlas, z. B. Varianten – `art` ist nur ein Schlüssel) -> { material, geometrie(art) -> BufferGeometry (Quad, für InstancedMesh), hat(art), weiter(maxBilder = 8) -> fertig, fertig, dispose() }`
+- `createBaumImpostor({ renderer, baeume: [{ art, geometrie, karten?: [Textur|null je Gruppe], mittelFarbe?: THREE.Color }], richtungen = 8, px = 128, streulicht = 0.28, alphaTest = 0.42, spalten = 1, zone = false, saum = 0.25, mipAlpha = 0, normalStaerke = 1, schrittweise = false, eng = true }) · huelle(p, cy, S, richtungen, rand) → [x0, x1, y0, y1] (Instanz-Attribut `ueber` optional, engine/render/ueberblenden, mit Option zone das Attribut `ueberZone` und Abstand im Shader, mit Option spalten liegen Einträge nebeneinander im Atlas, z. B. Varianten – `art` ist nur ein Schlüssel) -> { material, geometrie(art) -> BufferGeometry (Quad, für InstancedMesh), hat(art), weiter(maxBilder = 8) -> fertig, fertig, dispose() }`
 
 ```js
 import { createBaumImpostor } from '../../engine/render/baum-impostor.js';
@@ -3844,6 +3844,7 @@ Shader-Teil von Baumwerk: kohärenter Wind (aWindW/aWindP), LOD-Überblendung pe
 - `baumwerkPatch(mat, art) -> mat`
 - `baumwerkMaterialien({ rinde, rindeNormal, laub }, stil) -> { bark, leaf, barkDepth, leafDepth }`
 - `BAUMWERK_WIND_GLSL`
+- `BAUMWERK_WIND_FN (Funktion baumwerkWind(wd, ph0, t, s, q) für fremde Shader)`
 - `BAUMWERK_DITHER_GLSL`
 
 ```js
@@ -3852,7 +3853,7 @@ const m = baumwerkMaterialien({ rinde, rindeNormal, laub }, 'natural');
 // pro Frame: BAUMWERK_U.uTime.value = t; BAUMWERK_U.uSunView.value.copy(sonneImKameraraum);
 ```
 
-Genutzt von: treeclaude · Tags: natur, baum, baumwerk, wind, shader, material, laub, lod · THREE: ja
+Genutzt von: erde, treeclaude · Tags: natur, baum, baumwerk, wind, shader, material, laub, lod · THREE: ja
 
 ### figur-material · `engine/render/figur-material.js` · v1.1.0 · entwurf
 Weiches Figuren-Material: Standard-Material mit Randlicht (Fresnel), aufgehellter Schattenseite und kräftigeren Farben – Figuren heben sich vom Gelände ab

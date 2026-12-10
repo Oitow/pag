@@ -1,7 +1,7 @@
 /**
  * @modul    baumwerk
  * @zweck    Realistische Bäume (EIN Baum-Generator): Rinde als Röhren mit Parallel-Transport-Rahmen + Laub als Blattgruppen-Karten mit Kugel-Normalen, kohärente Wind-Attribute, 2 LOD-Stufen
- * @api      baueBaumwerk(art, seed, { lod 0|1, detail 0.3–1 (Laub), rinde 0–1 (Rinden-Detail Nahstufe), alter, hoehe, stil, dichte, breite, dicke, laub }) -> { rinde, laub, info, skelett } ; baueGeometrie(skelett, { stil, lod, detail }) -> { bark, leaves, info } ; netzAus(P, N, UV, C, WW, WP, I) ; LAUB_SECHSECK ; LAUB_VIERECK
+ * @api      baueBaumwerk(art, seed, { lod 0|1|2 (nah|mittel|weit), detail 0.3–1 (Laub), rinde 0–1 (Rinden-Detail Nahstufe), alter, hoehe, stil, dichte, breite, dicke, laub }) -> { rinde, laub, info, skelett } ; baueGeometrie(skelett, { stil, lod, detail }) -> { bark, leaves, info } ; netzAus(P, N, UV, C, WW, WP, I) ; LAUB_SECHSECK ; LAUB_VIERECK
  * @beispiel
  *   import { baueBaumwerk } from '../../engine/models/natur/baumwerk.js';
  *   import { baumwerkLook } from '../../engine/models/natur/baumwerk-texturen.js';
@@ -30,7 +30,7 @@ export function netzAus(P, N, UV, C, WW, WP, I) {
   g.setIndex(I); g.computeBoundingBox(); g.computeBoundingSphere(); return g;
 }
 
-/** Geometrie bauen. o = { style, lod: 0 (voll) | 1 (Mitteldistanz), detail: Laub-Detail 0.3–1, rinde: Rinden-Detail 0–1 (nur lod 0) } */
+/** Geometrie bauen. o = { style, lod: 0 (voll) | 1 (Mitteldistanz) | 2 (weit: Stamm, Hauptäste, große Vierecke), detail: Laub-Detail 0.3–1, rinde: Rinden-Detail 0–1 (nur lod 0) } */
 export function baueGeometrie(sk, o) {
   const { sp, branches, H, S } = sk, st = STYLES[o.style] || STYLES.natural, lod = o.lod | 0, detail = o.detail ?? 1, A = sk.A;
   const rd = lod ? 0 : clamp(o.rinde ?? 1, 0, 1), grob = !lod && rd < 0.6;   // Rinden-Detail der Nahstufe: grob = keine Feinzweige, halbe Ringe
@@ -48,9 +48,10 @@ export function baueGeometrie(sk, o) {
     if (b.level >= 3 && (lod > 0 || grob || !st.L3)) continue;
     const rBase = radiusAt(sp, b, 0) * M;
     if (lod > 0 && b.level >= 2 && rBase < 0.09) continue;
+    if (lod >= 2 && (b.level >= 2 || (b.level === 1 && (sp.leafAlong || rBase < 0.05)))) continue;   // weit: Stamm + Hauptäste (Nadelbäume: nur Stamm)
     if (grob && b.level >= 2 && rBase < 0.03) continue;
-    let rad = Math.max(3, Math.round(sp.lv[b.level].rad * st.rad * (lod ? 0.5 : 0.45 + 0.55 * rd))); if (rBase < 0.012) rad = 3;
-    const ss = [], stride = st.ringStride * (lod || grob ? 2 : 1);
+    let rad = lod >= 2 ? (b.level ? 3 : 5) : Math.max(3, Math.round(sp.lv[b.level].rad * st.rad * (lod ? 0.5 : 0.45 + 0.55 * rd))); if (rBase < 0.012) rad = 3;
+    const ss = [], stride = st.ringStride * (lod >= 2 ? 3 : lod || grob ? 2 : 1);
     for (let i = 0; i < b.cum.length; i += stride) if (b.cum[i] < b.cl) ss.push(b.cum[i]);
     if (b.level === 0 && lod === 0 && !grob) for (const x of [0.12, 0.25, 0.4, 0.6, 0.85, 1.15, 1.6]) if (x + 0.35 < b.cl) ss.push(x + 0.35);
     if (b.level > 0 && lod === 0 && !grob && b.cl > 0.2) ss.push(Math.min(b.cl * 0.5, (b.parR || 0.05) * 1.2));
@@ -87,8 +88,8 @@ export function baueGeometrie(sk, o) {
   // ---- Laub: Blattgruppen (Sprays) entlang der Zweige, mit Lücken aus 3D-Rauschen ----
   const cr = crownBounds(sk), LP = [], LN = [], LUV = [], LC = [], LWW = [], LWP = [], LI = [];
   let lv = 0, ltris = 0, cards = 0;
-  const shape = st.quad ? QUAD : HEX;
-  const cnt = st.cardN * (lod ? 0.075 : detail) * S.foliage, sizeMul = st.card * (lod ? 2.7 : 1 / Math.sqrt(Math.max(0.2, detail)));
+  const quad = st.quad || lod >= 2, shape = quad ? QUAD : HEX;   // weit: wenige große Vierecke
+  const cnt = st.cardN * (lod >= 2 ? 0.022 : lod ? 0.075 : detail) * S.foliage, sizeMul = st.card * (lod >= 2 ? 4.6 : lod ? 2.7 : 1 / Math.sqrt(Math.max(0.2, detail)));
   const out = new V3(), upv = new V3(), side = new V3(), nn = new V3(), rnd = new V3(), pv = new V3(), nv = new V3();
   for (const b of branches) {
     if (!b.ex || b.dead) continue;
@@ -113,7 +114,7 @@ export function baueGeometrie(sk, o) {
       let tr = 0.93 + 0.14 * u[4], tg = 0.93 + 0.14 * u[5], tb = 0.9 + 0.12 * u[6];
       if (paint) { const h = clamp((at.p.y - cr.c.y) / cr.rv.y * 0.5 + 0.5, 0, 1); tr *= 0.78 + 0.42 * h; tg *= 0.95 + 0.1 * h; tb *= 1.12 - 0.42 * h; }
       const wB = windAt(sp, b, s), ph = u[5] * 6.283, fold = sp.fold * st.fold * size;
-      const verts = st.quad ? shape.map(v => [v[0], v[1], 0]) : [[0, 0.5, 1], ...shape.map(v => [v[0], v[1], 0])];
+      const verts = quad ? shape.map(v => [v[0], v[1], 0]) : [[0, 0.5, 1], ...shape.map(v => [v[0], v[1], 0])];
       const base = lv;
       for (const [lx, ly, c] of verts) {
         pv.copy(at.p).addScaledVector(side, lx * size).addScaledVector(upv, ly * size).addScaledVector(nn, c ? fold : -0.06 * size * Math.abs(lx));
@@ -124,7 +125,7 @@ export function baueGeometrie(sk, o) {
         LWW.push(sp.wind[0] * H * Math.pow(Math.max(0, pv.y) / H, 2), wB[0], wB[1], sp.wind[3] * ly * size); LWP.push(b.p1, b.p2, ph);
         lv++;
       }
-      if (st.quad) { LI.push(base, base + 1, base + 2, base, base + 2, base + 3); ltris += 2; }
+      if (quad) { LI.push(base, base + 1, base + 2, base, base + 2, base + 3); ltris += 2; }
       else { for (let k = 0; k < 6; k++) LI.push(base, base + 1 + k, base + 1 + (k + 1) % 6); ltris += 6; }
       cards++;
     }

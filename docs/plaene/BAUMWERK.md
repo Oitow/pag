@@ -30,9 +30,13 @@ und im Impostor mit Alpha (sonst eckige Schatten). Engine-Tests: Determinismus, 
 
 ## Phasen
 - **B1 Baukasten:** Tree-Lab-Kern nach `engine/` (Kopie per Shell, dann deutsch benannt), Tree Lab nutzt die Engine.
-  Abnahme: Tree Lab sieht gleich aus (Bild), Tests grün.
+  Abnahme: Tree Lab sieht gleich aus (Bild), Tests grün. → **erledigt 10.12.**
 - **B2 Wildgrund:** Eiche, Buche, Ahorn, Birke, Kiefer, Fichte, Tanne aus Baumwerk (nah = LOD 0 mit wenig Detail,
-  mittel = LOD 1, fern = Impostor mit Blatt-Alpha). Zweites InstancedMesh je Topf fürs Laub (teilt Matrizen).
+  mittel = LOD 1, weit = LOD 2, fern = Impostor mit Texturen).
   Abnahme: Bild Wald nah/mittel/fern vorher/nachher, Leistung im Wald ≤ +15 % Bildzeit, keine Ruckler beim Laden.
+  → **gebaut 10.12.** (`labore/erde/js/wald-baumwerk.js`). Statt Zwillings-Mesh: Rinde + Laub als EINE Geometrie mit zwei Gruppen
+  (zwei Materialien) und ein Schattenmaterial, das nur für Laub-Pixel (Attribut `laubig`) den Alpha-Test macht – so bleiben
+  Töpfe, Budget und Baumfall unverändert. Fotos aus der Mittelstufe. Rinden halb aufgelöst und schrittweise gerechnet.
+  Messung (SwiftShader): Flug-Median besser (267 → 183 ms), Spitzen schlechter (p95 566 → 800 ms, GPU-seitig), Start +1,2 s.
 - **B3 Aufräumen (nach Gois Ja zum Look):** `astbaum`/`nadelbaum`/`baum-skelett`/`baum-arten` – Nutzer umstellen, dann löschen.
   Offene Frage an Goi dann: `baum.js` (Low-Poly, Erlenwacht & Co.) behalten als Stil oder auch umstellen?

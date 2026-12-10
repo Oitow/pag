@@ -40,10 +40,12 @@ test('Alter: junger Baum hat weniger Äste und ist kleiner', () => {
   assert.ok(h(0.3) < h(1) * 0.85, `${h(0.3)} vs ${h(1)}`);
 });
 
-test('Dreiecks-Budget: mittel (lod 1) < 13k, nah (detail 0.35, rinde 0.3) < 40k (Handy)', () => {
+test('Dreiecks-Budget: weit (lod 2) < 1,5k, mittel (lod 1) < 13k, nah (detail 0.35, rinde 0.3) < 40k (Handy)', () => {
   for (const art of Object.keys(BAUMWERK_ARTEN)) {
     const mittel = baueBaumwerk(art, 21, { lod: 1 }).info.tris, nah = baueBaumwerk(art, 21, { lod: 0, detail: 0.35, rinde: 0.3 }).info.tris;
     assert.ok(mittel < 13000, `${art} mittel ${mittel}`);
     assert.ok(nah < 40000, `${art} nah ${nah}`);
+    const weit = baueBaumwerk(art, 21, { lod: 2 }).info.tris;
+    assert.ok(weit < 1500, `${art} weit ${weit}`);
   }
 });

@@ -1,13 +1,13 @@
 /**
  * @modul    baum-impostor
  * @zweck    Ferne Bäume als „Foto“ des echten Modells: jede Art wird aus N Richtungen und 2 Höhen (seitlich, 40° von oben) in einen Atlas (Farbe + Normale) gerendert und fern als EIN Quad (2 Dreiecke) gezeigt, das sich zur Kamera dreht; Licht aus der gebackenen Normale → sieht aus wie der nahe Baum, kostet fast nichts
- * @api      createBaumImpostor({ renderer, baeume: [{ art, geometrie }], richtungen = 8, px = 128, streulicht = 0.28, alphaTest = 0.42, spalten = 1, zone = false, saum = 0.25, mipAlpha = 0, normalStaerke = 1, schrittweise = false, eng = true }) · huelle(p, cy, S, richtungen, rand) → [x0, x1, y0, y1] (Instanz-Attribut `ueber` optional, engine/render/ueberblenden, mit Option zone das Attribut `ueberZone` und Abstand im Shader, mit Option spalten liegen Einträge nebeneinander im Atlas, z. B. Varianten – `art` ist nur ein Schlüssel) -> { material, geometrie(art) -> BufferGeometry (Quad, für InstancedMesh), hat(art), weiter(maxBilder = 8) -> fertig, fertig, dispose() }
+ * @api      createBaumImpostor({ renderer, baeume: [{ art, geometrie, karten?: [Textur|null je Gruppe], mittelFarbe?: THREE.Color }], richtungen = 8, px = 128, streulicht = 0.28, alphaTest = 0.42, spalten = 1, zone = false, saum = 0.25, mipAlpha = 0, normalStaerke = 1, schrittweise = false, eng = true }) · huelle(p, cy, S, richtungen, rand) → [x0, x1, y0, y1] (Instanz-Attribut `ueber` optional, engine/render/ueberblenden, mit Option zone das Attribut `ueberZone` und Abstand im Shader, mit Option spalten liegen Einträge nebeneinander im Atlas, z. B. Varianten – `art` ist nur ein Schlüssel) -> { material, geometrie(art) -> BufferGeometry (Quad, für InstancedMesh), hat(art), weiter(maxBilder = 8) -> fertig, fertig, dispose() }
  * @beispiel
  *   import { createBaumImpostor } from '../../engine/render/baum-impostor.js';
  *   const imp = createBaumImpostor({ renderer, baeume: [{ art: 'eiche', geometrie: eicheGeo }] });
  *   const fern = new THREE.InstancedMesh(imp.geometrie('eiche'), imp.material, 500);   // Instanz-Matrix: Fußpunkt, +Y = oben, Drehung, Skala
  * @tags     render, baum, impostor, billboard, atlas, lod, fern, wald, performance, handy
- * @version  1.5.0
+ * @version  1.6.0
  * @status   entwurf
  * @three    ja
  */
@@ -96,6 +96,11 @@ export function createBaumImpostor({ renderer, baeume, richtungen = 8, px = 128,
     vertexShader: 'varying vec3 vN;\nvoid main() { vN = normalize(normalMatrix * normal); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
     fragmentShader: 'varying vec3 vN;\nvoid main() { gl_FragColor = vec4(normalize(vN) * 0.5 + 0.5, 1.0); }',
   });
+  const normKarte = (map) => new THREE.ShaderMaterial({
+    side: THREE.DoubleSide, uniforms: { map: { value: map } },
+    vertexShader: 'varying vec3 vN; varying vec2 vUv;\nvoid main() { vUv = uv; vN = normalize(normalMatrix * normal); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: 'uniform sampler2D map; varying vec3 vN; varying vec2 vUv;\nvoid main() { if (texture2D(map, vUv).a < 0.5) discard; gl_FragColor = vec4(normalize(vN) * 0.5 + 0.5, 1.0); }',
+  });
   aktiviereNaturOberflaeche(farbMat);
   aktiviereNaturOberflaeche(normMat, { farbe: false });
   const szene = new THREE.Scene(), cam = new THREE.OrthographicCamera(), mesh = new THREE.Mesh(undefined, farbMat);
@@ -104,7 +109,7 @@ export function createBaumImpostor({ renderer, baeume, richtungen = 8, px = 128,
 
   // Iterator hält pro Baum Kamera und Aufnahmeposition. Der Atlas wird erst vollständig veröffentlicht.
   function* aufnahmen() {
-    for (const [nr, { art, geometrie }] of baeume.entries()) {
+    for (const [nr, { art, geometrie, karten, mittelFarbe }] of baeume.entries()) {
       const zeile = Math.floor(nr / spalten), spalte = nr % spalten, x0 = spalte * richtungen * px;
       geometrie.computeBoundingBox();
       const bb = geometrie.boundingBox, h = bb.max.y;
@@ -114,6 +119,10 @@ export function createBaumImpostor({ renderer, baeume, richtungen = 8, px = 128,
         rxz = Math.max(rxz, Math.hypot(p[i], p[i + 2]));
         if (p[i + 1] > h * 0.5) { mittelF[0] += c[i]; mittelF[1] += c[i + 1]; mittelF[2] += c[i + 2]; }
       }
+      if (mittelFarbe) { mittelF[0] = mittelFarbe.r; mittelF[1] = mittelFarbe.g; mittelF[2] = mittelFarbe.b; }
+      // Texturierte Bäume (z. B. Baumwerk): je Geometrie-Gruppe eine Karte (oder null) → Farbe = Karte × Vertexfarbe, Alpha-Test 0.5
+      const eigene = karten ? karten.map((k) => k ? [new THREE.MeshBasicMaterial({ map: k, alphaTest: 0.5, vertexColors: true, side: THREE.DoubleSide }), normKarte(k)] : null) : null;
+      const passMat = (basis, j) => eigene ? geometrie.groups.map((_, g) => eigene[g]?.[j] ?? basis) : basis;
       // Quadrat um den ganzen Baum (auch schräg von oben gesehen), Mitte in halber Höhe
       const cy = h * 0.5, S = Math.max(h * 0.5, rxz, 0.5 * (h * Math.cos(HOCH) + 2 * rxz * Math.sin(HOCH))) * 1.04;
       const D = S * 4;
@@ -123,7 +132,7 @@ export function createBaumImpostor({ renderer, baeume, richtungen = 8, px = 128,
       // Rand-Farbe = mittlere Kronenfarbe mit Alpha 0 → keine dunklen Säume in den Mipmaps
       const summe = Math.max(1e-6, (mittelF[0] + mittelF[1] + mittelF[2]) / 3) ;
       const rand = new THREE.Color(mittelF[0] / summe * saum, mittelF[1] / summe * saum, mittelF[2] / summe * saum);
-      for (const [rt, mat, klar] of [[farbRT, farbMat, rand], [normRT, normMat, new THREE.Color(0.5, 0.5, 1)]]) {
+      for (const [rt, mat, klar] of [[farbRT, passMat(farbMat, 0), rand], [normRT, passMat(normMat, 1), new THREE.Color(0.5, 0.5, 1)]]) {
         mesh.material = mat;
         renderer.setRenderTarget(rt);
         for (let k = 0; k < richtungen * 2; k++) {
@@ -141,6 +150,7 @@ export function createBaumImpostor({ renderer, baeume, richtungen = 8, px = 128,
           yield;
         }
       }
+      eigene?.forEach((paar) => paar?.forEach((m) => m.dispose()));
       // Anzeige-Quad (um die Baummitte: x quer, y hoch; impMitte = Höhe der Mitte)
       const [qx0, qx1, qy0, qy1] = eng ? huelle(p, cy, S, richtungen, 3 * (2 * S) / px) : [-S, S, -S, S];
       const u = (x) => (x + S) / (2 * S);

@@ -1,7 +1,7 @@
 /**
  * @modul    baumwerk-material
  * @zweck    Shader-Teil von Baumwerk: kohärenter Wind (aWindW/aWindP), LOD-Überblendung per Dither (aFade), Durchscheinen + helle Unterseiten fürs Laub; Materialien je Stil aus fertigen Texturen
- * @api      BAUMWERK_U (geteilte Uniforms: uTime, uWindDir, uWindStr, uWindQ, uSunView, uSunI, uTransCol) ; baumwerkPatch(mat, art) -> mat ; baumwerkMaterialien({ rinde, rindeNormal, laub }, stil) -> { bark, leaf, barkDepth, leafDepth } ; BAUMWERK_WIND_GLSL ; BAUMWERK_DITHER_GLSL
+ * @api      BAUMWERK_U (geteilte Uniforms: uTime, uWindDir, uWindStr, uWindQ, uSunView, uSunI, uTransCol) ; baumwerkPatch(mat, art) -> mat ; baumwerkMaterialien({ rinde, rindeNormal, laub }, stil) -> { bark, leaf, barkDepth, leafDepth } ; BAUMWERK_WIND_GLSL ; BAUMWERK_WIND_FN (Funktion baumwerkWind(wd, ph0, t, s, q) für fremde Shader) ; BAUMWERK_DITHER_GLSL
  * @beispiel
  *   import { BAUMWERK_U, baumwerkMaterialien } from '../../engine/render/baumwerk-material.js';
  *   const m = baumwerkMaterialien({ rinde, rindeNormal, laub }, 'natural');
@@ -19,31 +19,36 @@ export const BAUMWERK_U = {   // gemeinsame Uniforms für alle Baum-Materialien
   uSunView: { value: new V3(0, 1, 0) }, uSunI: { value: 1 }, uTransCol: { value: new THREE.Color(0.75, 0.95, 0.25) }
 };
 const U = BAUMWERK_U;
-export const BAUMWERK_WIND_GLSL = /* glsl */`
-uniform float uTime; uniform vec3 uWindDir; uniform float uWindStr; uniform float uWindQ;
-attribute vec4 aWindW; attribute vec3 aWindP; attribute float aFade;
-varying float vFade;
-vec3 windOffset(vec3 p){
-  vec3 wd = uWindDir; float ph0 = 0.0;
-  #ifdef USE_INSTANCING
-    wd = normalize(transpose(mat3(instanceMatrix)) * uWindDir);
-    ph0 = dot(instanceMatrix[3].xz, vec2(0.11, 0.07));
-  #endif
-  float t = uTime, s = uWindStr;
+/** Wind als Funktion ohne Uniforms (für fremde Shader, z. B. Wildgrund-Kugelwind): wd = Windrichtung im Objektraum (waagrecht), ph0 = Phase je Baum. */
+export const BAUMWERK_WIND_FN = /* glsl */`
+attribute vec4 aWindW; attribute vec3 aWindP;
+vec3 baumwerkWind(vec3 wd, float ph0, float t, float s, float q){
   float gust = 0.55 + 0.45 * sin(t * 0.37 + ph0 * 0.5) * sin(t * 0.21 + 1.3 + ph0 * 0.3);
   vec3 side = normalize(cross(wd, vec3(0.0, 1.0, 0.0)));
   vec3 o = wd * aWindW.x * s * gust * (1.6 + 0.4 * sin(t * 0.9 + ph0));
-  if (uWindQ > 0.5) {
+  if (q > 0.5) {
     float a = sin(t * 1.6 + aWindP.x + ph0);
     o += (wd * (0.7 + 0.5 * a) + side * 0.45 * sin(t * 1.15 + aWindP.x * 1.7) + vec3(0.0, 0.35 * a, 0.0)) * aWindW.y * s * gust;
   }
-  if (uWindQ > 1.5) {
+  if (q > 1.5) {
     float b = sin(t * 2.9 + aWindP.y + ph0);
     o += (side * b + wd * 0.5 * (1.0 + b) + vec3(0.0, 0.5 * cos(t * 2.3 + aWindP.y), 0.0)) * aWindW.z * s * (0.4 + gust);
     float c = sin(t * 8.0 + aWindP.z * 6.0) * (0.5 + 0.5 * sin(t * 1.3 + aWindP.z));
     o += vec3(0.6 * c, c, -0.4 * c) * aWindW.w * s * (0.3 + gust);
   }
   return o;
+}`;
+export const BAUMWERK_WIND_GLSL = /* glsl */`
+uniform float uTime; uniform vec3 uWindDir; uniform float uWindStr; uniform float uWindQ;
+attribute float aFade;
+varying float vFade;` + BAUMWERK_WIND_FN + `
+vec3 windOffset(vec3 p){
+  vec3 wd = uWindDir; float ph0 = 0.0;
+  #ifdef USE_INSTANCING
+    wd = normalize(transpose(mat3(instanceMatrix)) * uWindDir);
+    ph0 = dot(instanceMatrix[3].xz, vec2(0.11, 0.07));
+  #endif
+  return baumwerkWind(wd, ph0, uTime, uWindStr, uWindQ);
 }`;
 const WIND_GLSL = BAUMWERK_WIND_GLSL;
 export const BAUMWERK_DITHER_GLSL = /* glsl */`
