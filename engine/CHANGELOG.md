@@ -1,5 +1,8 @@
 # Engine-Changelog
 
+## 2026-12-10 – Baum-Impostor: enges Quad
+- render/baum-impostor 1.5.0 (additiv): Option `eng` (Standard an) – Anzeige-Quad umschließt nur den Baum in allen Aufnahmen (+3 Texel) statt des ganzen Aufnahme-Quadrats; gleiches Bild, ~40–70 % weniger verworfene Pixel. Neue Hilfsfunktion `huelle()`. `eng: false` = altes Verhalten.
+
 ## 2026-12-09 – Nahwelt: Engine-Physik auf der Kugel (Plan docs/plaene/FUNDAMENT.md F1)
 - world/nahwelt 2.0.0 (neu 1.0.0 am selben Tag): flache Karte um den Spieler auf dem Planeten, Welt-Vertrag für kollision/koerper/character-motor/grosszauber, Höhen-Zwischenspeicher, Mittelpunkt wandert mit; `rahmen()` liefert die Achsen
 - **Brechend 2.0.0:** lokales z zeigt nach Norden (1.0.0: Süd → Rahmen linkshändig, Würfe flogen gespiegelt). Einziger Nutzer `labore/erde/js/lose-dinge.js` angepasst

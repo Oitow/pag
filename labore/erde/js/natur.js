@@ -15,7 +15,7 @@ import { baueGruppe } from '../../../engine/models/natur/landschaftsgruppen.js';
 import { baueFundmodell } from '../../../engine/models/natur/fundmodelle.js';
 import { createAssetCache } from '../../../engine/models/natur/natur-assets.js';
 import { baueAstbaum, baueAstbaumFern, kannAstbaum } from '../../../engine/models/natur/astbaum.js';
-import { createBaumImpostor } from '../../../engine/render/baum-impostor.js?v=20261206-kronenfilter';
+import { createBaumImpostor } from '../../../engine/render/baum-impostor.js?v=20261210-eng1';
 import { UEBER_ZONE_VERT_KOPF, UEBER_FRAG_KOPF, UEBER_FRAG, ueberZone } from '../../../engine/render/ueberblenden.js';
 import { STREU_ARTEN, STRIDE } from './natur-streu.js?v=20261210-urwald1';
 import { kugelZuWuerfel } from './boden-netz.js';
@@ -347,10 +347,13 @@ export function createNatur(scene, { istWeg = () => false, renderer = null, bode
   function fernAtlasSchritt() {
     if (!renderer || atlasFehler || impostor?.fertig || !atlasBaeume.length || renderer.getContext().isContextLost()) return;
     try {
-      impostor ??= createBaumImpostor({
-        renderer, baeume: atlasBaeume, spalten: 3, px: kleinerAtlas ? 64 : 128, richtungen: kleinerAtlas ? 6 : 8,
-        zone: true, saum: 0.85, mipAlpha: 0.18, normalStaerke: 0.48, kantenfarbe: kronenfilter, streulicht: 0.32, schrittweise: true,
-      });
+      if (!impostor) {
+        impostor = createBaumImpostor({
+          renderer, baeume: atlasBaeume, spalten: 3, px: kleinerAtlas ? 64 : 128, richtungen: kleinerAtlas ? 6 : 8,
+          zone: true, saum: 0.85, mipAlpha: 0.18, normalStaerke: 0.48, kantenfarbe: kronenfilter, streulicht: 0.32, schrittweise: true,
+        });
+        impostor.material.defines = { ...impostor.material.defines, FERN_EINFACH: '' };   // Bergschatten: 4 statt 16 Abfragen (fernschatten.js)
+      }
       if (!impostor.weiter(kleinerAtlas ? 4 : 8) || renderer.getContext().isContextLost()) return;
       for (const art of Object.keys(fernErsatz)) {
         const neue = NAH[art].map((_, v) => ({
@@ -471,6 +474,8 @@ export function createNatur(scene, { istWeg = () => false, renderer = null, bode
       anker.copy(cam);
       for (const t of toepfe) t.n = 0;
       const wahl = [], waldKandidaten = [];
+      // Art-Nummer → Einstellungen als Feld (statt CFG[art]/STUFEN[art] mit Text-Schlüssel in der heißen Schleife: war der teuerste Teil)
+      const cfgNr = STREU_ARTEN.map((a) => CFG[a]), stNr = STREU_ARTEN.map((a) => STUFEN[a]);
       fische = []; hindernisse = []; nahe = [];
       const detail = lodEinstellung * Math.min(1, weiteF);
       const reichweite = STREU_FERN * weiteF + 10;
@@ -491,7 +496,7 @@ export function createNatur(scene, { istWeg = () => false, renderer = null, bode
         for (let i = 0; i < k.anzahl; i++) {
           if (k.waldbodenMaske?.[i]) continue;
           const marke = i === k.markePos, idIndex = marke ? MARKEN_INDEX : i;
-          const o = i * STRIDE, art = STREU_ARTEN[d[o]], cfg = CFG[art], st = STUFEN[art];
+          const o = i * STRIDE, nr = d[o], art = STREU_ARTEN[nr], cfg = cfgNr[nr], st = stNr[nr];
           let ax = mx + d[o + 1], ay = my + d[o + 2], az = mz + d[o + 3];
           const dx = ax - cam.x, dy = ay - cam.y, dz = az - cam.z;
           const grenze = Math.max(60, (cfg.fern || cfg.nah) * weiteF) + 10;

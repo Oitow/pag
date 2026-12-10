@@ -83,3 +83,22 @@ test('Kronenfilter mittelt Farbe und Normale nur über bedeckte Atlas-Texel', ()
   neu.dispose();
   geometrie.dispose();
 });
+
+test('enges Quad umschließt den Baum in allen Aufnahmen, ist aber kleiner als das Aufnahme-Quadrat', async () => {
+  const { huelle } = await import('./baum-impostor.js');
+  const g = new THREE.BoxGeometry(2, 10, 2).translate(0, 5, 0), p = g.attributes.position.array, S = 6;
+  const [x0, x1, y0, y1] = huelle(p, 5, S, 8, 0.1);
+  assert.ok(x0 <= -1 && x1 >= 1, 'Breite: Kasten ±1 m (seitlich) muss drin sein');
+  assert.ok(y0 <= -5 && y1 >= 5 - 1e-9, 'Höhe: Fuß und Spitze müssen drin sein');
+  assert.ok((x1 - x0) * (y1 - y0) < 0.6 * (2 * S) ** 2, 'deutlich kleiner als das volle Quadrat');
+  assert.ok(x0 >= -S && x1 <= S && y0 >= -S && y1 <= S, 'nie größer als die Aufnahme');
+  const renderer = rendererProbe(), baeume = [{ art: 'b', geometrie: testbaum() }];
+  const eng = createBaumImpostor({ renderer, baeume, richtungen: 2 }), voll = createBaumImpostor({ renderer, baeume, richtungen: 2, eng: false });
+  const breite = (a) => { const q = a.geometrie('b').attributes.position.array; return q[3] - q[0]; };
+  assert.ok(breite(eng) < breite(voll));
+  // UV passt zur Lage: gleiche Weltlage → gleiche Atlas-Stelle wie im vollen Quad
+  const qe = eng.geometrie('b'), qv = voll.geometrie('b'), Sv = qv.attributes.position.array[3];
+  const ue = qe.attributes.impUv.array[0], xe = qe.attributes.position.array[0];
+  assert.ok(Math.abs(ue - (xe + Sv) / (2 * Sv)) < 1e-6);
+  eng.dispose(); voll.dispose(); g.dispose();
+});
