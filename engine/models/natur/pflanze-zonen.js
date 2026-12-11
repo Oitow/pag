@@ -105,7 +105,7 @@ function termitenhuegel(s, r, o) {
 }
 
 function bromelie(s, r, o) {
-  const n = [8, 12, 18][o.detail], k = 3, start = r() * Math.PI * 2, L0 = range(r, 0.45, 0.58) * o.groesse;
+  const n = [8, 12, 18][o.detail], k = 3, start = r() * Math.PI * 2, L0 = range(r, 0.55, 0.7) * o.groesse;
   for (let i = 0; i < n; i++) {
     const f = i / n, ring = i % 3, w = start + f * Math.PI * 2 * 2.4 + range(r, -0.2, 0.2);   // 0 = innen, 2 = außen
     const winkel = [range(r, 1.0, 1.15), range(r, 0.8, 1.0), range(r, 0.5, 0.75)][ring], L = L0 * [0.7, 0.9, 1][ring] * range(r, 0.9, 1.1);
