@@ -7,7 +7,7 @@
  *   const imp = createBaumImpostor({ renderer, baeume: [{ art: 'eiche', geometrie: eicheGeo }] });
  *   const fern = new THREE.InstancedMesh(imp.geometrie('eiche'), imp.material, 500);   // Instanz-Matrix: Fußpunkt, +Y = oben, Drehung, Skala
  * @tags     render, baum, impostor, billboard, atlas, lod, fern, wald, performance, handy
- * @version  1.7.1
+ * @version  1.7.2
  * @status   entwurf
  * @three    ja
  */
@@ -111,20 +111,27 @@ export function createBaumImpostor({ renderer, baeume, richtungen = 8, px = 128,
     vertexShader: 'varying vec3 vN;\nvoid main() { vN = normalize(normalMatrix * normal); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
     fragmentShader: 'varying vec3 vN;\nvoid main() { gl_FragColor = vec4(normalize(vN) * 0.5 + 0.5, 1.0); }',
   });
-  // deckung: Laubkarten summieren ihre Deckung (Blending 1−Π(1−a), vormultipliert, ohne Tiefe schreiben) statt Alpha-Test 0.5 –
-  // feine Nadeln mitteln sich in kleinen Aufnahmen auf wenig Alpha und verschwänden sonst fast ganz (nur mit kantenfarbe: dort teilt der Shader durch die Deckung).
-  const DECKUNG = { transparent: true, premultipliedAlpha: true, depthWrite: false };
-  const normKarte = (map, deckung = false) => new THREE.ShaderMaterial({
-    side: THREE.DoubleSide, uniforms: { map: { value: map } }, ...(deckung ? DECKUNG : {}),
+  // scharf (nur mit kantenfarbe, Laubgruppen): Alpha aus einer schärferen Mip-Stufe (Bias −2,5), Alpha-Test 0,5, bedeckt = Alpha 1.
+  // In kleinen Aufnahmen mitteln sich feine Nadeln sonst unter 0,5 (Nadelbäume nur Stamm + Äste); Deckung per Blending
+  // aufsummieren machte dagegen jede Krone zum lückenlosen Klumpen. Scharf bleiben Lücken und Zweigstruktur erhalten.
+  const normKarte = (map, scharf = false) => new THREE.ShaderMaterial({
+    side: THREE.DoubleSide, uniforms: { map: { value: map } },
     vertexShader: 'varying vec3 vN; varying vec2 vUv;\nvoid main() { vUv = uv; vN = normalize(normalMatrix * normal); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: deckung
-      ? 'uniform sampler2D map; varying vec3 vN; varying vec2 vUv;\nvoid main() { float a = texture2D(map, vUv).a; if (a < 0.02) discard; gl_FragColor = vec4((normalize(vN) * 0.5 + 0.5) * a, a); }'
-      : 'uniform sampler2D map; varying vec3 vN; varying vec2 vUv;\nvoid main() { if (texture2D(map, vUv).a < 0.5) discard; gl_FragColor = vec4(normalize(vN) * 0.5 + 0.5, 1.0); }',
+    fragmentShader: `uniform sampler2D map; varying vec3 vN; varying vec2 vUv;\nvoid main() { if (texture2D(map, vUv${scharf ? ', -2.5' : ''}).a < 0.5) discard; gl_FragColor = vec4(normalize(vN) * 0.5 + 0.5, 1.0); }`,
   });
   const kartenMat = (k, g, schnee) => {
-    const deckung = kantenfarbe && g > 0;   // Gruppe 0 = Rinde (deckend, schreibt Tiefe), danach Laub
-    const m = new THREE.MeshBasicMaterial({ map: k, alphaTest: deckung ? 0.02 : 0.5, vertexColors: true, side: THREE.DoubleSide, ...(deckung ? DECKUNG : {}) });
-    return [schnee > 0 ? schneeMaterial(m, schnee, g === 0) : m, normKarte(k, deckung)];
+    const scharf = kantenfarbe && g > 0;   // Gruppe 0 = Rinde, danach Laub
+    const m = new THREE.MeshBasicMaterial({ map: k, alphaTest: 0.5, vertexColors: true, side: THREE.DoubleSide });
+    if (scharf) {
+      const k0 = m.customProgramCacheKey();
+      m.onBeforeCompile = (sh) => {
+        sh.fragmentShader = sh.fragmentShader
+          .replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.a = opacity * texture2D(map, vMapUv, -2.5).a;')
+          .replace('#include <alphatest_fragment>', '#include <alphatest_fragment>\ndiffuseColor.a = 1.0;');
+      };
+      m.customProgramCacheKey = () => k0 + '-scharf';
+    }
+    return [schnee > 0 ? schneeMaterial(m, schnee, g === 0) : m, normKarte(k, scharf)];
   };
   aktiviereNaturOberflaeche(farbMat);
   aktiviereNaturOberflaeche(normMat, { farbe: false });
