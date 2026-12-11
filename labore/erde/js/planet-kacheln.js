@@ -2,7 +2,7 @@
 // Rückfall im Hauptthread, Dispatch und Streu-Kacheln für die Natur (~80 m). Der veränderliche Zustand (Worker, Zähler,
 // Streu-Wunsch …) liegt in `z` und wird von planet.js über die Rückgabe gelesen; späte Bindungen kommen über `k` (Getter).
 import * as THREE from 'three';
-import { streuKacheln, streueKachel, streuStufe } from './natur-streu.js?v=20261210-urwald1';
+import { streuKacheln, streueKachel, streuStufe } from './natur-streu.js?v=20261211-k0';
 import { waehleKacheln, kachelMitte } from './planet-baum.js';
 import { bildPxProMeter } from '../../../engine/render/sichtgroessen-lod.js';
 import { P } from './planet-schalter.js';

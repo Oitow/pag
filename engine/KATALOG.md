@@ -3734,7 +3734,7 @@ import { erzeuge } from '../../engine/models/natur/pflanze-zonen.js';
 const t = erzeuge('termitenhuegel', 4, { detail: 1 });   // 2–4 m hoch, stammRadius > 0 (Hindernis)
 ```
 
-Genutzt von: – · Tags: natur, pflanze, heide, dschungel, bambus, termiten, bromelie, bluetenblaetter, schnee, klimazone, lowpoly, wind · THREE: ja
+Genutzt von: erde · Tags: natur, pflanze, heide, dschungel, bambus, termiten, bromelie, bluetenblaetter, schnee, klimazone, lowpoly, wind · THREE: ja
 
 ### riesenbaum-form · `engine/models/natur/riesenbaum-form.js` · v1.0.0 · entwurf
 Reine Form eines Urwald-Riesen in echter Größe (ohne THREE): Stamm-Achse, Brettwurzeln, optionaler Wurzelbogen als SDF, dazu Maße und Kronen-Skelett

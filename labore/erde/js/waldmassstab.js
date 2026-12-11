@@ -8,6 +8,7 @@ import { kuestenWaldFaktor } from './wald-kueste.js';
 export const ZIEL_HOEHE = {
   fichte: 29, tanne: 31, kiefer: 18, birke: 15, buche: 20, eiche: 16, ahorn: 16, weide: 9, olive: 6, pinie: 13,
   akazie: 9, palme: 14, tropenbaum: 28, toterBaum: 8, rohrkolben: 1.8, kaktus: 3, saeulenkaktus: 4,
+  bambushorst: 12,   // Klimazone Bambushain (8–18 m über die Skala)
 };
 
 export const STREU_FERN = 320;

@@ -5,9 +5,30 @@ import * as THREE from 'three';
 import { GESTEIN_NAME } from './geologie.js';
 import { biom, BIOM_NAME, tempAm, waldDichte } from './klima.js';
 import { findeKuestenpanorama } from './planet-panoramen.js';
+import { KLIMAZONEN, klimazone } from './klimazonen.js?v=20261211-k0';
+
+/** Zonen-Ort fein nachsuchen (echte probe statt Grobgitter): bis ~2 km um d der Punkt mit dem höchsten Gewicht, eben, an Land
+ *  (Mangroven auch im Flachwasser). Fester Ablauf → gleicher Seed, gleicher Ort. */
+function verfeinereZone(planet, d, i, R) {
+  const zo = KLIMAZONEN[i], best = { d: d.clone(), s: -9 };
+  const e1 = new THREE.Vector3().crossVectors(d, Math.abs(d.y) < 0.9 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(1, 0, 0)).normalize();
+  const e2 = new THREE.Vector3().crossVectors(d, e1), q = new THREE.Vector3();
+  for (let k = 0; k < 160; k++) {
+    const r = 2000 * Math.sqrt(k / 160) / R, a = k * 2.39996;
+    q.copy(d).addScaledVector(e1, r * Math.cos(a)).addScaledVector(e2, r * Math.sin(a)).normalize();
+    const p = planet.probe(q.x, q.y, q.z, 2), nass = p.wasser - p.h;
+    if (nass > (zo.imWasser ? zo.imWasser * 0.5 : 0.02)) continue;
+    const z = planet.zone(q.x, q.y, q.z, p);
+    if (z.i !== i) continue;
+    const pr = planet.probe(q.x + e1.x * 6 / R, q.y + e1.y * 6 / R, q.z + e1.z * 6 / R, 2);
+    const s = z.w - Math.abs(pr.h - p.h) / 6 - (nass > 0 ? 0.3 : 0);   // steil = schlechter, Wasser nur notfalls
+    if (s > best.s) { best.s = s; best.d.copy(q); }
+  }
+  return best.s > -9 ? best.d : null;
+}
 
 /** Sucht die besonderen Orte (Einheitsrichtungen als THREE.Vector3) aus Geologie und Geo-Gitter. */
-export function findeOrte({ geo, GITTER, R }) {
+export function findeOrte({ geo, GITTER, R, planet = null }) {
   const { hoehe: H, spiegel: F, flaeche: A, ab } = geo, { n, dir, nb } = GITTER;
   const D = (c) => new THREE.Vector3(dir[c * 3], dir[c * 3 + 1], dir[c * 3 + 2]);
   let berg = 0, fluss = -1, see = -1, seeT = 0;
@@ -57,7 +78,26 @@ export function findeOrte({ geo, GITTER, R }) {
     const w = Math.min(1, (0.4 - geo.feuchte[c]) / 0.2) * Math.min(1, (geo.temp0[c] - 7) / 7) * (A[c] > geo.amin ? 1.5 : 1);
     if (w > tBest) { tBest = w; tafel = c; }
   }
+  // je Klimazone ein Beispielort (?ort=zone-<key>): Kern der Zone (Gewicht ≥ 0,6), möglichst nah an der Küsten-Startstelle
+  const zonen = KLIMAZONEN.map(() => []);   // je Zone die 5 besten Gitterzellen [{ c, s }]
+  if (planet?.zonenRausch) {
+    const dk = D(kueste), dz = [0, 0, 0];
+    for (let c = 0; c < n; c++) {
+      if (H[c] < -2 || H[c] > 2600 || F[c] > H[c] + 1 || A[c] >= geo.amin) continue;
+      let amMeer = 0;
+      for (let k = 0; k < 8; k++) { const q = nb[c * 8 + k]; if (q >= 0 && H[q] < 0) amMeer = 0.5; }
+      dz[0] = dir[c * 3]; dz[1] = dir[c * 3 + 1]; dz[2] = dir[c * 3 + 2];
+      const z = klimazone({ temp: tempAm(geo.temp0[c], H[c]), feuchte: geo.feuchte[c], h: H[c], kueste: amMeer, gebirge: geo.gebirge[c], vulkan: 0 }, dz, planet.zonenRausch);
+      if (z.i < 0 || z.w < 0.6) continue;
+      const sc = z.w + 0.6 * (dz[0] * dk.x + dz[1] * dk.y + dz[2] * dk.z) - 1.5 * geo.gebirge[c] - (KLIMAZONEN[z.i].key === 'nebelwald' ? 0 : H[c] / 2500);   // lieber flach und tief
+      const liste = zonen[z.i];
+      if (liste.length < 5 || sc > liste[4].s) { liste.push({ c, s: sc }); liste.sort((a, b) => b.s - a.s); if (liste.length > 5) liste.pop(); }
+    }
+  }
   const biomOrte = {};
+  zonen.forEach((liste, i) => {
+    for (const { c } of liste) { const d = verfeinereZone(planet, D(c), i, R); if (d) { biomOrte['zone-' + KLIMAZONEN[i].key] = d; break; } }
+  });
   gst.forEach((g, i) => { if (g.c >= 0) biomOrte['gestein' + i] = D(g.c); });
   biome.forEach((b, i) => { if (b.c >= 0) biomOrte['biom' + i] = D(b.c); });
   return { ...biomOrte, wald: D(wald), tafel: D(tafel),
@@ -88,6 +128,7 @@ export function createOrteWahl(k) {
   const BIOM_ORTE = Object.keys(orte).filter((k) => k.startsWith('biom'));
   for (const k of Object.keys(orte).filter((k) => k.startsWith('gestein'))) ORTE[k] = { ziel: k, h: 1.8, nei: -6, blick: 'berg', gehen: true, weg: 3 };
   for (const k of BIOM_ORTE) ORTE[k] = { ziel: k, h: 1.8, nei: 2, blick: 'berg', gehen: true };
+  for (const k of Object.keys(orte).filter((k) => k.startsWith('zone-'))) ORTE[k] = { ziel: k, h: 1.8, nei: 2, blick: 'berg', gehen: true };
   let biomWahl = -1;
   document.getElementById('bBiom').onclick = (e) => {
     biomWahl = (biomWahl + 1) % BIOM_ORTE.length;

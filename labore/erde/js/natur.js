@@ -17,7 +17,7 @@ import { createAssetCache } from '../../../engine/models/natur/natur-assets.js';
 import { baueAstbaum, baueAstbaumFern, kannAstbaum } from '../../../engine/models/natur/astbaum.js';
 import { createBaumImpostor } from '../../../engine/render/baum-impostor.js?v=20261210-bw2';
 import { UEBER_ZONE_VERT_KOPF, UEBER_FRAG_KOPF, UEBER_FRAG, ueberZone } from '../../../engine/render/ueberblenden.js';
-import { STREU_ARTEN, STRIDE } from './natur-streu.js?v=20261210-urwald1';
+import { STREU_ARTEN, STRIDE } from './natur-streu.js?v=20261211-k0';
 import { kugelZuWuerfel } from './boden-netz.js';
 import { bildPxProMeter, sichtgroessenStufe } from '../../../engine/render/sichtgroessen-lod.js';
 import { planeLodBudget } from '../../../engine/render/lod-budget.js';
@@ -35,10 +35,10 @@ const GRUPPEN = new Set(['wollgras', 'pilzholz', 'flechtenbank']);   // engine/m
 const FUNDE = new Set(['erzbrocken', 'ammonit', 'quarzdruse']);       // engine/models/natur/fundmodelle.js
 // Werfen Schatten (Gras, Moos, Blumen u. ä. nicht – kostet viel, sieht man kaum)
 const WIRFT = (art) => BAUM.has(art) || MITTEL.has(art) || ['granitblock', 'schiefer', 'felsnadel', 'pilzholz', 'flechtenbank', 'rohrkolben', 'erzbrocken', 'quarzdruse'].includes(art);
-const BAUM = new Set(['fichte', 'birke', 'kiefer', 'tanne', 'eiche', 'buche', 'ahorn', 'weide', 'tropenbaum', 'palme', 'akazie', 'olive', 'pinie', 'toterBaum']);
+const BAUM = new Set(['fichte', 'birke', 'kiefer', 'tanne', 'eiche', 'buche', 'ahorn', 'weide', 'tropenbaum', 'palme', 'akazie', 'olive', 'pinie', 'toterBaum', 'bambushorst']);
 const NADEL = new Set(['fichte', 'tanne']);
-const KLEIN = new Set(['ammonit', 'wollgras', 'pilzholz', 'farn', 'wedelfarn', 'zwergstrauch', 'moospolster', 'laubstreu', 'blume', 'pilz', 'steinpilz', 'seerose', 'rohrkolben']);
-const MITTEL = new Set(['erzbrocken', 'quarzdruse', 'flechtenbank', 'busch', 'beerenbusch', 'ginster', 'busch_unterholz', 'kaktus', 'saeulenkaktus', 'agave', 'baumstumpf', 'liegenderStamm', 'geroell']);
+const KLEIN = new Set(['heidekraut', 'bromelie', 'bluetenblaetter', 'ammonit', 'wollgras', 'pilzholz', 'farn', 'wedelfarn', 'zwergstrauch', 'moospolster', 'laubstreu', 'blume', 'pilz', 'steinpilz', 'seerose', 'rohrkolben']);
+const MITTEL = new Set(['riesenblatt', 'termitenhuegel', 'schneehaufen', 'erzbrocken', 'quarzdruse', 'flechtenbank', 'busch', 'beerenbusch', 'ginster', 'busch_unterholz', 'kaktus', 'saeulenkaktus', 'agave', 'baumstumpf', 'liegenderStamm', 'geroell']);
 // Pro Variante höchstens diese vielen nahen Detailmodelle. Weiter weg bleibt das bisherige Modell.
 const WALDBODEN_NAH = { farn: [16, 8], moospolster: [12, 6], liegenderStamm: [22, 3] };
 const FISCH = new Set(['forelle', 'barsch']);
