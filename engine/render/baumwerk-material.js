@@ -1,13 +1,13 @@
 /**
  * @modul    baumwerk-material
  * @zweck    Shader-Teil von Baumwerk: kohärenter Wind (aWindW/aWindP), LOD-Überblendung per Dither (aFade), Durchscheinen + helle Unterseiten fürs Laub; Materialien je Stil aus fertigen Texturen
- * @api      BAUMWERK_U (geteilte Uniforms: uTime, uWindDir, uWindStr, uWindQ, uSunView, uSunI, uTransCol) ; baumwerkPatch(mat, art) -> mat ; baumwerkMaterialien({ rinde, rindeNormal, laub }, stil, { schnee = 0 }) -> { bark, leaf, barkDepth, leafDepth, bwSchnee } (Schnee 0…1 auf oberen Flächen, Uniform bwSchnee live regelbar) ; baumwerkSchneeRegelbar(an) (baut danach alle Materialien mit Schnee-Shader, Regler BAUMWERK_U.bwSchnee) ; BAUMWERK_SCHNEE_GLSL { vertKopf, fragKopf, vert(up), frag(rinde, rauheit) } für fremde Shader ; BAUMWERK_WIND_GLSL ; BAUMWERK_WIND_FN (Funktion baumwerkWind(wd, ph0, t, s, q) für fremde Shader) ; BAUMWERK_DITHER_GLSL
+ * @api      BAUMWERK_U (geteilte Uniforms: uTime, uWindDir, uWindStr, uWindQ, uSunView, uSunI, uTransCol) ; baumwerkPatch(mat, art) -> mat ; baumwerkMaterialien({ rinde, rindeNormal, laub }, stil, { schnee = 0 }) -> { bark, leaf, barkDepth, leafDepth, bwSchnee } (Schnee 0…1 auf oberen Flächen, Uniform bwSchnee live regelbar) ; baumwerkSchneeRegelbar(an) (baut danach alle Materialien mit Schnee-Shader, Regler BAUMWERK_U.bwSchnee) ; BAUMWERK_SCHNEE_GLSL { vertKopf, fragKopf, vert(up), frag(rinde, rauheit, menge?) } für fremde Shader (menge = GLSL-Ausdruck, z. B. varying je Instanz, statt Uniform bwSchnee) ; BAUMWERK_WIND_GLSL ; BAUMWERK_WIND_FN (Funktion baumwerkWind(wd, ph0, t, s, q) für fremde Shader) ; BAUMWERK_DITHER_GLSL
  * @beispiel
  *   import { BAUMWERK_U, baumwerkMaterialien } from '../../engine/render/baumwerk-material.js';
  *   const m = baumwerkMaterialien({ rinde, rindeNormal, laub }, 'natural');
  *   // pro Frame: BAUMWERK_U.uTime.value = t; BAUMWERK_U.uSunView.value.copy(sonneImKameraraum);
  * @tags     natur, baum, baumwerk, wind, shader, material, laub, lod
- * @version  1.1.0
+ * @version  1.2.0
  * @status   entwurf
  * @three    ja
  */
@@ -57,18 +57,26 @@ const WIND_GLSL = BAUMWERK_WIND_GLSL;
 export const BAUMWERK_SCHNEE_GLSL = {
   vertKopf: 'varying vec3 bwUp; varying vec3 bwP;\n',
   fragKopf: /* glsl */`varying vec3 bwUp; varying vec3 bwP; uniform float bwSchnee;
-float bwSchneeMaske(float ndu, vec3 p, float rinde) {
+float bwSchneeMaskeM(float ndu, vec3 p, float rinde, float menge) {
   float n = sin(p.x * 4.1 + sin(p.z * 3.3)) * sin(p.y * 4.7 + sin(p.x * 2.7)) * 0.5 + sin(p.z * 9.1 + p.y * 7.3) * sin(p.x * 8.3 - p.y * 6.1) * 0.25;
-  float k = ndu + n * 0.65 - (1.0 - bwSchnee) * 1.3 + 0.12 - rinde * 0.6;
+  float k = ndu + n * 0.65 - (1.0 - menge) * 1.3 + 0.12 - rinde * 0.6;
   return smoothstep(0.0, 0.3, k) * (0.88 - rinde * 0.2);
 }
+float bwSchneeMaske(float ndu, vec3 p, float rinde) { return bwSchneeMaskeM(ndu, p, rinde, bwSchnee); }
 `,
   /** up = Baum-Aufwärts im Ansichtsraum (GLSL-vec3-Ausdruck); Zeilen nach begin_vertex. */
   vert: (up) => `bwP = position;\nbwUp = normalize(${up});\n`,
-  /** Zeilen nach normal_fragment_maps. rauheit: Material hat roughnessFactor (Standard-Material). */
-  frag: (rinde, rauheit = true) => `{ float bwM = bwSchneeMaske(dot(normal, normalize(bwUp)), bwP, ${rinde ? '1.0' : '0.0'});
+  /** Zeilen nach normal_fragment_maps. rauheit: Material hat roughnessFactor (Standard-Material).
+   *  rinde: true/false oder GLSL-Ausdruck 0…1. menge (optional): GLSL-Ausdruck für die Schneemenge 0…1 statt Uniform bwSchnee,
+   *  z. B. ein varying je Instanz/Jahreszeit – dann ganz ohne Schnee bei menge 0 (und ohne Rechenkosten). */
+  frag: (rinde, rauheit = true, menge = null) => {
+    const r = typeof rinde === 'string' ? rinde : rinde ? '1.0' : '0.0';
+    const maske = menge ? `bwSchneeMaskeM(dot(normal, normalize(bwUp)), bwP, ${r}, ${menge}) * clamp((${menge}) * 8.0, 0.0, 1.0)`
+      : `bwSchneeMaske(dot(normal, normalize(bwUp)), bwP, ${r})`;
+    return `${menge ? `if ((${menge}) > 0.001) ` : ''}{ float bwM = ${maske};
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.82, 0.89, 1.0), bwM);
-  ${rauheit ? 'roughnessFactor = mix(roughnessFactor, 0.97, bwM);' : ''} }`,
+  ${rauheit ? 'roughnessFactor = mix(roughnessFactor, 0.97, bwM);' : ''} }`;
+  },
 };
 let schneeRegelbar = false;
 /** Danach bauen alle baumwerkMaterialien (auch ohne Option) Materialien mit Schnee-Shader; Regler = BAUMWERK_U.bwSchnee (Tree Lab). Vor dem ersten Material aufrufen. */

@@ -2,12 +2,15 @@
 // Rinde + Laub sind EINE Geometrie mit zwei Gruppen (zwei Materialien) → natur.js behandelt sie wie jeden anderen Topf
 // (ein InstancedMesh, ein Schattenmaterial: nur Laub-Pixel brauchen den Alpha-Test, Attribut `laubig`).
 // Wind: Baumwerk-Wind (Äste schwingen zusammen) mit den Kugelwind-Uniforms aus natur.js; Überblenden wie dort.
+// Jahreszeit (J1, docs/plaene/JAHRESZEITEN.md): Laub fällt kartenweise, färbt sich je Baum, treibt hell aus, blüht; Schnee obenauf.
+// Die GLSL-Teile (JZ_*) nutzt auch natur.js material() für Büsche, Kraut und Fels.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { baueBaumwerk } from '../../../engine/models/natur/baumwerk.js';
 import { rindenTextur, laubAtlas } from '../../../engine/models/natur/baumwerk-texturen.js';
 import { BAUMWERK_WIND_FN, BAUMWERK_SCHNEE_GLSL } from '../../../engine/render/baumwerk-material.js';
 import { UEBER_ZONE_VERT_KOPF, UEBER_FRAG_KOPF, UEBER_FRAG } from '../../../engine/render/ueberblenden.js';
+import { uJahr, jzArt, PHAENOLOGIE_GLSL } from './jahreszeit.js';
 
 // Klimazonen (labore/erde/js/klimazonen.js): Varianten = gleiche Form wie die Grundart, anderes Laub (Herbst) oder Schnee obendrauf.
 const VARIANTE = {
@@ -63,6 +66,7 @@ const KOERPER = `
   vec3 kwBasis = kwM[3].xyz;                       // Lage relativ zur Kamera (Floating Origin)
   vUeber = ueberZoneWert(length(kwBasis));
   vLaubig = laubig;
+  bool jzWeg = jzRechne(laubig, jzHash(aWindP.z * 7.31 + aWindP.x * 1.37), jzHash(aWindP.z * 3.17 + 0.5));   // aWindP.z = Phase je Blattkarte
 //SCHNEE
   if (kwStaerke > 0.0) {
     vec3 wd = transpose(mat3(kwM)) * kwRicht; wd.y = 0.0; wd = normalize(wd + vec3(1e-4, 0.0, 0.0));
@@ -70,7 +74,7 @@ const KOERPER = `
     transformed += baumwerkWind(wd, ph0, kwZeit, kwStaerke * 0.6, 2.0);
   }
   if (kwWeite > 0.0) transformed *= 1.0 - smoothstep(kwWeite * 0.75, kwWeite, length(kwBasis));
-  if (vUeber < 0.0) transformed = vec3(0.0);
+  if (vUeber < 0.0 || jzWeg) transformed = vec3(0.0);   // abgefallene Karte: alle Ecken auf einen Punkt → kein Pixel, kein Schatten
 }
 `;
 
@@ -111,39 +115,137 @@ if (spL2 > 1.0) {
 }
 if (nahF < 1.0 && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) > nahF) discard;
 `;
-function patche(m, wind, u, art, sn = false) {
+// Testhilfe: ?schnee=1 → alle Natur-Materialien mit Mindest-Schnee 1 (Schneetaiga: Schnee-Varianten der Arten)
+const TEST_SCHNEE = +(new URLSearchParams(globalThis.location?.search ?? '').get('schnee') ?? 0) || 0;
+
+// ---------- Jahreszeiten (docs/plaene/JAHRESZEITEN.md, J1): Laub fällt, färbt sich, treibt aus, blüht; Schnee obenauf ----------
+// Phänologie je Ecke im Vertex-Shader aus jzKlima (Instanz) + uJahr, als varying weiter. Keine Texturen, keine Draw-Calls.
+// jzArtA = (sommergrün, Umfärben im Herbst [0: Textur ist schon Herbstlaub], Kraut [Grün → Stroh], Rest-Laub [Büsche behalten so viel])
+// jzArtB = (minHerbst, minSchnee [−1: nie Schnee], Schnee-Rinde 0…1 [natur.js], Blüte-Anteil [0: keine Blüte]) · jzBlueteF = Blütenfarbe
+// vJz = (Umfärben, frisches Laub, Blüte, Schnee) · vJzZiel = Zielfarbe (Herbstfarbe je Baum zwischen Gelb und Rot, bzw. Stroh)
+// Fehlt das Attribut jzKlima (liest dann 0,0,0), bleibt alles wie im Sommer.
+export const JZ_VERT_KOPF = PHAENOLOGIE_GLSL + /* glsl */`
+attribute vec3 jzKlima;
+uniform float uJahr;
+uniform vec4 jzArtA, jzArtB;
+varying vec4 vJz;
+varying vec3 vJzZiel;
+float jzHash(float x) { return fract(sin(x) * 43758.5453); }
+// blatt: 1 = Laub, 0 = Holz/Stein · karte, karte2: Zufall 0…1, gleich für alle Ecken einer Blattkarte → true: Karte ist abgefallen
+bool jzRechne(float blatt, float karte, float karte2) {
+  vec3 k = jzKlima;
+  vec4 p = vec4(1.0, 0.0, 0.0, 0.0);
+  float gruen = 1.0, frisch = 0.0, baum = 0.5;
+#ifdef USE_INSTANCING_COLOR
+  baum = jzHash(dot(instanceColor, vec3(12.9898, 78.233, 37.719)) + k.z * 4321.7);   // Zufall je Baum (Tönung + Lage)
+#endif
+  if (k.y > 0.0 || k.x != 0.0) {
+    p = jzPhaeno(k, uJahr);
+    if (jzArtA.z > 0.5) gruen = jzGruen(k, uJahr);
+    float s = jzSeite(k), ph = 6.2831853 * (uJahr - 0.06);
+    // frisches Laub: im Frühling bis kurz vor Mittsommer, nur wo es einen echten Winter gibt
+    frisch = (1.0 - jzGlatt(0.25, -0.25, cos(ph) * s)) * jzGlatt(0.75, 0.2, sin(ph) * s) * jzGlatt(9.0, 3.0, k.x - jzAmp(k));
+  }
+  float sg = jzArtA.x * blatt, wechsel = 1.2 * p.x * (1.0 - p.x);   // Bäume färben/fallen nicht alle am selben Tag
+  float herbst = max(clamp(p.y + (baum - 0.5) * 1.2 * p.y * (1.0 - p.y), 0.0, 1.0), jzArtB.x);
+  vJz.x = sg * jzArtA.y * herbst + jzArtA.z * blatt * (1.0 - gruen);
+  vJz.y = sg * jzArtA.y * frisch * p.x;
+  vJz.z = blatt * float(karte2 < p.z * jzArtB.w);
+  vJz.w = jzArtB.y < 0.0 ? 0.0 : max(p.w, jzArtB.y);
+  vJzZiel = jzArtA.z > 0.5 ? vec3(0.62, 0.55, 0.32) : mix(vec3(0.86, 0.60, 0.10), vec3(0.72, 0.20, 0.06), baum);
+  return sg > 0.5 && karte > max(clamp(p.x + (baum - 0.5) * wechsel, 0.0, 1.0), jzArtA.w);
+}
+`;
+export const JZ_FRAG_KOPF = /* glsl */`
+varying vec4 vJz;
+varying vec3 vJzZiel;
+uniform vec3 jzBlueteF;
+float jzLum(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
+// Herbst/Stroh: Farbton der Zielfarbe, Helligkeit der Textur (leicht angehoben) · frisch: heller, gelbgrün · Blüte: Blütenfarbe
+vec3 jzFarbe(vec3 c) {
+  float l = jzLum(c);
+  c = mix(c, vJzZiel * (min(l, 0.3) * 1.15 / jzLum(vJzZiel)), vJz.x);
+  c *= 1.0 + vec3(0.2, 0.14, -0.3) * vJz.y;
+  return mix(c, jzBlueteF * (0.3 + 0.8 * min(l, 0.4)), vJz.z);
+}
+`;
+/** Nach color_fragment: Laubfarbe zur Jahreszeit. */
+export const JZ_FRAG_FARBE = 'diffuseColor.rgb = jzFarbe(diffuseColor.rgb);\n';
+// Rest-Laub: Büsche ohne Äste (Laubballen) würden im Winter verschwinden – junge Büsche behalten trockenes Laub (wie Buchen-Jungwuchs).
+const JZ_REST = { busch: 0.3, beerenbusch: 0.3, busch_unterholz: 0.35, zwergstrauch: 1 };
+const JZ_OHNE_SCHNEE = new Set(['forelle', 'barsch', 'seerose']);   // unter/auf dem Wasser
+// Schnee-Rinde (natur.js): 1 = nur auf flachen Oberseiten (Fels, Holz), 0 = auch an Flanken (Laub, Kraut)
+const JZ_SCHNEE_RINDE = (a) => (a.typ === 'ohne' ? 1 : a.typ === 'kraut' ? 0.15 : 0.4);
+/** Jahreszeit-Uniforms einer Streu-Art (jzArt aus jahreszeit.js) + .schluessel (gleiche Werte → Material teilen). */
+export function jzUniforms(art) {
+  const a = jzArt(art);
+  const u = {
+    uJahr,
+    jzArtA: { value: new THREE.Vector4(a.typ === 'sommergruen' ? 1 : 0, VARIANTE[art]?.palette === 'herbst' ? 0 : 1, a.typ === 'kraut' ? 1 : 0, JZ_REST[art] ?? 0) },
+    jzArtB: { value: new THREE.Vector4(a.minHerbst, JZ_OHNE_SCHNEE.has(art) ? -1 : Math.max(a.minSchnee, waldBaumSchnee(art), TEST_SCHNEE), JZ_SCHNEE_RINDE(a), a.bluete ? 0.5 : 0) },
+    jzBlueteF: { value: new THREE.Vector3(...(a.bluete ?? [1, 1, 1])) },
+  };
+  Object.defineProperty(u, 'schluessel', { value: [...u.jzArtA.value.toArray(), ...u.jzArtB.value.toArray(), ...u.jzBlueteF.value.toArray()].join(',') });
+  return u;
+}
+
+// natur.js-Materialien (Vertexfarben, ohne laubig/aWindP): Laub = Grün überwiegt; „Blattkarte“ = je 6 Ecken (Sammler-Geometrie ohne Index:
+// Vorder- und Rückseite eines Blattdreiecks liegen hintereinander). Kraut färbt ganz. Nach dem Wind-/Ausblend-Block einsetzen.
+// krone: einfache Fernform (natur.js fernForm) – Krone = alles mit Wind (Stamm hat 0), auch wenn sie golden oder rosa ist.
+export const JZ_NATUR_VERT_KOPF = `#if !defined(USE_COLOR) && !defined(USE_COLOR_ALPHA)
+attribute vec3 color;
+#endif
+` + BAUMWERK_SCHNEE_GLSL.vertKopf;
+export const jzNaturKoerper = (schnee, krone = false) => `
+{
+  float jzId = float(gl_VertexID / 6);
+  bool jzWeg = jzRechne(${krone ? 'float(wind > 0.3)' : 'max(jzArtA.z, float(color.g > color.r && color.g > color.b))'}, jzHash(jzId * 1.618 + 0.37), jzHash(jzId * 2.718 + 0.11));
+  ${schnee ? BAUMWERK_SCHNEE_GLSL.vert('mat3(viewMatrix) * (modelMatrix * instanceMatrix)[1].xyz') : ''}
+  if (jzWeg) transformed = vec3(0.0);
+}
+`;
+/** Fragment-Teile für natur.js: Kopf (vor den Shader) und Einsätze nach color_fragment / normal_fragment_maps. */
+export const JZ_NATUR_FRAG = {
+  kopf: BAUMWERK_SCHNEE_GLSL.fragKopf + JZ_FRAG_KOPF + 'uniform vec4 jzArtB;\n',
+  farbe: JZ_FRAG_FARBE,
+  schnee: BAUMWERK_SCHNEE_GLSL.frag('jzArtB.z', true, 'vJz.w'),
+};
+
+function patche(m, wind, u, art, jz) {
+  const tiefe = art === 'tiefe';
   m.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, wind, u);
-    if (sn) sh.uniforms.bwSchnee = sn;
-    sh.vertexShader = KOPF + (sn ? BAUMWERK_SCHNEE_GLSL.vertKopf : '') + sh.vertexShader.replace('#include <begin_vertex>', KOERPER.replace('//SCHNEE', sn ? BAUMWERK_SCHNEE_GLSL.vert('mat3(viewMatrix) * kwM[1].xyz') : ''));   // „oben“ = Instanz-y (Kugelwelt!)
+    Object.assign(sh.uniforms, wind, u, jz);
+    sh.vertexShader = KOPF + JZ_VERT_KOPF + (tiefe ? '' : BAUMWERK_SCHNEE_GLSL.vertKopf)
+      + sh.vertexShader.replace('#include <begin_vertex>', KOERPER.replace('//SCHNEE', tiefe ? '' : BAUMWERK_SCHNEE_GLSL.vert('mat3(viewMatrix) * kwM[1].xyz')));   // „oben“ = Instanz-y (Kugelwelt!)
     let f = UEBER_FRAG_KOPF + 'varying float vLaubig;\n' + sh.fragmentShader.replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n' + UEBER_FRAG);
-    if (art === 'tiefe') f = f.replace('#include <alphatest_fragment>', 'if (vLaubig > 0.5) {\n#include <alphatest_fragment>\n}');
+    if (tiefe) f = f.replace('#include <alphatest_fragment>', 'if (vLaubig > 0.5) {\n#include <alphatest_fragment>\n}');
     else f = f.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * 0.28;');   // Streulicht wie natur.js
     if (art === 'laub') f = f.replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n' + NAH_AUS)
       .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal *= faceDirection;')
+      .replace('#include <color_fragment>', '#include <color_fragment>\n' + JZ_FRAG_FARBE)
       .replace('#include <color_fragment>', '#include <color_fragment>\nif (!gl_FrontFacing) diffuseColor.rgb *= vec3(1.12, 1.18, 0.9);');   // hellere Blattunterseiten
-    if (sn && art !== 'tiefe') f = BAUMWERK_SCHNEE_GLSL.fragKopf + f.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + BAUMWERK_SCHNEE_GLSL.frag(art === 'rinde'));
+    // Schnee (Jahreszeit bzw. Schnee-Variante als Mindestwert) auf nach oben zeigenden Zweigen und Ästen
+    if (!tiefe) f = BAUMWERK_SCHNEE_GLSL.fragKopf + JZ_FRAG_KOPF + f.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + BAUMWERK_SCHNEE_GLSL.frag(art === 'rinde', true, 'vJz.w'));
     sh.fragmentShader = f;
   };
-  m.customProgramCacheKey = () => 'wald-baumwerk-' + art + (sn ? '-schnee' : '');
+  m.customProgramCacheKey = () => 'wald-baumwerk-jz-' + art;
   return m;
 }
-
-// Testhilfe: ?schnee=1 → alle Baumwerk-Materialien mit Schnee 1 (Schneetaiga bekommt eigene Töpfe, siehe schnee-Option)
-const TEST_SCHNEE = +(new URLSearchParams(globalThis.location?.search ?? '').get('schnee') ?? 0) || 0;
 
 /** Materialien einer Art: [rinde, laub] (Gruppen-Reihenfolge der Geometrie) + .tiefe (Schatten) + .karten (für Impostor-Fotos) + .avg (Laubfarbe). */
 export function waldBaumMaterial(art, wind, u = { kwWeite: { value: 0 } }, { schnee = 0 } = {}) {
   const t = texturen(art);
-  schnee = schnee || waldBaumSchnee(art) || TEST_SCHNEE;
-  const sn = schnee > 0 ? { value: Math.min(1, schnee) } : false;   // Uniform bwSchnee: Schnee-Variante der Art (eigener Shader-Schlüssel), live: mats.bwSchnee.value
-  const rinde = patche(new THREE.MeshStandardMaterial({ map: t.rinde, normalMap: t.rindeNormal, normalScale: new THREE.Vector2(1.3, 1.3), roughness: 0.93, metalness: 0, vertexColors: true }), wind, u, 'rinde', sn);
-  const laub = patche(new THREE.MeshStandardMaterial({ map: t.laub, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.62, metalness: 0, vertexColors: true }), wind, u, 'laub', sn);
+  // Jahreszeit je Art (ein Shader für alle Arten); Schnee-Variante/?schnee= = Mindest-Schnee, live: mats.bwSchnee.value
+  const jz = jzUniforms(art), B = jz.jzArtB.value;
+  if (schnee > 0) B.y = Math.max(B.y, Math.min(1, schnee));
+  const rinde = patche(new THREE.MeshStandardMaterial({ map: t.rinde, normalMap: t.rindeNormal, normalScale: new THREE.Vector2(1.3, 1.3), roughness: 0.93, metalness: 0, vertexColors: true }), wind, u, 'rinde', jz);
+  const laub = patche(new THREE.MeshStandardMaterial({ map: t.laub, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.62, metalness: 0, vertexColors: true }), wind, u, 'laub', jz);
   const mats = [rinde, laub];
-  mats.tiefe = patche(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: t.laub, alphaTest: 0.5 }), wind, u, 'tiefe');
+  mats.tiefe = patche(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: t.laub, alphaTest: 0.5 }), wind, u, 'tiefe', jz);
   mats.karten = [t.rinde, t.laub];
   mats.avg = t.avg;
-  mats.bwSchnee = sn || null;
+  mats.jz = jz;
+  mats.bwSchnee = { get value() { return B.y; }, set value(v) { B.y = v; } };
   mats.dispose = () => { rinde.dispose(); laub.dispose(); mats.tiefe.dispose(); };
   return mats;
 }
