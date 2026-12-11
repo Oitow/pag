@@ -4107,10 +4107,10 @@ Genutzt von: – · Tags: licht, pointlight, pool, laterne, lagerfeuer, flackern
 lichter: [{ x, y, z, farbe, staerke, art }]; art 'lagerfeuer' (immer an, bevorzugt, flackert), 'fackel' (flackert, nachts stärker), sonst Laterne/Fenster (tags aus).
 Flackern: Sinus-Summe mit Phase aus Seed + Lichtposition, kein Math.random.
 
-### lod-budget · `engine/render/lod-budget.js` · v1.0.0 · entwurf
+### lod-budget · `engine/render/lod-budget.js` · v1.1.0 · entwurf
 Verteilt ein Dreiecksbudget auf sichtbare Instanzen. Reserviert erst die günstigste Darstellung für möglichst viele und vergibt Details nach Priorität.
 
-- `planeLodBudget(sichtbar, maxDreiecke) -> { eintraege, dreiecke }`
+- `planeLodBudget(sichtbar, maxDreiecke, { breit = false }) -> { eintraege, dreiecke } (breit: erst allen, die mehr als die günstigste Stufe wollen, die zweitgünstigste geben, dann Details nach Priorität – kein Sprung von Fotos zu wenigen Prachtstücken)`
 
 ```js
 const plan = planeLodBudget([{ id: 1, prioritaet: 95, wunsch: 0, kosten: [2400, 600, 2] }], 1000);

@@ -20,7 +20,7 @@ import { UEBER_ZONE_VERT_KOPF, UEBER_FRAG_KOPF, UEBER_FRAG, ueberZone } from '..
 import { STREU_ARTEN, STRIDE } from './natur-streu.js?v=20261211-k0';
 import { kugelZuWuerfel } from './boden-netz.js';
 import { bildPxProMeter, sichtgroessenStufe } from '../../../engine/render/sichtgroessen-lod.js';
-import { planeLodBudget } from '../../../engine/render/lod-budget.js';
+import { planeLodBudget } from '../../../engine/render/lod-budget.js?v=20261211-k2';
 import { baueWildgrundPalme } from './wald-palme.js';
 import { waldAusblendMitte, waldDeckung, waldStufe } from './wald-lod.js';
 import { NAH_AUS, WALD_BAUMWERK, WALD_ZONEN_BAEUME, waldBaumBasis, waldBaumSchnee, baueWaldBaum, waldBaumMaterial, waldBaumAufraeumen, waldBaumSchritt, waldBaumFertig } from './wald-baumwerk.js?v=20261211-k0';
@@ -184,6 +184,7 @@ export function createNatur(scene, { istWeg = () => false, renderer = null, bode
   scene.add(gruppe);
   const wind = { kwZeit: { value: 0 }, kwStaerke: { value: 1 }, kwRicht: { value: new THREE.Vector3(1, 0.3, 0.6).normalize() }, kwCam: { value: new THREE.Vector3() } };
   let weiteF = 1; // Grafik-Stufe: Sichtweiten der Natur × weiteF
+  let letztesBudget = 0;
   const materialien = new Map(); // weite → Material (+ .tiefe für den Schatten: gleicher Wind, gleiches Ausblenden)
   // weich = Astbaum: runde Normalen, Blätter beidseitig, Normalen nicht umdrehen (Krone von außen beleuchtet)
   const material = (weite, weich = false, nadel = false, palme = false) => {
@@ -625,7 +626,8 @@ export function createNatur(scene, { istWeg = () => false, renderer = null, bode
         }
       }
       if (waldKandidaten.length) {
-        const { eintraege } = planeLodBudget(waldKandidaten, blick.waldBudget * (UEBERGABE_BREITE > 0 ? 0.93 : 1));   // Reserve für Bäume im Übergabeband (3D + Foto)
+        letztesBudget = blick.waldBudget;
+        const { eintraege } = planeLodBudget(waldKandidaten, blick.waldBudget * (UEBERGABE_BREITE > 0 ? 0.93 : 1), { breit: true });   // Reserve fürs Übergabeband; breit: erst alle Nahen als einfacher 3D-Baum, dann Details
         for (const { objekt, stufe } of eintraege) {
           const { toepfe, ax, ay, az, o, d, fernZone, band, wunsch } = objekt;
           const n = toepfe.length;
@@ -736,7 +738,13 @@ export function createNatur(scene, { istWeg = () => false, renderer = null, bode
 
   /** Sichtweiten-Faktor (Grafik-Stufe), 0.5 … 1 */
   function setzeWeite(f) { weiteF = f; schmutzig = true; for (const m of materialien.values()) { if (m.userData.u) m.userData.u.kwWeite.value = m.userData.weite * f; } }
-  return { update, fernAtlasSchritt, naheHindernisse, finde, kleineIm, alleIm, form, setzeWind, setzeWeite, neu: () => { schmutzig = true; }, dispose, get info() {
+  /** Fehlersuche: Instanzen je Stufe (nah/mittel/weit/fern) und das letzte Dreiecksbudget. */
+  function stufenZahl() {
+    const z = { budget: letztesBudget };
+    for (const t of toepfe) if (t.mesh && t.stufe) z[t.stufe] = (z[t.stufe] ?? 0) + t.mesh.count;
+    return z;
+  }
+  return { update, fernAtlasSchritt, stufenZahl, naheHindernisse, finde, kleineIm, alleIm, form, setzeWind, setzeWeite, neu: () => { schmutzig = true; }, dispose, get info() {
     return { anzahl, dreiecke: Math.round(dreiecke), top, atlasFertig: impostor?.fertig ?? false,
       atlasStand: impostor ? (impostor.fertig ? 'fertig' : 'nimmt auf') : atlasFehler ? 'fehler' : waldBaumFertig() ? 'wartet' : 'rinden', atlasEintraege: atlasBaeume.length, atlasTexturen: impostor?.atlas ?? null };
   } };

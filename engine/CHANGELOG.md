@@ -1,6 +1,7 @@
 # Engine-Changelog
 
 ## 2026-12-11 – Weicher Übergang Foto ↔ 3D-Baum (Wildgrund)
+- render/lod-budget 1.1.0 (additiv): Option `{ breit: true }` – erst allen, die mehr wollen, die zweitgünstigste Stufe geben (einfacher 3D-Baum statt Foto), dann Details nach Priorität. Vorher fraßen wenige Prachtbäume das Budget und schon Bäume in 30 m wurden Fotos
 - render/baum-impostor 1.7.2 (Fehler): mit `kantenfarbe` liest die Laub-Aufnahme Alpha aus einer schärferen Mip-Stufe (Bias −2,5) statt Deckung per Blending zu summieren – Nadelbäume bleiben dicht, Laubkronen behalten Lücken und Zweige (1.7.1 machte jede Krone zum Klumpen)
 
 ## 2026-12-11 – Klimazonen: neue Bäume, Zonen-Pflanzen, Schnee (Plan docs/plaene/KLIMAZONEN.md)
