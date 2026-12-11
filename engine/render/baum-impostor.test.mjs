@@ -84,6 +84,45 @@ test('Kronenfilter mittelt Farbe und Normale nur über bedeckte Atlas-Texel', ()
   geometrie.dispose();
 });
 
+test('Jahreszeit-Texel: Sommer unverändert, kahl bleiben Rinde und Äste hinter dem Laub, freies Laub wird Zweigschleier', async () => {
+  const { jahreszeitTexel } = await import('./baum-impostor.js');
+  for (const a of [0, 0.25, 0.5, 0.75, 1]) assert.deepEqual([jahreszeitTexel(a, 1).sicht, jahreszeitTexel(a, 1).blatt], [1, 1], 'Sommer: alles sichtbar, Originalfarbe');
+  assert.deepEqual(jahreszeitTexel(1, 0), { laub: 0, blatt: 1, sicht: 1 }, 'Rinde bleibt');
+  assert.deepEqual(jahreszeitTexel(0.5, 0), { laub: 1, blatt: 0, sicht: 1 }, 'Ast hinter dem Laub wird sichtbar (Rindenfarbe)');
+  const frei = jahreszeitTexel(0, 0, 0.16);
+  assert.ok(frei.sicht === 0.16 && frei.blatt === 0, 'freies Laub: nur Zweigschleier');
+  let vorher = 2;   // je mehr Laub fällt, desto weniger bleibt sichtbar
+  for (const laub of [1, 0.75, 0.5, 0.25, 0]) { const s = jahreszeitTexel(0.2, laub).sicht; assert.ok(s <= vorher); vorher = s; }
+});
+
+test('Jahreszeit-Option: Art im Quad gepackt, eigener Shader, Äste-Durchgang nur in der Normalen-Aufnahme', async () => {
+  const { jahreszeitArtWerte } = await import('./baum-impostor.js');
+  // Packen wie im Shader entpacken (Zweierpotenzen → exakt)
+  const [bits, bluete, rinde] = jahreszeitArtWerte({ typ: 'sommergruen', bluete: [1, 0.78, 0.86], minHerbst: 1, minSchnee: 0.5, rinde: [0.2, 0.1, 0] }, 1);
+  const ent = (p) => [Math.floor(p / 65536), Math.floor(p / 256) % 256, p % 256].map((x) => x / 255);
+  assert.deepEqual([bits % 2, Math.floor(bits / 2) % 2, (Math.floor(bits / 4) % 256) / 255, Math.floor(bits / 1024) / 255], [1, 1, 1, 128 / 255]);
+  assert.ok(ent(bluete).every((x, i) => Math.abs(x - [1, 0.78, 0.86][i]) < 0.003) && ent(rinde).every((x, i) => Math.abs(x - [0.2, 0.1, 0][i]) < 0.003));
+  assert.equal(jahreszeitArtWerte({ typ: 'immergruen' })[1], 0, 'ohne Blüte: 0');
+
+  const renderer = rendererProbe(), geometrie = testbaum();
+  geometrie.clearGroups(); geometrie.addGroup(0, 18, 0); geometrie.addGroup(18, Infinity, 1);   // Gruppe 0 = Rinde, 1 = Laub
+  const karte = new THREE.Texture();
+  const baeume = [{ art: 'eiche#0', geometrie, karten: [karte, karte] }];
+  const ohne = createBaumImpostor({ renderer, baeume, richtungen: 2 });
+  const n0 = renderer.aufrufe.length;
+  const jahreszeit = { glsl: 'vec4 jzPhaeno(vec3 k, float j) { return vec4(1.0); }', uJahr: { value: 0.3 }, arten: { 'eiche#0': { typ: 'sommergruen' } } };
+  const mit = createBaumImpostor({ renderer, baeume, richtungen: 2, jahreszeit });
+  assert.equal(renderer.aufrufe.length - n0, n0 + 4, 'je Normalen-Aufnahme (2 Richtungen × 2 Höhen) ein Äste-Durchgang mehr');
+  assert.ok(mit.geometrie('eiche#0').attributes.impJz && !ohne.geometrie('eiche#0').attributes.impJz);
+  assert.notEqual(mit.material.customProgramCacheKey(), ohne.material.customProgramCacheKey());
+  const shader = { uniforms: {}, vertexShader: '#include <project_vertex>', fragmentShader: '#include <map_fragment>\n#include <normal_fragment_begin>' };
+  mit.material.onBeforeCompile(shader);
+  assert.equal(shader.uniforms.uJahr, jahreszeit.uJahr, 'dasselbe Uniform-Objekt');
+  assert.match(shader.vertexShader, /jzPhaeno\(jzKlima, uJahr\)/);
+  assert.ok(shader.fragmentShader.indexOf('discard') < shader.fragmentShader.indexOf('diffuseColor *= impFarbe'));
+  ohne.dispose(); mit.dispose(); geometrie.dispose();
+});
+
 test('enges Quad umschließt den Baum in allen Aufnahmen, ist aber kleiner als das Aufnahme-Quadrat', async () => {
   const { huelle } = await import('./baum-impostor.js');
   const g = new THREE.BoxGeometry(2, 10, 2).translate(0, 5, 0), p = g.attributes.position.array, S = 6;

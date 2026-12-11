@@ -1,13 +1,16 @@
 /**
  * @modul    baum-impostor
  * @zweck    Ferne Bäume als „Foto“ des echten Modells: jede Art wird aus N Richtungen und 2 Höhen (seitlich, 40° von oben) in einen Atlas (Farbe + Normale) gerendert und fern als EIN Quad (2 Dreiecke) gezeigt, das sich zur Kamera dreht; Licht aus der gebackenen Normale → sieht aus wie der nahe Baum, kostet fast nichts
- * @api      createBaumImpostor({ renderer, baeume: [{ art, geometrie, karten?: [Textur|null je Gruppe], mittelFarbe?: THREE.Color, schnee?: 0…1 (Schnee nach Normale·oben in die Kartenfarbe backen, wie baumwerk-material) }], richtungen = 8, px = 128, streulicht = 0.28, alphaTest = 0.42, spalten = 1, zone = false, saum = 0.25, mipAlpha = 0, normalStaerke = 1, schrittweise = false, eng = true }) · huelle(p, cy, S, richtungen, rand) → [x0, x1, y0, y1] (Instanz-Attribut `ueber` optional, engine/render/ueberblenden, mit Option zone das Attribut `ueberZone` und Abstand im Shader, mit Option spalten liegen Einträge nebeneinander im Atlas, z. B. Varianten – `art` ist nur ein Schlüssel) -> { material, geometrie(art) -> BufferGeometry (Quad, für InstancedMesh), hat(art), weiter(maxBilder = 8) -> fertig, fertig, dispose() }
+ * @api      createBaumImpostor({ renderer, baeume: [{ art, geometrie, karten?: [Textur|null je Gruppe], mittelFarbe?: THREE.Color, schnee?: 0…1 (Schnee nach Normale·oben in die Kartenfarbe backen, wie baumwerk-material) }], richtungen = 8, px = 128, streulicht = 0.28, alphaTest = 0.42, spalten = 1, zone = false, saum = 0.25, mipAlpha = 0, normalStaerke = 1, schrittweise = false, eng = true, jahreszeit = null }) · huelle(p, cy, S, richtungen, rand) → [x0, x1, y0, y1] (Instanz-Attribut `ueber` optional, engine/render/ueberblenden, mit Option zone das Attribut `ueberZone` und Abstand im Shader, mit Option spalten liegen Einträge nebeneinander im Atlas, z. B. Varianten – `art` ist nur ein Schlüssel) -> { material, geometrie(art) -> BufferGeometry (Quad, für InstancedMesh), hat(art), weiter(maxBilder = 8) -> fertig, fertig, dispose() }
+ *           Jahreszeit (optional): jahreszeit: { glsl: PHAENOLOGIE_GLSL, uJahr: { value }, arten: { [art]: { typ: 'sommergruen'|'immergruen'|…, bluete?: [r,g,b]|null, minHerbst?, minSchnee?, rinde?: [r,g,b] (linear) } } | (art) => {…} }
+ *           → Instanz-Attribut `jzKlima` (vec3: tMittel °C, Feuchte, sinBreite – ohne Attribut: Sommer). Laub dünnt aus (Äste dahinter bleiben), Herbstfarbe je Baum, Blüte, Schnee nach der Foto-Normale.
+ *           · jahreszeitTexel(a, laub, zweig?) -> { laub, blatt, sicht } (wie der Shader: Anteile eines Atlas-Texels) · jahreszeitArtWerte(art, schnee) -> [4] (Quad-Attribut impJz)
  * @beispiel
  *   import { createBaumImpostor } from '../../engine/render/baum-impostor.js';
  *   const imp = createBaumImpostor({ renderer, baeume: [{ art: 'eiche', geometrie: eicheGeo }] });
  *   const fern = new THREE.InstancedMesh(imp.geometrie('eiche'), imp.material, 500);   // Instanz-Matrix: Fußpunkt, +Y = oben, Drehung, Skala
- * @tags     render, baum, impostor, billboard, atlas, lod, fern, wald, performance, handy
- * @version  1.7.2
+ * @tags     render, baum, impostor, billboard, atlas, lod, fern, wald, performance, handy, jahreszeit
+ * @version  1.8.0
  * @status   entwurf
  * @three    ja
  */
@@ -32,6 +35,79 @@ function schneeMaterial(m, schnee, rinde) {
 
 const HOCH = 40 * Math.PI / 180;   // zweite Aufnahme-Höhe (Blick von schräg oben, z. B. Gleiter)
 
+// ---------- Jahreszeit (Option jahreszeit) ----------
+// Alpha des Normalen-Atlas sagt, was ein Texel zeigt: 1 = Rinde, 0,5 = Laub mit Ast dahinter, 0 = nur Laub (leer: Deckung 0).
+// Gefiltert (Mips) und durch die Deckung (Alpha des Farb-Atlas) geteilt ergibt a in 0…1 die Anteile – auch für Mischtexel.
+// Kahl: Laub-Texel verschwinden per Raster, wo ein Ast dahinter liegt, wird er sichtbar (Rindenfarbe), sonst bleibt ein
+// dünner Zweigschleier (JZ_ZWEIG) – so steht im Winter das ganze Astgerüst da wie beim 3D-Baum, nicht nur der sichtbare Stamm.
+const JZ_RINDE = 1, JZ_AST = 0.5, JZ_LAUB = 0;
+const JZ_ZWEIG = 0.12;
+const JZ_RINDE_STANDARD = [0.105, 0.075, 0.052];   // graubraun (linear), wenn die Art keine Rindenfarbe mitbringt
+const JZ_TYP_LAUBWERFEND = new Set(['sommergruen']);
+
+/** Anteile eines Atlas-Texels wie im Shader. a = Alpha Normale / Deckung (0…1), laub = Belaubung 0…1.
+ *  → { laub: sichtbares Laub, blatt: bleibt in Originalfarbe (Rinde + verbliebenes Laub), sicht: sichtbar insgesamt (+ freigelegte Äste, Zweige) } */
+export function jahreszeitTexel(a, laub, zweig = JZ_ZWEIG) {
+  const L = Math.min(1, Math.max(0, 2 - 2 * a)), ast = Math.min(1, Math.max(0, 2 * a));
+  const blatt = 1 - L + L * laub;
+  return { laub: L, blatt, sicht: blatt + L * (1 - laub) * (zweig + (1 - zweig) * ast) };
+}
+
+// Art des Eintrags in EINEM Attribut je Quad (Vertex-Attribute sind knapp: Handys haben oft nur 16):
+// impJz = (Bits: laubwerfend + 2·Schnee gebacken + 4·(minHerbst·255 + 256·minSchnee·255), Blüte rgb, Rinde rgb, 0), Farben je 8 Bit gepackt.
+// Alle Teiler sind Zweierpotenzen und alle Werte < 2^24 → in highp float exakt.
+const packe = (rgb) => rgb ? rgb.slice(0, 3).reduce((s, x) => s * 256 + Math.round(Math.min(1, Math.max(0, x)) * 255), 0) : 0;
+/** impJz-Werte eines Eintrags (Art-Eigenschaften wie jzArt, schnee = gebackener Schnee des Eintrags). */
+export function jahreszeitArtWerte({ typ, bluete = null, minHerbst = 0, minSchnee = 0, rinde = null } = {}, schnee = 0) {
+  const q = (x) => Math.round(Math.min(1, Math.max(0, x)) * 255);
+  return [(JZ_TYP_LAUBWERFEND.has(typ) ? 1 : 0) + (schnee > 0 ? 2 : 0) + 4 * (q(minHerbst) + 256 * q(minSchnee)), packe(bluete), packe(rinde ?? JZ_RINDE_STANDARD), 0];
+}
+// Phänologie je Vertex (aus jzKlima + uJahr), mit der Art verrechnet → vJz = (laub, herbst, blüte, schnee)
+const jzVertKopf = (glsl) => `
+attribute vec3 jzKlima;
+attribute vec4 impJz;
+uniform float uJahr;
+varying vec4 vJz, vJzF, vJzR;
+vec3 jzEntpacke(float p) { return vec3(floor(p / 65536.0), mod(floor(p / 256.0), 256.0), mod(p, 256.0)) / 255.0; }
+${glsl}
+`;
+const JZ_VERT = `
+{ vec4 jzP = dot(jzKlima, jzKlima) < 1e-8 ? vec4(1.0, 0.0, 0.0, 0.0) : jzPhaeno(jzKlima, uJahr);   // ohne Klima: Sommer
+  float jzLw = mod(impJz.x, 2.0), jzGeb = mod(floor(impJz.x / 2.0), 2.0);
+  float jzMinH = mod(floor(impJz.x / 4.0), 256.0) / 255.0, jzMinS = floor(impJz.x / 1024.0) / 255.0;
+  vJz = vec4(mix(1.0, jzP.x, jzLw), max(jzP.y * jzLw, jzMinH), jzP.z * step(0.5, impJz.y), max(jzP.w, jzMinS) * (1.0 - jzGeb));
+  // Herbstton je Baum aus der Instanz-Drehung (gleich in jeder LOD-Stufe, unabhängig vom gleitenden Ursprung)
+  vJzF = vec4(jzEntpacke(impJz.y), fract(sin(dot(instanceMatrix[0].xyz, vec3(12.9898, 78.233, 37.719))) * 43758.5453));
+  vJzR = vec4(jzEntpacke(impJz.z), iHoch); }
+`;
+// Nach dem Farb-Atlas (impFarbe, Deckung in impFarbe.a): ausdünnen, färben, freigelegte Äste
+const JZ_FRAG = `
+vec4 impN4 = texture2D(impNormal, vImpUv);
+float jzA = clamp(impN4.a / max(impFarbe.a, 1e-4), 0.0, 1.0);
+float jzL = min(1.0, 2.0 - 2.0 * jzA), jzAst = min(1.0, 2.0 * jzA);
+float jzBel = max(vJz.x, vJz.z);                       // Blüte hält die Krone auch vor dem Austrieb voll
+float jzBlatt = 1.0 - jzL + jzL * jzBel;
+float jzSicht = jzBlatt + jzL * (1.0 - jzBel) * (${JZ_ZWEIG.toFixed(3)} + ${(1 - JZ_ZWEIG).toFixed(3)} * jzAst);
+float jzH = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));   // Bildschirm-Raster: fein in jeder Entfernung
+if (jzH >= jzSicht) discard;
+float jzRinde = 1.0 - jzL, jzFrei = 0.0;
+{ vec3 c = impFarbe.rgb;
+  vec3 hf = mix(vec3(0.86, 0.60, 0.10), vec3(0.72, 0.20, 0.06), vJzF.w);
+  // Herbst: Helligkeit bleibt; nur grünes Laub färbt sich (schon goldenes Laub der Goldwald-Varianten nicht doppelt)
+  c = mix(c, hf * (dot(c, vec3(0.2126, 0.7152, 0.0722)) / dot(hf, vec3(0.2126, 0.7152, 0.0722))), vJz.y * jzL * smoothstep(0.0, 0.04, c.g - c.r));
+  c = mix(c, vJzF.rgb * 0.85, vJz.z * jzL);              // Blüte (Fotos bekommen zusätzlich Streulicht)
+  if (jzH >= jzBlatt) { c = vJzR.rgb; jzRinde = 1.0; jzFrei = 1.0; }   // Laub gefallen: Ast dahinter (Normale im Atlas gehört dem Laub)
+  impFarbe.rgb = c; }
+`;
+// Schnee obenauf nach der Normale des Fotos (Aufnahme-Raum: oben = (0, cos e, sin e)); Maske wie baumwerk-material.
+// Freigelegte Äste haben im Atlas die Normale des Laubs davor → nur ein schmaler Schneestreif (im Mittel ~ein Viertel).
+const JZ_SCHNEE = `
+{ float jzE = vJzR.w * ${HOCH.toFixed(4)};
+  float jzK = dot(normalize(iN), vec3(0.0, cos(jzE), sin(jzE))) - (1.0 - vJz.w) * 1.3 + 0.12 - jzRinde * 0.6;
+  float jzM = mix(smoothstep(0.0, 0.3, jzK) * (0.88 - jzRinde * 0.2), 0.25 * vJz.w, jzFrei) * min(1.0, vJz.w * 10.0);
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.70, 0.76, 0.84), jzM); }
+`;
+
 const vertKopf = (zone) => (zone ? UEBER_ZONE_VERT_KOPF : UEBER_VERT_KOPF) + `
 attribute float impZeile, impSpalte;
 attribute vec2 impUv;
@@ -41,7 +117,7 @@ varying vec2 vImpUv;
 varying vec3 vImpSeite, vImpOben, vImpZu;
 `;
 // Quad steht im Fußpunkt der Instanz, dreht sich um deren +Y zur Kamera; Bild = die Aufnahme aus der passenden Richtung
-const vertProjekt = (zone) => (zone ? '' : UEBER_VERT) + `
+const vertProjekt = (zone, jz = false) => (zone ? '' : UEBER_VERT) + `
 mat4 iM = modelMatrix * instanceMatrix;
 vec3 iBasis = iM[3].xyz;
 ${zone ? 'vUeber = ueberZoneWert(length(iBasis));' : ''}
@@ -65,7 +141,7 @@ vImpSeite = iSeite; vImpOben = iAuf; vImpZu = iZu;
 vec4 mvPosition = viewMatrix * vec4(iMitte + (iSeite * position.x + iAuf * position.y) * iS, 1.0);
 gl_Position = projectionMatrix * mvPosition;
 ${zone ? 'if (vUeber < 0.0) gl_Position = vec4(0.0, 0.0, -2.0, 1.0);' : ''}
-`;
+${jz ? JZ_VERT : ''}`;
 
 /** Rechteck (x0, x1, y0, y1) in der Bildebene, das den Baum in ALLEN Aufnahmen umschließt (Punkte p wie bei der Aufnahme
  *  projiziert: Kamera-Achsen von lookAt mit oben = +Y), plus Rand, höchstens ±S. */
@@ -92,7 +168,9 @@ export function huelle(p, cy, S, richtungen, rand = 0) {
 // mipAlpha: Deckkraft mit der Entfernung (Mip-Stufe) anheben → Kronen bleiben geschlossen statt zu „Krümeln“ zu zerfallen
 // eng: Anzeige-Quad nur so groß wie der Baum in irgendeiner Aufnahme (+3 Texel Rand) statt des ganzen Quadrats –
 //      gleiches Bild, aber ~40–70 % weniger Pixel, die Atlas lesen und dann verworfen werden (Wald: Überzeichnen sinkt)
-export function createBaumImpostor({ renderer, baeume, richtungen = 8, px = 128, streulicht = 0.28, alphaTest = 0.42, spalten = 1, zone = false, saum = 0.25, mipAlpha = 0, normalStaerke = 1, kantenfarbe = false, schrittweise = false, eng = true } = {}) {
+// jahreszeit: { glsl, uJahr, arten } – Fotos folgen der Jahreszeit (siehe Kopf); ohne die Option bleibt alles wie in 1.7.
+export function createBaumImpostor({ renderer, baeume, richtungen = 8, px = 128, streulicht = 0.28, alphaTest = 0.42, spalten = 1, zone = false, saum = 0.25, mipAlpha = 0, normalStaerke = 1, kantenfarbe = false, schrittweise = false, eng = true, jahreszeit = null } = {}) {
+  const jz = jahreszeit?.glsl && jahreszeit.uJahr ? jahreszeit : null;
   spalten = Math.max(1, Math.min(spalten | 0, baeume.length));
   const n = Math.max(1, Math.ceil(baeume.length / spalten));
   const limit = renderer.capabilities.maxTextureSize;
@@ -106,19 +184,34 @@ export function createBaumImpostor({ renderer, baeume, richtungen = 8, px = 128,
   };
   const farbRT = ziel(true), normRT = ziel(false);
   const farbMat = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide });
+  // Jahreszeit: Alpha = was der Texel zeigt (JZ_RINDE/JZ_AST/JZ_LAUB). Ohne Karten (eine Gruppe, nur Vertexfarben) gilt
+  // grünliche Farbe als Laub mit Ästen dahinter, sonst Rinde.
   const normMat = new THREE.ShaderMaterial({
-    side: THREE.DoubleSide,
-    vertexShader: 'varying vec3 vN;\nvoid main() { vN = normalize(normalMatrix * normal); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: 'varying vec3 vN;\nvoid main() { gl_FragColor = vec4(normalize(vN) * 0.5 + 0.5, 1.0); }',
+    side: THREE.DoubleSide, vertexColors: !!jz,
+    vertexShader: jz ? `varying vec3 vN; varying float vLaub;\nvoid main() { vN = normalize(normalMatrix * normal); vLaub = color.g > color.r * 1.1 ? 1.0 : 0.0; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`
+      : 'varying vec3 vN;\nvoid main() { vN = normalize(normalMatrix * normal); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: jz ? `varying vec3 vN; varying float vLaub;\nvoid main() { gl_FragColor = vec4(normalize(vN) * 0.5 + 0.5, vLaub > 0.5 ? ${((JZ_AST + JZ_LAUB) / 2).toFixed(3)} : ${JZ_RINDE.toFixed(1)}); }`
+      : 'varying vec3 vN;\nvoid main() { gl_FragColor = vec4(normalize(vN) * 0.5 + 0.5, 1.0); }',
   });
   // scharf (nur mit kantenfarbe, Laubgruppen): Alpha aus einer schärferen Mip-Stufe (Bias −2,5), Alpha-Test 0,5, bedeckt = Alpha 1.
   // In kleinen Aufnahmen mitteln sich feine Nadeln sonst unter 0,5 (Nadelbäume nur Stamm + Äste); Deckung per Blending
   // aufsummieren machte dagegen jede Krone zum lückenlosen Klumpen. Scharf bleiben Lücken und Zweigstruktur erhalten.
-  const normKarte = (map, scharf = false) => new THREE.ShaderMaterial({
+  const normKarte = (map, scharf = false, alpha = 1) => new THREE.ShaderMaterial({
     side: THREE.DoubleSide, uniforms: { map: { value: map } },
     vertexShader: 'varying vec3 vN; varying vec2 vUv;\nvoid main() { vUv = uv; vN = normalize(normalMatrix * normal); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: `uniform sampler2D map; varying vec3 vN; varying vec2 vUv;\nvoid main() { if (texture2D(map, vUv${scharf ? ', -2.5' : ''}).a < 0.5) discard; gl_FragColor = vec4(normalize(vN) * 0.5 + 0.5, 1.0); }`,
+    fragmentShader: `uniform sampler2D map; varying vec3 vN; varying vec2 vUv;\nvoid main() { if (texture2D(map, vUv${scharf ? ', -2.5' : ''}).a < 0.5) discard; gl_FragColor = vec4(normalize(vN) * 0.5 + 0.5, ${alpha.toFixed(3)}); }`,
   });
+  // Jahreszeit: Äste hinter dem Laub – Rinde noch einmal ohne Tiefentest, nur Alpha = max(Alpha, JZ_AST), Farbe bleibt
+  const astMat = (map) => {
+    const m = new THREE.ShaderMaterial({
+      side: THREE.DoubleSide, uniforms: { map: { value: map } }, depthTest: false, depthWrite: false,
+      blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.ZeroFactor, blendDst: THREE.OneFactor,
+      blendEquationAlpha: THREE.MaxEquation, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneFactor,
+      vertexShader: 'varying vec2 vUv;\nvoid main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: `uniform sampler2D map; varying vec2 vUv;\nvoid main() { if (texture2D(map, vUv).a < 0.5) discard; gl_FragColor = vec4(0.0, 0.0, 0.0, ${JZ_AST.toFixed(3)}); }`,
+    });
+    return m;
+  };
   const kartenMat = (k, g, schnee) => {
     const scharf = kantenfarbe && g > 0;   // Gruppe 0 = Rinde, danach Laub
     const m = new THREE.MeshBasicMaterial({ map: k, alphaTest: 0.5, vertexColors: true, side: THREE.DoubleSide });
@@ -131,7 +224,7 @@ export function createBaumImpostor({ renderer, baeume, richtungen = 8, px = 128,
       };
       m.customProgramCacheKey = () => k0 + '-scharf';
     }
-    return [schnee > 0 ? schneeMaterial(m, schnee, g === 0) : m, normKarte(k, scharf)];
+    return [schnee > 0 ? schneeMaterial(m, schnee, g === 0) : m, normKarte(k, scharf, jz ? (g === 0 ? JZ_RINDE : JZ_LAUB) : 1), jz && g === 0 ? astMat(k) : null];
   };
   aktiviereNaturOberflaeche(farbMat);
   aktiviereNaturOberflaeche(normMat, { farbe: false });
@@ -156,6 +249,7 @@ export function createBaumImpostor({ renderer, baeume, richtungen = 8, px = 128,
       const eigene = karten ? karten.map((k, g) => k ? kartenMat(k, g, schnee) : null) : null;
       const farbeMat = schnee > 0 && !eigene ? schneeMaterial(aktiviereNaturOberflaeche(new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide })), schnee, false) : farbMat;
       const passMat = (basis, j) => eigene ? geometrie.groups.map((_, g) => eigene[g]?.[j] ?? basis) : basis;
+      const astPass = eigene?.some((paar) => paar?.[2]) ? passMat(null, 2) : null;   // Jahreszeit: nur Rinde, ohne Tiefentest
       // Quadrat um den ganzen Baum (auch schräg von oben gesehen), Mitte in halber Höhe
       const cy = h * 0.5, S = Math.max(h * 0.5, rxz, 0.5 * (h * Math.cos(HOCH) + 2 * rxz * Math.sin(HOCH))) * 1.04;
       const D = S * 4;
@@ -181,10 +275,11 @@ export function createBaumImpostor({ renderer, baeume, richtungen = 8, px = 128,
           renderer.setClearColor(kantenfarbe ? schwarz : klar, 0);
           renderer.clear(true, true, false);
           renderer.render(szene, cam);
+          if (rt === normRT && astPass) { mesh.material = astPass; renderer.render(szene, cam); mesh.material = mat; }
           yield;
         }
       }
-      } finally { eigene?.forEach((paar) => paar?.forEach((m) => m.dispose())); if (farbeMat !== farbMat) farbeMat.dispose(); }   // auch bei Abbruch (dispose während der Aufnahme)
+      } finally { eigene?.forEach((paar) => paar?.forEach((m) => m?.dispose())); if (farbeMat !== farbMat) farbeMat.dispose(); }   // auch bei Abbruch (dispose während der Aufnahme)
       // Anzeige-Quad (um die Baummitte: x quer, y hoch; impMitte = Höhe der Mitte)
       const [qx0, qx1, qy0, qy1] = eng ? huelle(p, cy, S, richtungen, 3 * (2 * S) / px) : [-S, S, -S, S];
       const u = (x) => (x + S) / (2 * S);
@@ -195,6 +290,10 @@ export function createBaumImpostor({ renderer, baeume, richtungen = 8, px = 128,
       q.setAttribute('impUv', new THREE.Float32BufferAttribute([u(qx0), u(qy0), u(qx1), u(qy0), u(qx1), u(qy1), u(qx0), u(qy1)], 2));
       q.setAttribute('impZeile', new THREE.Float32BufferAttribute([zeile, zeile, zeile, zeile], 1));
       q.setAttribute('impSpalte', new THREE.Float32BufferAttribute([spalte, spalte, spalte, spalte], 1));
+      if (jz) {   // Art des Eintrags für die Jahreszeit (je Quad konstant)
+        const w = jahreszeitArtWerte((typeof jz.arten === 'function' ? jz.arten(art) : jz.arten?.[art]) ?? {}, schnee);
+        q.setAttribute('impJz', new THREE.Float32BufferAttribute([...w, ...w, ...w, ...w], 4));
+      }
       q.setIndex([0, 1, 2, 0, 2, 3]);
       q.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, cy, 0), S * 1.5);
       quads.set(art, q);
@@ -237,8 +336,9 @@ export function createBaumImpostor({ renderer, baeume, richtungen = 8, px = 128,
     sh.uniforms.impZeilen = { value: n * 2 };
     sh.uniforms.impSpalten = { value: spalten };
     sh.uniforms.impNormal = { value: normRT.texture };
-    sh.vertexShader = vertKopf(zone) + sh.vertexShader.replace('#include <project_vertex>', vertProjekt(zone));
-    sh.fragmentShader = UEBER_FRAG_KOPF + 'uniform sampler2D impNormal;\nvarying vec2 vImpUv;\nvarying vec3 vImpSeite, vImpOben, vImpZu;\n' + sh.fragmentShader
+    if (jz) sh.uniforms.uJahr = jz.uJahr;   // dasselbe Objekt (je Bild gesetzt), nicht kopiert
+    sh.vertexShader = vertKopf(zone) + (jz ? jzVertKopf(jz.glsl) : '') + sh.vertexShader.replace('#include <project_vertex>', vertProjekt(zone, !!jz));
+    sh.fragmentShader = UEBER_FRAG_KOPF + 'uniform sampler2D impNormal;\nvarying vec2 vImpUv;\nvarying vec3 vImpSeite, vImpOben, vImpZu;\n' + (jz ? 'varying vec4 vJz, vJzF, vJzR;\n' : '') + sh.fragmentShader
       .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n' + UEBER_FRAG)
       .replace('#include <map_fragment>', `
 vec4 impFarbe = texture2D(map, vImpUv);
@@ -246,17 +346,20 @@ ${kantenfarbe ? `// Der Atlas speichert Alpha=1 für bedeckte und RGB=0/Alpha=0 
   // Filterung liefert die Summe der bedeckten RGB-Werte; durch die rohe Deckung teilen.
   float impInvDeckung = 1.0 / max(impFarbe.a, 0.0001);
   impFarbe.rgb *= impInvDeckung;` : ''}
+${jz ? JZ_FRAG : ''}
 ${mipAlpha > 0 ? `vec2 tg = vImpUv * vec2(textureSize(map, 0));
   float tm = max(0.0, 0.5 * log2(max(dot(dFdx(tg), dFdx(tg)), dot(dFdy(tg), dFdy(tg)))));
   impFarbe.a *= 1.0 + tm * ${mipAlpha.toFixed(3)};` : ''}
 diffuseColor *= impFarbe;`)
       .replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>
-{ vec3 iN = texture2D(impNormal, vImpUv).xyz${kantenfarbe ? ' * impInvDeckung' : ''} * 2.0 - 1.0;
+{ vec3 iN = ${jz ? 'impN4.xyz' : 'texture2D(impNormal, vImpUv).xyz'}${kantenfarbe ? ' * impInvDeckung' : ''} * 2.0 - 1.0;
+${jz ? JZ_SCHNEE : ''}
   iN = normalize(mix(vec3(0.0, 0.35, 1.0), iN, ${normalStaerke.toFixed(3)}));
   normal = normalize((viewMatrix * vec4(normalize(vImpSeite * iN.x + vImpOben * iN.y + vImpZu * iN.z), 0.0)).xyz); }`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * ${streulicht.toFixed(3)};`);
   };
-  material.customProgramCacheKey = () => 'baum-impostor' + (zone ? '-zone' : '') + (mipAlpha > 0 ? '-mip' + mipAlpha : '') + (normalStaerke !== 1 ? '-n' + normalStaerke : '') + (kantenfarbe ? '-kantenfarbe' : '');
+  if (jz) material.defaultAttributeValues = { ...material.defaultAttributeValues, jzKlima: [0, 0, 0] };   // fehlt das Attribut: Sommer
+  material.customProgramCacheKey = () => 'baum-impostor' + (zone ? '-zone' : '') + (mipAlpha > 0 ? '-mip' + mipAlpha : '') + (normalStaerke !== 1 ? '-n' + normalStaerke : '') + (kantenfarbe ? '-kantenfarbe' : '') + (jz ? '-jz' : '');
 
   const atlas = {
     material, weiter,

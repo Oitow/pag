@@ -16,6 +16,7 @@ import { baueFundmodell } from '../../../engine/models/natur/fundmodelle.js';
 import { createAssetCache } from '../../../engine/models/natur/natur-assets.js';
 import { baueAstbaum, baueAstbaumFern, kannAstbaum } from '../../../engine/models/natur/astbaum.js';
 import { createBaumImpostor } from '../../../engine/render/baum-impostor.js?v=20261211-k2';
+import { uJahr, PHAENOLOGIE_GLSL, jzArt } from './jahreszeit.js';   // J2: Fotos folgen der Jahreszeit
 import { UEBER_ZONE_VERT_KOPF, UEBER_FRAG_KOPF, UEBER_FRAG, ueberZone } from '../../../engine/render/ueberblenden.js';
 import { STREU_ARTEN, STRIDE } from './natur-streu.js?v=20261211-j0';
 import { kugelZuWuerfel } from './boden-netz.js';
@@ -355,6 +356,13 @@ export function createNatur(scene, { istWeg = () => false, renderer = null, bode
     ...(t.mat.karten ? { karten: t.mat.karten, mittelFarbe: t.mat.avg } : {}),
     ...(waldBaumSchnee(art) ? { schnee: waldBaumSchnee(art) } : {}),
   })));
+  // Jahreszeit der Fotos (Plan JAHRESZEITEN J2): Art je Eintrag (jzArt) + Farbe der kahlen Äste in der Krone
+  // (Zweige sind dunkler als der Stamm: auch die weiße Birke steht im Winter mit graubrauner Krone da)
+  const zweigFarbe = new THREE.Color(0x4a3f36);
+  const atlasJahreszeit = Object.fromEntries(atlasBaeume.map(({ art: schl }) => {
+    const art = schl.split('#')[0];
+    return [schl, { ...jzArt(art), rinde: new THREE.Color(BW_STAMM[waldBaumBasis(art)] ?? 0x5a4a3c).lerp(zweigFarbe, 0.65).toArray() }];
+  }));
   let impostor = null, atlasFehler = false, letzteBildzeit = 0;
   function setzeFernformen(art, neue) {
     if (FERN[art] === neue) return;
@@ -377,6 +385,7 @@ export function createNatur(scene, { istWeg = () => false, renderer = null, bode
         impostor = createBaumImpostor({
           renderer, baeume: atlasBaeume, spalten: 4, px: kleinerAtlas ? 80 : 112, richtungen: kleinerAtlas ? 6 : 8,
           zone: true, saum: 0.85, mipAlpha: 0.18, normalStaerke: 0.7, kantenfarbe: kronenfilter, streulicht: 0.32, schrittweise: true,
+          jahreszeit: { glsl: PHAENOLOGIE_GLSL, uJahr, arten: atlasJahreszeit },   // Laub, Herbst, Blüte, Schnee wie die 3D-Bäume
         });
         impostor.material.defines = { ...impostor.material.defines, FERN_EINFACH: '' };   // Bergschatten: 4 statt 16 Abfragen (fernschatten.js)
         impostor.material.roughness = 0.66;   // wie das 3D-Laub (0.62): gleiche Glanzlichter → kein Helligkeitssprung beim Wechsel
