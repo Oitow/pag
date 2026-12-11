@@ -6,7 +6,7 @@
  *   import { baueSkelett } from '../../engine/models/natur/baumwerk-skelett.js';
  *   const sk = baueSkelett('buche', { seed: 7, alter: 0.8 });   // sk.branches[i].ex = existiert bei diesem Alter
  * @tags     natur, baum, baumwerk, skelett, aeste, alter, wind
- * @version  1.0.0
+ * @version  1.1.0
  * @status   entwurf
  * @three    ja
  */
@@ -59,7 +59,7 @@ export function erzeugeSkelett(art, S) {
   const q = [root];
   for (let qi = 0; qi < q.length; qi++) {
     const b = q[qi]; b.id = branches.length; branches.push(b);
-    const r = rngFrom(b.seed), L = sp.lv[b.level];
+    const r = rngFrom(b.seed), L = sp.kindLv?.[b.kind + ':' + b.level] ? { ...sp.lv[b.level], ...sp.kindLv[b.kind + ':' + b.level] } : sp.lv[b.level];   // kindLv: Ebenen-Werte je Astart (z. B. Stelzwurzel-Bogen)
     const nSeg = Math.max(2, Math.ceil(b.len / L.seg)), seg = b.len / nSeg;
     const p = b.start.clone(), d = b.dir.clone(), pts = [p.clone()], tans = [d.clone()];
     for (let i = 0; i < nSeg; i++) {
@@ -116,6 +116,7 @@ export function radiusAn(sp, b, s) {
   let r = Math.pow(sum, 1 / e);
   if (s > last && b.cl > last) r *= 1 - 0.5 * Math.pow((s - last) / (b.cl - last), 1.6);
   if (b.level === 0) r *= 1 + sp.trunkTaper * 0.5 * (1 - s / b.cl);
+  if (sp.dick && sp.dick[b.kind]) r *= sp.dick[b.kind];   // dick: Dicken-Faktor je Astart
   return r;
 }
 export function windAn(sp, b, s) {
