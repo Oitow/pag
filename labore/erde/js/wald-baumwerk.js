@@ -9,14 +9,25 @@ import { rindenTextur, laubAtlas } from '../../../engine/models/natur/baumwerk-t
 import { BAUMWERK_WIND_FN, BAUMWERK_SCHNEE_GLSL } from '../../../engine/render/baumwerk-material.js';
 import { UEBER_ZONE_VERT_KOPF, UEBER_FRAG_KOPF, UEBER_FRAG } from '../../../engine/render/ueberblenden.js';
 
-export const WALD_BAUMWERK = new Set(['eiche', 'buche', 'ahorn', 'birke', 'kiefer', 'fichte', 'tanne', 'weide']);
+// Klimazonen (labore/erde/js/klimazonen.js): Varianten = gleiche Form wie die Grundart, anderes Laub (Herbst) oder Schnee obendrauf.
+const VARIANTE = {
+  ahornHerbst: { art: 'ahorn', palette: 'herbst' }, birkeHerbst: { art: 'birke', palette: 'herbst' }, bucheHerbst: { art: 'buche', palette: 'herbst' },
+  fichteSchnee: { art: 'fichte', schnee: 1 }, tanneSchnee: { art: 'tanne', schnee: 1 }, kieferSchnee: { art: 'kiefer', schnee: 1 },
+};
+/** Bäume, die nur in Klimazonen wachsen (2 statt 3 Varianten: spart Atlas und Startzeit). */
+export const WALD_ZONEN_BAEUME = new Set(['mammutbaum', 'urwaldriese', 'baumfarn', 'mangrove', 'kirsche', 'baobab', 'krueppelkiefer', ...Object.keys(VARIANTE)]);
+export const WALD_BAUMWERK = new Set(['eiche', 'buche', 'ahorn', 'birke', 'kiefer', 'fichte', 'tanne', 'weide', ...WALD_ZONEN_BAEUME]);
+/** Baumwerk-Grundart einer Streu-Art (Variante → Grundart). */
+export const waldBaumBasis = (art) => VARIANTE[art]?.art ?? art;
+/** Schnee 0…1 einer Streu-Art (Schnee-Varianten der Schneetaiga). */
+export const waldBaumSchnee = (art) => VARIANTE[art]?.schnee ?? 0;
 // Stufen: nah = volle Form mit wenig Laub-/Rindendetail (Handy), mittel = Baumwerk-LOD 1, weit = Stamm + Hauptäste + große Laubkarten
 const STUFE = { nah: { lod: 0, detail: 0.35, rinde: 0.3 }, mittel: { lod: 1 }, weit: { lod: 2 } };
 const HOEHE_ZU_H = 1.13;   // Baumwerk-Bäume werden ~13 % höher als ihr H → so passt die Zielhöhe fast ohne Nachskalieren
 
 /** Geometrie einer Variante in einer Stufe. Gleiche Art + v → gleiches Skelett in jeder Stufe. → { geo, stammRadius } */
 export function baueWaldBaum(art, v, stufe, zielHoehe) {
-  const b = baueBaumwerk(art, 31 + v * 977, { ...STUFE[stufe], hoehe: zielHoehe ? zielHoehe / HOEHE_ZU_H : null });
+  const b = baueBaumwerk(waldBaumBasis(art), 31 + v * 977, { ...STUFE[stufe], hoehe: zielHoehe ? zielHoehe / HOEHE_ZU_H : null });
   b.rinde.setAttribute('laubig', new THREE.BufferAttribute(new Float32Array(b.rinde.attributes.position.count), 1));
   b.laub.setAttribute('laubig', new THREE.BufferAttribute(new Float32Array(b.laub.attributes.position.count).fill(1), 1));
   const geo = mergeGeometries([b.rinde, b.laub], true);
@@ -52,9 +63,15 @@ const cache = new Map();   // Art → { rinde, rindeNormal, laub, avg } – modu
 const offen = [];          // Rinden, die noch gerechnet werden (halbe Auflösung, schrittweise: kein Startruckler)
 function texturen(art) {
   if (!cache.has(art)) {
-    const r = rindenTextur(art, 'natural', { klein: true, schrittweise: true }), l = laubAtlas(art);
-    offen.push(r);
-    cache.set(art, { rinde: r.map, rindeNormal: r.normal, laub: l.tex, avg: l.avg });
+    const va = VARIANTE[art];
+    if (va) {   // Variante: Rinde der Grundart teilen; Schnee teilt auch das Laub, Herbst bekommt eigenes
+      const t = texturen(va.art), l = va.palette ? laubAtlas(va.art, 'natural', { palette: va.palette }) : null;
+      cache.set(art, l ? { ...t, laub: l.tex, avg: l.avg } : t);
+    } else {
+      const r = rindenTextur(art, 'natural', { klein: true, schrittweise: true }), l = laubAtlas(art);
+      offen.push(r);
+      cache.set(art, { rinde: r.map, rindeNormal: r.normal, laub: l.tex, avg: l.avg });
+    }
   }
   return cache.get(art);
 }
@@ -103,7 +120,7 @@ const TEST_SCHNEE = +(new URLSearchParams(globalThis.location?.search ?? '').get
 /** Materialien einer Art: [rinde, laub] (Gruppen-Reihenfolge der Geometrie) + .tiefe (Schatten) + .karten (für Impostor-Fotos) + .avg (Laubfarbe). */
 export function waldBaumMaterial(art, wind, u = { kwWeite: { value: 0 } }, { schnee = 0 } = {}) {
   const t = texturen(art);
-  schnee = schnee || TEST_SCHNEE;
+  schnee = schnee || waldBaumSchnee(art) || TEST_SCHNEE;
   const sn = schnee > 0 ? { value: Math.min(1, schnee) } : false;   // Uniform bwSchnee: Schnee-Variante der Art (eigener Shader-Schlüssel), live: mats.bwSchnee.value
   const rinde = patche(new THREE.MeshStandardMaterial({ map: t.rinde, normalMap: t.rindeNormal, normalScale: new THREE.Vector2(1.3, 1.3), roughness: 0.93, metalness: 0, vertexColors: true }), wind, u, 'rinde', sn);
   const laub = patche(new THREE.MeshStandardMaterial({ map: t.laub, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.62, metalness: 0, vertexColors: true }), wind, u, 'laub', sn);
@@ -118,6 +135,6 @@ export function waldBaumMaterial(art, wind, u = { kwWeite: { value: 0 } }, { sch
 
 /** Texturen freigeben (natur.dispose). */
 export function waldBaumAufraeumen() {
-  for (const t of cache.values()) [t.rinde, t.rindeNormal, t.laub].forEach((x) => x?.dispose());
+  for (const t of new Set(cache.values())) [t.rinde, t.rindeNormal, t.laub].forEach((x) => x?.dispose());
   cache.clear(); offen.length = 0;
 }

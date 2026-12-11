@@ -23,7 +23,7 @@ import { bildPxProMeter, sichtgroessenStufe } from '../../../engine/render/sicht
 import { planeLodBudget } from '../../../engine/render/lod-budget.js';
 import { baueWildgrundPalme } from './wald-palme.js';
 import { waldAusblendMitte, waldDeckung, waldStufe } from './wald-lod.js';
-import { WALD_BAUMWERK, baueWaldBaum, waldBaumMaterial, waldBaumAufraeumen, waldBaumSchritt, waldBaumFertig } from './wald-baumwerk.js?v=20261210-bw3';
+import { WALD_BAUMWERK, WALD_ZONEN_BAEUME, waldBaumBasis, waldBaumSchnee, baueWaldBaum, waldBaumMaterial, waldBaumAufraeumen, waldBaumSchritt, waldBaumFertig } from './wald-baumwerk.js?v=20261211-k0';
 
 const FUNDUS = new Set(['granitblock', 'schiefer', 'rohrkolben', 'seerose', 'steinpilz', 'forelle', 'barsch']);
 const VOLL = [1.08, 1.25, 0.88];
@@ -35,20 +35,20 @@ const GRUPPEN = new Set(['wollgras', 'pilzholz', 'flechtenbank']);   // engine/m
 const FUNDE = new Set(['erzbrocken', 'ammonit', 'quarzdruse']);       // engine/models/natur/fundmodelle.js
 // Werfen Schatten (Gras, Moos, Blumen u. ä. nicht – kostet viel, sieht man kaum)
 const WIRFT = (art) => BAUM.has(art) || MITTEL.has(art) || ['granitblock', 'schiefer', 'felsnadel', 'pilzholz', 'flechtenbank', 'rohrkolben', 'erzbrocken', 'quarzdruse'].includes(art);
-const BAUM = new Set(['fichte', 'birke', 'kiefer', 'tanne', 'eiche', 'buche', 'ahorn', 'weide', 'tropenbaum', 'palme', 'akazie', 'olive', 'pinie', 'toterBaum', 'bambushorst']);
+const BAUM = new Set(['fichte', 'birke', 'kiefer', 'tanne', 'eiche', 'buche', 'ahorn', 'weide', 'tropenbaum', 'palme', 'akazie', 'olive', 'pinie', 'toterBaum', 'bambushorst', ...WALD_ZONEN_BAEUME]);
 const NADEL = new Set(['fichte', 'tanne']);
 const KLEIN = new Set(['heidekraut', 'bromelie', 'bluetenblaetter', 'ammonit', 'wollgras', 'pilzholz', 'farn', 'wedelfarn', 'zwergstrauch', 'moospolster', 'laubstreu', 'blume', 'pilz', 'steinpilz', 'seerose', 'rohrkolben']);
 const MITTEL = new Set(['riesenblatt', 'termitenhuegel', 'schneehaufen', 'erzbrocken', 'quarzdruse', 'flechtenbank', 'busch', 'beerenbusch', 'ginster', 'busch_unterholz', 'kaktus', 'saeulenkaktus', 'agave', 'baumstumpf', 'liegenderStamm', 'geroell']);
 // Pro Variante höchstens diese vielen nahen Detailmodelle. Weiter weg bleibt das bisherige Modell.
 const WALDBODEN_NAH = { farn: [16, 8], moospolster: [12, 6], liegenderStamm: [22, 3] };
 const FISCH = new Set(['forelle', 'barsch']);
-const BW_STAMM = { birke: 0xcfcac0, buche: 0x7d7d78, tanne: 0x6f706d };   // Stammfarbe der einfachen Fernform (Baumwerk)
+const BW_STAMM = { birke: 0xcfcac0, buche: 0x7d7d78, tanne: 0x6f706d, mammutbaum: 0x8a4a30, baobab: 0x948a7c, kirsche: 0x5a3c34, urwaldriese: 0x9a9284 };   // Stammfarbe der einfachen Fernform (Baumwerk)
 // Zielhöhe (m) je Art: jedes Asset wird beim Laden darauf gebracht – egal, wie groß es gebaut ist
 // (Naturfundus und Engine dürfen ihre Modelle frei ändern). Ohne Eintrag: Größe des Assets bleibt.
 // Sichtweiten (m): nah = volles Asset, fern = Fern-Form (nur Bäume)
 function sicht(art) {
   // Schwellen für einen 18-m-Baum. Die tatsächliche Größe und das Geräteprofil steuern die Wahl.
-  if (WALD_BAUMWERK.has(art)) return { nah: 12, mittel: 28, weit: 90, fern: STREU_FERN, varianten: 3 };   // Baumwerk: nah, mittel, weit, Foto
+  if (WALD_BAUMWERK.has(art)) return { nah: 12, mittel: 28, weit: 90, fern: STREU_FERN, varianten: WALD_ZONEN_BAEUME.has(art) ? 2 : 3 };   // Baumwerk: nah, mittel, weit, Foto
   if (NADEL.has(art)) return { nah: 12, mittel: 75, fern: STREU_FERN, varianten: 3 };
   if (art === 'palme') return { nah: 26, mittel: 82, fern: STREU_FERN, varianten: 3 };
   if (kannAstbaum(art)) return { nah: 13, mittel: 26, weit: 90, fern: STREU_FERN, varianten: 3 };
@@ -328,7 +328,7 @@ export function createNatur(scene, { istWeg = () => false, renderer = null, bode
       });
       toepfe.push(...FERN[art]);
     } else if (cfg.fern) {
-      const farben = bwMat ? { krone: bwMat.avg.clone().multiplyScalar(0.62), stamm: new THREE.Color(BW_STAMM[art] ?? 0x5a4a3c) } : null;
+      const farben = bwMat ? { krone: bwMat.avg.clone().multiplyScalar(0.62), stamm: new THREE.Color(BW_STAMM[waldBaumBasis(art)] ?? 0x5a4a3c) } : null;
       FERN[art] = [{ art, geo: fernForm(art, erste, farben), mat: material(0), mesh: null, n: 0, kap: 0, stufe: 'fern' }]; toepfe.push(...FERN[art]);
     }
     // Kollisionsradius bei Skala 1 (Geh-Modus): Fundus von Hand, Engine aus dem Asset
@@ -343,6 +343,7 @@ export function createNatur(scene, { istWeg = () => false, renderer = null, bode
   const atlasBaeume = Object.keys(FERN).flatMap(art => NAH[art].map((t, v) => ({
     art: art + '#' + v, geometrie: t.atlasGeo ?? (t.mat.karten && MITTEL_T[art] ? MITTEL_T[art][v].geo : t.geo),
     ...(t.mat.karten ? { karten: t.mat.karten, mittelFarbe: t.mat.avg } : {}),
+    ...(waldBaumSchnee(art) ? { schnee: waldBaumSchnee(art) } : {}),
   })));
   let impostor = null, atlasFehler = false, letzteBildzeit = 0;
   function setzeFernformen(art, neue) {

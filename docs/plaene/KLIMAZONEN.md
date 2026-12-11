@@ -72,3 +72,11 @@ Blüten/Pollen/Glühwürmchen als Akzente – Licht und Schatten haben Vorrang (
 - Bild je neue Art (Tree Lab / Natur-Labor) und je Zone in Wildgrund (`?test=1&seed=7&ort=zone-<key>`), angesehen.
 - Bildsatz vorher/nachher Seed 7 + 1337: Mischwald, Nadelwald, Regenwald – „zu viel“ vs. jetzt.
 - Leistung: Flug durch den Wald nicht schlechter als vorher (SwiftShader-Vergleich, gleiche Kamera).
+
+## Stand 11.12. (erste Runde fertig)
+- K0 ✅ `klimazonen.js` (+ `zonenBoden`, `zonenBaum`, `ERSATZ`), Bodenfarbe in `planet-hoehe.js`, HUD, Sprungorte `?ort=zone-<key>` (Grobgitter → feine Nachsuche → freier Platz ohne Stamm, Blick in die Zone), Fernwald-Punkte je Zone (`kachel-bau.js`, Feld `fern`).
+- K1 ✅ 7 Arten in `baumwerk-arten-zonen.js`, Herbst-Palette. In Wildgrund 2 Varianten je Zonen-Art; Varianten `ahornHerbst|birkeHerbst|bucheHerbst` (Herbstlaub) und `fichteSchnee|tanneSchnee|kieferSchnee` (Schnee) in `wald-baumwerk.js`.
+- K2 ✅ `pflanze-zonen.js` + `pflanze-bambus.js`. K3 ✅ Schnee-Shader + Impostor-Schnee.
+- K4 teilweise: Lichtungen (~200 m) und Gruppen (~40 m) in `natur-streu.js` (`waldGefuege`). Offen: Altersklassen über Baumwerk `alter`.
+- K5 teilweise: wärmere Sonne/Füllung, Waldboden oliv-braun, Dunst + Sonnenwärme je Zone am Spieler (`planet.js` `zonenStimmung`). Offen: Pollen, Glühwürmchen, Blütenblätter im Wind.
+- Schwach (Agents): Mangroven-Wurzeln dünn, Kirsche aus 12 m fliederfarben-grau, Krüppelkiefer wirkt buschig, Urwaldriese nicht schirmflach, keine Lianen.

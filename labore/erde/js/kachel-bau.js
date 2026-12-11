@@ -9,6 +9,7 @@ import { kuestenBaumSkala, kuestenWaldFaktor } from './wald-kueste.js';
 import { rng, hashSeed } from '../../../engine/core/rng.js';
 import { waldmarken, waldSkala, ZIEL_HOEHE } from './waldmassstab.js';
 import { walderdeGewicht } from './walderde.js';
+import { KLIMAZONEN, zonenBaum } from './klimazonen.js?v=20261211-k0';
 const NF = FELDER.length, WI = FELDER.indexOf('wasser'), HI = FELDER.indexOf('h'), FI = FELDER.indexOf('fluss');
 
 export const ZELLEN = 32; // 33×33 Punkte je Kachel
@@ -185,7 +186,7 @@ export function baueKachel(k, planet, N = ZELLEN, walderdeAn = false) {
 // ---------- Fernwald: Bäume als Punkte (ein Eckpunkt je Baum, im Shader als Silhouette) ----------
 // Nur für mittlere/grobe Kacheln (140 m … 2,5 km Kante); nah stehen die echten Bäume (natur.js).
 // Dichte wie bei den echten Bäumen (waldDichte), grobe Zellen bündeln mehrere Bäume in einem größeren Punkt.
-const FW = { temp: FELDER.indexOf('temp'), feuchte: FELDER.indexOf('feuchte'), h: FELDER.indexOf('h'), wasser: FELDER.indexOf('wasser'), vulkan: FELDER.indexOf('vulkan'), kueste: FELDER.indexOf('kueste') };
+const FW = { temp: FELDER.indexOf('temp'), feuchte: FELDER.indexOf('feuchte'), h: FELDER.indexOf('h'), wasser: FELDER.indexOf('wasser'), vulkan: FELDER.indexOf('vulkan'), kueste: FELDER.indexOf('kueste'), gebirge: FELDER.indexOf('gebirge') };
 function fernBaeume(k, planet, N, M, P, D, IF, nor, kante, abstand, cx, cy, cz) {
   if (kante < 140 || kante > 2500 || !planet.flecken) return null;   // feinere Kacheln liegen im Bereich der echten Bäume
   const NF = FELDER.length, z = rng(hashSeed(planet.seed, 'fernwald', k.key));
@@ -201,7 +202,11 @@ function fernBaeume(k, planet, N, M, P, D, IF, nor, kante, abstand, cx, cy, cz) 
     if (flach < 0.8) continue;
     const T = IF[g * NF + FW.temp], F = IF[g * NF + FW.feuchte];
     const fl = planet.flecken(D[g * 3], D[g * 3 + 1], D[g * 3 + 2]);
-    const wald = waldDichte(T, F, fl);
+    // Klimazone (wie natur-streu): Dichte, Baumart, Höhe und Fernfarbe der Zone – sonst sähe ein Mammutwald von weitem wie Fichtenwald aus
+    const zo = planet.zone ? planet.zone(D[g * 3], D[g * 3 + 1], D[g * 3 + 2],
+      { temp: T, feuchte: F, h, kueste: IF[g * NF + FW.kueste], gebirge: IF[g * NF + FW.gebirge], vulkan: IF[g * NF + FW.vulkan] }) : null;
+    const Z = zo && zo.i >= 0 && zo.w > 0.5 ? KLIMAZONEN[zo.i] : null;
+    const wald = Z ? Math.max(waldDichte(T, F, fl) * Z.dichte, Z.wald) : waldDichte(T, F, fl);
     const r = planet.radius;
     const deckung = waldDeckung(D[g * 3] * r, D[g * 3 + 1] * r, D[g * 3 + 2] * r);
     const kueste = IF[g * NF + FW.kueste];
@@ -218,12 +223,14 @@ function fernBaeume(k, planet, N, M, P, D, IF, nor, kante, abstand, cx, cy, cz) 
       // Lage: zufällig in der Zelle, bilinear zwischen den vier Eckpunkten (liegt auf dem gezeichneten Boden)
       const a = z(), b = z();
       const g00 = g, g10 = g + 1, g01 = g + M, g11 = g + M + 1;
-      const nadel = z() < na;
-      const typ = fernwaldTyp(nadel, palme, wald, buendel, (a * 17.63 + b * 11.19) % 1);
-      const art = typ === 2 ? 'palme' : nadel ? 'fichte' : warm > 0.5 ? 'tropenbaum' : 'buche';
+      const wahl = z();
+      const zb = Z ? zonenBaum(Z, wahl, (wahl * 2971.3) % 1, null) : null;
+      const nadel = zb ? FERN_NADEL.has(zb.art) : wahl < na;
+      const typ = zb ? (FERN_PALME.has(zb.art) ? 2 : nadel ? 0 : 1) : fernwaldTyp(nadel, palme, wald, buendel, (a * 17.63 + b * 11.19) % 1);
+      const art = zb ? zb.art : typ === 2 ? 'palme' : nadel ? 'fichte' : warm > 0.5 ? 'tropenbaum' : 'buche';
       const wurf = z();
       const riese = urwald && art === 'tropenbaum' && wurf > 0.93;   // Urwaldriese ragt über das Dach
-      const hoehe = ZIEL_HOEHE[art] * (riese ? (45 + 25 * (wurf - 0.93) / 0.07) / ZIEL_HOEHE.tropenbaum : urwald ? 0.8 + 0.4 * wurf : waldSkala(art, wald, fl, wurf)) * (1 + 0.13 * (buendel - 1))
+      const hoehe = zb ? zb.h * (1 + 0.13 * (buendel - 1)) * kuestenBaumSkala(kuestenfaktor, kueste, h, wurf) : ZIEL_HOEHE[art] * (riese ? (45 + 25 * (wurf - 0.93) / 0.07) / ZIEL_HOEHE.tropenbaum : urwald ? 0.8 + 0.4 * wurf : waldSkala(art, wald, fl, wurf)) * (1 + 0.13 * (buendel - 1))
         * kuestenBaumSkala(kuestenfaktor, kueste, h, wurf);
       const p = [0, 0, 0];
       for (let c = 0; c < 3; c++) {
@@ -234,7 +241,8 @@ function fernBaeume(k, planet, N, M, P, D, IF, nor, kante, abstand, cx, cy, cz) 
       pos.push(p[0] + p[0] / l * mitteH - cx, p[1] + p[1] / l * mitteH - cy, p[2] + p[2] / l * mitteH - cz);
       gr.push(hoehe, typ);
       const t = 0.85 + 0.3 * z() + (fl - 0.5) * 0.2;
-      if (nadel) col.push(0.14 * t, 0.24 * t, 0.18 * t);
+      if (Z?.fern) col.push(Z.fern[0] * t, Z.fern[1] * t, Z.fern[2] * t);
+      else if (nadel) col.push(0.14 * t, 0.24 * t, 0.18 * t);
       else if (typ === 2) col.push(0.19 * t, 0.30 * t, 0.125 * t);
       else col.push((0.21 - 0.05 * warm) * t, (0.31 - 0.03 * warm) * t, (0.16 - 0.02 * warm) * t);
     }
@@ -242,6 +250,9 @@ function fernBaeume(k, planet, N, M, P, D, IF, nor, kante, abstand, cx, cy, cz) 
   if (!pos.length) return null;
   return { pos: new Float32Array(pos), groesse: new Float32Array(gr), farbe: new Uint8Array(col.map((x) => Math.min(255, x * 255))) };
 }
+
+const FERN_NADEL = new Set(['fichte', 'tanne', 'kiefer', 'fichteSchnee', 'tanneSchnee', 'kieferSchnee', 'mammutbaum', 'krueppelkiefer']);
+const FERN_PALME = new Set(['palme', 'baumfarn']);
 
 // Höhe des GEZEICHNETEN Bodens bei (u, v): dasselbe Dreieck wie im Index (Diagonale a–d), nicht die echte Höhe.
 // Grobe ferne Kacheln schneiden Grate um bis zu ~26 m ab – Altbäume auf echter Höhe schwebten dort über dem Kamm (Seed 7, 10.12.).

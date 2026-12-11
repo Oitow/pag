@@ -6,7 +6,7 @@ import { massivHoehe } from './gratmassiv.js';
 import { createNoise3D } from '../../../engine/core/noise.js';
 import { createGeoGitter } from './geo-gitter.js';
 import { GESTEIN_FARBE } from './geologie.js?v=20261209-g2';
-import { tempAm, bodenFarbe } from './klima.js?v=20261209-g2';
+import { tempAm, bodenFarbe } from './klima.js?v=20261211-k0';
 import { createGelaendeformen } from './gelaendeformen/index.js?v=20261210-formen5';
 import { createHangFeld } from './gelaendeformen/hang.js?v=20261210-formen5';
 import { kuestenProfil, kuestenRelief } from './kuestenprofil.js';

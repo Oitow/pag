@@ -7,7 +7,7 @@
 // alles andere aus engine/models/natur (natur-assets). Welche Quelle → natur.js.
 import { kachelUV, kachelMitte, wuerfelZuKugel } from './planet-baum.js';
 import { rng, hashSeed } from '../../../engine/core/rng.js';
-import { waldDichte, biom, BIOM } from './klima.js?v=20261209-g2';
+import { waldDichte, biom, BIOM } from './klima.js?v=20261211-k0';
 import { GESTEIN, GESTEIN_FARBE } from './geologie.js?v=20261209-g2';
 import { waehleBaum } from './wachstum.js';
 import { waldmarken, waldSkala, ZIEL_HOEHE } from './waldmassstab.js';
@@ -32,6 +32,8 @@ export const STREU_ARTEN = [
   'erzbrocken', 'ammonit', 'quarzdruse',
   // Klimazonen (klimazonen.js, engine/models/natur/pflanze-zonen.js) – hinten anhängen, damit alte Indizes bleiben
   'heidekraut', 'riesenblatt', 'termitenhuegel', 'bambushorst', 'bromelie', 'bluetenblaetter', 'schneehaufen',
+  'mammutbaum', 'urwaldriese', 'baumfarn', 'mangrove', 'kirsche', 'baobab', 'krueppelkiefer',
+  'ahornHerbst', 'birkeHerbst', 'bucheHerbst', 'fichteSchnee', 'tanneSchnee', 'kieferSchnee',
 ];
 const A = Object.fromEntries(STREU_ARTEN.map((a, i) => [a, i]));
 export const STRIDE = 10; // art, px, py, pz (m, relativ zur Kachelmitte auf Meereshöhe), skala, drehung, r, g, b, tiefer (m unter dem Boden)

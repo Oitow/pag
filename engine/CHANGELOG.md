@@ -1,5 +1,12 @@
 # Engine-Changelog
 
+## 2026-12-11 – Klimazonen: neue Bäume, Zonen-Pflanzen, Schnee (Plan docs/plaene/KLIMAZONEN.md)
+- models/natur/baumwerk-arten 1.2.0 (additiv) + neu baumwerk-arten-zonen 1.0.0: sieben neue Arten `mammutbaum`, `urwaldriese` (Brettwurzeln), `baumfarn`, `mangrove` (Stelzwurzeln), `kirsche` (Blüte), `baobab`, `krueppelkiefer`; baumwerk 1.2.0: optionale Artfelder `flareH`, `profil(u)`
+- models/natur/baumwerk-texturen 1.2.0 (additiv): Rinde `faser`, Blatt-Typen `wedel` und `bluete`, `laubAtlas(art, stil, { palette: 'herbst' })` und `baumwerkLook(art, stil, { palette })` → Ahorn rot, Birke gold, Buche kupfer
+- models/natur/natur-assets 1.2.0 (additiv): Familie `zonen` aus neu pflanze-zonen 1.0.0 + pflanze-bambus 1.0.0 – `heidekraut`, `riesenblatt`, `termitenhuegel`, `bambushorst`, `bromelie`, `bluetenblaetter`, `schneehaufen`
+- render/baumwerk-material 1.1.0 (additiv): `baumwerkMaterialien(tex, stil, { schnee })`, Uniform `bwSchnee`, `BAUMWERK_SCHNEE_GLSL` für fremde Shader, `baumwerkSchneeRegelbar(an)` (Tree Lab) – Schnee auf nach oben zeigenden Zweigen, „oben“ = lokale Baum-y (Kugelwelt)
+- render/baum-impostor 1.7.0 (additiv): je Baum optional `schnee` (in die Fotos gebacken)
+
 ## 2026-12-10 – Baumwerk 1.1: schönere Bäume + Weide
 - models/natur/baumwerk-texturen 1.1.0: Blattatlas zeichnet verzweigte Zweiglein mit überlappenden Blättern (hinten dunkler, vorn heller, verkürzt, helle Unterseiten) statt Fiederwedel; Birkenrinde mit feinen Korkporen statt großer Flecken; Buche mittelgrau mit Moos; Eiche/Fichte heller
 - models/natur/baumwerk-arten 1.1.0 (additiv): neue Art `weide` (Trauerweide, Alias `willow`); neue optionale Parameter `rinde.kachel` (Kachelbreite in m), `blatt.anordnung|zweige|proZweig|bogen`, `laubAb` (kein Laub unter laubAb·H); Birke mit dunklem Stammfuß
