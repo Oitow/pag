@@ -137,6 +137,7 @@
 | baum-arten | `engine/models/natur/baum-arten.js` | Reine Parameter-Daten der Baumarten (Wuchs, Verzweigung, Laubform, Farben, Jahreszeiten) für baum-skelett/baum | entwurf |
 | baum-skelett | `engine/models/natur/baum-skelett.js` | Ast-Skelett eines Baums aus Art-Parametern + Seed: rekursive Verzweigung mit Tropismus, Krümmung, Verjüngung, Laub-Knoten und Nadel-Etagen (reine Logik) | entwurf |
 | baum | `engine/models/natur/baum.js` | Prozedurale Low-Poly-Bäume (14 Arten) als EINE Geometrie mit Vertexfarben + Wind-Attribut; Jahreszeit, Alter, Detailstufe | entwurf |
+| baumwerk-arten-zonen | `engine/models/natur/baumwerk-arten-zonen.js` | Sieben Baumarten für Klimazonen (Baumwerk): Mammutbaum, Urwaldriese, Baumfarn, Mangrove, Kirsche, Baobab, Krüppelkiefer | entwurf |
 | baumwerk-arten | `engine/models/natur/baumwerk-arten.js` | Artdaten für Baumwerk (realistische Bäume): Wuchs, Astbildung, Dicke, Wind, Rinden- und Blatttyp je Art; Stile | entwurf |
 | baumwerk-skelett | `engine/models/natur/baumwerk-skelett.js` | Baumwerk-Kern: Asthierarchie (Skelett) mit Seed je Ast, Alter (welche Äste existieren, Röhrenmodell-Dicke), Wind-Gewichte, Kronenbox, Rausch-Helfer | entwurf |
 | baumwerk-texturen | `engine/models/natur/baumwerk-texturen.js` | Prozedurale Baumwerk-Texturen ohne Downloads: kachelbare Rinde (Farbe + Normal) je Rindentyp und Blattgruppen-Atlas (2×2) je Blatttyp; Material-Cache je Art × Stil | entwurf |
@@ -319,7 +320,7 @@
 | ao | boden-anpassung |
 | arbeit | character-clips-mehr |
 | art | baum-arten |
-| arten | baumwerk-arten |
+| arten | baumwerk-arten-zonen, baumwerk-arten |
 | asset | bau-basis, bau-pruefung, bau-dorf-teile, gebaeude-pruefen, haus, bau-licht, bau-markt, mauer, menhir, modul-teile, ruine, schmiede, taverne, tempel, bau-uebung, bau-vorrat, wachturm, bau-wegbau, fundmodelle, landschaftsgruppen, naturfundus, riesenknochen |
 | ast | kleinzeug, totholz-form, totholz, riesenwald-teile |
 | astar | worldgen-path |
@@ -355,9 +356,9 @@
 | bau | bau-basis, bau-pruefung, bau-teile, bau-dorf-teile, gebaeude-pruefen, haus, bau-licht, bau-markt, mauer, menhir, modul-teile, ruine, schmiede, taverne, tempel, bau-uebung, bau-vorrat, wachturm, bau-wegbau, bau-instanzen, bauplan |
 | bauen | welt-aenderung |
 | baukasten | modul-kern, spiel |
-| baum | kippkoerper, klettern, astbaum, baum-arten, baum-skelett, baum, baumwerk-arten, baumwerk-skelett, baumwerk-texturen, baumwerk, laub-klumpen, nadelbaum, natur-assets, natur-basis, naturfundus, riesenbaum-form, riesenbaum-krone, riesenbaum-netz, riesenbaum, baum-impostor, baumwerk-material, natur-oberflaeche |
+| baum | kippkoerper, klettern, astbaum, baum-arten, baum-skelett, baum, baumwerk-arten-zonen, baumwerk-arten, baumwerk-skelett, baumwerk-texturen, baumwerk, laub-klumpen, nadelbaum, natur-assets, natur-basis, naturfundus, riesenbaum-form, riesenbaum-krone, riesenbaum-netz, riesenbaum, baum-impostor, baumwerk-material, natur-oberflaeche |
 | baumstumpf | totholz |
-| baumwerk | baumwerk-arten, baumwerk-skelett, baumwerk-texturen, baumwerk, baumwerk-material |
+| baumwerk | baumwerk-arten-zonen, baumwerk-arten, baumwerk-skelett, baumwerk-texturen, baumwerk, baumwerk-material |
 | bauplan | ruine, bauplan |
 | beben | grosszauber-riss, grosszauber-wand, grosszauber-welle, grosszauber, grosszauber-mesh |
 | bedrohung | bedrohung |
@@ -613,7 +614,7 @@
 | klein | hase |
 | kleinzeug | kleinzeug, kugelraster |
 | klettern | ausdauer, klettern, modul-spieler |
-| klima | wetter, worldgen-biomes, worldgen-climate |
+| klima | baumwerk-arten-zonen, wetter, worldgen-biomes, worldgen-climate |
 | klimazone | pflanze-zonen |
 | knochen | kleinzeug, riesenknochen, fundorte |
 | knoepfe | touch-stick |
@@ -711,7 +712,7 @@
 | nahzone | nahwelt |
 | namensschild | modul-bewohner, figur-schild |
 | nass | element-reaktionen |
-| natur | astbaum, baum-arten, baum-skelett, baum, baumwerk-arten, baumwerk-skelett, baumwerk-texturen, baumwerk, fels-basis, fels-form, fels, kleinzeug, landschaftsgruppen, laub-klumpen, nadelbaum, natur-assets, natur-basis, naturfundus, pflanze-bambus, pflanze-basis, pflanze-blume, pflanze-boden, pflanze-busch, pflanze-formen, pflanze-unterwuchs, pflanze-wueste, pflanze-zonen, riesenbaum-form, riesenbaum-krone, riesenbaum-netz, riesenbaum, riesenknochen, totholz-form, totholz, baumwerk-material, laub-karten, natur-material, natur-oberflaeche, scatter-mesh |
+| natur | astbaum, baum-arten, baum-skelett, baum, baumwerk-arten-zonen, baumwerk-arten, baumwerk-skelett, baumwerk-texturen, baumwerk, fels-basis, fels-form, fels, kleinzeug, landschaftsgruppen, laub-klumpen, nadelbaum, natur-assets, natur-basis, naturfundus, pflanze-bambus, pflanze-basis, pflanze-blume, pflanze-boden, pflanze-busch, pflanze-formen, pflanze-unterwuchs, pflanze-wueste, pflanze-zonen, riesenbaum-form, riesenbaum-krone, riesenbaum-netz, riesenbaum, riesenknochen, totholz-form, totholz, baumwerk-material, laub-karten, natur-material, natur-oberflaeche, scatter-mesh |
 | nebel | modul-himmel, himmel, wetter |
 | netz | entitaeten, sdf-netz, riesenbaum-netz, gauss-saat, worldgen-wege |
 | netzwerk | schnappschuss-puffer |
@@ -1039,7 +1040,7 @@
 | zielen | ziel-wahl |
 | zielscheibe | bau-uebung |
 | zinnen | bau-teile, mauer, wachturm |
-| zonen | welt-plan |
+| zonen | baumwerk-arten-zonen, welt-plan |
 | zoom | follow-camera, touch-stick |
 | zopf | character-parts-haar, figur-haar |
 | zufall | rng |
@@ -3355,10 +3356,23 @@ szene.add(new THREE.Mesh(geometrie, standardMaterial()));
 
 Genutzt von: erde, natur, riesenjagd · Tags: natur, baum, wald, vegetation, lowpoly, prozedural, wind, jahreszeit · THREE: ja
 
-### baumwerk-arten · `engine/models/natur/baumwerk-arten.js` · v1.1.0 · entwurf
+### baumwerk-arten-zonen · `engine/models/natur/baumwerk-arten-zonen.js` · v1.0.0 · entwurf
+Sieben Baumarten für Klimazonen (Baumwerk): Mammutbaum, Urwaldriese, Baumfarn, Mangrove, Kirsche, Baobab, Krüppelkiefer
+
+- `ZONEN_ARTEN {mammutbaum,urwaldriese,baumfarn,mangrove,kirsche,baobab,krueppelkiefer} (werden in BAUMWERK_ARTEN eingemischt, Format wie dort)`
+
+```js
+import { baueBaumwerk } from '../../engine/models/natur/baumwerk.js';
+const b = baueBaumwerk('mammutbaum', 7, { lod: 1 });   // Art-H ≈ 70 m
+```
+
+Genutzt von: – · Tags: natur, baum, baumwerk, arten, klima, zonen · THREE: nein
+
+### baumwerk-arten · `engine/models/natur/baumwerk-arten.js` · v1.2.0 · entwurf
 Artdaten für Baumwerk (realistische Bäume): Wuchs, Astbildung, Dicke, Wind, Rinden- und Blatttyp je Art; Stile
 
-- `BAUMWERK_ARTEN {eiche,buche,ahorn,birke,kiefer,fichte,tanne,weide}`
+- `BAUMWERK_ARTEN {eiche,buche,ahorn,birke,kiefer,fichte,tanne,weide + mammutbaum,urwaldriese,baumfarn,mangrove,kirsche,baobab,krueppelkiefer}`
+- `laubZweige/laubKrone/quirle (Spawn-Helfer)`
 - `BAUMWERK_STILE {natural,painterly,ps2}`
 - `BAUMWERK_STANDARD`
 - `artName(name) -> key|null`
@@ -3397,12 +3411,12 @@ const sk = baueSkelett('buche', { seed: 7, alter: 0.8 });   // sk.branches[i].ex
 
 Genutzt von: treeclaude · Tags: natur, baum, baumwerk, skelett, aeste, alter, wind · THREE: ja
 
-### baumwerk-texturen · `engine/models/natur/baumwerk-texturen.js` · v1.1.0 · entwurf
+### baumwerk-texturen · `engine/models/natur/baumwerk-texturen.js` · v1.2.0 · entwurf
 Prozedurale Baumwerk-Texturen ohne Downloads: kachelbare Rinde (Farbe + Normal) je Rindentyp und Blattgruppen-Atlas (2×2) je Blatttyp; Material-Cache je Art × Stil
 
 - `rindenTextur(art, stil, { klein, schrittweise }) -> { map, normal|null, weiter(ms) -> fertig, fertig }`
-- `laubAtlas(art, stil) -> { tex, avg: THREE.Color }`
-- `baumwerkLook(art, stil) -> { bark, leaf, barkDepth, leafDepth, avg, textures } (gecacht)`
+- `laubAtlas(art, stil, { palette: 'herbst' }) -> { tex, avg: THREE.Color }`
+- `baumwerkLook(art, stil, { palette }) -> { bark, leaf, barkDepth, leafDepth, avg, textures } (gecacht)`
 - `baumwerkLookAufraeumen(stilBehalten)`
 - `datenTextur(data, w, h, srgb, wiederholen, nearest)`
 
@@ -3413,7 +3427,7 @@ const m = baumwerkLook('tanne', 'natural');   // m.avg = mittlere Laubfarbe (fü
 
 Genutzt von: erde, treeclaude · Tags: natur, baum, baumwerk, textur, rinde, laub, atlas, prozedural · THREE: ja
 
-### baumwerk · `engine/models/natur/baumwerk.js` · v1.1.0 · entwurf
+### baumwerk · `engine/models/natur/baumwerk.js` · v1.2.0 · entwurf
 Realistische Bäume (EIN Baum-Generator): Rinde als Röhren mit Parallel-Transport-Rahmen + Laub als Blattgruppen-Karten mit Kugel-Normalen, kohärente Wind-Attribute, 2 LOD-Stufen
 
 - `baueBaumwerk(art, seed, { lod 0|1|2 (nah|mittel|weit), detail 0.3–1 (Laub), rinde 0–1 (Rinden-Detail Nahstufe), alter, hoehe, stil, dichte, breite, dicke, laub }) -> { rinde, laub, info, skelett }`

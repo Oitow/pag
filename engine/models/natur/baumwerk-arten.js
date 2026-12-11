@@ -1,12 +1,12 @@
 /**
  * @modul    baumwerk-arten
  * @zweck    Artdaten für Baumwerk (realistische Bäume): Wuchs, Astbildung, Dicke, Wind, Rinden- und Blatttyp je Art; Stile
- * @api      BAUMWERK_ARTEN {eiche,buche,ahorn,birke,kiefer,fichte,tanne,weide} ; BAUMWERK_STILE {natural,painterly,ps2} ; BAUMWERK_STANDARD ; artName(name) -> key|null ; artVon(name) -> Artdaten ; kannBaumwerk(name) -> bool
+ * @api      BAUMWERK_ARTEN {eiche,buche,ahorn,birke,kiefer,fichte,tanne,weide + mammutbaum,urwaldriese,baumfarn,mangrove,kirsche,baobab,krueppelkiefer} ; laubZweige/laubKrone/quirle (Spawn-Helfer) ; BAUMWERK_STILE {natural,painterly,ps2} ; BAUMWERK_STANDARD ; artName(name) -> key|null ; artVon(name) -> Artdaten ; kannBaumwerk(name) -> bool
  * @beispiel
  *   import { BAUMWERK_ARTEN, artVon } from '../../engine/models/natur/baumwerk-arten.js';
  *   const h = artVon('oak').H;   // englische Namen (oak, birch, pine, …) gehen auch
  * @tags     natur, baum, baumwerk, arten, wald
- * @version  1.1.0
+ * @version  1.2.0
  * @status   entwurf
  * @three    nein
  */
@@ -14,12 +14,13 @@
 /* Längen in Metern, Mensch = 1,8 m.
    lv[ebene]: seg = Segmentlänge, wander = Richtungsrauschen, kink = Knick-Chance, trop = Licht/Schwerkraft (+ nach oben), rad = Ringsegmente
    grow = Wachstumsdauer je Ebene (Anteil am Leben), tipR/K/pipe = Röhrenmodell (Leonardo-Regel) für die Dicke
-   rinde = Rindentextur (typ furchen|birke|platten|glatt), blatt = Blattatlas (typ gelappt|oval|hand|nadel), rindeTon = Vertexfarbe je Ast */
+   rinde = Rindentextur (typ furchen|faser|birke|platten|glatt), blatt = Blattatlas (typ gelappt|oval|hand|nadel|wedel|bluete), flareH/profil = Stammfuß-Höhe/Stammprofil, rindeTon = Vertexfarbe je Ast */
+import { ZONEN_ARTEN } from './baumwerk-arten-zonen.js';   // Kreis-Import ist ok: Helfer werden erst beim Bauen benutzt
 const D = Math.PI / 180;
 const sstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 // Laubbaum-Ebenen 1 und 2 (Eiche, Buche, Ahorn teilen sich die Feinverzweigung)
-function laubZweige(b, r, H, S, out) {
+export function laubZweige(b, r, H, S, out) {
   if (b.level === 1) {
     const n = Math.round((8 + 5 * r()) * S.dens * (b.len / (0.55 * H)));
     for (let i = 0; i < n; i++) { const t = 0.12 + 0.88 * (i + 0.3 + 0.4 * r()) / n; out.push({ t, phi: i * 2.4 + r(), ang: (40 + 30 * r()) * D, len: b.len * (0.4 + 0.15 * r()) * (1 - 0.45 * t) }); }
@@ -29,14 +30,14 @@ function laubZweige(b, r, H, S, out) {
   }
 }
 // Krone eines Laubbaums: Seitenäste + Leittriebe am Stammende
-function laubKrone(seiten, leiter, b, r, H, out) {
+export function laubKrone(seiten, leiter, b, r, H, out) {
   const nSide = seiten[0] + Math.floor(r() * seiten[1]);
   for (let i = 0; i < nSide; i++) out.push({ t: 0.55 + 0.35 * r(), phi: r() * 6.283, ang: (seiten[2] + seiten[3] * r()) * D, len: H * (seiten[4] + seiten[5] * r()), kind: 'limb' });
   const nL = leiter[0] + (r() < 0.55 ? 1 : 0) + (r() < 0.2 ? 1 : 0), ph0 = r() * 6.283;
   for (let i = 0; i < nL; i++) out.push({ t: 1, phi: ph0 + i * 6.283 / nL + (r() - 0.5) * 0.7, ang: (leiter[1] + leiter[2] * r()) * D, len: H * (leiter[3] + leiter[4] * r()), kind: 'leader' });
 }
 // Nadelbaum: Quirle am Stamm (breite = Länge unten, winkel = Abstand vom Stamm in Grad)
-function quirle(b, r, H, S, out, q) {
+export function quirle(b, r, H, S, out, q) {
   let h = q.ab + 0.4 * r();
   while (h < b.len * 0.97) {
     const t = h / b.len, n = Math.max(q.nMin, Math.round((q.n + 2 * r()) * Math.min(1.3, S.dens))), ph = r() * 6.283;
@@ -189,6 +190,7 @@ export const BAUMWERK_ARTEN = {
     }
   },
 };
+Object.assign(BAUMWERK_ARTEN, ZONEN_ARTEN);
 for (const [k, a] of Object.entries(BAUMWERK_ARTEN)) a.key = k;
 
 const ALIAS = { oak: 'eiche', beech: 'buche', maple: 'ahorn', birch: 'birke', pine: 'kiefer', spruce: 'fichte', fir: 'tanne', willow: 'weide' };

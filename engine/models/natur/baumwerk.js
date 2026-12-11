@@ -8,7 +8,7 @@
  *   const b = baueBaumwerk('eiche', 7, { lod: 0, detail: 0.6 }), m = baumwerkLook('eiche', 'natural');
  *   scene.add(new THREE.Mesh(b.rinde, m.bark), new THREE.Mesh(b.laub, m.leaf));   // pro Frame BAUMWERK_U.uTime.value = t
  * @tags     natur, baum, baumwerk, wald, lod, wind, rinde, laub, prozedural
- * @version  1.1.0
+ * @version  1.2.0
  * @status   entwurf
  * @three    ja
  */
@@ -66,7 +66,8 @@ export function baueGeometrie(sk, o) {
       B.crossVectors(T, Nn);
       let r = radiusAt(sp, b, s) * M;
       if (b.level > 0 && !b.dead) r *= 1 + 0.35 * Math.exp(-s / ((b.parR || 0.05) * 1.4 + 0.02));   // Astkragen am Ansatz
-      const y = at.p.y, fl = b.level === 0 ? sp.flare * Math.exp(-Math.max(0, y) / (0.055 * H)) : 0;
+      const y = at.p.y, fl = b.level === 0 ? sp.flare * Math.exp(-Math.max(0, y) / ((sp.flareH || 0.055) * H)) : 0;   // flareH: Höhe der Stammfuß-Verbreiterung (Anteil an H)
+      if (b.level === 0 && sp.profil) r *= sp.profil(s / b.cl);   // optionales Stammprofil (Flaschen-/Tonnenstamm)
       let cr = 1, cg = 1, cb = 1;
       const ton = sp.rindeTon && sp.rindeTon(b, s, y, H); if (ton) { cr = ton[0]; cg = ton[1]; cb = ton[2]; }
       const ao = b.level === 0 ? 0.5 + 0.5 * sstep(-0.3, 1.8, y) : 0.92 - 0.07 * b.level;

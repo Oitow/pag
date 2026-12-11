@@ -49,3 +49,15 @@ test('Dreiecks-Budget: weit (lod 2) < 1,5k, mittel (lod 1) < 13k, nah (detail 0.
     assert.ok(weit < 1500, `${art} weit ${weit}`);
   }
 });
+
+test('Klimazonen-Arten: alle 7 vorhanden, bauen deterministisch, Herbst-Palette ändert nur das Laub', async () => {
+  const neu = ['mammutbaum', 'urwaldriese', 'baumfarn', 'mangrove', 'kirsche', 'baobab', 'krueppelkiefer'];
+  for (const a of neu) {
+    assert.ok(kannBaumwerk(a), a);
+    assert.deepEqual(baueBaumwerk(a, 4, { lod: 2 }).laub.attributes.position.array, baueBaumwerk(a, 4, { lod: 2 }).laub.attributes.position.array, a);
+  }
+  const { laubAtlas } = await import('./baumwerk-texturen.js');
+  const normal = laubAtlas('ahorn', 'natural').avg, herbst = laubAtlas('ahorn', 'natural', { palette: 'herbst' }).avg;
+  assert.ok(herbst.r > herbst.g && normal.g > normal.r, 'Ahorn im Herbst rot, sonst grün');
+  assert.deepEqual(laubAtlas('fichte', 'natural').avg, laubAtlas('fichte', 'natural', { palette: 'herbst' }).avg);
+});
