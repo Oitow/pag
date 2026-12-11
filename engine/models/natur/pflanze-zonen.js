@@ -18,11 +18,11 @@ import { bambushorst } from './pflanze-bambus.js';
 export const TYPEN = ['heidekraut', 'riesenblatt', 'termitenhuegel', 'bambushorst', 'bromelie', 'bluetenblaetter', 'schneehaufen'];
 
 const pal = (l) => l.map(farbe);
-const HEIDE = pal(['#7a7234', '#86783a', '#6e6a30']), HEIDE_BLUETE = pal(['#b05cc0', '#c46ed0', '#a24ab4']);
-const BLATT = { dunkel: farbe('#1c5a22'), hell: farbe('#3a8c34'), ader: farbe('#b8d890') };
+const HEIDE = pal(['#a063a8', '#9a5aa2', '#a86cae']), HEIDE_BLUETE = pal(['#c27ad0', '#b868c8', '#d088dc']);
+const BLATT = { dunkel: farbe('#103f18'), hell: farbe('#2a7430'), ader: farbe('#b8d890') };
 const TERMITE = pal(['#a8582e', '#b8683a', '#9c5030']);
 const PETAL = pal(['#f2a8c0', '#f8cdd8', '#fff4f4', '#e88aab', '#fbe0ea']);
-const BROM = { gruen: farbe('#62a030'), rot: farbe('#c0261e') };
+const BROM = { gruen: farbe('#62a030'), rot: farbe('#e8281c') };
 const OBEN = [0, 1, 0];
 
 /**
@@ -53,16 +53,16 @@ function huegel(s, r, c, R, H, profil, seg, farbeFn, unruhe = 0.12, rippen = 0) 
 }
 
 function heidekraut(s, r, o) {
-  const g = o.groesse, n = [2, 3, 4][o.detail], seg = [5, 7, 9][o.detail], base = pick(r, HEIDE), polster = [];
+  const g = o.groesse, n = [4, 6, 9][o.detail], seg = [5, 7, 9][o.detail], base = pick(r, HEIDE), polster = [];
   const profil = o.detail === 0 ? [[1, 0], [0.85, 0.55], [0.4, 0.95], [0, 1]] : [[1, 0], [0.96, 0.3], [0.8, 0.65], [0.45, 0.92], [0, 1]];
   for (let i = 0; i < n; i++) {
-    const w = r() * Math.PI * 2, d = i ? range(r, 0.15, 0.3) * g : 0, R = range(r, 0.2, 0.34) * g * (i ? 0.8 : 1), H = range(r, 0.3, 0.5) * g * (i ? 0.85 : 1);
+    const w = r() * Math.PI * 2, d = i ? range(r, 0.2, 0.5) * g : 0, R = range(r, 0.26, 0.4) * g, H = range(r, 0.26, 0.42) * g * (i ? 0.85 : 1);
     const c = [Math.cos(w) * d, -0.02, Math.sin(w) * d];
     polster.push({ c, R, H });
-    huegel(s, r, c, R, H, profil, seg, (ny) => mische(hell(base, 0.5), hell(base, 1.15), ny), 0.14);
+    huegel(s, r, c, R, H, profil, seg, (ny) => mische([0.3, 0.27, 0.14], hell(base, 1.1), Math.pow(ny, 0.6)), 0.14);
   }
   const bl = pick(r, HEIDE_BLUETE);
-  for (let i = 0, m = [24, 60, 110][o.detail]; i < m; i++) {   // lila Blütenspitzen auf der Oberfläche
+  for (let i = 0, m = [20, 50, 90][o.detail]; i < m; i++) {   // lila Blütenspitzen auf der Oberfläche
     const { c, R, H } = polster[i % n], th = r() * Math.PI * 2, dd = Math.sqrt(r()) * R * 0.9;
     const x = c[0] + Math.cos(th) * dd, z = c[2] + Math.sin(th) * dd, y = c[1] + H * Math.sqrt(Math.max(0, 1 - (dd / R) ** 2)) * 0.92;
     const q = seiteZu(th), b = 0.022 * g, h = range(r, 0.07, 0.13) * g;
@@ -71,10 +71,10 @@ function heidekraut(s, r, o) {
 }
 
 function riesenblatt(s, r, o) {
-  const n = [3, 4, 6][o.detail], k = [4, 5, 6][o.detail], H0 = range(r, 1.1, 1.9) * o.groesse, start = r() * Math.PI * 2;
+  const n = [7, 9, 12][o.detail], k = [4, 5, 6][o.detail], H0 = range(r, 1.5, 2.1) * o.groesse, start = r() * Math.PI * 2;
   const herz = (t) => (t >= 1 ? 0 : t < 0.3 ? 0.5 + 0.5 * Math.sin((t / 0.3) * Math.PI / 2) : Math.pow(Math.cos(((t - 0.3) / 0.7) * Math.PI / 2), 0.8));
   for (let i = 0; i < n; i++) {
-    const w = start + (i / n) * Math.PI * 2 + range(r, -0.35, 0.35), H = H0 * (i === 0 ? 1 : range(r, 0.5, 0.9)), sc = H / 1.5;
+    const w = start + (i / n) * Math.PI * 2 + range(r, -0.35, 0.35), H = H0 * (i === 0 ? 1 : range(r, 0.55, 0.95)), sc = H / 1.5;
     const d = range(r, 0.12, 0.35) * H, top = [Math.cos(w) * d, H, Math.sin(w) * d];
     s.rohr([[0, -0.03, 0], [top[0] * 0.25, H * 0.5, top[2] * 0.25], top], [0.03 * sc, 0.022 * sc, 0.015 * sc], [0.3, 0.52, 0.22], (t) => t * 0.3, { seiten: 3 });
     const L = range(r, 0.85, 1.15) * (0.6 + 0.4 * sc), W = L * range(r, 0.5, 0.6);
@@ -105,10 +105,10 @@ function termitenhuegel(s, r, o) {
 }
 
 function bromelie(s, r, o) {
-  const n = [8, 12, 18][o.detail], k = 3, start = r() * Math.PI * 2, L0 = range(r, 0.45, 0.58) * o.groesse;
+  const n = [8, 12, 18][o.detail], k = 3, start = r() * Math.PI * 2, L0 = range(r, 0.55, 0.7) * o.groesse;
   for (let i = 0; i < n; i++) {
     const f = i / n, ring = i % 3, w = start + f * Math.PI * 2 * 2.4 + range(r, -0.2, 0.2);   // 0 = innen, 2 = außen
-    const winkel = [range(r, 1.3, 1.45), range(r, 1.05, 1.25), range(r, 0.7, 0.95)][ring], L = L0 * [0.7, 0.9, 1][ring] * range(r, 0.9, 1.1);
+    const winkel = [range(r, 1.0, 1.15), range(r, 0.8, 1.0), range(r, 0.5, 0.75)][ring], L = L0 * [0.7, 0.9, 1][ring] * range(r, 0.9, 1.1);
     const mitte = bogen3(bogen(L, winkel, range(r, 0.3, 0.7), k), w, [Math.cos(w) * 0.02, 0, Math.sin(w) * 0.02]), rot = ring === 0 ? 1 : ring === 1 ? 0.35 : 0;
     const breite = [0.05, 0.075, 0.05, 0].map((v) => v * L / 0.4);
     s.band(mitte, seiteZu(w), breite, (j, t) => hell(mische(mische(BROM.gruen, BROM.rot, rot), mische(BROM.gruen, BROM.rot, Math.min(1, rot * 1.4)), 1 - t), 0.85 + 0.3 * (ring / 2)), (t) => t * 0.5, { zwei: true });
@@ -116,9 +116,9 @@ function bromelie(s, r, o) {
   bromelieMitte(s);
 }
 
-function bromelieMitte(s) {   // rote Mitte: flache Schale, damit kein Loch klafft
-  const rot = hell(BROM.rot, 0.8);
-  for (let i = 0; i < 6; i++) { const a0 = (i / 6) * Math.PI * 2, a1 = ((i + 1) / 6) * Math.PI * 2; s.dreieckZwei([0, 0.09, 0], [Math.cos(a0) * 0.07, 0.04, Math.sin(a0) * 0.07], [Math.cos(a1) * 0.07, 0.04, Math.sin(a1) * 0.07], rot, 0.1); }
+function bromelieMitte(s) {   // leuchtend rote Mitte: Trichter aus 8 Dreiecken, Farbe hell damit sie nicht im Schatten absäuft
+  const rot = [1, 0.14, 0.1], ring = (a, y) => [Math.cos(a) * 0.1, y, Math.sin(a) * 0.1];
+  for (let i = 0; i < 8; i++) s.dreieckZwei([0, 0.14, 0], ring((i / 8) * Math.PI * 2, 0.26), ring(((i + 1) / 8) * Math.PI * 2, 0.26), i % 2 ? rot : hell(rot, 0.85), 0.1, [1, 0.3, 0.2]);
 }
 
 function bluetenblaetter(s, r, o) {
