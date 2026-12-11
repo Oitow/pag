@@ -6,7 +6,7 @@ import { GESTEIN_NAME } from './geologie.js';
 import { biom, BIOM_NAME, tempAm, waldDichte } from './klima.js';
 import { findeKuestenpanorama } from './planet-panoramen.js';
 import { KLIMAZONEN, klimazone } from './klimazonen.js?v=20261211-k0';
-import { streuKacheln, streueKachel, streuStufe, STREU_ARTEN, STRIDE } from './natur-streu.js?v=20261211-k0';
+import { streuKacheln, streueKachel, streuStufe, STREU_ARTEN, STRIDE } from './natur-streu.js?v=20261211-j0';
 import { ZIEL_HOEHE } from './waldmassstab.js';
 
 const HINDERNIS = { liegenderStamm: 4, granitblock: 1.6, felsnadel: 2, termitenhuegel: 2, baumstumpf: 1, schiefer: 1.6, bambushorst: 3 };

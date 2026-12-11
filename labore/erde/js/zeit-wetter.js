@@ -10,8 +10,8 @@ import { sonnenRichtung, tempJetzt, uhrFuer, ortszeit } from './klima.js';
 
 const WETTER_NAME = { klar: 'klar', heiter: 'heiter', bewoelkt: 'bewölkt', regen: 'Regen', gewitter: 'Gewitter', schnee: 'Schnee', nebel: 'Nebel', sturm: 'Sturm' };
 
-export function createZeitWetter({ seed = 1, sekundenProStunde = 60, zustand = null } = {}) {
-  const uhr = createSpielzeit({ stunde: 9, sekundenProStunde });
+export function createZeitWetter({ seed = 1, sekundenProStunde = 60, zustand = null, startTag = 1 } = {}) {
+  const uhr = createSpielzeit({ stunde: 9, tag: startTag, sekundenProStunde });
   const wetter = createWetter({ seed: seed * 31 + 5 });
   if (zustand?.uhr) uhr.lade(zustand.uhr);
   if (zustand?.wetter) wetter.lade(zustand.wetter);
