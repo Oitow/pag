@@ -341,7 +341,10 @@ export function createNatur(scene, { istWeg = () => false, renderer = null, bode
   // Die Welt startet mit einfachen Fernmodellen. Fotos werden nach dem ersten Bild in kleinen Schritten gerendert.
   const fernErsatz = { ...FERN };
   // Baumwerk: Fotos mit Rinden- und Laubtextur, aus der Mittelstufe (gleiches Skelett, ~4× weniger Dreiecke → Aufnahme ruckelt nicht)
-  const atlasBaeume = Object.keys(FERN).flatMap(art => NAH[art].map((t, v) => ({
+  // Fotos: Zonenarten 1, sonst höchstens 2 Formen je Art – aus der Ferne reicht die Drehung je Baum als Abwechslung.
+  // (71 statt 43 Einträge kosteten doppelt so viel Atlas-Speicher und Aufnahmezeit.)
+  const atlasFormen = (art) => Math.min(NAH[art].length, WALD_ZONEN_BAEUME.has(art) ? 1 : 2);
+  const atlasBaeume = Object.keys(FERN).flatMap(art => NAH[art].slice(0, atlasFormen(art)).map((t, v) => ({
     art: art + '#' + v, geometrie: t.atlasGeo ?? (t.mat.karten && MITTEL_T[art] ? MITTEL_T[art][v].geo : t.geo),
     ...(t.mat.karten ? { karten: t.mat.karten, mittelFarbe: t.mat.avg } : {}),
     ...(waldBaumSchnee(art) ? { schnee: waldBaumSchnee(art) } : {}),
@@ -374,7 +377,7 @@ export function createNatur(scene, { istWeg = () => false, renderer = null, bode
       if (!impostor.weiter(kleinerAtlas ? 4 : 8) || renderer.getContext().isContextLost()) return;
       for (const art of Object.keys(fernErsatz)) {
         const neue = NAH[art].map((_, v) => ({
-          art, geo: impostor.geometrie(art + '#' + v), mat: impostor.material, mesh: null, kap: 0, impostor: true, stufe: 'fern',
+          art, geo: impostor.geometrie(art + '#' + (v % atlasFormen(art))), mat: impostor.material, mesh: null, kap: 0, impostor: true, stufe: 'fern',
         }));
         setzeFernformen(art, neue);
       }
@@ -713,6 +716,7 @@ export function createNatur(scene, { istWeg = () => false, renderer = null, bode
   /** Sichtweiten-Faktor (Grafik-Stufe), 0.5 … 1 */
   function setzeWeite(f) { weiteF = f; schmutzig = true; for (const m of materialien.values()) { if (m.userData.u) m.userData.u.kwWeite.value = m.userData.weite * f; } }
   return { update, fernAtlasSchritt, naheHindernisse, finde, kleineIm, alleIm, form, setzeWind, setzeWeite, neu: () => { schmutzig = true; }, dispose, get info() {
-    return { anzahl, dreiecke: Math.round(dreiecke), top, atlasFertig: impostor?.fertig ?? false };
+    return { anzahl, dreiecke: Math.round(dreiecke), top, atlasFertig: impostor?.fertig ?? false,
+      atlasStand: impostor ? (impostor.fertig ? 'fertig' : 'nimmt auf') : atlasFehler ? 'fehler' : waldBaumFertig() ? 'wartet' : 'rinden', atlasEintraege: atlasBaeume.length };
   } };
 }

@@ -17,7 +17,7 @@ export function freierPlatz(planet, d) {
     const r = streueKachel(k, planet);
     for (let i = 0; i < r.anzahl; i++) {
       const o = i * STRIDE, art = STREU_ARTEN[r.daten[o]], h = (ZIEL_HOEHE[art] || 0) * r.daten[o + 4];
-      const rad = h > 4 ? 1.2 + 0.07 * h : (HINDERNIS[art] || 0) * r.daten[o + 4];   // Bäume und große Brocken
+      const rad = h > 4 ? 1.2 + 0.1 * h : (HINDERNIS[art] || 0) * r.daten[o + 4];   // Bäume (Brettwurzeln!) und große Brocken
       if (rad > 0) baeume.push([r.mitte[0] + r.daten[o + 1], r.mitte[1] + r.daten[o + 2], r.mitte[2] + r.daten[o + 3], rad]);
     }
   }
@@ -29,7 +29,7 @@ export function freierPlatz(planet, d) {
     const p = planet.probe(q.x, q.y, q.z, 2);
     if (p.wasser > p.h + 0.05) continue;
     const x = q.x * (R + p.h), y = q.y * (R + p.h), z = q.z * (R + p.h);
-    if (baeume.every(([bx, by, bz, br]) => Math.hypot(bx - x, by - y, bz - z) > br + 1.5)) return q.clone();
+    if (baeume.every(([bx, by, bz, br]) => Math.hypot(bx - x, by - y, bz - z) > br + 2.5)) return q.clone();
   }
   return d;
 }
