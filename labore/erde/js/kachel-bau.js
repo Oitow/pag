@@ -86,6 +86,7 @@ export function baueKachel(k, planet, N = ZELLEN, walderdeAn = false) {
   const hohl = new Uint8Array(nv);
   const walderde = walderdeAn ? new Uint8Array(nv) : null;
   const gras = new Uint8Array(nv * 2), gw = [0, 0];   // Gras-Teppich: Menge, Trockenheit
+  const jzKlima = new Float32Array(nv * 3);             // Jahreszeiten (jahreszeit.js): tMittel am Ort °C, Feuchte, sin Breite
   const farbe = [0, 0, 0], info = {};
   let v = 0;
   for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++, v++) {
@@ -118,6 +119,7 @@ export function baueKachel(k, planet, N = ZELLEN, walderdeAn = false) {
       const d = Math.max(0, info.h - sp[g]); if (d < 6.2) flut[v] = Math.round(d * 40) + 1; }
     if (walderde) walderde[v] = Math.round(255 * walderdeGewicht(info, flach, dx * R, dy * R, dz * R));
     grasAm(info, flach, gw);
+    jzKlima[v * 3] = info.temp; jzKlima[v * 3 + 1] = info.feuchte; jzKlima[v * 3 + 2] = dy;
     gras[v * 2] = Math.round(gw[0] * 255); gras[v * 2 + 1] = Math.round(gw[1] * 255);
     planet.farbe(dx, dy, dz, info, flach, farbe);
     col[v * 3] = Math.min(255, farbe[0] * 255); col[v * 3 + 1] = Math.min(255, farbe[1] * 255); col[v * 3 + 2] = Math.min(255, farbe[2] * 255);
@@ -149,6 +151,7 @@ export function baueKachel(k, planet, N = ZELLEN, walderdeAn = false) {
     for (let c = 0; c < 3; c++) { nor[v * 3 + c] = nor[a * 3 + c]; col[v * 3 + c] = col[a * 3 + c] * 0.8; land[v * 3 + c] = land[a * 3 + c] * 0.8; }
     if (walderde) walderde[v] = walderde[a];
     nass[v] = nass[a]; flut[v] = flut[a]; hohl[v] = hohl[a]; gras[v * 2] = gras[a * 2]; gras[v * 2 + 1] = gras[a * 2 + 1];
+    jzKlima[v * 3] = jzKlima[a * 3]; jzKlima[v * 3 + 1] = jzKlima[a * 3 + 1]; jzKlima[v * 3 + 2] = jzKlima[a * 3 + 2];
   }
 
   const idx = new Uint16Array(N * N * 6 + rand * 6);
@@ -180,7 +183,7 @@ export function baueKachel(k, planet, N = ZELLEN, walderdeAn = false) {
 
   const baeume = fernBaeume(k, planet, N, M, P, D, IF, nor, kante, abstand, cx, cy, cz);
   const marken = kante <= 2500 ? fernMarken(k, planet, [cx, cy, cz], { H, M, N, u0, v0, s }) : null;
-  return { key: k.key, L: k.L, pos, nor, col, land, nass, flut, hohl, gras, walderde, idx, radien, kugel, mitte: [cx, cy, cz], minH, maxH, kante, baeume, marken };
+  return { key: k.key, L: k.L, pos, nor, col, land, nass, flut, hohl, gras, walderde, jzKlima, idx, radien, kugel, mitte: [cx, cy, cz], minH, maxH, kante, baeume, marken };
 }
 
 // ---------- Fernwald: Bäume als Punkte (ein Eckpunkt je Baum, im Shader als Silhouette) ----------
@@ -192,7 +195,7 @@ function fernBaeume(k, planet, N, M, P, D, IF, nor, kante, abstand, cx, cy, cz) 
   const NF = FELDER.length, z = rng(hashSeed(planet.seed, 'fernwald', k.key));
   const flaeche = abstand * abstand;
   const maxJeZelle = kante < 400 ? 3 : kante < 1000 ? 2 : 1;   // fern: weniger, dafür größere Punkte (Baumgruppen)
-  const pos = [], gr = [], col = [];
+  const pos = [], gr = [], col = [], kl = [];
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
     const g = (j + 1) * M + (i + 1), v = j * (N + 1) + i;
     const h = IF[g * NF + FW.h], w = IF[g * NF + FW.wasser];
@@ -240,6 +243,7 @@ function fernBaeume(k, planet, N, M, P, D, IF, nor, kante, abstand, cx, cy, cz) 
       const mitteH = hoehe * 0.45;                              // Punkt sitzt in halber Baumhöhe
       pos.push(p[0] + p[0] / l * mitteH - cx, p[1] + p[1] / l * mitteH - cy, p[2] + p[2] / l * mitteH - cz);
       gr.push(hoehe, typ);
+      kl.push(T, F, p[1] / l);   // Jahreszeiten: Klima des Baums (jahreszeit.js)
       const t = 0.85 + 0.3 * z() + (fl - 0.5) * 0.2;
       if (Z?.fern) col.push(Z.fern[0] * t, Z.fern[1] * t, Z.fern[2] * t);
       else if (nadel) col.push(0.14 * t, 0.24 * t, 0.18 * t);
@@ -248,7 +252,7 @@ function fernBaeume(k, planet, N, M, P, D, IF, nor, kante, abstand, cx, cy, cz) 
     }
   }
   if (!pos.length) return null;
-  return { pos: new Float32Array(pos), groesse: new Float32Array(gr), farbe: new Uint8Array(col.map((x) => Math.min(255, x * 255))) };
+  return { pos: new Float32Array(pos), groesse: new Float32Array(gr), farbe: new Uint8Array(col.map((x) => Math.min(255, x * 255))), klima: new Float32Array(kl) };
 }
 
 const FERN_NADEL = new Set(['fichte', 'tanne', 'kiefer', 'fichteSchnee', 'tanneSchnee', 'kieferSchnee', 'mammutbaum', 'krueppelkiefer']);

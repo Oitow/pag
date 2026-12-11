@@ -7,7 +7,7 @@
 // alles andere aus engine/models/natur (natur-assets). Welche Quelle → natur.js.
 import { kachelUV, kachelMitte, wuerfelZuKugel } from './planet-baum.js';
 import { rng, hashSeed } from '../../../engine/core/rng.js';
-import { waldDichte, biom, BIOM } from './klima.js?v=20261211-k0';
+import { waldDichte, biom, BIOM } from './klima.js?v=20261211-j0';
 import { GESTEIN, GESTEIN_FARBE } from './geologie.js?v=20261209-g2';
 import { waehleBaum } from './wachstum.js';
 import { waldmarken, waldSkala, ZIEL_HOEHE } from './waldmassstab.js';
@@ -292,5 +292,9 @@ export function streueKachel(k, planet, { waldboden = false } = {}) {
   for (let i = 0; i < kuestenMasken.length; i += 2) waldKueste[kuestenMasken[i]] = kuestenMasken[i + 1];
   const waldbodenMaske = bodenMasken?.length ? new Uint8Array(anzahl) : null;
   if (waldbodenMaske) for (const i of bodenMasken) waldbodenMaske[i] = 1;
-  return { key: k.key, mitte: [cx, cy, cz], daten: new Float32Array(raus), anzahl, markePos, waldKueste, waldbodenMaske };
+  // Klima der Kachel für die Jahreszeiten (labore/erde/js/jahreszeit.js): [Temperatur auf Meereshöhe °C, Feuchte] im Mittel.
+  let t0 = 0, fe = 0;
+  for (const p of P) { t0 += p.temp + 0.0065 * Math.max(0, p.h); fe += p.feuchte; }
+  const klima = [t0 / P.length, fe / P.length];
+  return { key: k.key, mitte: [cx, cy, cz], daten: new Float32Array(raus), anzahl, markePos, waldKueste, waldbodenMaske, klima };
 }

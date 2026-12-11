@@ -15,12 +15,12 @@ import { baueGruppe } from '../../../engine/models/natur/landschaftsgruppen.js';
 import { baueFundmodell } from '../../../engine/models/natur/fundmodelle.js';
 import { createAssetCache } from '../../../engine/models/natur/natur-assets.js';
 import { baueAstbaum, baueAstbaumFern, kannAstbaum } from '../../../engine/models/natur/astbaum.js';
-import { createBaumImpostor } from '../../../engine/render/baum-impostor.js?v=20261211-k1';
+import { createBaumImpostor } from '../../../engine/render/baum-impostor.js?v=20261211-k2';
 import { UEBER_ZONE_VERT_KOPF, UEBER_FRAG_KOPF, UEBER_FRAG, ueberZone } from '../../../engine/render/ueberblenden.js';
-import { STREU_ARTEN, STRIDE } from './natur-streu.js?v=20261211-k0';
+import { STREU_ARTEN, STRIDE } from './natur-streu.js?v=20261211-j0';
 import { kugelZuWuerfel } from './boden-netz.js';
 import { bildPxProMeter, sichtgroessenStufe } from '../../../engine/render/sichtgroessen-lod.js';
-import { planeLodBudget } from '../../../engine/render/lod-budget.js';
+import { planeLodBudget } from '../../../engine/render/lod-budget.js?v=20261211-k2';
 import { baueWildgrundPalme } from './wald-palme.js';
 import { waldAusblendMitte, waldDeckung, waldStufe } from './wald-lod.js';
 import { NAH_AUS, WALD_BAUMWERK, WALD_ZONEN_BAEUME, waldBaumBasis, waldBaumSchnee, baueWaldBaum, waldBaumMaterial, waldBaumAufraeumen, waldBaumSchritt, waldBaumFertig } from './wald-baumwerk.js?v=20261211-k0';
@@ -156,6 +156,7 @@ const NEU_AB = 4;
 const REFERENZ_PROJEKTION = bildPxProMeter(720, 65);
 const dreieckeVon = ({ geo }) => (geo.index?.count ?? geo.attributes.position.count) / 3;
 const KEINE = [0, 0, 0];   // ueberZone: immer sichtbar
+const UEBERGABE_BREITE = +(new URLSearchParams(globalThis.location?.search ?? '').get('uebergabe') ?? 0.12);   // halbe Breite des Übergabebands 3D ↔ Foto, Anteil am Grenzabstand (?uebergabe=0: harter Wechsel, zum Messen)
 const strHash = (t) => { let h = 2166136261; for (let i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 16777619); return h >>> 0; };
 
 function streuGrenzen(daten) {
@@ -175,12 +176,15 @@ function streuGrenzen(daten) {
 // (vorher: bei jedem Neuaufbau für ALLE Stücke Newton + Text-Schlüssel → 10 fps beim Hinunterfliegen).
 // Bildschirmfotos: ?atlas=sofort nimmt alle Fernbaum-Fotos im ersten Bild auf (Spiel normal: wenige je Bild, ruckelfrei).
 const ATLAS_SOFORT = new URLSearchParams(globalThis.location?.search ?? '').get('atlas') === 'sofort';
+// Vergleichsbilder: ?lodstufe=foto|3d zwingt alle Bäume aufs Foto bzw. die letzte 3D-Stufe davor (ohne Dreiecksbudget).
+const LOD_ZWANG = { foto: 0, '3d': 1 }[new URLSearchParams(globalThis.location?.search ?? '').get('lodstufe')] ?? -1;
 
 export function createNatur(scene, { istWeg = () => false, renderer = null, bodenRadius = null, bodenNetz = null, kleinerAtlas = false, freihalten = null, waldboden = false, kronenprobe = false, kronenfilter = true } = {}) {
   const gruppe = new THREE.Group();
   scene.add(gruppe);
   const wind = { kwZeit: { value: 0 }, kwStaerke: { value: 1 }, kwRicht: { value: new THREE.Vector3(1, 0.3, 0.6).normalize() }, kwCam: { value: new THREE.Vector3() } };
   let weiteF = 1; // Grafik-Stufe: Sichtweiten der Natur × weiteF
+  let letztesBudget = 0;
   const materialien = new Map(); // weite → Material (+ .tiefe für den Schatten: gleicher Wind, gleiches Ausblenden)
   // weich = Astbaum: runde Normalen, Blätter beidseitig, Normalen nicht umdrehen (Krone von außen beleuchtet)
   const material = (weite, weich = false, nadel = false, palme = false) => {
@@ -344,9 +348,8 @@ export function createNatur(scene, { istWeg = () => false, renderer = null, bode
   // Die Welt startet mit einfachen Fernmodellen. Fotos werden nach dem ersten Bild in kleinen Schritten gerendert.
   const fernErsatz = { ...FERN };
   // Baumwerk: Fotos mit Rinden- und Laubtextur, aus der Mittelstufe (gleiches Skelett, ~4× weniger Dreiecke → Aufnahme ruckelt nicht)
-  // Fotos: Zonenarten 1, sonst höchstens 2 Formen je Art – aus der Ferne reicht die Drehung je Baum als Abwechslung.
-  // (71 statt 43 Einträge kosteten doppelt so viel Atlas-Speicher und Aufnahmezeit.)
-  const atlasFormen = (art) => Math.min(NAH[art].length, WALD_ZONEN_BAEUME.has(art) ? 1 : 2);
+  // Fotos: jede Variante bekommt ihr eigenes Foto – sonst wechselt ein Baum beim Übergang Foto → 3D seine Form.
+  const atlasFormen = (art) => NAH[art].length;
   const atlasBaeume = Object.keys(FERN).flatMap(art => NAH[art].slice(0, atlasFormen(art)).map((t, v) => ({
     art: art + '#' + v, geometrie: t.atlasGeo ?? (t.mat.karten && MITTEL_T[art] ? MITTEL_T[art][v].geo : t.geo),
     ...(t.mat.karten ? { karten: t.mat.karten, mittelFarbe: t.mat.avg } : {}),
@@ -372,10 +375,11 @@ export function createNatur(scene, { istWeg = () => false, renderer = null, bode
     try {
       if (!impostor) {
         impostor = createBaumImpostor({
-          renderer, baeume: atlasBaeume, spalten: 3, px: kleinerAtlas ? 64 : 128, richtungen: kleinerAtlas ? 6 : 8,
-          zone: true, saum: 0.85, mipAlpha: 0.18, normalStaerke: 0.48, kantenfarbe: kronenfilter, streulicht: 0.32, schrittweise: true,
+          renderer, baeume: atlasBaeume, spalten: 4, px: kleinerAtlas ? 80 : 112, richtungen: kleinerAtlas ? 6 : 8,
+          zone: true, saum: 0.85, mipAlpha: 0.18, normalStaerke: 0.7, kantenfarbe: kronenfilter, streulicht: 0.32, schrittweise: true,
         });
         impostor.material.defines = { ...impostor.material.defines, FERN_EINFACH: '' };   // Bergschatten: 4 statt 16 Abfragen (fernschatten.js)
+        impostor.material.roughness = 0.66;   // wie das 3D-Laub (0.62): gleiche Glanzlichter → kein Helligkeitssprung beim Wechsel
       }
       if (!impostor.weiter(ATLAS_SOFORT ? Infinity : kleinerAtlas ? 4 : 8) || renderer.getContext().isContextLost()) return;
       for (const art of Object.keys(fernErsatz)) {
@@ -421,11 +425,16 @@ export function createNatur(scene, { istWeg = () => false, renderer = null, bode
       c.pixelGrenzen = c.grenzen.map((meter) => 18 * REFERENZ_PROJEKTION / meter);
     }
   }
+  const geoBesitzer = new WeakMap(); // Instanz-Attribute hängen an der Geometrie → jeder Topf braucht seine eigene
   const kapazitaet = (t, n) => {
     if (t.mesh && t.kap >= n) return;
     if (t.mesh) { gruppe.remove(t.mesh); t.mesh.dispose(); }
+    if ((geoBesitzer.get(t.geo) ?? t) !== t) t.geo = t.geo.clone();
+    geoBesitzer.set(t.geo, t);
     t.kap = Math.max(32, 1 << Math.ceil(Math.log2(n + 1)));
     if (STUFEN[t.art]) { t.ueber = new THREE.InstancedBufferAttribute(new Float32Array(t.kap * 3), 3); t.ueber.setUsage(THREE.DynamicDrawUsage); t.geo.setAttribute('ueberZone', t.ueber); }
+    // Klima je Instanz für die Jahreszeiten (jahreszeit.js): tMittel am Ort (°C), Feuchte, sin Breite
+    t.jz = new THREE.InstancedBufferAttribute(new Float32Array(t.kap * 3), 3); t.jz.setUsage(THREE.DynamicDrawUsage); t.geo.setAttribute('jzKlima', t.jz);
     t.mesh = new THREE.InstancedMesh(t.geo, t.mat, t.kap);
     t.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     t.mesh.setColorAt(0, new THREE.Color(1, 1, 1));
@@ -436,7 +445,7 @@ export function createNatur(scene, { istWeg = () => false, renderer = null, bode
     gruppe.add(t.mesh);
   };
 
-  const waldSpeicher = new WeakMap();
+  const waldSpeicher = new WeakMap(), datenWald = new WeakMap(); // Kachel → Wald-Daten; Datenfeld → dieselben (Klima beim Schreiben)
   const anker = new THREE.Vector3(), letzteKamera = new THREE.Vector3(1e12, 0, 0), letzterBlick = new THREE.Vector3(0, 0, 1);
   const teuer = new Map(); // Art → Dreiecke (fürs HUD: wo geht die Leistung hin?)
   let schmutzig = true, fische = [], hindernisse = [], nahe = [], dreiecke = 0, anzahl = 0, top = '';
@@ -475,6 +484,11 @@ export function createNatur(scene, { istWeg = () => false, renderer = null, bode
     return c.dr[i];
   }
   const lodEinstellung = kleinerAtlas ? 0.80 : 1;
+  // Ein Baum im Übergabeband: 3D-Stufe blendet aus, Foto blendet ein (gleiche Instanzlage, Gegen-Raster → kein Loch, kein Doppel).
+  function zwilling(wahl, t3, tf, [dB, hb], ax, ay, az, o, d) {
+    t3.n++; wahl.push(t3, ax, ay, az, o, d, ueberZone(dB, hb, 'aus'));
+    tf.n++; wahl.push(tf, ax, ay, az, o, d, ueberZone(dB, hb, 'ein'));
+  }
   let bauNr = 0, bauZeit = -1e9;
 
   /** Neu aufbauen, wenn neue Streu-Kacheln da sind oder die Kamera > NEU_AB m weiter ist. kacheln = Array/Map mit {mitte, daten, anzahl}.
@@ -514,9 +528,9 @@ export function createNatur(scene, { istWeg = () => false, renderer = null, bode
         if (!wald) {
           wald = {
             ...streuGrenzen(d), hash: strHash(String(k.key)), r: Math.hypot(mx, my, mz),
-            deckung: new Uint8Array(k.anzahl), stufen: new Uint8Array(k.anzahl),
+            deckung: new Uint8Array(k.anzahl), stufen: new Uint8Array(k.anzahl), klima: k.klima ?? null,
           };
-          waldSpeicher.set(k, wald);
+          waldSpeicher.set(k, wald); datenWald.set(d, wald);
         }
         const x = cam.x - mx, y = cam.y - my, z = cam.z - mz, { min, max } = wald;
         const bx = Math.max(0, min[0] - x, x - max[0]), by = Math.max(0, min[1] - y, y - max[1]), bz = Math.max(0, min[2] - z, z - max[2]);
@@ -575,24 +589,32 @@ export function createNatur(scene, { istWeg = () => false, renderer = null, bode
             const kronenPixel = blick?.projektion
               ? baumHoehe * blick.projektion * detail * (0.90 + 0.20 * zuf) / Math.max(1, lodAb)
               : 0;
+            // Weiche Übergabe 3D ↔ Foto: im Band um die Grenze stehen beide, der Shader blendet nach echtem Abstand (Raster).
+            let band = null;
+            if (blick?.projektion && LOD_ZWANG < 0 && letzte > 0 && UEBERGABE_BREITE > 0) {
+              const dB = baumHoehe * blick.projektion * detail * (0.90 + 0.20 * zuf) / cfg.pixelGrenzen[letzte - 1] + (abW - lodAb);
+              const hb = UEBERGABE_BREITE * dB;
+              if (Math.abs(abW - dB) < hb + neuAb) band = [dB, hb];
+            }
             const bisher = wald.stufen[i] - 1;
-            const s = blick?.projektion ? sichtgroessenStufe(kronenPixel, cfg.pixelGrenzen, bisher)
+            const s = LOD_ZWANG >= 0 ? letzte - LOD_ZWANG : blick?.projektion ? sichtgroessenStufe(kronenPixel, cfg.pixelGrenzen, bisher)
               : waldStufe(lodAb, baumHoehe, zuf, cfg.grenzen, bisher, detail);
             wald.stufen[i] = s + 1;
             if (aussen && s > 0 && abW > baumHoehe) continue;
             // Das Bildschirmraster greift erst an der Übergabe an den Fernwald.
             const fernZone = ab + neuAb / weiteF >= mitte - breite
               ? ueberZone(mitte * weiteF, breite * weiteF, 'aus') : KEINE;
-            if (blick?.waldBudget) {
+            if (blick?.waldBudget && LOD_ZWANG < 0) {
               const { toepfe, kosten } = BUDGET_VARIANTEN[art][v];
               waldKandidaten.push({
                 id: hash >>> 0, prioritaet: kronenPixel, wunsch: s, kosten,
-                toepfe, ax, ay, az, o, d, fernZone,
+                toepfe, ax, ay, az, o, d, fernZone, band,
               });
             } else {
               // Bis die Fotos fertig sind, bleiben die Äste im sichtbaren Mittelgrund erhalten.
               const pool = (marke || abW < 85) && s === letzte && !impostor?.fertig
                 ? (WEIT_T[art] ?? MITTEL_T[art] ?? st[s].pot) : st[s].pot;
+              if (band && s >= letzte - 1 && fernZone === KEINE && impostor?.fertig) { zwilling(wahl, st[letzte - 1].pot[v % st[letzte - 1].pot.length], st[letzte].pot[v % st[letzte].pot.length], band, ax, ay, az, o, d); continue; }
               const t = pool[v % pool.length];
               t.n++;
               wahl.push(t, ax, ay, az, o, d, s === letzte ? fernZone : KEINE);
@@ -609,9 +631,12 @@ export function createNatur(scene, { istWeg = () => false, renderer = null, bode
         }
       }
       if (waldKandidaten.length) {
-        const { eintraege } = planeLodBudget(waldKandidaten, blick.waldBudget);
+        letztesBudget = blick.waldBudget;
+        const { eintraege } = planeLodBudget(waldKandidaten, blick.waldBudget * (UEBERGABE_BREITE > 0 ? 0.93 : 1), { breit: true });   // Reserve fürs Übergabeband; breit: erst alle Nahen als einfacher 3D-Baum, dann Details
         for (const { objekt, stufe } of eintraege) {
-          const { toepfe, ax, ay, az, o, d, fernZone } = objekt;
+          const { toepfe, ax, ay, az, o, d, fernZone, band, wunsch } = objekt;
+          const n = toepfe.length;
+          if (band && stufe >= n - 2 && wunsch >= n - 2 && fernZone === KEINE) { zwilling(wahl, toepfe[n - 2], toepfe[n - 1], band, ax, ay, az, o, d); continue; }
           const t = toepfe[stufe];
           t.n++;
           wahl.push(t, ax, ay, az, o, d, stufe === toepfe.length - 1 ? fernZone : KEINE);
@@ -627,13 +652,17 @@ export function createNatur(scene, { istWeg = () => false, renderer = null, bode
         const t = wahl[w], ax = wahl[w + 1], ay = wahl[w + 2], az = wahl[w + 3], o = wahl[w + 4], d = wahl[w + 5];
         const i = t.mesh.count++;
         if (t.ueber) t.ueber.array.set(wahl[w + 6], i * 3);
+        const wd = datenWald.get(d), r = Math.hypot(ax, ay, az), kl = wd?.klima;
+        t.jz.array[i * 3] = kl ? kl[0] - 0.0065 * Math.max(0, r - wd.r) : 12;
+        t.jz.array[i * 3 + 1] = kl ? kl[1] : 0.5;
+        t.jz.array[i * 3 + 2] = ay / r;
         t.mesh.setMatrixAt(i, lage(ax, ay, az, d[o + 5], d[o + 4]));
         t.mesh.setColorAt(i, farbe.setRGB(d[o + 6], d[o + 7], d[o + 8]));
         if (FISCH.has(t.art)) fische.push({ t, i, ax, ay, az, dreh: d[o + 5], s: d[o + 4] });
       }
       for (const t of toepfe) {
         if (!t.n) continue;
-        for (const a of [t.mesh.instanceMatrix, t.mesh.instanceColor, t.ueber]) {
+        for (const a of [t.mesh.instanceMatrix, t.mesh.instanceColor, t.ueber, t.jz]) {
           if (!a) continue;
           a.clearUpdateRanges();
           a.addUpdateRange(0, t.n * a.itemSize);
@@ -718,7 +747,13 @@ export function createNatur(scene, { istWeg = () => false, renderer = null, bode
 
   /** Sichtweiten-Faktor (Grafik-Stufe), 0.5 … 1 */
   function setzeWeite(f) { weiteF = f; schmutzig = true; for (const m of materialien.values()) { if (m.userData.u) m.userData.u.kwWeite.value = m.userData.weite * f; } }
-  return { update, fernAtlasSchritt, naheHindernisse, finde, kleineIm, alleIm, form, setzeWind, setzeWeite, neu: () => { schmutzig = true; }, dispose, get info() {
+  /** Fehlersuche: Instanzen je Stufe (nah/mittel/weit/fern) und das letzte Dreiecksbudget. */
+  function stufenZahl() {
+    const z = { budget: letztesBudget };
+    for (const t of toepfe) if (t.mesh && t.stufe) z[t.stufe] = (z[t.stufe] ?? 0) + t.mesh.count;
+    return z;
+  }
+  return { update, fernAtlasSchritt, stufenZahl, naheHindernisse, finde, kleineIm, alleIm, form, setzeWind, setzeWeite, neu: () => { schmutzig = true; }, dispose, get info() {
     return { anzahl, dreiecke: Math.round(dreiecke), top, atlasFertig: impostor?.fertig ?? false,
       atlasStand: impostor ? (impostor.fertig ? 'fertig' : 'nimmt auf') : atlasFehler ? 'fehler' : waldBaumFertig() ? 'wartet' : 'rinden', atlasEintraege: atlasBaeume.length, atlasTexturen: impostor?.atlas ?? null };
   } };

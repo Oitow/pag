@@ -26,3 +26,13 @@ test('Wunschstufe und instanzspezifische Kosten begrenzen die Verfeinerung', () 
   assert.equal(plan.dreiecke, 90);
   assert.equal(a.wunsch, 1);
 });
+
+test('breit: erst alle auf die zweitgünstigste Stufe, dann Details nach Priorität', () => {
+  const viele = [baum(1, 50), baum(2, 40), baum(3, 30), baum(4, 20, 2)];   // 4 will nur das Foto
+  // ohne breit: 1 bekommt das teuerste (90), 2 und 3 bleiben Foto
+  assert.deepEqual(stufen(planeLodBudget(viele, 100)), [[1, 0], [2, 2], [3, 2], [4, 2]]);
+  // mit breit: 1–3 einfache Stufe (je 30), Rest reicht nicht für Details; 4 bleibt beim Wunsch Foto
+  const plan = planeLodBudget(viele, 100, { breit: true });
+  assert.deepEqual(stufen(plan), [[1, 1], [2, 1], [3, 1], [4, 2]]);
+  assert.equal(plan.dreiecke, 92);
+});
