@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { baueBaumwerk } from '../../../engine/models/natur/baumwerk.js';
 import { rindenTextur, laubAtlas } from '../../../engine/models/natur/baumwerk-texturen.js';
-import { BAUMWERK_WIND_FN } from '../../../engine/render/baumwerk-material.js';
+import { BAUMWERK_WIND_FN, BAUMWERK_SCHNEE_GLSL } from '../../../engine/render/baumwerk-material.js';
 import { UEBER_ZONE_VERT_KOPF, UEBER_FRAG_KOPF, UEBER_FRAG } from '../../../engine/render/ueberblenden.js';
 
 export const WALD_BAUMWERK = new Set(['eiche', 'buche', 'ahorn', 'birke', 'kiefer', 'fichte', 'tanne', 'weide']);
@@ -37,6 +37,7 @@ const KOERPER = `
   vec3 kwBasis = kwM[3].xyz;                       // Lage relativ zur Kamera (Floating Origin)
   vUeber = ueberZoneWert(length(kwBasis));
   vLaubig = laubig;
+//SCHNEE
   if (kwStaerke > 0.0) {
     vec3 wd = transpose(mat3(kwM)) * kwRicht; wd.y = 0.0; wd = normalize(wd + vec3(1e-4, 0.0, 0.0));
     float ph0 = dot(kwBasis + kwCam, vec3(0.11, 0.07, 0.09));
@@ -78,31 +79,39 @@ if (spL2 > 1.0) {
 }
 if (nahF < 1.0 && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) > nahF) discard;
 `;
-function patche(m, wind, u, art) {
+function patche(m, wind, u, art, sn = false) {
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, wind, u);
-    sh.vertexShader = KOPF + sh.vertexShader.replace('#include <begin_vertex>', KOERPER);
+    if (sn) sh.uniforms.bwSchnee = sn;
+    sh.vertexShader = KOPF + (sn ? BAUMWERK_SCHNEE_GLSL.vertKopf : '') + sh.vertexShader.replace('#include <begin_vertex>', KOERPER.replace('//SCHNEE', sn ? BAUMWERK_SCHNEE_GLSL.vert('mat3(viewMatrix) * kwM[1].xyz') : ''));   // „oben“ = Instanz-y (Kugelwelt!)
     let f = UEBER_FRAG_KOPF + 'varying float vLaubig;\n' + sh.fragmentShader.replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n' + UEBER_FRAG);
     if (art === 'tiefe') f = f.replace('#include <alphatest_fragment>', 'if (vLaubig > 0.5) {\n#include <alphatest_fragment>\n}');
     else f = f.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * 0.28;');   // Streulicht wie natur.js
     if (art === 'laub') f = f.replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n' + NAH_AUS)
       .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal *= faceDirection;')
       .replace('#include <color_fragment>', '#include <color_fragment>\nif (!gl_FrontFacing) diffuseColor.rgb *= vec3(1.12, 1.18, 0.9);');   // hellere Blattunterseiten
+    if (sn && art !== 'tiefe') f = BAUMWERK_SCHNEE_GLSL.fragKopf + f.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + BAUMWERK_SCHNEE_GLSL.frag(art === 'rinde'));
     sh.fragmentShader = f;
   };
-  m.customProgramCacheKey = () => 'wald-baumwerk-' + art;
+  m.customProgramCacheKey = () => 'wald-baumwerk-' + art + (sn ? '-schnee' : '');
   return m;
 }
 
+// Testhilfe: ?schnee=1 → alle Baumwerk-Materialien mit Schnee 1 (Schneetaiga bekommt eigene Töpfe, siehe schnee-Option)
+const TEST_SCHNEE = +(new URLSearchParams(globalThis.location?.search ?? '').get('schnee') ?? 0) || 0;
+
 /** Materialien einer Art: [rinde, laub] (Gruppen-Reihenfolge der Geometrie) + .tiefe (Schatten) + .karten (für Impostor-Fotos) + .avg (Laubfarbe). */
-export function waldBaumMaterial(art, wind, u = { kwWeite: { value: 0 } }) {
+export function waldBaumMaterial(art, wind, u = { kwWeite: { value: 0 } }, { schnee = 0 } = {}) {
   const t = texturen(art);
-  const rinde = patche(new THREE.MeshStandardMaterial({ map: t.rinde, normalMap: t.rindeNormal, normalScale: new THREE.Vector2(1.3, 1.3), roughness: 0.93, metalness: 0, vertexColors: true }), wind, u, 'rinde');
-  const laub = patche(new THREE.MeshStandardMaterial({ map: t.laub, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.62, metalness: 0, vertexColors: true }), wind, u, 'laub');
+  schnee = schnee || TEST_SCHNEE;
+  const sn = schnee > 0 ? { value: Math.min(1, schnee) } : false;   // Uniform bwSchnee: Schnee-Variante der Art (eigener Shader-Schlüssel), live: mats.bwSchnee.value
+  const rinde = patche(new THREE.MeshStandardMaterial({ map: t.rinde, normalMap: t.rindeNormal, normalScale: new THREE.Vector2(1.3, 1.3), roughness: 0.93, metalness: 0, vertexColors: true }), wind, u, 'rinde', sn);
+  const laub = patche(new THREE.MeshStandardMaterial({ map: t.laub, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.62, metalness: 0, vertexColors: true }), wind, u, 'laub', sn);
   const mats = [rinde, laub];
   mats.tiefe = patche(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: t.laub, alphaTest: 0.5 }), wind, u, 'tiefe');
   mats.karten = [t.rinde, t.laub];
   mats.avg = t.avg;
+  mats.bwSchnee = sn || null;
   mats.dispose = () => { rinde.dispose(); laub.dispose(); mats.tiefe.dispose(); };
   return mats;
 }
