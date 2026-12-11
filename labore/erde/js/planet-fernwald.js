@@ -128,7 +128,7 @@ void main() {
     float rand = abs(x - stammX) / max(0.015, breite);
     laub = step(0.15 + 0.12 * variante, y) * (1.0 - step(0.98, y)) * (1.0 - step(1.0, rand));
     relief = 0.12 * etage + 0.1 * (1.0 - min(rand, 1.0));
-    schneeMuster = 0.45 + 0.5 * etage;   // Schnee liegt auf den Astkränzen
+    schneeMuster = 0.1 + 0.85 * smoothstep(0.45, 0.85, etage);   // Schnee oben auf den Astkränzen, darunter bleibt es grün
   } else if (vProfil.y < 1.5) {
     // Gestaffelte, asymmetrische Lappen statt einer annähernd runden Krone.
     vec2 p = vec2((x - stammX) * (0.90 + 0.25 * variante), y);
@@ -165,7 +165,7 @@ void main() {
   blaetter = mix(blaetter, herbstTon * (dot(blaetter, vec3(0.2126, 0.7152, 0.0722)) / dot(herbstTon, vec3(0.2126, 0.7152, 0.0722))), vJz.y * smoothstep(0.0, 0.06, blaetter.g - blaetter.r));   // nur grünes Laub
   blaetter = mix(vec3(0.27, 0.245, 0.215), blaetter, vJz.x);
   vec3 farbe = laub > 0.5 ? mix(nadeln, blaetter, min(1.0, vProfil.y)) * licht : vec3(0.17, 0.153, 0.126);
-  if (laub > 0.5) farbe = mix(farbe, vec3(0.80, 0.84, 0.88) * (0.82 + 0.25 * y), vJz.w * schneeMuster);   // Winter: weißlich
+  if (laub > 0.5) farbe = mix(farbe, vec3(0.78, 0.84, 0.92) * (0.85 + 0.25 * y), vJz.w * schneeMuster);   // Winter: weißlich
   float nebel = dunstAnteil(uNebelDichte, -vRicht.z);   // gleiche Kurve wie das Gelände (sonst schweben ferne Bäume im Dunst)
   vec3 luft = uNebelFarbe + dunstGlanz(vRicht, uSonneV, uSonneFarbe, nebel);
   gl_FragColor = vec4(mix(farbe * uLicht, luft, nebel), 1.0);
