@@ -9,14 +9,16 @@ import { KLIMAZONEN, klimazone } from './klimazonen.js?v=20261211-k0';
 import { streuKacheln, streueKachel, streuStufe, STREU_ARTEN, STRIDE } from './natur-streu.js?v=20261211-k0';
 import { ZIEL_HOEHE } from './waldmassstab.js';
 
+const HINDERNIS = { liegenderStamm: 4, granitblock: 1.6, felsnadel: 2, termitenhuegel: 2, baumstumpf: 1, schiefer: 1.6, bambushorst: 3 };
 /** Freier Stehplatz bei d (Einheitsrichtung): nicht in einem Stamm (Mammutbaum-Fuß ≈ 6 m). Spirale bis 40 m, sonst d. */
 export function freierPlatz(planet, d) {
   const R = planet.radius, baeume = [];
   for (const k of streuKacheln([d.x * R, d.y * R, d.z * R], R, streuStufe(R), 45).slice(0, 4)) {
     const r = streueKachel(k, planet);
     for (let i = 0; i < r.anzahl; i++) {
-      const o = i * STRIDE, h = (ZIEL_HOEHE[STREU_ARTEN[r.daten[o]]] || 0) * r.daten[o + 4];
-      if (h > 4) baeume.push([r.mitte[0] + r.daten[o + 1], r.mitte[1] + r.daten[o + 2], r.mitte[2] + r.daten[o + 3], 1.2 + 0.07 * h]);
+      const o = i * STRIDE, art = STREU_ARTEN[r.daten[o]], h = (ZIEL_HOEHE[art] || 0) * r.daten[o + 4];
+      const rad = h > 4 ? 1.2 + 0.07 * h : (HINDERNIS[art] || 0) * r.daten[o + 4];   // Bäume und große Brocken
+      if (rad > 0) baeume.push([r.mitte[0] + r.daten[o + 1], r.mitte[1] + r.daten[o + 2], r.mitte[2] + r.daten[o + 3], rad]);
     }
   }
   const e1 = new THREE.Vector3().crossVectors(d, Math.abs(d.y) < 0.9 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(1, 0, 0)).normalize();

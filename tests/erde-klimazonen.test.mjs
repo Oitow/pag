@@ -56,8 +56,7 @@ test('Zonen-Baumwahl: Höhen im Fenster, fehlende Arten nehmen ihren Ersatz', ()
     const u = (k + 0.5) / 200, u2 = (k * 0.618) % 1;
     for (const zo of KLIMAZONEN) {
       const b = zonenBaum(zo, u, u2, null);
-      const e = zo.baeume.find((x) => x[0] === b.art);
-      assert.ok(e && b.h >= e[2] - 1e-9 && b.h <= e[3] + 1e-9, `${zo.key}: ${b.art} ${b.h}`);
+      assert.ok(zo.baeume.some((e) => e[0] === b.art && b.h >= e[2] - 1e-9 && b.h <= e[3] + 1e-9), `${zo.key}: ${b.art} ${b.h}`);
     }
     const m = zonenBaum(KLIMAZONEN[ZONE.mammutwald], u, u2, nur);
     assert.ok(nur.has(m.art), `Ersatz ${m.art}`);

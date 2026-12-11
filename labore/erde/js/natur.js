@@ -23,7 +23,7 @@ import { bildPxProMeter, sichtgroessenStufe } from '../../../engine/render/sicht
 import { planeLodBudget } from '../../../engine/render/lod-budget.js';
 import { baueWildgrundPalme } from './wald-palme.js';
 import { waldAusblendMitte, waldDeckung, waldStufe } from './wald-lod.js';
-import { WALD_BAUMWERK, WALD_ZONEN_BAEUME, waldBaumBasis, waldBaumSchnee, baueWaldBaum, waldBaumMaterial, waldBaumAufraeumen, waldBaumSchritt, waldBaumFertig } from './wald-baumwerk.js?v=20261211-k0';
+import { NAH_AUS, WALD_BAUMWERK, WALD_ZONEN_BAEUME, waldBaumBasis, waldBaumSchnee, baueWaldBaum, waldBaumMaterial, waldBaumAufraeumen, waldBaumSchritt, waldBaumFertig } from './wald-baumwerk.js?v=20261211-k0';
 
 const FUNDUS = new Set(['granitblock', 'schiefer', 'rohrkolben', 'seerose', 'steinpilz', 'forelle', 'barsch']);
 const VOLL = [1.08, 1.25, 0.88];
@@ -200,7 +200,8 @@ export function createNatur(scene, { istWeg = () => false, renderer = null, bode
       sh.vertexShader = KOPF + sh.vertexShader.replace('#include <begin_vertex>', KOERPER);
       // Streulicht durch Laub und vom Boden: Schatten- und Rückseiten nicht schwarz
       sh.fragmentShader = UEBER_FRAG_KOPF + sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * 0.28;')
-        .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n' + UEBER_FRAG);
+        .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n' + UEBER_FRAG)
+        .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n' + NAH_AUS);   // Büsche/Blumen vor der Kamera und zwischen Kamera und Figur ausdünnen
       if (weich) sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal *= faceDirection;');
     };
     m.customProgramCacheKey = () => 'kugelwind-' + schl;

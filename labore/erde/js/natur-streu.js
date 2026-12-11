@@ -60,7 +60,8 @@ const GRAS = { [BIOM.TUNDRA]: 1, [BIOM.NADELWALD]: 0.5, [BIOM.MISCHWALD]: 1.5, [
 const GRAS_MAX = 4;
 
 const glatt = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-const GIBT = new Set(STREU_ARTEN);   // Zonen-Arten, die (noch) fehlen, nehmen ihren Ersatz (klimazonen.js ERSATZ)
+const GIBT = new Set(STREU_ARTEN);
+const TROPEN_ZU_RIESE = ZIEL_HOEHE.tropenbaum / ZIEL_HOEHE.urwaldriese;   // Zonen-Arten, die (noch) fehlen, nehmen ihren Ersatz (klimazonen.js ERSATZ)
 const bruch = (x, k) => (x * k) % 1;   // zweite Zufallszahl aus einer schon gezogenen (keine neue Ziehung)
 
 // K4 Waldstruktur: Lichtungen (~200 m) und Baumgruppen (~40 m) statt Einheitsdichte. Rauschen je Planeten-Seed.
@@ -232,7 +233,9 @@ export function streueKachel(k, planet, { waldboden = false } = {}) {
         // G2 Farbstreuung ohne neue Zufallszahl (Ernte-IDs bleiben): Bestände über p.v, Einzelbaum aus g abgeleitet –
         // zwischen oliv-gelblich (+1) und blaugrün (−1) statt Einheitsgrün.
         const ton = Math.max(-1, Math.min(1, (p.v - 0.5) * 2.2 + ((((g - 0.85) * 24.3) % 1) - 0.5) * 0.9));
-        setze(c, kiesbank ? A.busch : tot ? A.toterBaum : A[art], skala, g * (1 + 0.09 * ton), g * (1 + 0.02 * ton), g * (1 - 0.14 * ton), kiesbank ? 0.05 : 0.3);
+        // Alter Low-Poly-Tropenbaum → Baumwerk-Urwaldriese (gleiche Höhe): Regenwald nicht mehr kantig-grau
+        const tropen = art === 'tropenbaum' && !kiesbank && !tot;
+        setze(c, kiesbank ? A.busch : tot ? A.toterBaum : tropen ? A.urwaldriese : A[art], tropen ? skala * TROPEN_ZU_RIESE : skala, g * (1 + 0.09 * ton), g * (1 + 0.02 * ton), g * (1 - 0.14 * ton), kiesbank ? 0.05 : 0.3);
         if (!kiesbank) {
           const faktor = notiereKueste(c, p);
           if (!tot) raus[raus.length - STRIDE + 4] *= kuestenBaumSkala(faktor, p.kueste, p.h, wurf);

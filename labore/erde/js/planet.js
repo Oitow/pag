@@ -598,7 +598,7 @@ S.clutterTasche?.update(cam,naturAn,jetzt / 1000);
   if (stimmung.w > 0.01) {
     const k = stimmung.w * (1 - raum) * (1 - THREE.MathUtils.smoothstep(hoeheBoden, 150, 900));
     scene.fog.color.lerp(stimmung.farbe, 0.45 * k * tag);
-    scene.fog.density *= 1 + (stimmung.dichte - 1) * 0.6 * k;
+    scene.fog.density = Math.max(scene.fog.density * 0.4, scene.fog.density + (stimmung.dichte - 1) * k / 900);   // additiv: Nebelwald ~1/150 m
   }
   if (daemmer > 0) {
     scene.fog.color.lerp(daemmerLuft, daemmer * (tag * 0.58));

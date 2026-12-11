@@ -26,8 +26,23 @@ const STUFE = { nah: { lod: 0, detail: 0.35, rinde: 0.3 }, mittel: { lod: 1 }, w
 const HOEHE_ZU_H = 1.13;   // Baumwerk-Bäume werden ~13 % höher als ihr H → so passt die Zielhöhe fast ohne Nachskalieren
 
 /** Geometrie einer Variante in einer Stufe. Gleiche Art + v → gleiches Skelett in jeder Stufe. → { geo, stammRadius } */
+// Herbst-/Schnee-Varianten haben die Form der Grundart: deren Geometrie einmal kopieren statt neu rechnen (spart ~0,8 s Start).
+// Nur Varianten 0 und 1 (Zonen-Arten haben 2); jede Kopie wird genau einmal abgeholt und dann vergessen.
+const VARIANTEN_BASIS = new Set(Object.values(VARIANTE).map((x) => x.art));
+const formKopien = new Map();
 export function baueWaldBaum(art, v, stufe, zielHoehe) {
-  const b = baueBaumwerk(waldBaumBasis(art), 31 + v * 977, { ...STUFE[stufe], hoehe: zielHoehe ? zielHoehe / HOEHE_ZU_H : null });
+  const basis = waldBaumBasis(art), schluessel = `${basis}|${v}|${stufe}|${zielHoehe ?? ''}`;
+  if (basis !== art && formKopien.has(schluessel)) {
+    const k = formKopien.get(schluessel);
+    formKopien.delete(schluessel);
+    return k;
+  }
+  const fertig = baueWaldBaumNeu(basis, v, stufe, zielHoehe);
+  if (basis === art && v < 2 && VARIANTEN_BASIS.has(art)) formKopien.set(schluessel, { geo: fertig.geo.clone(), stammRadius: fertig.stammRadius });
+  return fertig;
+}
+function baueWaldBaumNeu(art, v, stufe, zielHoehe) {
+  const b = baueBaumwerk(art, 31 + v * 977, { ...STUFE[stufe], hoehe: zielHoehe ? zielHoehe / HOEHE_ZU_H : null });
   b.rinde.setAttribute('laubig', new THREE.BufferAttribute(new Float32Array(b.rinde.attributes.position.count), 1));
   b.laub.setAttribute('laubig', new THREE.BufferAttribute(new Float32Array(b.laub.attributes.position.count).fill(1), 1));
   const geo = mergeGeometries([b.rinde, b.laub], true);
@@ -86,7 +101,7 @@ export function waldBaumSchritt(ms = 3) {
 // Laub gerastert ausblenden, wo es die Sicht versperrt: direkt vor der Kamera (unter 0,7 m weg, ab 2,4 m voll)
 // und in einem Schlauch um die Sichtlinie Kamera → Figur (Figur = Szenen-Ursprung, gleitender Ursprung).
 // Sonst steckt die Kamera im Weidenvorhang oder hinter Fichtenzweigen und die Figur ist verdeckt.
-const NAH_AUS = `
+export const NAH_AUS = `
 float nahF = clamp((length(vViewPosition) - 0.7) / 1.7, 0.0, 1.0);
 vec3 spV = viewMatrix[3].xyz, frV = -vViewPosition;
 float spL2 = dot(spV, spV);
@@ -136,5 +151,5 @@ export function waldBaumMaterial(art, wind, u = { kwWeite: { value: 0 } }, { sch
 /** Texturen freigeben (natur.dispose). */
 export function waldBaumAufraeumen() {
   for (const t of new Set(cache.values())) [t.rinde, t.rindeNormal, t.laub].forEach((x) => x?.dispose());
-  cache.clear(); offen.length = 0;
+  cache.clear(); offen.length = 0; formKopien.clear();
 }
