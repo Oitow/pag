@@ -3,6 +3,8 @@ import * as THREE from 'three';
 import { walderdeKachel } from './walderde.js';
 import { PLANET_HIMMEL_GLSL } from './planet-licht.js';
 import { createFelsdetail, FELSDETAIL_GLSL } from './felsdetail.js';
+import { PHAENOLOGIE_GLSL, uJahr } from './jahreszeit.js';
+import { JZ_STROH_GLSL } from './gras-teppich.js';
 
 export const SCHICHT_PER = Math.PI * 2 * 100;
 export const BODEN_PER = 4096;
@@ -24,9 +26,26 @@ float relativeBodenHoehe() {
 }
 `;
 
+// Jahreszeiten J3 (docs/plaene/JAHRESZEITEN.md): Phänologie je Gelände-Eckpunkt aus jzKlima (kachel-bau.js) und uJahr.
+// vJzWelk = wie welk das Gras ist (0 = Saft wie im Sommer, 1 = Stroh), vJzSchnee = Schneedecke der Jahreszeit (jzPhaeno.w).
+// Die Gras-Trockenheit (vGras.y) wird mit der Welke verrechnet: Bodenfarbe unter dem Gras passt dann zum Gras-Teppich.
+// Voxel- und Stollenwände (VOXEL) haben kein jzKlima → keine Jahreszeit.
+const JZ_VERT_KOPF = `#ifndef VOXEL
+attribute vec3 jzKlima;
+uniform float uJahr;
+varying float vJzWelk;
+varying float vJzSchnee;
+${PHAENOLOGIE_GLSL}
+#endif
+`;
+const JZ_VERT = `vJzWelk = smoothstep(0.0, 0.7, 1.0 - jzGruen(jzKlima, uJahr));
+vJzSchnee = jzPhaeno(jzKlima, uJahr).w;
+vGras.y = 1.0 - (1.0 - vGras.y) * (1.0 - vJzWelk);
+`;
+
 export function createPlanetOberflaeche({ lochGlsl, licht, walderde = false, walderdeStil = false, hangbild = null, planetRadius = 100000 }) {
   const bodenMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0 });
-  const wasserU = { ...licht, uHohl: { value: 1 }, uWasserQ: { value: 1 }, wZeit: { value: 0 }, wasserCam: { value: new THREE.Vector3() }, wWind: { value: 0 }, bodenVers: { value: new THREE.Vector4() }, uFuell: { value: 0 }, uFlussAnstieg: { value: 0 }, uFelsdetail: { value: createFelsdetail() } };
+  const wasserU = { ...licht, uHohl: { value: 1 }, uWasserQ: { value: 1 }, wZeit: { value: 0 }, wasserCam: { value: new THREE.Vector3() }, wWind: { value: 0 }, bodenVers: { value: new THREE.Vector4() }, uFuell: { value: 0 }, uFlussAnstieg: { value: 0 }, uFelsdetail: { value: createFelsdetail() }, uJahr };
   if (hangbild !== null) {
     bodenMat.defines = { ...bodenMat.defines, HANGBILD: 1 };
     wasserU.uHangRadius = { value: planetRadius };
@@ -47,9 +66,9 @@ export function createPlanetOberflaeche({ lochGlsl, licht, walderde = false, wal
   }
   bodenMat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, wasserU);
-    sh.vertexShader = '#ifdef WALDERDE\nattribute float walderde;\nvarying float vWalderde;\n#endif\nattribute vec2 gras;\nvarying vec2 vGras;\nattribute float nass;\nattribute float flut;\nattribute float hohl;\nvarying float vHohl;\nattribute vec3 land;\nvarying vec3 vLand;\nuniform vec3 wasserCam;\nuniform float uFlussAnstieg;\nvarying float vNass;\nvarying vec2 vWasserRand;\nvarying vec3 vWelt;\nvarying vec3 vObenW;\nvarying vec3 vRelW;\n' + sh.vertexShader
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef VOXEL\nvHohl = 1.0;\nvGras = vec2(0.0);\n#else\nvHohl = hohl;\nvGras = gras;\n#ifdef WALDERDE\nvWalderde = walderde;\n#endif\n#endif\nfloat nassW = nass;\n#ifndef VOXEL\nif (flut > 0.5 && uFlussAnstieg > 0.0) {\nif (nass * 255.0 > 128.5) nassW = min(1.0, nass + uFlussAnstieg * 40.0 / 255.0);\nelse { float dF = (flut - 1.0) / 40.0; if (uFlussAnstieg > dF) nassW = max(nass, (128.0 + (uFlussAnstieg - dF) * 40.0) / 255.0); }\n}\n#endif\nvNass = nassW;\nvLand = land;\nvRelW = (modelMatrix * vec4(position, 1.0)).xyz;\nvWelt = vRelW + wasserCam;\nvObenW = normalize(vWelt);\nfloat nassEcke = step(0.5, nassW);\nvWasserRand = vec2((length(vWelt) - length(wasserCam) + uFlussAnstieg * step(0.5, flut)) * nassEcke, nassEcke);');
-    sh.fragmentShader = '#ifdef HANGBILD\nuniform float uHangRadius;\nuniform float uHangBild;\n#endif\n#ifdef WALDERDE\nuniform sampler2D uWalderdeBild;\nuniform float uWalderde;\nvarying float vWalderde;\n#endif\nvarying vec2 vGras;\nuniform float wZeit;\nuniform float uHohl;\nuniform float uWasserQ;\nvarying float vHohl;\nuniform float wWind;\nvarying vec3 vLand;\nvarying float vNass;\nvarying vec2 vWasserRand;\nfloat wT;\nfloat wSchaum;\nvarying vec3 vWelt;\nvarying vec3 vObenW;\nuniform vec3 wasserCam;\nuniform vec4 bodenVers;\nuniform float uFuell;\n' + lochGlsl + BODEN_RAUSCHEN + BODEN_HOEHE + FELSDETAIL_GLSL + PLANET_HIMMEL_GLSL + sh.fragmentShader
+    sh.vertexShader = JZ_VERT_KOPF + '#ifdef WALDERDE\nattribute float walderde;\nvarying float vWalderde;\n#endif\nattribute vec2 gras;\nvarying vec2 vGras;\nattribute float nass;\nattribute float flut;\nattribute float hohl;\nvarying float vHohl;\nattribute vec3 land;\nvarying vec3 vLand;\nuniform vec3 wasserCam;\nuniform float uFlussAnstieg;\nvarying float vNass;\nvarying vec2 vWasserRand;\nvarying vec3 vWelt;\nvarying vec3 vObenW;\nvarying vec3 vRelW;\n' + sh.vertexShader
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef VOXEL\nvHohl = 1.0;\nvGras = vec2(0.0);\n#else\nvHohl = hohl;\nvGras = gras;\n' + JZ_VERT + '#ifdef WALDERDE\nvWalderde = walderde;\n#endif\n#endif\nfloat nassW = nass;\n#ifndef VOXEL\nif (flut > 0.5 && uFlussAnstieg > 0.0) {\nif (nass * 255.0 > 128.5) nassW = min(1.0, nass + uFlussAnstieg * 40.0 / 255.0);\nelse { float dF = (flut - 1.0) / 40.0; if (uFlussAnstieg > dF) nassW = max(nass, (128.0 + (uFlussAnstieg - dF) * 40.0) / 255.0); }\n}\n#endif\nvNass = nassW;\nvLand = land;\nvRelW = (modelMatrix * vec4(position, 1.0)).xyz;\nvWelt = vRelW + wasserCam;\nvObenW = normalize(vWelt);\nfloat nassEcke = step(0.5, nassW);\nvWasserRand = vec2((length(vWelt) - length(wasserCam) + uFlussAnstieg * step(0.5, flut)) * nassEcke, nassEcke);');
+    sh.fragmentShader = '#ifndef VOXEL\nvarying float vJzWelk;\nvarying float vJzSchnee;\n#endif\n' + JZ_STROH_GLSL + '#ifdef HANGBILD\nuniform float uHangRadius;\nuniform float uHangBild;\n#endif\n#ifdef WALDERDE\nuniform sampler2D uWalderdeBild;\nuniform float uWalderde;\nvarying float vWalderde;\n#endif\nvarying vec2 vGras;\nuniform float wZeit;\nuniform float uHohl;\nuniform float uWasserQ;\nvarying float vHohl;\nuniform float wWind;\nvarying vec3 vLand;\nvarying float vNass;\nvarying vec2 vWasserRand;\nfloat wT;\nfloat wSchaum;\nvarying vec3 vWelt;\nvarying vec3 vObenW;\nuniform vec3 wasserCam;\nuniform vec4 bodenVers;\nuniform float uFuell;\n' + lochGlsl + BODEN_RAUSCHEN + BODEN_HOEHE + FELSDETAIL_GLSL + PLANET_HIMMEL_GLSL + sh.fragmentShader
       // vNass = Wassertiefe (0.5 = Uferlinie, ±3.2 m): flaches Wasser klar (Grund scheint durch), Schaumsaum, nasser Sand
       .replace('#include <color_fragment>', `#include <color_fragment>
   vec3 dpx = dFdx(-vViewPosition), dpy = dFdy(-vViewPosition);
@@ -303,6 +322,18 @@ export function createPlanetOberflaeche({ lochGlsl, licht, walderde = false, wal
         c = mix(c, grund, clamp(wald * (1.05 - 0.48*vGras.x),0.0,0.94));
       }
       #endif
+      #endif
+      #ifndef VOXEL
+      // Jahreszeiten J3: grüner Boden → Stroh (Winterruhe, Dürre); dann Schnee der Jahreszeit (jzPhaeno.w) in der Farbe des
+      // Dauerschnees (planet-hoehe.js farbe()), nur auf flachem Boden (dort flach 0.6…0.78), mit fleckigem Rand aus den Rauschwerten.
+      // mix statt Aufhellen: der eingebackene Dauerschnee bleibt der Mindestwert. Hinter dem Felsdetail, damit Neuschnee glatt liegt.
+      if (vJzWelk > 0.01) c = jzStroh(c, vJzWelk);
+      if (vJzSchnee > 0.01) {
+        float sDecke = smoothstep(0.0, 0.7, vJzSchnee * (1.5 + (m1 - 0.5) * 0.9 + (m2 - 0.5) * 0.5) - 0.25);
+        float sFlach = smoothstep(0.6, 0.78, 1.0 - bSteil + (m2 - 0.5) * 0.08);
+        vec3 schnee = vec3(0.94, 0.95, 0.97) * (0.9 + 0.1 * m1 + 0.06 * m2 + 0.04 * g1);
+        c = mix(c, schnee, sDecke * sFlach * (1.0 - ufer));
+      }
       #endif
       diffuseColor.rgb = mix(diffuseColor.rgb, c, bLand);
       // Dieselben Rauschen liefern das Relief. Der Nullpunkt liegt auf der Wasserfläche.

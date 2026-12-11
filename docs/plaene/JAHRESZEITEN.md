@@ -37,7 +37,7 @@ bereits (`klima.js`). Ab jetzt folgt ihr auch das Aussehen.
    - Höchstens eine zusätzliche Programmvariante je Material.
 7. **Prüfen:** `?jahr=` hält die Jahreszeit fest und stellt die Uhr auf den Tag.
    - Bildsatz: gleicher Seed, gleiche Kamera, `jahr` = 0.12 (Frühling), 0.3 (Sommer), 0.6 (Herbst), 0.85 (Winter).
-   - Aufruf: `node tools/bild.mjs labore/erde/index.html --hoch --warte 40 --name X --query "?test=1&atlas=sofort&seed=7&ort=zone-goldwald&jahr=0.6"`.
+   - Aufruf: `node tools/bild.mjs labore/erde/index.html --hoch --warte 40 --name X --query "?test=1&atlas=sofort&seed=7&ort=zone-goldwald&jahr=0.6&wetter=klar"` (`wetter=klar`: sonst setzt Regen-Hochwasser den Boden unter Wasser).
    - Bilder wirklich ansehen.
 
 ## Wer macht was (je Agent eigene Dateien; geteilte Dateien nur das Hauptmodell)

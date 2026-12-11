@@ -3892,14 +3892,14 @@ const fern = new THREE.InstancedMesh(imp.geometrie('eiche'), imp.material, 500);
 
 Genutzt von: erde, wald-lod · Tags: render, baum, impostor, billboard, atlas, lod, fern, wald, performance, handy, jahreszeit · THREE: ja
 
-### baumwerk-material · `engine/render/baumwerk-material.js` · v1.1.0 · entwurf
+### baumwerk-material · `engine/render/baumwerk-material.js` · v1.2.0 · entwurf
 Shader-Teil von Baumwerk: kohärenter Wind (aWindW/aWindP), LOD-Überblendung per Dither (aFade), Durchscheinen + helle Unterseiten fürs Laub; Materialien je Stil aus fertigen Texturen
 
 - `BAUMWERK_U (geteilte Uniforms: uTime, uWindDir, uWindStr, uWindQ, uSunView, uSunI, uTransCol)`
 - `baumwerkPatch(mat, art) -> mat`
 - `baumwerkMaterialien({ rinde, rindeNormal, laub }, stil, { schnee = 0 }) -> { bark, leaf, barkDepth, leafDepth, bwSchnee } (Schnee 0…1 auf oberen Flächen, Uniform bwSchnee live regelbar)`
 - `baumwerkSchneeRegelbar(an) (baut danach alle Materialien mit Schnee-Shader, Regler BAUMWERK_U.bwSchnee)`
-- `BAUMWERK_SCHNEE_GLSL { vertKopf, fragKopf, vert(up), frag(rinde, rauheit) } für fremde Shader`
+- `BAUMWERK_SCHNEE_GLSL { vertKopf, fragKopf, vert(up), frag(rinde, rauheit, menge?) } für fremde Shader (menge = GLSL-Ausdruck, z. B. varying je Instanz, statt Uniform bwSchnee)`
 - `BAUMWERK_WIND_GLSL`
 - `BAUMWERK_WIND_FN (Funktion baumwerkWind(wd, ph0, t, s, q) für fremde Shader)`
 - `BAUMWERK_DITHER_GLSL`

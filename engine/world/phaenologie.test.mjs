@@ -26,7 +26,7 @@ test('Südhalbkugel ist um ein halbes Jahr versetzt', () => {
 
 test('Tropen feucht: immer belaubt, nie Schnee, keine Herbstfarbe; Trockentropen werfen in der Trockenzeit ab', () => {
   for (const p of jahrVerlauf(26, 0.9, sin(4))) assert.ok(p.laub > 0.99 && p.herbst < 0.01 && p.schnee === 0 && p.gruen > 0.95);
-  const savanne = jahrVerlauf(25, 0.2, sin(15));
+  const savanne = jahrVerlauf(25, 0.5, sin(15));   // Savanne (Biom: Feuchte 0.36…0.66)
   assert.ok(Math.min(...savanne.map((p) => p.laub)) < 0.3 && Math.max(...savanne.map((p) => p.laub)) > 0.99);
   assert.ok(Math.min(...savanne.map((p) => p.gruen)) < 0.3, 'Gras wird in der Trockenzeit gelb');
 });
@@ -55,7 +55,7 @@ test('GLSL rechnet dasselbe wie JS', () => {
     .replace(/\bfloat /g, 'let ');
   const f = new Function(`const clamp = (x, a, b) => Math.min(Math.max(x, a), b), sin = Math.sin, cos = Math.cos, min = Math.min,
     max = Math.max, abs = Math.abs, vec4 = (...a) => a;\n${js}\nreturn { jzPhaeno, jzGruen, jzTemp };`)();
-  for (const [tM, fe, br] of [[9, 0.6, 50], [-6, 0.4, 68], [25, 0.2, 15], [16, 0.8, -38], [2, 0.05, 45]]) {
+  for (const [tM, fe, br] of [[9, 0.6, 50], [-6, 0.4, 68], [25, 0.2, 15], [24, 0.58, 12], [16, 0.8, -38], [2, 0.05, 45]]) {
     const k = { x: tM, y: fe, z: sin(br) };
     for (let j = 0; j < 1; j += 0.037) {
       const p = phaenologie(tM, fe, k.z, j), g = f.jzPhaeno(k, j);
