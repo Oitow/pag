@@ -79,4 +79,5 @@ Blüten/Pollen/Glühwürmchen als Akzente – Licht und Schatten haben Vorrang (
 - K2 ✅ `pflanze-zonen.js` + `pflanze-bambus.js`. K3 ✅ Schnee-Shader + Impostor-Schnee.
 - K4 teilweise: Lichtungen (~200 m) und Gruppen (~40 m) in `natur-streu.js` (`waldGefuege`). Offen: Altersklassen über Baumwerk `alter`.
 - K5 teilweise: wärmere Sonne/Füllung, Waldboden oliv-braun, Dunst + Sonnenwärme je Zone am Spieler (`planet.js` `zonenStimmung`). Offen: Pollen, Glühwürmchen, Blütenblätter im Wind.
-- Schwach (Agents): Mangroven-Wurzeln dünn, Kirsche aus 12 m fliederfarben-grau, Krüppelkiefer wirkt buschig, Urwaldriese nicht schirmflach, keine Lianen.
+- K1 Runde 2 ✅ Urwaldriese mit Schirmkrone + Lianen (`lianen`), Mangrove mit dicken Stelzbögen (`kindLv`, `dick` im Skelett). Offen: Kirsche im Tree Lab aus 12 m grau (Durchscheinen im Laub-Shader von `baumwerk-material.js`; Wildgrund nutzt das nicht), Krüppelkiefer eher Busch als Schirm.
+- Fernfotos: Nadelbäume fielen im Atlas fast ganz durch (Alpha-Test), jetzt Deckung summiert (`baum-impostor` 1.7.1). Atlas 1–2 Formen je Art (43 Einträge). Bildsatz: `docs/bilder/klimazonen-seed7.jpg` (Fotos mit `&atlas=sofort`).
