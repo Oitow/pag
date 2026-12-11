@@ -7,7 +7,7 @@ import { findeWaldrand } from './waldrand.js';
 import { kuestenSonnenvektor } from './kuestenlicht.js';
 import { leseLandepunkt, planetSpawn } from './planet-spawn.js';
 import { streuKacheln, STREU_ARTEN, STRIDE } from './natur-streu.js?v=20261211-k0';
-import { ZIEL_HOEHE } from './natur.js?v=20261211-k1';
+import { ZIEL_HOEHE } from './natur.js?v=20261211-k2';
 import { MARKEN_INDEX, waldmarken } from './waldmassstab.js';
 
 export async function richteStartEin(k) {

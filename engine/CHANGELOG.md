@@ -1,5 +1,8 @@
 # Engine-Changelog
 
+## 2026-12-11 – Weicher Übergang Foto ↔ 3D-Baum (Wildgrund)
+- render/baum-impostor 1.7.2 (Fehler): mit `kantenfarbe` liest die Laub-Aufnahme Alpha aus einer schärferen Mip-Stufe (Bias −2,5) statt Deckung per Blending zu summieren – Nadelbäume bleiben dicht, Laubkronen behalten Lücken und Zweige (1.7.1 machte jede Krone zum Klumpen)
+
 ## 2026-12-11 – Klimazonen: neue Bäume, Zonen-Pflanzen, Schnee (Plan docs/plaene/KLIMAZONEN.md)
 - models/natur/baumwerk-arten 1.2.0 (additiv) + neu baumwerk-arten-zonen 1.0.0: sieben neue Arten `mammutbaum`, `urwaldriese` (Brettwurzeln), `baumfarn`, `mangrove` (Stelzwurzeln), `kirsche` (Blüte), `baobab`, `krueppelkiefer`; baumwerk 1.2.0: optionale Artfelder `flareH`, `profil(u)`
 - models/natur/baumwerk-texturen 1.2.0 (additiv): Rinde `faser`, Blatt-Typen `wedel` und `bluete`, `laubAtlas(art, stil, { palette: 'herbst' })` und `baumwerkLook(art, stil, { palette })` → Ahorn rot, Birke gold, Buche kupfer
