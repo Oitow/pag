@@ -18,13 +18,14 @@ import { createGehen } from './planet-gehen.js?v=20261209-ui';
 import * as THREE from 'three';
 import { createPlanetHoehe } from './planet-hoehe.js?v=20261211-k0';
 import { ladeGeologie, sucheGratMassiv, spieleStandNach } from './planet-welt.js?v=20261210-regionen4';
-import { createNatur } from './natur.js?v=20261211-k2';
+import { createNatur } from './natur.js?v=20261211-j0';
 import { installiereDunst, aktualisiereDunst } from './dunst.js?v=20261210-dunst1';
 import { DAEMMER_FERN, daemmerFaktor, findeDaemmerHain } from './daemmerwald-ort.js';
 import { createMond } from '../../../engine/render/mond.js';
 import { createEingriffe } from './eingriffe.js';
 import { verbindeGelaende } from './gelaende-arten.js';
 import { createZeitWetter } from './zeit-wetter.js';
+import { setzeJahr, startTag, JAHR_ZWANG } from './jahreszeit.js';
 import { createInventar } from '../../../engine/gameplay/inventar.js';
 import { maxStufeFuer } from './planet-baum.js';
 import { ZELLEN } from './kachel-bau.js';
@@ -168,7 +169,8 @@ const natur = createNatur(scene, {
 });
 
 // ---------- Zeit, Wetter, Inventar, Aktionen ----------
-const zw = createZeitWetter({ seed: SEED, zustand: stand?.zeit });
+const zw = createZeitWetter({ seed: SEED, zustand: stand?.zeit, startTag: startTag() });
+if (JAHR_ZWANG != null) zw.uhr.setze({ tag: startTag() });   // ?jahr= gewinnt auch gegen den Spielstand
 const inventar = createInventar({ plaetze: 30, stapel: 999 });
 if (stand?.inventar) inventar.lade(stand.inventar);
 else if (!WILDSTART) for (const w of ['axt', 'schaufel', 'spitzhacke']) inventar.gib(w, 1);
@@ -572,6 +574,7 @@ S.clutterTasche?.update(cam,naturAn,jetzt / 1000);
 
   // Zeit & Wetter (Klima vom Ort, alle 0,3 s erneuert)
   zw.update(dt, oben, klimaHier);
+  setzeJahr(zw.uhr.jahresAnteil);
   nachtAktualisieren();
   SONNE.copy(S.kuestenSonne ?? zw.sonne);
   schattenZiel(SONNE);

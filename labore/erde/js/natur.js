@@ -17,7 +17,7 @@ import { createAssetCache } from '../../../engine/models/natur/natur-assets.js';
 import { baueAstbaum, baueAstbaumFern, kannAstbaum } from '../../../engine/models/natur/astbaum.js';
 import { createBaumImpostor } from '../../../engine/render/baum-impostor.js?v=20261211-k2';
 import { UEBER_ZONE_VERT_KOPF, UEBER_FRAG_KOPF, UEBER_FRAG, ueberZone } from '../../../engine/render/ueberblenden.js';
-import { STREU_ARTEN, STRIDE } from './natur-streu.js?v=20261211-k0';
+import { STREU_ARTEN, STRIDE } from './natur-streu.js?v=20261211-j0';
 import { kugelZuWuerfel } from './boden-netz.js';
 import { bildPxProMeter, sichtgroessenStufe } from '../../../engine/render/sichtgroessen-lod.js';
 import { planeLodBudget } from '../../../engine/render/lod-budget.js?v=20261211-k2';
@@ -425,11 +425,16 @@ export function createNatur(scene, { istWeg = () => false, renderer = null, bode
       c.pixelGrenzen = c.grenzen.map((meter) => 18 * REFERENZ_PROJEKTION / meter);
     }
   }
+  const geoBesitzer = new WeakMap(); // Instanz-Attribute hängen an der Geometrie → jeder Topf braucht seine eigene
   const kapazitaet = (t, n) => {
     if (t.mesh && t.kap >= n) return;
     if (t.mesh) { gruppe.remove(t.mesh); t.mesh.dispose(); }
+    if ((geoBesitzer.get(t.geo) ?? t) !== t) t.geo = t.geo.clone();
+    geoBesitzer.set(t.geo, t);
     t.kap = Math.max(32, 1 << Math.ceil(Math.log2(n + 1)));
     if (STUFEN[t.art]) { t.ueber = new THREE.InstancedBufferAttribute(new Float32Array(t.kap * 3), 3); t.ueber.setUsage(THREE.DynamicDrawUsage); t.geo.setAttribute('ueberZone', t.ueber); }
+    // Klima je Instanz für die Jahreszeiten (jahreszeit.js): tMittel am Ort (°C), Feuchte, sin Breite
+    t.jz = new THREE.InstancedBufferAttribute(new Float32Array(t.kap * 3), 3); t.jz.setUsage(THREE.DynamicDrawUsage); t.geo.setAttribute('jzKlima', t.jz);
     t.mesh = new THREE.InstancedMesh(t.geo, t.mat, t.kap);
     t.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     t.mesh.setColorAt(0, new THREE.Color(1, 1, 1));
@@ -440,7 +445,7 @@ export function createNatur(scene, { istWeg = () => false, renderer = null, bode
     gruppe.add(t.mesh);
   };
 
-  const waldSpeicher = new WeakMap();
+  const waldSpeicher = new WeakMap(), datenWald = new WeakMap(); // Kachel → Wald-Daten; Datenfeld → dieselben (Klima beim Schreiben)
   const anker = new THREE.Vector3(), letzteKamera = new THREE.Vector3(1e12, 0, 0), letzterBlick = new THREE.Vector3(0, 0, 1);
   const teuer = new Map(); // Art → Dreiecke (fürs HUD: wo geht die Leistung hin?)
   let schmutzig = true, fische = [], hindernisse = [], nahe = [], dreiecke = 0, anzahl = 0, top = '';
@@ -523,9 +528,9 @@ export function createNatur(scene, { istWeg = () => false, renderer = null, bode
         if (!wald) {
           wald = {
             ...streuGrenzen(d), hash: strHash(String(k.key)), r: Math.hypot(mx, my, mz),
-            deckung: new Uint8Array(k.anzahl), stufen: new Uint8Array(k.anzahl),
+            deckung: new Uint8Array(k.anzahl), stufen: new Uint8Array(k.anzahl), klima: k.klima ?? null,
           };
-          waldSpeicher.set(k, wald);
+          waldSpeicher.set(k, wald); datenWald.set(d, wald);
         }
         const x = cam.x - mx, y = cam.y - my, z = cam.z - mz, { min, max } = wald;
         const bx = Math.max(0, min[0] - x, x - max[0]), by = Math.max(0, min[1] - y, y - max[1]), bz = Math.max(0, min[2] - z, z - max[2]);
@@ -647,13 +652,17 @@ export function createNatur(scene, { istWeg = () => false, renderer = null, bode
         const t = wahl[w], ax = wahl[w + 1], ay = wahl[w + 2], az = wahl[w + 3], o = wahl[w + 4], d = wahl[w + 5];
         const i = t.mesh.count++;
         if (t.ueber) t.ueber.array.set(wahl[w + 6], i * 3);
+        const wd = datenWald.get(d), r = Math.hypot(ax, ay, az), kl = wd?.klima;
+        t.jz.array[i * 3] = kl ? kl[0] - 0.0065 * Math.max(0, r - wd.r) : 12;
+        t.jz.array[i * 3 + 1] = kl ? kl[1] : 0.5;
+        t.jz.array[i * 3 + 2] = ay / r;
         t.mesh.setMatrixAt(i, lage(ax, ay, az, d[o + 5], d[o + 4]));
         t.mesh.setColorAt(i, farbe.setRGB(d[o + 6], d[o + 7], d[o + 8]));
         if (FISCH.has(t.art)) fische.push({ t, i, ax, ay, az, dreh: d[o + 5], s: d[o + 4] });
       }
       for (const t of toepfe) {
         if (!t.n) continue;
-        for (const a of [t.mesh.instanceMatrix, t.mesh.instanceColor, t.ueber]) {
+        for (const a of [t.mesh.instanceMatrix, t.mesh.instanceColor, t.ueber, t.jz]) {
           if (!a) continue;
           a.clearUpdateRanges();
           a.addUpdateRange(0, t.n * a.itemSize);

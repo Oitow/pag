@@ -1,8 +1,8 @@
 // Worker: baut Planeten-Kacheln im Hintergrund, damit das Bild nicht ruckelt.
 // Bekommt einmal die fertige Geologie (Typed Arrays) vom Hauptthread. Streut auch die Natur je Streu-Kachel.
 import { createPlanetHoehe } from './planet-hoehe.js?v=20261211-k0';
-import { baueKachel, ZELLEN } from './kachel-bau.js?v=20261211-k0';
-import { streueKachel } from './natur-streu.js?v=20261211-k0';
+import { baueKachel, ZELLEN } from './kachel-bau.js?v=20261211-j0';
+import { streueKachel } from './natur-streu.js?v=20261211-j0';
 import { createEingriffe } from './eingriffe.js';
 import { createGrabFeld } from './graben-feld.js';
 import { createVoxelBauer, voxelTransfer } from './voxel-erde.js';
@@ -25,9 +25,9 @@ self.onmessage = (e) => {
     const t0 = performance.now();
     const k = baueKachel(m.k, planet, ZELLEN, !!m.walderde);
     k.ms = performance.now() - t0;
-    const t = [k.pos.buffer, k.nor.buffer, k.col.buffer, k.land.buffer, k.nass.buffer, k.flut.buffer, k.hohl.buffer, k.gras.buffer, k.idx.buffer, k.radien.buffer];
+    const t = [k.pos.buffer, k.nor.buffer, k.col.buffer, k.land.buffer, k.nass.buffer, k.flut.buffer, k.hohl.buffer, k.gras.buffer, k.jzKlima.buffer, k.idx.buffer, k.radien.buffer];
     if (k.walderde) t.push(k.walderde.buffer);
-    if (k.baeume) t.push(k.baeume.pos.buffer, k.baeume.groesse.buffer, k.baeume.farbe.buffer);
+    if (k.baeume) t.push(k.baeume.pos.buffer, k.baeume.groesse.buffer, k.baeume.farbe.buffer, k.baeume.klima.buffer);
     if (k.marken) t.push(k.marken.pos.buffer, k.marken.groesse.buffer, k.marken.farbe.buffer);
     self.postMessage(k, t);
   }

@@ -6,7 +6,7 @@ import { createGeoGitter } from '../labore/erde/js/geo-gitter.js';
 import { berechneGeologie } from '../labore/erde/js/geologie.js';
 import { createPlanetHoehe } from '../labore/erde/js/planet-hoehe.js?v=20261211-k0';
 import { KLIMAZONEN, ZONE, zonenBaum, ERSATZ } from '../labore/erde/js/klimazonen.js?v=20261211-k0';
-import { streuKacheln, streueKachel, streuStufe, STREU_ARTEN, STRIDE } from '../labore/erde/js/natur-streu.js?v=20261211-k0';
+import { streuKacheln, streueKachel, streuStufe, STREU_ARTEN, STRIDE } from '../labore/erde/js/natur-streu.js?v=20261211-j0';
 import { rng } from '../engine/core/rng.js';
 
 const R = 100_000, G = createGeoGitter(192);

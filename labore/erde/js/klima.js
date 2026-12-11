@@ -2,6 +2,7 @@
 // damit Wald auf der Karte und Bäume am Boden zusammenpassen.
 // T = Temperatur in °C am Ort (Meereshöhe-Temperatur − 6,5 °C je km), F = Feuchte 0…1.
 
+import { jahresTemp } from '../../../engine/world/phaenologie.js';
 const glatt = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 export const BIOM = Object.freeze({ EIS: 0, TUNDRA: 1, NADELWALD: 2, MISCHWALD: 3, LAUBWALD: 4, GRASLAND: 5, STEPPE: 6, WUESTE: 7, SAVANNE: 8, REGENWALD: 9 });
@@ -76,10 +77,9 @@ export function sonnenRichtung(stunde, jahr, out = [0, 0, 0]) {
  * + Tagesgang (Max ~15 Uhr, trockene Luft schwankt stärker) + Wetter (Wolken dämpfen den Tag, Regen kühlt).
  */
 export function tempJetzt(tMittel, d, stunde, jahr, feuchte = 0.5, wetter = null) {
-  const breite = Math.asin(Math.max(-1, Math.min(1, d[1])));
-  const jahresAmp = 2 + 15 * Math.abs(Math.sin(breite)) * (1.1 - 0.4 * feuchte);
-  const sommer = Math.sin(2 * Math.PI * (jahr - 0.06)) * Math.sign(breite || 1);   // Höhepunkt etwas nach der Sonnenwende
+  // Jahresgang aus der Phänologie (eine Formel für Temperatur, Laub, Schnee): Höhepunkt etwas nach der Sonnenwende
+  const tJahr = jahresTemp(tMittel, feuchte, Math.max(-1, Math.min(1, d[1])), jahr);
   const tagAmp = (3 + 6 * (1 - feuchte)) * (1 - 0.6 * (wetter?.wolken ?? 0));
   const tag = Math.cos(2 * Math.PI * (ortszeit(stunde, d) - 15) / 24);
-  return tMittel + jahresAmp * sommer + tagAmp * tag - 3 * (wetter?.regen ?? 0);
+  return tJahr + tagAmp * tag - 3 * (wetter?.regen ?? 0);
 }

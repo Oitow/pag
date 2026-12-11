@@ -170,6 +170,11 @@ test('Natur-Streuung: gleicher Seed → gleiche Natur; Bäume stehen auf Land, S
   assert.ok(ks.length > 10);
   const a = streueKachel(ks[0], planet), b = streueKachel(ks[0], planet);
   assert.deepEqual(a.daten, b.daten);
+  { // Klima der Kachel für die Jahreszeiten ≈ Temperatur auf Meereshöhe und Feuchte an der Kachelmitte
+    const l = Math.hypot(...a.mitte), p = planet.probe(a.mitte[0] / l, a.mitte[1] / l, a.mitte[2] / l, 2);
+    assert.equal(a.klima.length, 2);
+    assert.ok(Math.abs(a.klima[0] - (p.temp + 0.0065 * Math.max(0, p.h))) < 3 && Math.abs(a.klima[1] - p.feuchte) < 0.2);
+  }
   let stueck = 0;
   for (const k of ks.slice(0, 12)) {
     const s = streueKachel(k, planet);
