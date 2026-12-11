@@ -15,7 +15,7 @@ import { baueGruppe } from '../../../engine/models/natur/landschaftsgruppen.js';
 import { baueFundmodell } from '../../../engine/models/natur/fundmodelle.js';
 import { createAssetCache } from '../../../engine/models/natur/natur-assets.js';
 import { baueAstbaum, baueAstbaumFern, kannAstbaum } from '../../../engine/models/natur/astbaum.js';
-import { createBaumImpostor } from '../../../engine/render/baum-impostor.js?v=20261210-bw2';
+import { createBaumImpostor } from '../../../engine/render/baum-impostor.js?v=20261211-k1';
 import { UEBER_ZONE_VERT_KOPF, UEBER_FRAG_KOPF, UEBER_FRAG, ueberZone } from '../../../engine/render/ueberblenden.js';
 import { STREU_ARTEN, STRIDE } from './natur-streu.js?v=20261211-k0';
 import { kugelZuWuerfel } from './boden-netz.js';
@@ -173,6 +173,9 @@ function streuGrenzen(daten) {
 // (sonst stecken Pflanzen an Klippen/Böschungen im Boden oder schweben, weil das Netz gröber ist als die echte Höhe).
 // bodenNetz (boden-netz.js) statt bodenRadius: Würfellage je Stück wird einmal gemerkt, Höhe nur neu, wenn sich das Netz ändert
 // (vorher: bei jedem Neuaufbau für ALLE Stücke Newton + Text-Schlüssel → 10 fps beim Hinunterfliegen).
+// Bildschirmfotos: ?atlas=sofort nimmt alle Fernbaum-Fotos im ersten Bild auf (Spiel normal: wenige je Bild, ruckelfrei).
+const ATLAS_SOFORT = new URLSearchParams(globalThis.location?.search ?? '').get('atlas') === 'sofort';
+
 export function createNatur(scene, { istWeg = () => false, renderer = null, bodenRadius = null, bodenNetz = null, kleinerAtlas = false, freihalten = null, waldboden = false, kronenprobe = false, kronenfilter = true } = {}) {
   const gruppe = new THREE.Group();
   scene.add(gruppe);
@@ -374,7 +377,7 @@ export function createNatur(scene, { istWeg = () => false, renderer = null, bode
         });
         impostor.material.defines = { ...impostor.material.defines, FERN_EINFACH: '' };   // Bergschatten: 4 statt 16 Abfragen (fernschatten.js)
       }
-      if (!impostor.weiter(kleinerAtlas ? 4 : 8) || renderer.getContext().isContextLost()) return;
+      if (!impostor.weiter(ATLAS_SOFORT ? Infinity : kleinerAtlas ? 4 : 8) || renderer.getContext().isContextLost()) return;
       for (const art of Object.keys(fernErsatz)) {
         const neue = NAH[art].map((_, v) => ({
           art, geo: impostor.geometrie(art + '#' + (v % atlasFormen(art))), mat: impostor.material, mesh: null, kap: 0, impostor: true, stufe: 'fern',
@@ -717,6 +720,6 @@ export function createNatur(scene, { istWeg = () => false, renderer = null, bode
   function setzeWeite(f) { weiteF = f; schmutzig = true; for (const m of materialien.values()) { if (m.userData.u) m.userData.u.kwWeite.value = m.userData.weite * f; } }
   return { update, fernAtlasSchritt, naheHindernisse, finde, kleineIm, alleIm, form, setzeWind, setzeWeite, neu: () => { schmutzig = true; }, dispose, get info() {
     return { anzahl, dreiecke: Math.round(dreiecke), top, atlasFertig: impostor?.fertig ?? false,
-      atlasStand: impostor ? (impostor.fertig ? 'fertig' : 'nimmt auf') : atlasFehler ? 'fehler' : waldBaumFertig() ? 'wartet' : 'rinden', atlasEintraege: atlasBaeume.length };
+      atlasStand: impostor ? (impostor.fertig ? 'fertig' : 'nimmt auf') : atlasFehler ? 'fehler' : waldBaumFertig() ? 'wartet' : 'rinden', atlasEintraege: atlasBaeume.length, atlasTexturen: impostor?.atlas ?? null };
   } };
 }

@@ -7,7 +7,7 @@
  *   const imp = createBaumImpostor({ renderer, baeume: [{ art: 'eiche', geometrie: eicheGeo }] });
  *   const fern = new THREE.InstancedMesh(imp.geometrie('eiche'), imp.material, 500);   // Instanz-Matrix: Fußpunkt, +Y = oben, Drehung, Skala
  * @tags     render, baum, impostor, billboard, atlas, lod, fern, wald, performance, handy
- * @version  1.7.0
+ * @version  1.7.1
  * @status   entwurf
  * @three    ja
  */
@@ -24,7 +24,7 @@ function schneeMaterial(m, schnee, rinde) {
     sh.uniforms.bwSchnee = { value: schnee };
     sh.vertexShader = 'varying vec3 bwUp; varying vec3 bwP; varying vec3 bwN;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nbwP = position; bwUp = vec3(0.0, 1.0, 0.0); bwN = normal;');
     sh.fragmentShader = BAUMWERK_SCHNEE_GLSL.fragKopf + 'varying vec3 bwN;\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
-{ float bwM = bwSchneeMaske(dot(normalize(bwN), bwUp), bwP, ${rinde ? '1.0' : '0.0'}); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.86, 0.92, 1.0), bwM); }`);
+{ float bwM = bwSchneeMaske(dot(normalize(bwN), bwUp), bwP, ${rinde ? '1.0' : '0.0'}); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.70, 0.76, 0.84), bwM); }`);   // dunkler als nah: Fotos bekommen zusätzlich Streulicht
   };
   m.customProgramCacheKey = () => k0 + '-schnee' + (rinde ? 'r' : 'l');
   return m;
@@ -111,11 +111,21 @@ export function createBaumImpostor({ renderer, baeume, richtungen = 8, px = 128,
     vertexShader: 'varying vec3 vN;\nvoid main() { vN = normalize(normalMatrix * normal); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
     fragmentShader: 'varying vec3 vN;\nvoid main() { gl_FragColor = vec4(normalize(vN) * 0.5 + 0.5, 1.0); }',
   });
-  const normKarte = (map) => new THREE.ShaderMaterial({
-    side: THREE.DoubleSide, uniforms: { map: { value: map } },
+  // deckung: Laubkarten summieren ihre Deckung (Blending 1−Π(1−a), vormultipliert, ohne Tiefe schreiben) statt Alpha-Test 0.5 –
+  // feine Nadeln mitteln sich in kleinen Aufnahmen auf wenig Alpha und verschwänden sonst fast ganz (nur mit kantenfarbe: dort teilt der Shader durch die Deckung).
+  const DECKUNG = { transparent: true, premultipliedAlpha: true, depthWrite: false };
+  const normKarte = (map, deckung = false) => new THREE.ShaderMaterial({
+    side: THREE.DoubleSide, uniforms: { map: { value: map } }, ...(deckung ? DECKUNG : {}),
     vertexShader: 'varying vec3 vN; varying vec2 vUv;\nvoid main() { vUv = uv; vN = normalize(normalMatrix * normal); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: 'uniform sampler2D map; varying vec3 vN; varying vec2 vUv;\nvoid main() { if (texture2D(map, vUv).a < 0.5) discard; gl_FragColor = vec4(normalize(vN) * 0.5 + 0.5, 1.0); }',
+    fragmentShader: deckung
+      ? 'uniform sampler2D map; varying vec3 vN; varying vec2 vUv;\nvoid main() { float a = texture2D(map, vUv).a; if (a < 0.02) discard; gl_FragColor = vec4((normalize(vN) * 0.5 + 0.5) * a, a); }'
+      : 'uniform sampler2D map; varying vec3 vN; varying vec2 vUv;\nvoid main() { if (texture2D(map, vUv).a < 0.5) discard; gl_FragColor = vec4(normalize(vN) * 0.5 + 0.5, 1.0); }',
   });
+  const kartenMat = (k, g, schnee) => {
+    const deckung = kantenfarbe && g > 0;   // Gruppe 0 = Rinde (deckend, schreibt Tiefe), danach Laub
+    const m = new THREE.MeshBasicMaterial({ map: k, alphaTest: deckung ? 0.02 : 0.5, vertexColors: true, side: THREE.DoubleSide, ...(deckung ? DECKUNG : {}) });
+    return [schnee > 0 ? schneeMaterial(m, schnee, g === 0) : m, normKarte(k, deckung)];
+  };
   aktiviereNaturOberflaeche(farbMat);
   aktiviereNaturOberflaeche(normMat, { farbe: false });
   const szene = new THREE.Scene(), cam = new THREE.OrthographicCamera(), mesh = new THREE.Mesh(undefined, farbMat);
@@ -136,7 +146,7 @@ export function createBaumImpostor({ renderer, baeume, richtungen = 8, px = 128,
       }
       if (mittelFarbe) { mittelF[0] = mittelFarbe.r; mittelF[1] = mittelFarbe.g; mittelF[2] = mittelFarbe.b; }
       // Texturierte Bäume (z. B. Baumwerk): je Geometrie-Gruppe eine Karte (oder null) → Farbe = Karte × Vertexfarbe, Alpha-Test 0.5
-      const eigene = karten ? karten.map((k, g) => k ? [(m => schnee > 0 ? schneeMaterial(m, schnee, g === 0) : m)(new THREE.MeshBasicMaterial({ map: k, alphaTest: 0.5, vertexColors: true, side: THREE.DoubleSide })), normKarte(k)] : null) : null;
+      const eigene = karten ? karten.map((k, g) => k ? kartenMat(k, g, schnee) : null) : null;
       const farbeMat = schnee > 0 && !eigene ? schneeMaterial(aktiviereNaturOberflaeche(new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide })), schnee, false) : farbMat;
       const passMat = (basis, j) => eigene ? geometrie.groups.map((_, g) => eigene[g]?.[j] ?? basis) : basis;
       // Quadrat um den ganzen Baum (auch schräg von oben gesehen), Mitte in halber Höhe
