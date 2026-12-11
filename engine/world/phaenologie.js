@@ -49,15 +49,16 @@ export function phaenologie(tMittel, feuchte, sinBreite, jahr, out = {}) {
   const tSchnee = Math.min(tJ, tMittel + amp * Math.sin(phase - TAU * SCHNEE_LAG) * s);
   const fallend = glatt(0.25, -0.25, Math.cos(phase) * s);
   const sommerLag = Math.sin(phase - TAU * JZ_LAG) * s;
-  // Trockenzeit: warm-trockene Gegenden werfen in der kühlen Jahreshälfte Laub ab (Baobab, Savanne)
-  const trocken = glatt(0.38, 0.18, feuchte) * glatt(14, 22, tMittel) * glatt(0.1, -0.6, sommerLag) * 0.85;
+  // Trockenzeit: warme Gegenden unterhalb der Regenwald-Feuchte (Savanne, Baobab: Feuchte bis ~0.66) werfen in der kühlen
+  // Jahreshälfte Laub ab; Regenwald (Feuchte > 0.68) bleibt immer grün
+  const trocken = glatt(0.68, 0.5, feuchte) * glatt(14, 22, tMittel) * glatt(0.1, -0.6, sommerLag) * 0.85;
   out.laub = glatt(3, 9, tLag) * (1 - trocken);
   out.herbst = Math.max(fallend * glatt(14, 8, tJ), trocken);
   out.bluete = (1 - fallend) * glatt(7, 10.5, tJ) * glatt(16, 12.5, tJ);
   out.schnee = glatt(1.5, -2.5, tSchnee) * glatt(0.04, 0.25, feuchte);
   // Dürre im Gras: gemäßigt-trocken im heißen Sommer (Steppe), tropisch-trocken in der kühlen Trockenzeit (Savanne)
   const tropisch = glatt(14, 22, tMittel);
-  const duerre = glatt(0.42, 0.15, feuchte) * (glatt(17, 27, tJ) * (1 - tropisch) + glatt(0.1, -0.6, sommerLag) * tropisch);
+  const duerre = glatt(0.42, 0.15, feuchte) * glatt(17, 27, tJ) * (1 - tropisch) + glatt(0.7, 0.5, feuchte) * glatt(0.1, -0.6, sommerLag) * tropisch;
   out.gruen = glatt(1, 9, tLag) * (1 - 0.9 * duerre);
   return out;
 }
@@ -78,7 +79,7 @@ vec4 jzPhaeno(vec3 k, float jahr) {
   float tLag = k.x + amp * sL;
   float tS = min(tJ, k.x + amp * sin(ph - 6.2831853 * ${SCHNEE_LAG.toFixed(3)}) * s);
   float fallend = jzGlatt(0.25, -0.25, cos(ph) * s);
-  float trocken = jzGlatt(0.38, 0.18, k.y) * jzGlatt(14.0, 22.0, k.x) * jzGlatt(0.1, -0.6, sL) * 0.85;
+  float trocken = jzGlatt(0.68, 0.5, k.y) * jzGlatt(14.0, 22.0, k.x) * jzGlatt(0.1, -0.6, sL) * 0.85;
   return vec4(
     jzGlatt(3.0, 9.0, tLag) * (1.0 - trocken),
     max(fallend * jzGlatt(14.0, 8.0, tJ), trocken),
@@ -89,7 +90,7 @@ float jzGruen(vec3 k, float jahr) {
   float s = jzSeite(k), amp = jzAmp(k), ph = 6.2831853 * (jahr - 0.06);
   float sL = sin(ph - 6.2831853 * ${JZ_LAG.toFixed(3)}) * s;
   float tJ = k.x + amp * sin(ph) * s, tLag = k.x + amp * sL, trop = jzGlatt(14.0, 22.0, k.x);
-  float duerre = jzGlatt(0.42, 0.15, k.y) * (jzGlatt(17.0, 27.0, tJ) * (1.0 - trop) + jzGlatt(0.1, -0.6, sL) * trop);
+  float duerre = jzGlatt(0.42, 0.15, k.y) * jzGlatt(17.0, 27.0, tJ) * (1.0 - trop) + jzGlatt(0.7, 0.5, k.y) * jzGlatt(0.1, -0.6, sL) * trop;
   return jzGlatt(1.0, 9.0, tLag) * (1.0 - 0.9 * duerre);
 }
 `;
