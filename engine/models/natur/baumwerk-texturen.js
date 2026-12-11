@@ -239,7 +239,7 @@ function blueteKarte(ctx, T, bp, r, hsl, P, style) {
     for (let p = 0; p < 5; p++) {
       const a = rot + p * 1.2566; ctx.save(); ctx.translate(cx, cy); ctx.rotate(a);
       const g = ctx.createLinearGradient(0, 0, R, 0); g.addColorStop(0, hsl(-8, 10, -12)); g.addColorStop(0.5, hsl(0, 0, 2)); g.addColorStop(1, hsl(4, -14, 9));
-      ctx.fillStyle = g; ctx.strokeStyle = 'rgba(120,50,70,.35)'; ctx.lineWidth = 0.8;
+      ctx.fillStyle = g; ctx.strokeStyle = 'rgba(236,140,168,.4)'; ctx.lineWidth = 0.8;
       ctx.beginPath(); ctx.moveTo(0, 0); ctx.bezierCurveTo(R * 0.3, -R * 0.55, R * 0.95, -R * 0.5, R, -R * 0.08); ctx.lineTo(R * 0.88, 0.0); ctx.bezierCurveTo(R * 0.95, R * 0.5, R * 0.3, R * 0.55, 0, 0); ctx.fill(); ctx.stroke(); ctx.restore();
     }
     ctx.fillStyle = '#f0d888'; ctx.beginPath(); ctx.arc(cx, cy, R * 0.1, 0, 6.283); ctx.fill();

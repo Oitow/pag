@@ -36,19 +36,23 @@ export const ZONEN_ARTEN = {
   },
   urwaldriese: {   // tropischer Überständer: gerader heller Stamm, Brettwurzeln, flache Schirmkrone mit großen ledrigen Blättern
     label: 'Urwaldriese', H: 45, years: 400, tipR: 0.0044, K: 12, pipe: 2.0, flare: 4.2, flareH: 0.085, lobes: 6, trunkTaper: 0.25, maxLevel: 3, prune: 0,
-    lv: [{ seg: 1.0, wander: 0.006, kink: 0, trop: 0.01, rad: 24 }, { seg: 0.9, wander: 0.1, kink: 0.1, kinkAmt: 0.25, trop: 0.02, rad: 9 },
-         { seg: 0.6, wander: 0.15, kink: 0.1, kinkAmt: 0.25, trop: 0, rad: 5 }, { seg: 0.3, wander: 0.2, kink: 0, trop: 0.02, rad: 3 }],
+    lv: [{ seg: 1.0, wander: 0.006, kink: 0, trop: 0.01, rad: 24 }, { seg: 0.9, wander: 0.07, kink: 0.06, kinkAmt: 0.2, trop: 0.002, rad: 9 },
+         { seg: 0.6, wander: 0.15, kink: 0.1, kinkAmt: 0.25, trop: -0.012, rad: 5 }, { seg: 0.3, wander: 0.2, kink: 0, trop: 0.02, rad: 3 }],
     grow: [0.4, 0.3, 0.18, 0.12], delay: [0, 0.01, 0.015, 0.015], wind: [0.004, 0.04, 0.07, 0.06],
     leafMin: 2, leafAlong: false, spray: 0.26, card: 1.9, cardUp: 0.1, droop: 0.05, gap: 0.3, gapScale: 0.3, fold: 0.1, asym: 0.1,
+    lianen: { n: [4, 6], dicke: 0.04, boden: 1.2 },
     rinde: { typ: 'glatt', seed: 113, farbe: [0.62, 0.55, 0.46], striche: false },
     blatt: { typ: 'oval', atlas: 10, n: [5, 2], laenge: [0.34, 0.1], mitteKurz: 0, breite: 0.3, knick: 0.1, stiel: '#4a3a24', proZweig: 4,
              hsl: { natural: [112, 50, 28], painterly: [124, 48, 29], ps2: [114, 54, 28] } },
     trunk: (r, H) => H * (0.78 + 0.04 * r()),
     spawn(b, r, H, S, out) {
       if (b.level === 0) {   // Schirm: Hauptäste nur im obersten Fünftel, flach ausladend
-        const n = 7 + Math.floor(r() * 3);
-        for (let i = 0; i < n; i++) out.push({ t: 0.74 + 0.26 * r(), phi: i * 6.283 / n + r() * 0.8, ang: (58 + 26 * r()) * D, len: H * (0.24 + 0.12 * r()), kind: 'limb' });
-        out.push({ t: 1, phi: r() * 6.283, ang: 25 * D, len: H * 0.16, kind: 'leader' });
+        const n = 9 + Math.floor(r() * 3);   // zwei flache Schichten (t ≈ 0.84 und 0.96), fast waagerecht
+        for (let i = 0; i < n; i++) out.push({ t: (i % 2 ? 0.96 : 0.84) + 0.03 * r(), phi: i * 6.283 / n + r() * 0.6, ang: (76 + 12 * r()) * D, len: H * (0.3 + 0.12 * r()), kind: 'limb' });
+        out.push({ t: 1, phi: r() * 6.283, ang: 40 * D, len: H * 0.14, kind: 'leader' });
+      } else if (b.level === 1) {
+        const n = Math.round((8 + 4 * r()) * S.dens * Math.min(1.5, b.len / (0.3 * H)));
+        for (let i = 0; i < n; i++) { const t = 0.2 + 0.8 * (i + 0.3 + 0.4 * r()) / n; out.push({ t, phi: i * 2.4 + r(), ang: (62 + 24 * r()) * D, len: b.len * (0.28 + 0.14 * r()) * (1 - 0.4 * t) }); }
       } else laubZweige(b, r, H, S, out);
     }
   },
@@ -68,20 +72,22 @@ export const ZONEN_ARTEN = {
   },
   mangrove: {   // kurzer Stamm auf bogigen Stelzwurzeln, dichte runde Krone aus ledrigen ovalen Blättern
     label: 'Mangrove', H: 10, years: 60, tipR: 0.0052, K: 10, pipe: 2.0, flare: 0.5, lobes: 6, trunkTaper: 0.2, maxLevel: 3, prune: 0,
-    lv: [{ seg: 0.25, wander: 0.05, kink: 0.08, kinkAmt: 0.2, trop: 0.012, rad: 12 }, { seg: 0.3, wander: 0.05, kink: 0.06, kinkAmt: 0.15, trop: -0.045, rad: 7 },
+    lv: [{ seg: 0.25, wander: 0.05, kink: 0.08, kinkAmt: 0.2, trop: 0.012, rad: 12 }, { seg: 0.3, wander: 0.05, kink: 0.06, kinkAmt: 0.15, trop: 0.01, rad: 7 },
          { seg: 0.25, wander: 0.18, kink: 0.1, kinkAmt: 0.3, trop: 0.012, rad: 5 }, { seg: 0.2, wander: 0.22, kink: 0, trop: 0.03, rad: 3 }],
     grow: [0.26, 0.34, 0.26, 0.14], delay: [0, 0.01, 0.015, 0.015], wind: [0.006, 0.05, 0.09, 0.07],
     leafMin: 2, leafAlong: false, spray: 0.1, card: 0.62, cardUp: 0.12, droop: 0.05, gap: 0.2, gapScale: 0.5, fold: 0.1, asym: 0.2, laubAb: 0.36,
     rinde: { typ: 'platten', seed: 131, ton: [0.8, 0.72, 0.62], kachel: 0.7 },
     blatt: { typ: 'oval', atlas: 12, n: [8, 3], laenge: [0.2, 0.06], mitteKurz: 0, breite: 0.44, knick: 0.1, stiel: '#4a3a24', proZweig: 6,
              hsl: { natural: [96, 46, 26], painterly: [106, 46, 27], ps2: [98, 50, 26] } },
+    kindLv: { 'stelze:1': { trop: -0.1, wander: 0.03, kink: 0, rad: 8 } },   // Stelzwurzeln steigen schräg auf und biegen im Bogen zum Boden
+    dick: { stelze: 1.4 },
     rindeTon(b) { return b.kind === 'stelze' ? [0.85, 0.7, 0.55] : null; },
     trunk: (r, H) => H * (0.3 + 0.06 * r()),
     spawn(b, r, H, S, out) {
       if (b.level === 0) {
         const nS = 7 + Math.floor(r() * 3);   // Stelzwurzeln: starten schräg nach unten-außen, enden unter y = 0
-        for (let i = 0; i < nS; i++) out.push({ t: 0.35 + 0.45 * r(), phi: i * 6.283 / nS + 0.4 * r(), ang: (80 + 20 * r()) * D, len: H * (0.5 + 0.18 * r()), kind: 'stelze' });
-        laubKrone([4, 2, 26, 22, 0.42, 0.12], [3, 18, 16, 0.36, 0.1], b, r, H, out);
+        for (let i = 0; i < nS; i++) out.push({ t: 0.35 + 0.45 * r(), phi: i * 6.283 / nS + 0.4 * r(), ang: (58 + 18 * r()) * D, len: H * (0.5 + 0.15 * r()), kind: 'stelze' });
+        laubKrone([4, 2, 46, 22, 0.42, 0.12], [3, 28, 20, 0.36, 0.1], b, r, H, out);
       } else if (b.kind === 'stelze') {
         if (b.level === 1) for (let i = 0; i < 9; i++) out.push({ t: 0.1 + 0.085 * i, phi: i * 2.5 + r(), ang: (50 + 20 * r()) * D, len: b.len * 0.25, kind: 'stelze' });
       } else laubZweige(b, r, H, S, out);
@@ -93,9 +99,10 @@ export const ZONEN_ARTEN = {
          { seg: 0.28, wander: 0.2, kink: 0.14, kinkAmt: 0.3, trop: 0.002, rad: 5 }, { seg: 0.18, wander: 0.26, kink: 0, trop: -0.01, rad: 3 }],
     grow: [0.24, 0.35, 0.27, 0.14], delay: [0, 0.01, 0.015, 0.015], wind: [0.006, 0.05, 0.09, 0.08],
     leafMin: 2, leafAlong: false, spray: 0.075, card: 0.66, cardUp: 0.2, droop: 0.1, gap: 0.08, gapScale: 0.5, fold: 0.1, asym: 0.2,
+    laubAo: 0.95, laubTon: [1.08, 0.9, 0.98],
     rinde: { typ: 'glatt', seed: 149, farbe: [0.22, 0.12, 0.1], striche: true, stricheHell: true, keinMoos: true },
     blatt: { typ: 'bluete', atlas: 13, laenge: [0.09, 0.04], stiel: '#7a4a3e',
-             hsl: { natural: [347, 92, 84], painterly: [344, 86, 82], ps2: [347, 92, 84] } },
+             hsl: { natural: [347, 92, 88], painterly: [344, 86, 85], ps2: [347, 92, 88] } },
     trunk: (r, H) => H * (0.26 + 0.08 * r()),
     spawn(b, r, H, S, out) { if (b.level === 0) laubKrone([3, 2, 58, 20, 0.52, 0.18], [2, 36, 26, 0.5, 0.15], b, r, H, out); else laubZweige(b, r, H, S, out); }
   },
@@ -122,17 +129,17 @@ export const ZONEN_ARTEN = {
   },
   krueppelkiefer: {   // Moorkiefer: klein, krummer geknickter Stamm, lichte unregelmäßige Krone
     label: 'Krüppelkiefer', H: 7, years: 200, tipR: 0.0042, K: 7, pipe: 2.0, flare: 0.5, lobes: 5, trunkTaper: 0.5, maxLevel: 2, prune: 0.3,
-    lv: [{ seg: 0.3, wander: 0.1, kink: 0.28, kinkAmt: 0.55, trop: 0.004, rad: 10 }, { seg: 0.3, wander: 0.14, kink: 0.2, kinkAmt: 0.4, trop: -0.004, rad: 6 },
+    lv: [{ seg: 0.3, wander: 0.06, kink: 0.16, kinkAmt: 0.4, trop: 0.008, rad: 10 }, { seg: 0.3, wander: 0.08, kink: 0.1, kinkAmt: 0.3, trop: 0.004, rad: 6 },
          { seg: 0.22, wander: 0.14, kink: 0, trop: 0.01, rad: 3 }],
     grow: [0.55, 0.32, 0.2], delay: [0, 0.01, 0.01], wind: [0.01, 0.06, 0.08, 0.04],
-    leafMin: 1, leafAlong: true, spray: 0.09, card: 0.9, cardUp: 0.1, droop: 0.1, gap: 0.22, gapScale: 0.6, fold: 0.05, asym: 0.4,
+    leafMin: 1, leafAlong: true, spray: 0.1, card: 1.7, cardUp: 0.12, droop: 0, gap: 0.2, gapScale: 0.6, fold: 0.02, asym: 0.3,
     rinde: { typ: 'platten', seed: 179, ton: [0.8, 0.78, 0.78], kachel: 0.6 },
     blatt: { typ: 'nadel', atlas: 15, stiel: '#3e2e22', hsl: { natural: [118, 28, 22], painterly: [140, 30, 24], ps2: [120, 34, 22] } },
-    trunk: (r, H) => H * (0.8 + 0.1 * r()),
+    trunk: (r, H) => H * (0.72 + 0.06 * r()),
     spawn(b, r, H, S, out) {
       if (b.level === 0) {
-        const n = Math.round((14 + 5 * r()) * Math.min(1.2, S.dens));
-        for (let i = 0; i < n; i++) out.push({ t: 0.4 + 0.6 * (i + 0.5 * r()) / n, phi: i * 2.4 + r(), ang: (40 + 50 * r()) * D, len: H * (0.22 + 0.3 * r()), kind: 'limb' });
+        const n = Math.round((12 + 3 * r()) * Math.min(1.2, S.dens));   // Schirm: Äste nur im obersten Drittel, fast waagerecht, nach oben länger
+        for (let i = 0; i < n; i++) { const t = 0.68 + 0.32 * (i + 0.5 * r()) / n; out.push({ t, phi: i * 2.4 + r(), ang: (80 + 18 * r()) * D, len: H * (0.24 + 0.14 * r()), kind: 'limb' }); }
       } else if (b.level === 1) {
         const n = Math.round(b.len / 0.3 * S.dens);
         for (let i = 0; i < n; i++) { const t = 0.2 + 0.8 * (i + 0.4 * r()) / Math.max(1, n); out.push({ t, phi: i * 2.4 + r(), ang: (35 + 35 * r()) * D, len: (0.2 + b.len * 0.25 * (1 - 0.6 * t)) * (0.7 + 0.5 * r()) }); }

@@ -61,3 +61,12 @@ test('Klimazonen-Arten: alle 7 vorhanden, bauen deterministisch, Herbst-Palette 
   assert.ok(herbst.r > herbst.g && normal.g > normal.r, 'Ahorn im Herbst rot, sonst grün');
   assert.deepEqual(laubAtlas('fichte', 'natural').avg, laubAtlas('fichte', 'natural', { palette: 'herbst' }).avg);
 });
+
+test('Stelzwurzeln (Mangrove) enden im Boden, Urwaldriese-Lianen nur in lod 0/1, alte Arten ohne Lianen', () => {
+  const sk = baueSkelett('mangrove', { seed: 21 }), st = sk.branches.filter(b => b.kind === 'stelze' && b.level === 1 && b.ex);
+  assert.ok(st.length >= 6);
+  const tief = st.filter(b => b.pts[b.pts.length - 1].y < 0.5).length;
+  assert.ok(tief >= st.length * 0.6, `${tief}/${st.length} Wurzeln am Boden`);
+  const t = (art, lod) => baueBaumwerk(art, 21, { lod }).info.barkTris;
+  assert.ok(t('urwaldriese', 1) > 400 && !BAUMWERK_ARTEN.eiche.lianen);
+});

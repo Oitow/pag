@@ -3386,7 +3386,7 @@ const h = artVon('oak').H;   // englische Namen (oak, birch, pine, …) gehen au
 
 Genutzt von: treeclaude · Tags: natur, baum, baumwerk, arten, wald · THREE: nein
 
-### baumwerk-skelett · `engine/models/natur/baumwerk-skelett.js` · v1.0.0 · entwurf
+### baumwerk-skelett · `engine/models/natur/baumwerk-skelett.js` · v1.1.0 · entwurf
 Baumwerk-Kern: Asthierarchie (Skelett) mit Seed je Ast, Alter (welche Äste existieren, Röhrenmodell-Dicke), Wind-Gewichte, Kronenbox, Rausch-Helfer
 
 - `baueSkelett(art, { seed, alter, hoehe, dichte, breite, dicke, laub }) -> skelett`
@@ -3427,7 +3427,7 @@ const m = baumwerkLook('tanne', 'natural');   // m.avg = mittlere Laubfarbe (fü
 
 Genutzt von: erde, treeclaude · Tags: natur, baum, baumwerk, textur, rinde, laub, atlas, prozedural · THREE: ja
 
-### baumwerk · `engine/models/natur/baumwerk.js` · v1.2.0 · entwurf
+### baumwerk · `engine/models/natur/baumwerk.js` · v1.3.0 · entwurf
 Realistische Bäume (EIN Baum-Generator): Rinde als Röhren mit Parallel-Transport-Rahmen + Laub als Blattgruppen-Karten mit Kugel-Normalen, kohärente Wind-Attribute, 2 LOD-Stufen
 
 - `baueBaumwerk(art, seed, { lod 0|1|2 (nah|mittel|weit), detail 0.3–1 (Laub), rinde 0–1 (Rinden-Detail Nahstufe), alter, hoehe, stil, dichte, breite, dicke, laub }) -> { rinde, laub, info, skelett }`
