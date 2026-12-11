@@ -18,7 +18,7 @@ import { createGehen } from './planet-gehen.js?v=20261209-ui';
 import * as THREE from 'three';
 import { createPlanetHoehe } from './planet-hoehe.js?v=20261211-k0';
 import { ladeGeologie, sucheGratMassiv, spieleStandNach } from './planet-welt.js?v=20261210-regionen4';
-import { createNatur } from './natur.js?v=20261211-k1';
+import { createNatur } from './natur.js?v=20261211-k2';
 import { installiereDunst, aktualisiereDunst } from './dunst.js?v=20261210-dunst1';
 import { DAEMMER_FERN, daemmerFaktor, findeDaemmerHain } from './daemmerwald-ort.js';
 import { createMond } from '../../../engine/render/mond.js';

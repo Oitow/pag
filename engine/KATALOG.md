@@ -3873,7 +3873,7 @@ Teil: { id, typ, variante = 0, x, z, winkel (Drehung um Y; lokal +z zeigt nach (
 Welt = (x + lx·cos w + lz·sin w, z − lx·sin w + lz·cos w). Kasten-bx/bz der Assets sind HALBE Maße (wie in world/kollision).
 Anker-Eintrag: { teilId, typ, art (Anker-Name, bei station deren art), x, y, z, winkel, daten (Original-Anker) }.
 
-### baum-impostor · `engine/render/baum-impostor.js` · v1.7.1 · entwurf
+### baum-impostor · `engine/render/baum-impostor.js` · v1.7.2 · entwurf
 Ferne Bäume als „Foto“ des echten Modells: jede Art wird aus N Richtungen und 2 Höhen (seitlich, 40° von oben) in einen Atlas (Farbe + Normale) gerendert und fern als EIN Quad (2 Dreiecke) gezeigt, das sich zur Kamera dreht; Licht aus der gebackenen Normale → sieht aus wie der nahe Baum, kostet fast nichts
 
 - `createBaumImpostor({ renderer, baeume: [{ art, geometrie, karten?: [Textur|null je Gruppe], mittelFarbe?: THREE.Color, schnee?: 0…1 (Schnee nach Normale·oben in die Kartenfarbe backen, wie baumwerk-material) }], richtungen = 8, px = 128, streulicht = 0.28, alphaTest = 0.42, spalten = 1, zone = false, saum = 0.25, mipAlpha = 0, normalStaerke = 1, schrittweise = false, eng = true }) · huelle(p, cy, S, richtungen, rand) → [x0, x1, y0, y1] (Instanz-Attribut `ueber` optional, engine/render/ueberblenden, mit Option zone das Attribut `ueberZone` und Abstand im Shader, mit Option spalten liegen Einträge nebeneinander im Atlas, z. B. Varianten – `art` ist nur ein Schlüssel) -> { material, geometrie(art) -> BufferGeometry (Quad, für InstancedMesh), hat(art), weiter(maxBilder = 8) -> fertig, fertig, dispose() }`
@@ -4107,10 +4107,10 @@ Genutzt von: – · Tags: licht, pointlight, pool, laterne, lagerfeuer, flackern
 lichter: [{ x, y, z, farbe, staerke, art }]; art 'lagerfeuer' (immer an, bevorzugt, flackert), 'fackel' (flackert, nachts stärker), sonst Laterne/Fenster (tags aus).
 Flackern: Sinus-Summe mit Phase aus Seed + Lichtposition, kein Math.random.
 
-### lod-budget · `engine/render/lod-budget.js` · v1.0.0 · entwurf
+### lod-budget · `engine/render/lod-budget.js` · v1.1.0 · entwurf
 Verteilt ein Dreiecksbudget auf sichtbare Instanzen. Reserviert erst die günstigste Darstellung für möglichst viele und vergibt Details nach Priorität.
 
-- `planeLodBudget(sichtbar, maxDreiecke) -> { eintraege, dreiecke }`
+- `planeLodBudget(sichtbar, maxDreiecke, { breit = false }) -> { eintraege, dreiecke } (breit: erst allen, die mehr als die günstigste Stufe wollen, die zweitgünstigste geben, dann Details nach Priorität – kein Sprung von Fotos zu wenigen Prachtstücken)`
 
 ```js
 const plan = planeLodBudget([{ id: 1, prioritaet: 95, wunsch: 0, kosten: [2400, 600, 2] }], 1000);
