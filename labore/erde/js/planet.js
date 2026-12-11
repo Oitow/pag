@@ -169,6 +169,17 @@ const natur = createNatur(scene, {
 
 // ---------- Zeit, Wetter, Inventar, Aktionen ----------
 const zw = createZeitWetter({ seed: SEED, zustand: stand?.zeit });
+// Startwahl (J4): nur beim allerersten Öffnen (Standardstart, kein Spielstand, keine Probe/?test/?jahr/?neu). ?start=<jahreszeit> stellt nur den Starttag (ohne Spielstand).
+{
+  const sw = await import('./startwahl.js');
+  const frei = ERSTE_STUNDE && !stand && !PILOT && !GRIFFPROBE && !KUESTEN_LICHT && !LICHTPROBE && !WALDRAND.probe && !['test', 'jahr', 'neu', 'start'].some((k) => P.has(k));
+  if (!stand && P.get('start')) zw.uhr.setze({ tag: sw.startTagFuer(P.get('start')) });
+  else if (frei) await new Promise((fertig) => sw.zeigeStartwahl({ zonen: KLIMAZONEN, beiWahl: ({ jahreszeit, region }) => {
+    const tag = sw.startTagFuer(jahreszeit), ort = sw.ortFuer(region, Math.random, KLIMAZONEN);
+    if (ort) { const q = new URLSearchParams(location.search); q.set('ort', ort); q.set('start', jahreszeit === 'zufall' ? ['fruehling', 'sommer', 'herbst', 'winter'][Math.floor(Math.random() * 4)] : jahreszeit); location.replace('?' + q); }
+    else { zw.uhr.setze({ tag }); fertig(); }   // mit Region: Neuladen über den vorhandenen ?ort=zone-<key>-Weg
+  } }));
+}
 const inventar = createInventar({ plaetze: 30, stapel: 999 });
 if (stand?.inventar) inventar.lade(stand.inventar);
 else if (!WILDSTART) for (const w of ['axt', 'schaufel', 'spitzhacke']) inventar.gib(w, 1);
