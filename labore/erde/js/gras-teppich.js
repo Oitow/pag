@@ -10,7 +10,10 @@
 //    Ringe blenden mit Zufallsraster ineinander, am Rand schrumpft das Gras weg (Boden-Shader hat dort schon Grasfarbe).
 // 3) Licht: MeshLambert (Sonne, Himmel, Schatten, Dunst wie alles andere) + Durchscheinen gegen die Sonne.
 // Kosten je Bild: ein paar Uniforms. Höhenkarte: 2 kleine Renderdurchgänge alle ~20 m Bewegung bzw. wenn sich das Netz ändert.
+// 4) Jahreszeiten J3: Der Höhenkarten-Durchgang rechnet die Phänologie je Gelände-Eckpunkt (jzKlima, uJahr): Welke → Trockenheit
+//    (A.a, Halme gelb/strohig), Schnee → weniger Gras (A.b) und in B.a (kurze Halme mit weißen Spitzen). Bodenfarbe B wird strohig.
 import * as THREE from 'three';
+import { PHAENOLOGIE_GLSL, uJahr } from './jahreszeit.js';
 
 export const GRAS_EBENE = 5;   // Layer der Gelände-Kacheln für den Höhenkarten-Durchgang
 
@@ -22,6 +25,15 @@ export const GRAS_STUFEN = [
   { res: 1024, ringe: [{ abst: 0.23, bis: 19, halme: 3, seg: 2 }, { abst: 0.55, bis: 45, halme: 3, seg: 2 }, { abst: 1.15, bis: 90, halme: 3, seg: 1 }] },
   { res: 1024, ringe: [{ abst: 0.18, bis: 24, halme: 4, seg: 2 }, { abst: 0.45, bis: 55, halme: 3, seg: 2 }, { abst: 0.9, bis: 120, halme: 3, seg: 1 }] },
 ];
+
+/** Jahreszeiten J3: grüne Bodenfarbe → Stroh/Braun bei gleicher Helligkeit (welk 0…1). Fels, Sand und Schnee sind nicht grün
+ *  und bleiben. Gemeinsam für den Gelände-Shader (planet-oberflaeche.js) und die Bodenfarbe unter den Halmen. */
+export const JZ_STROH_GLSL = /* glsl */`
+vec3 jzStroh(vec3 c, float welk) {
+  float gruen = smoothstep(-0.02, 0.04, c.g - c.r) * smoothstep(0.02, 0.08, c.g - c.b);
+  return mix(c, dot(c, vec3(0.2126, 0.7152, 0.0722)) * vec3(1.38, 1.12, 0.5), gruen * welk);
+}
+`;
 
 const H_BEREICH = 512;   // Höhe in Bild A: ±512 m um die Kamera (1,6 cm Schritte)
 
@@ -93,6 +105,8 @@ vT = halm.y;
   if (sicht > 0.5) {
     uint h2 = grHash(uvec2(zu.x * 2654435761u + b * 40503u + 17u, zu.y + 0x68e31da4u));        // Halmwerte: Richtung, Abstand, Höhe, Neigung
     uint h3 = grHash(uvec2(zu.y * 2246822519u + b * 61561u + 5u, zu.x + 0x2f0b4a27u));         // Breite, Zitterfrequenz, -phase, Helligkeit
+    vec4 bodenB = textureLod(uKarteB, uv, 0.0);                              // rgb = Bodenfarbe, a = Schnee der Jahreszeit
+    float imSchnee = smoothstep(0.15, 0.6, bodenB.a);
     float ang = grBits(h2, 0u, 255u) * 6.2832;
     vec2 aus2 = vec2(cos(ang), sin(ang));
     vec3 vor = uT1 * aus2.x + uT2 * aus2.y;                                  // Büschel fächert nach außen: Halm neigt sich vom Büschelmittelpunkt weg
@@ -100,6 +114,7 @@ vT = halm.y;
     refP += aus2 * (grBits(h2, 8u, 255u) * uAbst * 0.32);
     float rand = smoothstep(uBis, uBis - uBisBand * 2.0, d);                 // am äußersten Rand kleiner werden
     float hoehe = uHoehe * (0.5 + 0.85 * grBits(h2, 16u, 255u)) * (0.55 + 0.6 * A.b) * (0.35 + 0.65 * rand) * (1.0 - uAus);   // uAus: beim Hochfliegen sanft einziehen
+    hoehe *= 1.0 - 0.6 * imSchnee;                                           // im Schnee schauen nur kurze Spitzen heraus
     float breite = uBreite * 1.6 * (0.7 + 0.6 * grBits(h3, 0u, 255u));
     // Neigung: Fächer nach außen + Wind (große Böen-Wellen übers Feld + Zittern)
     vec3 wd = uWindRicht - uU * dot(uWindRicht, uU);
@@ -123,7 +138,7 @@ vT = halm.y;
     // Rundung: Normale über die Halmbreite kippen → Licht/Schatten-Verlauf im Halm
     grasNorm = normalize(uU + 0.45 * normalize(neig + vor * 0.3) + 0.35 * halm.z * seit);
     // Farbe: unten dunkel/satt, Spitze heller und gelblich; je Büschel blaugrün ↔ gelblich; ~3 % Büschel mit Samenrispen
-    vec3 boden = textureLod(uKarteB, uv, 0.0).rgb;
+    vec3 boden = bodenB.rgb;
     float fl = grFleck(gP * 0.07 + 3.0), var = grFleck(gP * 0.9 + 11.0);
     vec3 gras = mix(vec3(0.05, 0.17, 0.03), vec3(0.34, 0.28, 0.1), clamp(A.a + 0.3 * (fl - 0.5), 0.0, 1.0));
     vec3 c = mix(boden, gras, 0.78) * mix(vec3(0.8, 1.0, 1.15), vec3(1.2, 1.08, 0.7), var) * (0.82 + 0.36 * grBits(h3, 24u, 255u));
@@ -131,18 +146,22 @@ vT = halm.y;
     c *= mix(0.3, 1.0, smoothstep(0.0, 0.6, t));
     c = mix(c, spitze, smoothstep(0.45, 1.0, t));
     if (t > 0.99 && grBits(h1, 24u, 255u) > 0.97) c = vec3(0.9, 0.8, 0.5);   // Samenrispe (nur oberste Vertexreihe)
+    c = mix(c, vec3(0.86, 0.88, 0.92), imSchnee * smoothstep(0.35, 1.0, t));   // Schnee auf den Spitzen
     vColor = c;
   } else vColor = vec3(0.0);
 }
 `;
 
 const KARTE_VERT = /* glsl */`
-attribute float nass; attribute vec2 gras;
-uniform vec3 uU;
-varying float vH, vNass; varying vec2 vGras; varying vec3 vFarbe; varying vec3 vRelW;
+attribute float nass; attribute vec2 gras; attribute vec3 jzKlima;
+uniform vec3 uU; uniform float uJahr;
+varying float vH, vNass; varying vec2 vGras; varying vec3 vFarbe; varying vec3 vRelW; varying vec2 vJz;
+${PHAENOLOGIE_GLSL}
 void main() {
   vec4 w = modelMatrix * vec4(position, 1.0);
   vRelW = w.xyz; vH = dot(w.xyz, uU); vNass = nass; vGras = gras;
+  // Jahreszeit (wie planet-oberflaeche.js): x = Welke 0…1, y = Schnee 0…1
+  vJz = vec2(smoothstep(0.0, 0.7, 1.0 - jzGruen(jzKlima, uJahr)), jzPhaeno(jzKlima, uJahr).w);
 #ifdef USE_COLOR
   vFarbe = color;
 #else
@@ -160,20 +179,21 @@ export function createGrasTeppich({ renderer, scene, camera = null, loch = null,
   // --- Höhenkarte ---
   const ortho = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 4000);
   ortho.layers.set(GRAS_EBENE);
-  const kU = { uU: { value: new THREE.Vector3(0, 1, 0) } };
+  const kU = { uU: { value: new THREE.Vector3(0, 1, 0) }, uJahr };
   const matA = new THREE.ShaderMaterial({
     uniforms: { ...kU, ...lochU }, vertexColors: true, vertexShader: KARTE_VERT,
-    fragmentShader: /* glsl */`varying float vH, vNass; varying vec2 vGras; varying vec3 vFarbe;
+    fragmentShader: /* glsl */`varying float vH, vNass; varying vec2 vGras; varying vec3 vFarbe; varying vec2 vJz;
 ${lochGlsl}
 void main() {
   float menge = vGras.x * (1.0 - smoothstep(0.488, 0.5, vNass));   // 0.502 = Uferlinie: am Wasser kein Gras
+  menge *= 1.0 - smoothstep(0.5, 0.9, vJz.y);                       // unter geschlossener Schneedecke kein Gras
   if (imLoch(vRelW)) menge = 0.0;
   float t = clamp((vH + ${H_BEREICH.toFixed(1)}) / ${(2 * H_BEREICH).toFixed(1)}, 0.0, 1.0) * 65535.0;
   float hi = floor(t / 256.0);
-  gl_FragColor = vec4(hi / 255.0, (t - hi * 256.0) / 255.0, menge, vGras.y);
+  gl_FragColor = vec4(hi / 255.0, (t - hi * 256.0) / 255.0, menge, 1.0 - (1.0 - vGras.y) * (1.0 - vJz.x));   // Trockenheit + Welke
 }` });
   const matB = new THREE.ShaderMaterial({ uniforms: { ...kU }, vertexColors: true, vertexShader: KARTE_VERT,
-    fragmentShader: 'varying vec3 vFarbe;\nvoid main() { gl_FragColor = vec4(vFarbe, 1.0); }' });
+    fragmentShader: 'varying vec3 vFarbe;\nvarying vec2 vJz;\n' + JZ_STROH_GLSL + 'void main() { gl_FragColor = vec4(jzStroh(vFarbe, vJz.x), vJz.y); }' });
   let rtA = null, rtB = null;
   const ziel = (res) => new THREE.WebGLRenderTarget(res, res, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false, depthBuffer: true });
 
