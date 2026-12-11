@@ -43,7 +43,8 @@ export function bodenFarbe(T, F, v, out) {
   r += (0.44 - r) * tundra; g += (0.43 - g) * tundra; b += (0.3 - b) * tundra;
   // Wald dunkelt ab, Nadel dunkler/bläulicher als Laub
   const w = waldDichte(T, F, v), na = nadelAnteil(T);
-  const wr = 0.12 + 0.04 * (1 - na), wg = 0.25 + 0.06 * (1 - na), wb = 0.15 - 0.03 * (1 - na);
+  // K5: Waldboden = Nadelstreu/Moos bzw. Laubstreu – oliv-braun statt blaugrün (war 0.12/0.25/0.15 → wirkte kalt)
+  const wr = 0.12 + 0.04 * (1 - na), wg = 0.18 + 0.03 * (1 - na), wb = 0.08 - 0.005 * (1 - na);
   r += (wr - r) * w * 0.85; g += (wg - g) * w * 0.85; b += (wb - b) * w * 0.85;
   out[0] = r + (v - 0.5) * 0.05; out[1] = g + (v - 0.5) * 0.05; out[2] = b + (v - 0.5) * 0.03;
   return out;

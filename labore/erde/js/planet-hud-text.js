@@ -3,6 +3,7 @@
 // einmal je Bild aus planet.js mit den aktuellen Messwerten `v` (geladen, hoeheBoden, g2, ueberMeer, tempoAnzeige, info, fps).
 import { createHudTakt } from './planet-hud.js';
 import { biom, BIOM_NAME, ortszeit } from './klima.js';
+import { KLIMAZONEN } from './klimazonen.js?v=20261211-k0';
 import { GESTEIN_NAME } from './geologie.js';
 import { waechstHier } from './wachstum.js';
 import { STOFFE } from './boden.js';
@@ -34,7 +35,10 @@ export function createPlanetHud(k) {
     }
     let was;
     if (p.wasser > p.h + 0.05) was = p.meer ? 'Meer' : p.fluss ? 'Fluss' : 'See';
-    else was = daemmerAnOrt(d, cam.length() - R - p.h) > 0.60 ? 'Dämmerwald' : BIOM_NAME[biom(p.temp, p.feuchte)];
+    else {
+      const zo = k.planet.zone?.(d.x, d.y, d.z, p);   // Klimazone (klimazonen.js) vor dem Grundbiom
+      was = daemmerAnOrt(d, cam.length() - R - p.h) > 0.60 ? 'Dämmerwald' : zo && zo.w > 0.5 ? KLIMAZONEN[zo.i].name : BIOM_NAME[biom(p.temp, p.feuchte)];
+    }
     const tiefe = p.wasser > p.h ? ` · ${Math.round(p.wasser - p.h)} m tief` : '';
     return `${was} · ${GESTEIN_NAME[p.gestein]} · ${p.temp.toFixed(0)} °C · Feuchte ${Math.round(p.feuchte * 100)} %${tiefe}${spieler.gehen ? (spieler.schwimmt ? ' · spieler.schwimmt' : ' · zu Fuß') : ''}`;
   }

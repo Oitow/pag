@@ -7,12 +7,14 @@
 // alles andere aus engine/models/natur (natur-assets). Welche Quelle → natur.js.
 import { kachelUV, kachelMitte, wuerfelZuKugel } from './planet-baum.js';
 import { rng, hashSeed } from '../../../engine/core/rng.js';
-import { waldDichte, biom, BIOM } from './klima.js?v=20261209-g2';
+import { waldDichte, biom, BIOM } from './klima.js?v=20261211-k0';
 import { GESTEIN, GESTEIN_FARBE } from './geologie.js?v=20261209-g2';
 import { waehleBaum } from './wachstum.js';
 import { waldmarken, waldSkala, ZIEL_HOEHE } from './waldmassstab.js';
 import { kuestenBaumSkala, kuestenWaldFaktor } from './wald-kueste.js';
 import { waldbodenProfil, waldbodenWurf } from './waldboden-streuung.js';
+import { KLIMAZONEN, zonenBaum } from './klimazonen.js?v=20261211-k0';
+import { createNoise3D } from '../../../engine/core/noise.js';
 export { streuStufe } from './waldmassstab.js';
 
 // Reihenfolge = Index im Ergebnis.
@@ -28,6 +30,10 @@ export const STREU_ARTEN = [
   'wollgras', 'pilzholz', 'flechtenbank',
   // Fundstücke (labore/gigantwelt): halb im Boden, passend zum Gestein darunter
   'erzbrocken', 'ammonit', 'quarzdruse',
+  // Klimazonen (klimazonen.js, engine/models/natur/pflanze-zonen.js) – hinten anhängen, damit alte Indizes bleiben
+  'heidekraut', 'riesenblatt', 'termitenhuegel', 'bambushorst', 'bromelie', 'bluetenblaetter', 'schneehaufen',
+  'mammutbaum', 'urwaldriese', 'baumfarn', 'mangrove', 'kirsche', 'baobab', 'krueppelkiefer',
+  'ahornHerbst', 'birkeHerbst', 'bucheHerbst', 'fichteSchnee', 'tanneSchnee', 'kieferSchnee',
 ];
 const A = Object.fromEntries(STREU_ARTEN.map((a, i) => [a, i]));
 export const STRIDE = 10; // art, px, py, pz (m, relativ zur Kachelmitte auf Meereshöhe), skala, drehung, r, g, b, tiefer (m unter dem Boden)
@@ -54,6 +60,24 @@ const GRAS = { [BIOM.TUNDRA]: 1, [BIOM.NADELWALD]: 0.5, [BIOM.MISCHWALD]: 1.5, [
 const GRAS_MAX = 4;
 
 const glatt = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+const GIBT = new Set(STREU_ARTEN);
+const TROPEN_ZU_RIESE = ZIEL_HOEHE.tropenbaum / ZIEL_HOEHE.urwaldriese;   // Zonen-Arten, die (noch) fehlen, nehmen ihren Ersatz (klimazonen.js ERSATZ)
+const bruch = (x, k) => (x * k) % 1;   // zweite Zufallszahl aus einer schon gezogenen (keine neue Ziehung)
+
+// K4 Waldstruktur: Lichtungen (~200 m) und Baumgruppen (~40 m) statt Einheitsdichte. Rauschen je Planeten-Seed.
+const STRUKTUR = new Map();
+function waldStruktur(seed) {
+  let n = STRUKTUR.get(seed);
+  if (!n) { n = createNoise3D(hashSeed(seed, 'waldstruktur')); STRUKTUR.set(seed, n); }
+  return n;
+}
+/** Faktor 0…~1,3 auf die Walddichte am Weltpunkt (m): 0 in Lichtungen, Gruppen dichter, dazwischen lichter. */
+export function waldGefuege(n, x, y, z) {
+  const l = n(x / 210, y / 210, z / 210) + 0.35 * n(x / 70 + 9.1, y / 70, z / 70 - 4.4);
+  const lichtung = glatt(0.32, 0.5, l);
+  const gruppe = n(x / 38 - 7.7, y / 38 + 2.2, z / 38);
+  return (1 - lichtung) * (0.5 + 0.8 * glatt(-0.45, 0.45, gruppe));
+}
 
 /** Alle Streu-Kacheln der Stufe L, deren Mitte näher als `radius` (m) am Bodenpunkt unter p liegt. */
 export function streuKacheln(p, R, L, radius) {
@@ -90,10 +114,12 @@ export function streueKachel(k, planet, { waldboden = false } = {}) {
     const l = Math.hypot(dir[0], dir[1], dir[2]);
     D[c * 3] = dir[0] / l; D[c * 3 + 1] = dir[1] / l; D[c * 3 + 2] = dir[2] / l;
     const p = planet.probe(D[c * 3], D[c * 3 + 1], D[c * 3 + 2], 2);
+    const zo = planet.zone ? planet.zone(D[c * 3], D[c * 3 + 1], D[c * 3 + 2], p) : null;
     P.push({ h: p.h, wasser: p.wasser, ufer: p.ufer, fluss: p.fluss, meer: p.meer, kueste: p.kueste, temp: p.temp, feuchte: p.feuchte,
-      gebirge: p.gebirge, gestein: p.gestein, v: planet.flecken(D[c * 3], D[c * 3 + 1], D[c * 3 + 2]) });
+      gebirge: p.gebirge, gestein: p.gestein, v: planet.flecken(D[c * 3], D[c * 3 + 1], D[c * 3 + 2]), zi: zo ? zo.i : -1, zw: zo ? zo.w : 0 });
   }
   const zelle = (s * R * Math.PI / 4) / M; // ~Abstand zweier Kandidaten (m)
+  const struktur = waldStruktur(planet.seed);
   // 2) entscheiden
   const raus = [], kuestenMasken = [], bodenMasken = waldboden ? [] : null;
   const bodenProfil = waldboden ? { farn: 1, gras: 1 } : null;
@@ -127,7 +153,12 @@ export function streueKachel(k, planet, { waldboden = false } = {}) {
     for (const q of [j * M + Math.max(0, i - 1), j * M + Math.min(M - 1, i + 1), Math.max(0, j - 1) * M + i, Math.min(M - 1, j + 1) * M + i])
       if (!P[q].meer && P[q].wasser > P[q].h + 0.2) amSee = true;
     const w = z();
+    const Z = p.zi >= 0 && p.zw > bruch(w, 7919.31) ? KLIMAZONEN[p.zi] : null;
     if (nassTief > 0.05) {                                // im Wasser
+      if (Z?.imWasser && nassTief < Z.imWasser && w < 0.3 * (1 - nassTief / Z.imWasser)) {   // Mangroven stehen im Flachwasser
+        const b = zonenBaum(Z, bruch(w, 3571.7), bruch(w, 1597.3), GIBT);
+        if (b) { setze(c, A[b.art], b.h / (ZIEL_HOEHE[b.art] || 1), 1, 1, 1, 0.3); continue; }
+      }
       if (p.meer) continue;
       if (!p.fluss && nassTief < 2.5 && p.temp > 4 && w < 0.18) setze(c, A.seerose, 0.8 + z() * 0.6);
       else if (nassTief > 0.6 && p.temp > 0 && w > 0.975) setze(c, z() < 0.5 ? A.forelle : A.barsch, 0.8 + z() * 0.5, 1, 1, 1, Math.min(nassTief * 0.5, 1.2));
@@ -177,25 +208,34 @@ export function streueKachel(k, planet, { waldboden = false } = {}) {
     if (z() < fundP) { setze(c, fundArt, 0.9 + 0.5 * z(), 1, 1, 1, fundArt === A.ammonit ? 0.1 : 0.22); continue; }
     if (fels > 0.6 && w < 0.2) { setze(c, p.temp < 10 && p.feuchte > 0.4 && z() < 0.4 ? A.flechtenbank : A.geroell, 0.8 + z() * 0.6); continue; } // Schutthalde, feucht-kühl mit Flechten
     // Bäume
-    const wald = waldDichte(p.temp, p.feuchte, p.v) * (1 - glatt(0.45, 0.8, steil));
+    const xw = D[c * 3] * R, yw = D[c * 3 + 1] * R, zw = D[c * 3 + 2] * R;
+    let wald = waldDichte(p.temp, p.feuchte, p.v);
+    if (Z) wald = Math.max(wald * Z.dichte, Z.wald);
+    if (wald > 0.12) wald *= 1 + (waldGefuege(struktur, xw, yw, zw) - 1) * glatt(0.12, 0.4, wald);   // nur echter Wald bekommt Lichtungen
+    wald *= 1 - glatt(0.45, 0.8, steil);
     const einzeln = bi === BIOM.SAVANNE ? 0.025 : bi === BIOM.GRASLAND ? 0.006 : bi === BIOM.STEPPE ? 0.004 : 0.002;
     const w2 = z();
     const urwald = bi === BIOM.REGENWALD;   // Urwald: doppelt so dicht, mehrstöckig
     if (w2 < wald * (urwald ? 0.5 : 0.24) + einzeln * (1 - glatt(0.6, 1, steil))) {
       // Klimaansprüche nach Jahresmittel am Ort (p.temp ist schon höhenkorrigiert); Ufer zählt als feucht
-      const art = waehleBaum(p.temp, Math.min(1, p.feuchte + (amSee ? 0.3 : 0)), z());
+      const wahl = z();
+      const zb = Z ? zonenBaum(Z, wahl, bruch(wahl, 2971.3), GIBT) : null;
+      const art = zb ? zb.art : waehleBaum(p.temp, Math.min(1, p.feuchte + (amSee ? 0.3 : 0)), wahl);
       if (art) {
         const g = 0.85 + 0.3 * z();
         const tot = z() < 0.015;                         // ab und zu ein toter Baum
         const wurf = z();
         const riese = urwald && !kiesbank && !tot && art === 'tropenbaum' && wurf > 0.93;   // Urwaldriese 45–70 m über dem Dach
         const skala = kiesbank || tot ? 0.75 + 0.5 * wurf
+          : zb ? zb.h / (ZIEL_HOEHE[art] || 1)
           : riese ? (45 + 25 * (wurf - 0.93) / 0.07) / ZIEL_HOEHE.tropenbaum
           : urwald ? 0.55 + 0.65 * wurf : waldSkala(art, wald, p.v, wurf);
         // G2 Farbstreuung ohne neue Zufallszahl (Ernte-IDs bleiben): Bestände über p.v, Einzelbaum aus g abgeleitet –
         // zwischen oliv-gelblich (+1) und blaugrün (−1) statt Einheitsgrün.
         const ton = Math.max(-1, Math.min(1, (p.v - 0.5) * 2.2 + ((((g - 0.85) * 24.3) % 1) - 0.5) * 0.9));
-        setze(c, kiesbank ? A.busch : tot ? A.toterBaum : A[art], skala, g * (1 + 0.09 * ton), g * (1 + 0.02 * ton), g * (1 - 0.14 * ton), kiesbank ? 0.05 : 0.3);
+        // Alter Low-Poly-Tropenbaum → Baumwerk-Urwaldriese (gleiche Höhe): Regenwald nicht mehr kantig-grau
+        const tropen = art === 'tropenbaum' && !kiesbank && !tot;
+        setze(c, kiesbank ? A.busch : tot ? A.toterBaum : tropen ? A.urwaldriese : A[art], tropen ? skala * TROPEN_ZU_RIESE : skala, g * (1 + 0.09 * ton), g * (1 + 0.02 * ton), g * (1 - 0.14 * ton), kiesbank ? 0.05 : 0.3);
         if (!kiesbank) {
           const faktor = notiereKueste(c, p);
           if (!tot) raus[raus.length - STRIDE + 4] *= kuestenBaumSkala(faktor, p.kueste, p.h, wurf);
@@ -209,7 +249,7 @@ export function streueKachel(k, planet, { waldboden = false } = {}) {
       ? waldbodenProfil(D[c * 3] * R, D[c * 3 + 1] * R, D[c * 3 + 2] * R, p.feuchte, bodenSaat, bodenProfil) : null;
     // Boden: Büsche, Farne, Blumen, Pilze, Totholz …
     const im = wald > 0.4 ? bi : (bi === BIOM.MISCHWALD || bi === BIOM.LAUBWALD || bi === BIOM.NADELWALD ? BIOM.GRASLAND : bi);
-    const boden = BODEN[im];
+    const boden = Z ? Z.unterwuchs : BODEN[im];
     if (boden) {
       let x = z();
       for (const [art, pw, sk] of boden) {
@@ -222,8 +262,9 @@ export function streueKachel(k, planet, { waldboden = false } = {}) {
       }
     }
     // Gras-Büschel um den Kandidaten (Höhe aus den Nachbarn), trockener = gelber
-    const gras = Math.min(GRAS_MAX, (GRAS[bi] || 0) * (0.4 + 0.8 * p.feuchte) * (1 - glatt(0.5, 1, steil)));
-    const gr = 1 + 0.5 * glatt(0.5, 0.15, p.feuchte), gb = 1 - 0.4 * glatt(0.5, 0.15, p.feuchte);
+    const gras = Math.min(GRAS_MAX, (GRAS[bi] || 0) * (Z ? Z.gras : 1) * (0.4 + 0.8 * p.feuchte) * (1 - glatt(0.5, 1, steil)));
+    let gr = 1 + 0.5 * glatt(0.5, 0.15, p.feuchte), gg = 1, gb = 1 - 0.4 * glatt(0.5, 0.15, p.feuchte);
+    if (Z) { gr *= Z.grasTon[0]; gg = Z.grasTon[1]; gb *= Z.grasTon[2]; }
     for (let q = 0; q < GRAS_MAX; q++) {
       if (z() >= gras - q) continue;
       const fi = i + 0.5 + (z() - 0.5), fj = j + 0.5 + (z() - 0.5);
@@ -232,7 +273,7 @@ export function streueKachel(k, planet, { waldboden = false } = {}) {
       wuerfelZuKugel(k.f, u0 + (s * fi) / M, v0 + (s * fj) / M, dir);
       const l = Math.hypot(dir[0], dir[1], dir[2]);
       const t = 0.85 + 0.3 * z();
-      ablegen(dir[0] / l, dir[1] / l, dir[2] / l, hh - 0.08, A.grasbueschel, 0.8 + 0.7 * z(), gr * t, t, gb * t, 0.08);
+      ablegen(dir[0] / l, dir[1] / l, dir[2] / l, hh - 0.08, A.grasbueschel, 0.8 + 0.7 * z(), gr * t, gg * t, gb * t, 0.08);
       if (profil) maskiereBoden(profil.gras);
     }
   }

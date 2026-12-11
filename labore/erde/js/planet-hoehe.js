@@ -6,10 +6,11 @@ import { massivHoehe } from './gratmassiv.js';
 import { createNoise3D } from '../../../engine/core/noise.js';
 import { createGeoGitter } from './geo-gitter.js';
 import { GESTEIN_FARBE } from './geologie.js?v=20261209-g2';
-import { tempAm, bodenFarbe } from './klima.js?v=20261209-g2';
+import { tempAm, bodenFarbe } from './klima.js?v=20261211-k0';
 import { createGelaendeformen } from './gelaendeformen/index.js?v=20261210-formen5';
 import { createHangFeld } from './gelaendeformen/hang.js?v=20261210-formen5';
 import { kuestenProfil, kuestenRelief } from './kuestenprofil.js';
+import { klimazone, zonenBoden, createZonenRauschen } from './klimazonen.js?v=20261211-k0';
 
 const glatt = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
@@ -21,6 +22,8 @@ export const flussBreite = (aKm2) => Math.min(140, 3 + 2.4 * Math.sqrt(aKm2));
 export function createPlanetHoehe({ seed = 1, radius = 100_000, geo, G: gitter, eingriffe = null, feld = null, massiv = null, formen = true }) {
   const n = createNoise3D(seed);
   const R = radius;
+  const zonenRausch = createZonenRauschen(seed, R);   // Klimazonen (klimazonen.js): eigene Flecken je Zone
+  const dZone = [0, 0, 0];
   // formen: true = alle Geländeformen, false = keine, Liste = diese Formen abschalten (siehe gelaendeformen/)
   const GF_FORMEN = formen === false ? null : createGelaendeformen({ seed, R, aus: Array.isArray(formen) ? formen : [] });
   const G = gitter || createGeoGitter(geo.N);
@@ -316,6 +319,8 @@ export function createPlanetHoehe({ seed = 1, radius = 100_000, geo, G: gitter, 
       return out;
     }
     bodenFarbe(p.temp, p.feuchte, v, out);
+    dZone[0] = dx; dZone[1] = dy; dZone[2] = dz;
+    zonenBoden(klimazone(p, dZone, zonenRausch), v, out);   // Mammutwald rostrot, Heide lila, Savanne rot …
     let r = out[0], g = out[1], b = out[2];
     const sand = p.meer ? 1 - glatt(1.5, 6 + v * 5, h) : 0;            // Strand nur am Meer
     r += (0.62 - r) * sand; g += (0.55 - g) * sand; b += (0.41 - b) * sand;   // G2: Sand gedämpft (war 0.78/0.71/0.52)
@@ -367,7 +372,10 @@ export function createPlanetHoehe({ seed = 1, radius = 100_000, geo, G: gitter, 
   /** Fleckenrauschen 0…1 (Waldflecken, Farbvariation) – gleich wie in farbe(). */
   const flecken = (dx, dy, dz) => n(dx * R / 700 + 5.5, dy * R / 700, dz * R / 700 - 3.3) * 0.5 + 0.5;
 
-  return { radius: R, seed, probe, hoehe, oberflaeche, farbe, flecken, G, eingriffe, feld };
+  /** Klimazone am Ort → { i, w } (Index in KLIMAZONEN oder −1). p = probe-Ergebnis (optional). */
+  const zone = (dx, dy, dz, p = null) => klimazone(p || probe(dx, dy, dz, 2), [dx, dy, dz], zonenRausch);
+
+  return { radius: R, seed, probe, hoehe, oberflaeche, farbe, flecken, zone, zonenRausch, G, eingriffe, feld };
 }
 
 /** Felder von probe(), die der Kachelbau je Punkt für die Farbe aufhebt. */

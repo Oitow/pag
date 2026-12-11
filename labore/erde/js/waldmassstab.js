@@ -8,6 +8,9 @@ import { kuestenWaldFaktor } from './wald-kueste.js';
 export const ZIEL_HOEHE = {
   fichte: 29, tanne: 31, kiefer: 18, birke: 15, buche: 20, eiche: 16, ahorn: 16, weide: 9, olive: 6, pinie: 13,
   akazie: 9, palme: 14, tropenbaum: 28, toterBaum: 8, rohrkolben: 1.8, kaktus: 3, saeulenkaktus: 4,
+  bambushorst: 12,   // Klimazonen: Höhen über die Skala, hier nur die Bezugsgröße (Baumwerk-Art-H)
+  mammutbaum: 70, urwaldriese: 48, baumfarn: 7, mangrove: 10, kirsche: 9, baobab: 17, krueppelkiefer: 7,
+  ahornHerbst: 16, birkeHerbst: 15, bucheHerbst: 20, fichteSchnee: 29, tanneSchnee: 31, kieferSchnee: 18,
 };
 
 export const STREU_FERN = 320;

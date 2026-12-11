@@ -8,7 +8,7 @@
  *   const b = baueBaumwerk('eiche', 7, { lod: 0, detail: 0.6 }), m = baumwerkLook('eiche', 'natural');
  *   scene.add(new THREE.Mesh(b.rinde, m.bark), new THREE.Mesh(b.laub, m.leaf));   // pro Frame BAUMWERK_U.uTime.value = t
  * @tags     natur, baum, baumwerk, wald, lod, wind, rinde, laub, prozedural
- * @version  1.1.0
+ * @version  1.3.0
  * @status   entwurf
  * @three    ja
  */
@@ -66,7 +66,8 @@ export function baueGeometrie(sk, o) {
       B.crossVectors(T, Nn);
       let r = radiusAt(sp, b, s) * M;
       if (b.level > 0 && !b.dead) r *= 1 + 0.35 * Math.exp(-s / ((b.parR || 0.05) * 1.4 + 0.02));   // Astkragen am Ansatz
-      const y = at.p.y, fl = b.level === 0 ? sp.flare * Math.exp(-Math.max(0, y) / (0.055 * H)) : 0;
+      const y = at.p.y, fl = b.level === 0 ? sp.flare * Math.exp(-Math.max(0, y) / ((sp.flareH || 0.055) * H)) : 0;   // flareH: Höhe der Stammfuß-Verbreiterung (Anteil an H)
+      if (b.level === 0 && sp.profil) r *= sp.profil(s / b.cl);   // optionales Stammprofil (Flaschen-/Tonnenstamm)
       let cr = 1, cg = 1, cb = 1;
       const ton = sp.rindeTon && sp.rindeTon(b, s, y, H); if (ton) { cr = ton[0]; cg = ton[1]; cb = ton[2]; }
       const ao = b.level === 0 ? 0.5 + 0.5 * sstep(-0.3, 1.8, y) : 0.92 - 0.07 * b.level;
@@ -84,6 +85,26 @@ export function baueGeometrie(sk, o) {
       vtx += rad + 1;
     }
     for (let k = 0; k < ring.length - 1; k++) for (let j = 0; j < rad; j++) { const a = start + k * (rad + 1) + j, c = a + rad + 1; I.push(a, a + 1, c, a + 1, c + 1, c); tris += 2; }
+  }
+  if (sp.lianen && lod < 2) {   // optionale hängende Lianen (Urwaldriese): dünne, leicht durchhängende Röhren von den Hauptästen bis fast zum Boden
+    const li = sp.lianen, r = rngFrom(hash2(S.seed, 777)), cand = branches.filter(b => b.ex && !b.dead && b.level === 1 && b.cl > 3);
+    const n = Math.min(cand.length ? 99 : 0, li.n[0] + Math.floor(r() * (li.n[1] - li.n[0] + 1))), seg = lod ? 3 : 6, sides = lod ? 3 : 5;
+    for (let q = 0; q < n; q++) {
+      const b = cand[Math.floor(r() * cand.length)], s0 = b.cl * (0.45 + 0.5 * r()), at = sampleCurve(b, s0), top = at.p, w = windAt(sp, b, s0);
+      const hang = Math.max(2, top.y - (li.boden ?? 1.2)), sx = (r() - 0.5) * 0.8, sz = (r() - 0.5) * 0.8, ph = r() * 6;
+      const base = vtx, rr = li.dicke ?? 0.035;
+      for (let k = 0; k <= seg; k++) {
+        const f = k / seg, sag = Math.sin(f * Math.PI) * 0.35;
+        const cx = top.x + sx * f + Math.sin(ph + f * 3) * 0.12 + sag, cy = top.y - hang * f, cz = top.z + sz * f, rad2 = rr * (1.25 - 0.45 * f);
+        for (let j = 0; j <= sides; j++) {
+          const th = j / sides * Math.PI * 2, c = Math.cos(th), sn = Math.sin(th);
+          P.push(cx + c * rad2, cy, cz + sn * rad2); N.push(c, 0, sn); UV.push(j / sides * 0.5, f * hang * 0.5);
+          C.push(0.5, 0.55, 0.3); WW.push(0, w[0] * (1 - 0.6 * f), w[1] * 0.3 * f, 0); WP.push(b.p1, b.p2, ph);
+        }
+        vtx += sides + 1;
+      }
+      for (let k = 0; k < seg; k++) for (let j = 0; j < sides; j++) { const a = base + k * (sides + 1) + j, c = a + sides + 1; I.push(a, a + 1, c, a + 1, c + 1, c); tris += 2; }
+    }
   }
   const bark = netzAus(P, N, UV, C, WW, WP, I);
   // ---- Laub: Blattgruppen (Sprays) entlang der Zweige, mit Lücken aus 3D-Rauschen ----
@@ -112,8 +133,9 @@ export function baueGeometrie(sk, o) {
       rnd.set(u[4] - 0.5, u[5] - 0.5, u[6] - 0.5); side.crossVectors(upv, rnd); if (side.lengthSq() < 1e-6) side.set(1, 0, 0); side.normalize(); nn.crossVectors(side, upv);
       if (nn.dot(out) + 0.4 * nn.y < 0) { side.negate(); nn.negate(); }
       const size = sp.card * (0.75 + 0.5 * u[7]) * sizeMul, tile = Math.floor(u[0] * 97) % 4, col = tile % 2, row = tile >> 1;
-      const ao = 0.5 + 0.5 * sstep(0.15, 0.95, inner);   // innen dunkler, aber nicht schwarz
+      const aoMin = sp.laubAo ?? 0.5, ao = aoMin + (1 - aoMin) * sstep(0.15, 0.95, inner);   // innen dunkler, aber nicht schwarz
       let tr = 0.93 + 0.14 * u[4], tg = 0.93 + 0.14 * u[5], tb = 0.9 + 0.12 * u[6];
+      if (sp.laubTon) { tr *= sp.laubTon[0]; tg *= sp.laubTon[1]; tb *= sp.laubTon[2]; }   // optionale Tönung (Kirsche: Schattenseite nicht grau)
       if (paint) { const h = clamp((at.p.y - cr.c.y) / cr.rv.y * 0.5 + 0.5, 0, 1); tr *= 0.78 + 0.42 * h; tg *= 0.95 + 0.1 * h; tb *= 1.12 - 0.42 * h; }
       const wB = windAt(sp, b, s), ph = u[5] * 6.283, fold = sp.fold * st.fold * size;
       const verts = quad ? shape.map(v => [v[0], v[1], 0]) : [[0, 0.5, 1], ...shape.map(v => [v[0], v[1], 0])];

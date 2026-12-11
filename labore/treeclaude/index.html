@@ -86,7 +86,8 @@ import { BAUMWERK_ARTEN as SPECIES, BAUMWERK_STILE as STYLES, BAUMWERK_STANDARD 
 import { erzeugeSkelett as generateSkeleton, setzeAlter as resolveAge, zufallAus as rngFrom, baumHash as hash2, fbm2, wertRauschen3 as vnoise3, kachelFbm as pfbm, clamp, sstep } from '../../engine/models/natur/baumwerk-skelett.js';
 import { baueGeometrie as buildTree, netzAus as makeGeo } from '../../engine/models/natur/baumwerk.js';
 import { baumwerkLook, baumwerkLookAufraeumen, datenTextur as dataTex } from '../../engine/models/natur/baumwerk-texturen.js';
-import { BAUMWERK_U as U, baumwerkPatch as patchMat, BAUMWERK_DITHER_GLSL as DITHER_GLSL } from '../../engine/render/baumwerk-material.js';
+import { BAUMWERK_U as U, baumwerkPatch as patchMat, BAUMWERK_DITHER_GLSL as DITHER_GLSL, baumwerkSchneeRegelbar } from '../../engine/render/baumwerk-material.js';
+baumwerkSchneeRegelbar(true);   // Schnee-Shader in allen Baummaterialien, Regler = U.bwSchnee (?schnee=0…1 setzt den Startwert)
 const V3 = THREE.Vector3, UP = new V3(0, 1, 0), D = Math.PI / 180;
 const MatLib = { get: baumwerkLook, prune: baumwerkLookAufraeumen };
 
@@ -347,6 +348,7 @@ window.TreeLab = TreeLab;
 
 /* ============================== 5. DEMO ============================== */
 const Q = new URLSearchParams(location.search);
+U.bwSchnee.value = Math.min(1, +(Q.get('schnee') || 0));
 const isTouch = matchMedia('(pointer: coarse)').matches;
 const T = { ...DEFAULT_TREE, species: artName(Q.get('art') || 'eiche') || 'eiche', seed: +(Q.get('seed') || 1337), age: +(Q.get('alter') || 1) };
 T.height = SPECIES[T.species].H;
@@ -593,6 +595,7 @@ function buildPanel() {
   const s3 = section('☀ Licht & Wind', false);
   slider(s3, 'Sonne Richtung', () => W.sunAz, v => { W.sunAz = v; updateSun(); later('bake', 400, () => forest && forest.bake()); }, 0, 360, 1, v => v + '°');
   slider(s3, 'Sonne Höhe', () => W.sunEl, v => { W.sunEl = v; updateSun(); later('bake', 400, () => forest && forest.bake()); }, 4, 85, 1, v => v + '°');
+  slider(s3, 'Schnee', () => Math.round(U.bwSchnee.value * 100), v => { U.bwSchnee.value = v / 100; }, 0, 100, 1, v => v + ' %');
   slider(s3, 'Wind', () => W.wind, v => { W.wind = v; }, 0, 1.6, 0.01, v => v.toFixed(2));
   check(s3, 'Mensch 1,8 m einblenden', () => W.person, v => { W.person = v; person.visible = v && view === 'specimen'; });
   const s4 = section('🌲 Wald & Messung', false, 'secWald');
@@ -676,7 +679,7 @@ if (!isTouch && !Q.has('test')) $('#panel').classList.remove('zu');
 startForestBuild();
 if (Q.get('bench') === '1') startBench();
 requestAnimationFrame(frame);
-window.TL_DEMO = { T, W, G, camera, orbit, walk, setView, rebuildHero, startForestBuild, applyPlacement, startBench, get forest() { return forest; }, get hero() { return hero; }, benchResults };
+window.TL_DEMO = { T, W, G, U, camera, orbit, walk, setView, rebuildHero, startForestBuild, applyPlacement, startBench, get forest() { return forest; }, get hero() { return hero; }, benchResults };
 </script>
 </body>
 </html>

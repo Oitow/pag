@@ -16,9 +16,9 @@ import { createGehen } from './planet-gehen.js?v=20261209-ui';
 // Höhe/Farbe je Punkt (planet-hoehe), Natur aus dem Naturfundus (natur-streu → natur),
 // Kachelbau + Streuung im Worker (kachel-worker, Rückfall: Hauptthread), Kamera bleibt im Ursprung (Floating Origin).
 import * as THREE from 'three';
-import { createPlanetHoehe } from './planet-hoehe.js?v=20261210-formen5';
+import { createPlanetHoehe } from './planet-hoehe.js?v=20261211-k0';
 import { ladeGeologie, sucheGratMassiv, spieleStandNach } from './planet-welt.js?v=20261210-regionen4';
-import { createNatur } from './natur.js?v=20261210-bw3';
+import { createNatur } from './natur.js?v=20261211-k1';
 import { installiereDunst, aktualisiereDunst } from './dunst.js?v=20261210-dunst1';
 import { DAEMMER_FERN, daemmerFaktor, findeDaemmerHain } from './daemmerwald-ort.js';
 import { createMond } from '../../../engine/render/mond.js';
@@ -42,6 +42,7 @@ import { WALD_UEBERGANG } from './wald-lod.js';
 import { findeOrte, createOrteWahl } from './planet-orte.js';
 import { createPlanetLicht } from './planet-licht.js';
 import { wildgrundLicht } from './planet-lichtstil.js?v=20261209-g1b';
+import { KLIMAZONEN } from './klimazonen.js?v=20261211-k0';
 import { WALDRAND_METER } from './waldrand.js';
 import { kuestenDunst } from './kuestenlicht.js';
 import { BODEN_PER, SCHICHT_PER } from './planet-oberflaeche.js?v=20261208-pegel';
@@ -120,8 +121,27 @@ sonne.shadow.normalBias = 0.06;
 const himmelLicht = new THREE.HemisphereLight(0xa8ccff, 0x3b3424, 0.7);
 const hellBlau = new THREE.Color(0xa8ccff);
 const luftBlau = new THREE.Color(0xaabfdf), wolkenGrau = new THREE.Color(0xcfd4d9);
-const BODEN_REFLEX = new THREE.Color().setRGB(0.50, 0.50, 0.30);   // G1: von sonnigem Gras/Erde zurückgeworfenes Licht (linear)
-const sonnenWeiss = new THREE.Color(1, 0.96, 0.89), sonnenWarm = new THREE.Color(1, 0.65, 0.36);
+// K5: Stimmung der Klimazone am Spieler (alle 0,5 s abgefragt, dann weich nachgeführt)
+const stimmung = { w: 0, farbe: new THREE.Color(), dichte: 1, waerme: 0, ziel: null, uhr: 0 };
+const _zFarbe = new THREE.Color();
+function zonenStimmung(dt, oben, hoeheBoden) {
+  if ((stimmung.uhr -= dt) <= 0) {
+    stimmung.uhr = 0.5;
+    const z = hoeheBoden < 900 && planet.zone ? planet.zone(oben.x, oben.y, oben.z) : null;
+    stimmung.ziel = z && z.i >= 0 ? { zo: KLIMAZONEN[z.i], w: z.w } : null;
+  }
+  const a = Math.min(1, dt * 0.7), zi = stimmung.ziel;
+  if (zi) {
+    _zFarbe.setRGB(...zi.zo.dunst.farbe, THREE.SRGBColorSpace);
+    if (stimmung.w < 0.01) stimmung.farbe.copy(_zFarbe);
+    stimmung.farbe.lerp(_zFarbe, a);
+    stimmung.dichte += (zi.zo.dunst.dichte - stimmung.dichte) * a;
+    stimmung.waerme += (zi.zo.licht.waerme - stimmung.waerme) * a;
+  }
+  stimmung.w += ((zi ? zi.w : 0) - stimmung.w) * a;
+}
+const BODEN_REFLEX = new THREE.Color().setRGB(0.55, 0.50, 0.28);   // G1: von sonnigem Gras/Erde zurückgeworfenes Licht (linear)
+const sonnenWeiss = new THREE.Color(1, 0.94, 0.83), sonnenWarm = new THREE.Color(1, 0.65, 0.36);   // K5: Mittagssonne etwas wärmer (war 1/0.96/0.89)
 // Fernschatten (Berge über Täler, ~1,6 km): zweites, dunkles Richtungslicht direkt nach der Sonne (Schattenindex 1)
 const fern = createFernSchatten({ renderer });
 // Schatten-Cache: ruhende Sonnenschatten nur bei Bedarf neu, Figur/Tiere jedes Bild obendrauf (schatten-cache.js)
@@ -216,7 +236,7 @@ const sterne = (() => {
 })();
 scene.add(sterne);
 // ---------- Besondere Orte aus der Geologie (Berg, Küste, Fluss, See, Vulkan) ----------
-const orte = findeOrte({ geo, GITTER, R });
+const orte = findeOrte({ geo, GITTER, R, planet });
 // Goi 10.12.: Region auf dem Gelände OHNE Geländeformen suchen – sonst wandert der Dämmerwald (Seed 7) mitten auf den Spielstart.
 const daemmerOrt = DAEMMER_AN || DAEMMERTEST ? findeDaemmerHain(
   createPlanetHoehe({ seed: SEED, radius: R, geo, G: GITTER, formen: false }),
@@ -573,6 +593,13 @@ S.clutterTasche?.update(cam,naturAn,jetzt / 1000);
   // G3: dichter (5300 → 2600 m), damit Nah (< 300 m klar), Mitte (1–3 km) und Ferne (> 5 km) als Ebenen lesbar werden.
   const talDunst = 1 / (2600 + Math.max(0, ueberMeer) * 3.0);
   scene.fog.density = (scene.fog.density + (talDunst + (S.kuestenSonne ? kuestenDunst(ueberMeer) : 0)) * (1 - raum)) * G_OPT.dunst;
+  // K5 Stimmung der Klimazone (klimazonen.js): Dunstfarbe/-dichte und Sonnenwärme, weich übergeblendet, nur nah am Boden
+  zonenStimmung(dt, oben, hoeheBoden);
+  if (stimmung.w > 0.01) {
+    const k = stimmung.w * (1 - raum) * (1 - THREE.MathUtils.smoothstep(hoeheBoden, 150, 900));
+    scene.fog.color.lerp(stimmung.farbe, 0.45 * k * tag);
+    scene.fog.density = Math.max(scene.fog.density * 0.4, scene.fog.density + (stimmung.dichte - 1) * k / 900);   // additiv: Nebelwald ~1/150 m
+  }
   if (daemmer > 0) {
     scene.fog.color.lerp(daemmerLuft, daemmer * (tag * 0.58));
     scene.fog.density += daemmer * 0.0025 * G_OPT.dunst;
@@ -585,6 +612,7 @@ S.clutterTasche?.update(cam,naturAn,jetzt / 1000);
     sonne.intensity = licht.sonne + blitz * 2;
     sonne.color.copy(sonnenWeiss).lerp(sonnenWarm, licht.warm);
   }
+  if (licht && stimmung.w > 0.01) sonne.color.lerp(sonnenWarm, 0.16 * stimmung.waerme * stimmung.w * (1 - raum));
   if (daemmer > 0) {
     sonne.intensity *= 1 - 0.67 * daemmer;
     sonne.color.lerp(daemmerSonne, 0.50 * daemmer);
@@ -601,7 +629,7 @@ S.clutterTasche?.update(cam,naturAn,jetzt / 1000);
   himmelLicht.intensity = 0.12 + (fuellLicht * tag * (1 - 0.3 * wolken) + blitz) * (1 - raum);
   if (licht) {
     // Kühle Himmelsseite neben warmer Sonne, unter dichter Wolkendecke neutrales Streulicht.
-    himmelLicht.color.lerp(luftBlau, 0.42 * tag * (1 - licht.decke)).lerp(wolkenGrau, 0.63 * tag * licht.decke);
+    himmelLicht.color.lerp(luftBlau, 0.3 * tag * (1 - licht.decke)).lerp(wolkenGrau, 0.63 * tag * licht.decke);   // K5: 0.42 → 0.3, weniger kalt
     himmelLicht.intensity = licht.himmel + blitz * (1 - raum);
   }
   himmelLicht.intensity *= 1 - 0.45 * daemmer;

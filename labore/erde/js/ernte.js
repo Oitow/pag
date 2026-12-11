@@ -9,6 +9,13 @@ export const ERNTE = {
   ahorn: holz(7), weide: { ...holz(4), gibt: [['holz', 4], ['ruten', 3]] }, olive: { ...holz(3), gibt: [['holz', 3], ['oliven', 4]] },
   pinie: { ...holz(5), gibt: [['holz', 5], ['zapfen', 2]] }, akazie: holz(5), palme: { ...holz(4), gibt: [['holz', 4], ['kokosnuss', 2]] },
   tropenbaum: holz(10), toterBaum: { ...holz(3), gibt: [['holz', 3]] },
+  // Klimazonen (klimazonen.js): Zonen-Bäume, ihre Varianten wie die Grundart, Bodenpflanzen
+  mammutbaum: holz(14), urwaldriese: holz(12), baumfarn: { ...holz(2), gibt: [['holz', 2], ['fasern', 3]] }, mangrove: holz(4),
+  kirsche: { ...holz(4), gibt: [['holz', 4], ['blume', 2]] }, baobab: holz(6), krueppelkiefer: holz(3),
+  ahornHerbst: holz(7), birkeHerbst: { ...holz(5), gibt: [['holz', 5], ['rinde', 2]] }, bucheHerbst: holz(8),
+  fichteSchnee: holz(8), tanneSchnee: holz(9), kieferSchnee: holz(7),
+  bambushorst: { werkzeug: 'axt', gibt: [['holz', 3], ['stoecke', 4]] }, heidekraut: { werkzeug: 0, gibt: [['fasern', 1], ['blume', 1]] },
+  riesenblatt: { werkzeug: 0, gibt: [['fasern', 2]] }, bromelie: { werkzeug: 0, gibt: [['blume', 1]] }, bluetenblaetter: { werkzeug: 0, gibt: [['blume', 1]] },
   baumstumpf: { werkzeug: 'axt', gibt: [['holz', 2]] }, liegenderStamm: { werkzeug: 'axt', gibt: [['holz', 4]] },
   busch: { werkzeug: 0, gibt: [['stoecke', 2]] }, ginster: { werkzeug: 0, gibt: [['stoecke', 2]] }, busch_unterholz: { werkzeug: 0, gibt: [['stoecke', 2]] },
   beerenbusch: { werkzeug: 0, gibt: [['beeren', 3], ['stoecke', 1]] }, zwergstrauch: { werkzeug: 0, gibt: [['beeren', 1], ['stoecke', 1]] },

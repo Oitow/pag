@@ -1,12 +1,12 @@
 /**
  * @modul    baumwerk-texturen
  * @zweck    Prozedurale Baumwerk-Texturen ohne Downloads: kachelbare Rinde (Farbe + Normal) je Rindentyp und Blattgruppen-Atlas (2×2) je Blatttyp; Material-Cache je Art × Stil
- * @api      rindenTextur(art, stil, { klein, schrittweise }) -> { map, normal|null, weiter(ms) -> fertig, fertig } ; laubAtlas(art, stil) -> { tex, avg: THREE.Color } ; baumwerkLook(art, stil) -> { bark, leaf, barkDepth, leafDepth, avg, textures } (gecacht) ; baumwerkLookAufraeumen(stilBehalten) ; datenTextur(data, w, h, srgb, wiederholen, nearest)
+ * @api      rindenTextur(art, stil, { klein, schrittweise }) -> { map, normal|null, weiter(ms) -> fertig, fertig } ; laubAtlas(art, stil, { palette: 'herbst' }) -> { tex, avg: THREE.Color } ; baumwerkLook(art, stil, { palette }) -> { bark, leaf, barkDepth, leafDepth, avg, textures } (gecacht) ; baumwerkLookAufraeumen(stilBehalten) ; datenTextur(data, w, h, srgb, wiederholen, nearest)
  * @beispiel
  *   import { baumwerkLook } from '../../engine/models/natur/baumwerk-texturen.js';
  *   const m = baumwerkLook('tanne', 'natural');   // m.avg = mittlere Laubfarbe (für Fern-Ersatz)
  * @tags     natur, baum, baumwerk, textur, rinde, laub, atlas, prozedural
- * @version  1.1.0
+ * @version  1.2.0
  * @status   entwurf
  * @three    ja
  */
@@ -33,7 +33,7 @@ function heightToNormal(h, w, hh, k) {
   }
   return n;
 }
-/** Kachelbare Rinde: furchen (Eiche, Ahorn), birke, platten (Kiefer, Fichte), glatt (Buche, Tanne).
+/** Kachelbare Rinde: furchen (Eiche, Ahorn), faser (Mammutbaum), birke, platten (Kiefer, Fichte), glatt (Buche, Tanne).
  *  o.klein: halbe Auflösung (128×256) · o.schrittweise: sofort Platzhalterfarbe, Pixel erst mit weiter(ms) → kein Startruckler */
 export function rindenTextur(art, style = 'natural', o = {}) {
   const rp = artVon(art).rinde, typ = rp.typ, ton = rp.ton || [1, 1, 1], f = o.klein ? 0.5 : 1;
@@ -53,6 +53,14 @@ export function rindenTextur(art, style = 'natural', o = {}) {
       r += (0.42 - r) * lich * 0.6; g += (0.47 - g) * lich * 0.6; b += (0.3 - b) * lich * 0.6;
       r *= ton[0]; g *= ton[1]; b *= ton[2];
       if (paint) { const q = Math.floor(h * 4) / 3; r = 0.22 + 0.33 * q; g = 0.15 + 0.27 * q; b = 0.2 + 0.2 * q; }
+    } else if (typ === 'faser') {   // Mammutbaum: tiefe, lange senkrechte Faserrippen, zimt-/rostrot, schwammig-faserig
+      const warp = pfbm(u, v, 3, 2, 3, seed) * 0.9, rip = Math.abs(Math.sin(Math.PI * (u * rp.furchen + warp)));
+      let f = Math.pow(rip, 0.45) * (0.7 + 0.3 * pfbm(u, v, 24, 3, 2, seed + 3));
+      f *= 0.6 + 0.4 * sstep(0.25, 0.6, pfbm(u, v, 4, 5, 3, seed + 5));   // Risse brechen die Rippen unregelmäßig
+      h = f; const fas = pfbm(u, v, 60, 4, 2, seed + 8);
+      r = (0.26 + 0.42 * h) * (0.9 + 0.2 * fas); g = (0.11 + 0.2 * h) * (0.9 + 0.2 * fas); b = (0.07 + 0.12 * h) * (0.9 + 0.2 * fas);
+      r *= ton[0]; g *= ton[1]; b *= ton[2];
+      if (paint) { const q = Math.floor(h * 4) / 3; r = 0.25 + 0.4 * q; g = 0.12 + 0.2 * q; b = 0.08 + 0.1 * q; }
     } else if (typ === 'birke') {
       // weiß mit feinen, kurzen Korkporen (quer), wenigen dunklen Narben und leicht grauen, abblätternden Bändern
       const base = 0.5 + 0.1 * pfbm(u, v, 12, 12, 2, seed);
@@ -69,8 +77,9 @@ export function rindenTextur(art, style = 'natural', o = {}) {
       h = 0.5 + 0.3 * (nz - 0.5) + 0.12 * (fein - 0.5) - 0.3 * strich;
       const [fr, fg, fb] = rp.farbe, k = 0.82 + 0.36 * nz;
       r = fr * k; g = fg * k; b = fb * k;
-      r += (0.33 - r) * fleck * 0.45; g += (0.4 - g) * fleck * 0.45; b += (0.3 - b) * fleck * 0.45;   // Moos-/Algenflecken
-      r *= 1 - 0.5 * strich; g *= 1 - 0.5 * strich; b *= 1 - 0.45 * strich;
+      if (!rp.keinMoos) { r += (0.33 - r) * fleck * 0.45; g += (0.4 - g) * fleck * 0.45; b += (0.3 - b) * fleck * 0.45; }   // Moos-/Algenflecken
+      if (rp.stricheHell) { r += (0.7 - r) * strich * 0.6; g += (0.55 - g) * strich * 0.6; b += (0.5 - b) * strich * 0.6; }   // Kirsche: helle Korkwarzen-Bänder
+      else { r *= 1 - 0.5 * strich; g *= 1 - 0.5 * strich; b *= 1 - 0.45 * strich; }
       if (paint) { const q = Math.floor(h * 4) / 3; r = fr * (0.7 + 0.45 * q); g = fg * (0.7 + 0.45 * q); b = fb * (0.78 + 0.45 * q); }
     } else {
       let f1 = 9, f2 = 9, id = 0; const gi = Math.floor(u * NX), gj = Math.floor(v * NY);
@@ -92,7 +101,7 @@ export function rindenTextur(art, style = 'natural', o = {}) {
     for (let y = 0; y < Hh; y++) zeile(y);
     return { map: dataTex(col, W, Hh, true, true, false), normal: lo ? null : dataTex(heightToNormal(hgt, W, Hh, k), W, Hh, false), weiter: () => true, fertig: true };
   }
-  const platz = { birke: [205, 200, 190], glatt: (rp.farbe || [0.5, 0.5, 0.5]).map((c) => c * 230) }[typ] || [62, 50, 42];
+  const platz = { birke: [205, 200, 190], faser: [120, 60, 40], glatt: (rp.farbe || [0.5, 0.5, 0.5]).map((c) => c * 230) }[typ] || [62, 50, 42];
   for (let i = 0; i < W * Hh; i++) { col[i * 4] = platz[0]; col[i * 4 + 1] = platz[1]; col[i * 4 + 2] = platz[2]; col[i * 4 + 3] = 255; }
   const nd = new Uint8Array(W * Hh * 4); for (let i = 0; i < nd.length; i += 4) { nd[i] = nd[i + 1] = 128; nd[i + 2] = nd[i + 3] = 255; }
   const map = dataTex(col, W, Hh, true, true, false), normal = lo ? null : dataTex(nd, W, Hh, false);
@@ -193,11 +202,67 @@ function zweigBueschel(ctx, T, bp, r, hsl, P) {
   }
   blaetter.filter((b) => b.z >= 0.35).forEach(zeichneBlatt);
 }
-function drawSpray(ctx, T, sp, style, r) {
+// Baumfarn: ein Fiederwedel (Mittelrippe + paarige Fiedern, in der Mitte am längsten, zur Spitze kürzer)
+function wedelKarte(ctx, T, bp, r, hsl, P) {
+  const n = bp.fiedern || 15, bog = (r() - 0.5) * 0.2, rip = (t) => P(bog * Math.sin(t * Math.PI), 0.03 + t * 0.9);
+  ctx.lineCap = 'round';
+  for (let pass = 0; pass < 2; pass++) for (let k = 1; k <= n; k++) {
+    const t = k / (n + 1), [x, y] = rip(t), w = Math.sin(Math.PI * Math.pow(t, 0.8)) * 0.5 + 0.12;
+    for (const sd of [-1, 1]) {
+      if ((sd > 0) !== (pass === 1)) continue;   // erst die linke Seite (dunkler), dann die rechte
+      const an = sd * (1.15 - 0.45 * t) + (r() - 0.5) * 0.2, len = T * 0.34 * w * (0.9 + 0.2 * r()) * bp.laenge[0] / 0.2;
+      const ex = x + Math.sin(an) * len, ey = y - Math.cos(an) * len * 0.45 + len * 0.1;
+      ctx.fillStyle = hsl(sd * 4, 0, (pass ? 4 : -5) + (r() - 0.5) * 6); ctx.strokeStyle = 'rgba(15,30,8,.35)'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(x, y);
+      ctx.quadraticCurveTo(x + (ex - x) * 0.5, y + (ey - y) * 0.5 - len * 0.12, ex, ey);
+      ctx.quadraticCurveTo(x + (ex - x) * 0.5, y + (ey - y) * 0.5 + len * 0.1, x, y + T * 0.012); ctx.fill(); ctx.stroke();
+    }
+  }
+  ctx.strokeStyle = bp.stiel; ctx.lineWidth = Math.max(1.5, T * 0.016); ctx.beginPath();
+  for (let k = 0; k <= 12; k++) { const [x, y] = rip(k / 12); k ? ctx.lineTo(x, y) : ctx.moveTo(x, y); } ctx.stroke();
+}
+// Kirschblüte: Trauben aus 5-blättrigen Blüten an kurzen Stielen, dazwischen wenige bronzene Blattspitzen
+function blueteKarte(ctx, T, bp, r, hsl, P, style) {
+  const zw = [], bl = [];
+  const ast = (x, y, an, len, tief) => {
+    const pts = [[x, y]]; for (let k = 1; k <= 6; k++) { an += (r() - 0.5) * 0.35; x += Math.sin(an) * len / 6; y += Math.cos(an) * len / 6; if (!imSechseck(x, y, 0.03)) break; pts.push([x, y]); }
+    if (pts.length > 1) zw.push(pts);
+    if (tief > 0) for (let k = 1; k < pts.length; k++) { const s = (k % 2 ? 1 : -1); ast(pts[k][0], pts[k][1], an + s * (0.7 + 0.5 * r()), len * (0.45 + 0.2 * r()), tief - 1); }
+    else bl.push(pts[pts.length - 1]);
+    return pts;
+  };
+  const m = 3 + Math.floor(r() * 2);
+  for (let k = 0; k < m; k++) ast((r() - 0.5) * 0.12, 0.03, (k / (m - 1) - 0.5) * 1.0 + (r() - 0.5) * 0.2, 0.55 + 0.15 * r(), 1);
+  ctx.strokeStyle = bp.stiel; ctx.lineCap = 'round'; ctx.lineWidth = Math.max(1, T * 0.006);
+  for (const pts of zw) { ctx.beginPath(); pts.forEach(([x, y], k) => { const [a, b] = P(x, y); k ? ctx.lineTo(a, b) : ctx.moveTo(a, b); }); ctx.stroke(); }
+  const blume = (cx, cy, R, rot) => {
+    for (let p = 0; p < 5; p++) {
+      const a = rot + p * 1.2566; ctx.save(); ctx.translate(cx, cy); ctx.rotate(a);
+      const g = ctx.createLinearGradient(0, 0, R, 0); g.addColorStop(0, hsl(-8, 10, -12)); g.addColorStop(0.5, hsl(0, 0, 2)); g.addColorStop(1, hsl(4, -14, 9));
+      ctx.fillStyle = g; ctx.strokeStyle = 'rgba(236,140,168,.4)'; ctx.lineWidth = 0.8;
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.bezierCurveTo(R * 0.3, -R * 0.55, R * 0.95, -R * 0.5, R, -R * 0.08); ctx.lineTo(R * 0.88, 0.0); ctx.bezierCurveTo(R * 0.95, R * 0.5, R * 0.3, R * 0.55, 0, 0); ctx.fill(); ctx.stroke(); ctx.restore();
+    }
+    ctx.fillStyle = '#f0d888'; ctx.beginPath(); ctx.arc(cx, cy, R * 0.1, 0, 6.283); ctx.fill();
+  };
+  const blumen = [];
+  for (const pts of zw) for (let k = 1; k < pts.length; k++) if (r() < 0.8) blumen.push({ p: pts[k], z: r() });
+  for (const q of bl) for (let k = 0; k < 3; k++) blumen.push({ p: [q[0] + (r() - 0.5) * 0.08, q[1] + (r() - 0.5) * 0.08], z: r() });
+  blumen.sort((a, b) => a.z - b.z);
+  for (const b of blumen) { const [x, y] = P(b.p[0] + (r() - 0.5) * 0.04, b.p[1] + (r() - 0.5) * 0.04); blume(x, y, T * (bp.laenge[0] + bp.laenge[1] * r()) * 0.62, r() * 6.283); }
+}
+// Paletten: ersetzen nur die Laubfarbe (HSL je Stil) einzelner Arten; der Rest bleibt wie er ist
+const PALETTEN = { herbst: {
+  ahorn: { natural: [12, 78, 42], painterly: [16, 74, 42], ps2: [12, 80, 42] },    // rot-orange
+  birke: { natural: [48, 86, 52], painterly: [50, 80, 52], ps2: [48, 88, 50] },    // goldgelb
+  buche: { natural: [26, 66, 37], painterly: [28, 62, 38], ps2: [26, 68, 36] },    // kupfer
+  eiche: { natural: [32, 52, 30], painterly: [34, 50, 31], ps2: [32, 56, 30] },    // ocker-braun
+  kirsche: { natural: [18, 70, 40], painterly: [20, 66, 40], ps2: [18, 72, 40] } } };
+const blattHsl = (sp, style, palette) => { const p = palette && PALETTEN[palette]?.[sp.key]; return (p && (p[style] || p.natural)) || sp.blatt.hsl[style] || sp.blatt.hsl.natural; };
+function drawSpray(ctx, T, sp, style, r, palette) {
   const bp = sp.blatt, nadel = bp.typ === 'nadel';
   const P = (lx, ly) => [(lx + 0.5) * T, (1 - ly) * T];
   ctx.save(); ctx.beginPath(); HEX.forEach(([x, y], i) => { const [a, b] = P(x * 0.97, y * 0.97 + 0.01); i ? ctx.lineTo(a, b) : ctx.moveTo(a, b); }); ctx.closePath(); if (style !== 'ps2') ctx.clip();
-  const [hh, ss, ll] = bp.hsl[style] || bp.hsl.natural;
+  const [hh, ss, ll] = blattHsl(sp, style, palette);
   const hsl = (dh = 0, ds = 0, dl = 0) => `hsl(${hh + dh + (r() - 0.5) * 16},${clamp(ss + ds + (r() - 0.5) * 12, 0, 100)}%,${clamp(ll + dl + (r() - 0.5) * 9, 0, 100)}%)`;
   const bend = (r() - 0.5) * 0.25, stem = t => P(bend * Math.sin(t * Math.PI * 0.9), 0.02 + t * 0.86);
   if (nadel || style === 'painterly') {   // durchgehender Mittelstiel (Laub zeichnet eigene Zweige)
@@ -217,26 +282,29 @@ function drawSpray(ctx, T, sp, style, r) {
     for (let k = 0; k < 26; k++) { const [sx, sy] = stem(0.3 + 0.65 * r()), ox = (r() - 0.5) * T * 0.6, oy = (r() - 0.6) * T * 0.25; ctx.strokeStyle = hsl(-30, 10, 26); ctx.beginPath(); ctx.arc(sx + ox, sy + oy, T * 0.03, 3.6, 5.2); ctx.stroke(); }
   } else if (nadel) {
     ctx.lineCap = 'round';
-    for (let k = 0; k < 70; k++) {
-      const t = 0.08 + 0.9 * (k / 70), [sx, sy] = stem(t), side = k % 2 ? 1 : -1, an = -Math.PI / 2 + side * (0.5 + 0.5 * r()), len = T * (0.13 + 0.08 * r()) * (1 - 0.35 * t);
+    const nN = bp.nadelN || 70;   // Schuppennadeln (Mammutbaum): mehr, kürzere Nadeln
+    for (let k = 0; k < nN; k++) {
+      const t = 0.08 + 0.9 * (k / nN), [sx, sy] = stem(t), side = k % 2 ? 1 : -1, an = -Math.PI / 2 + side * (0.5 + 0.5 * r()), len = T * (0.13 + 0.08 * r()) * (1 - 0.35 * t) * (bp.nadelLen || 1);
       ctx.strokeStyle = hsl(0, 0, (r() - 0.3) * 10 + 3); ctx.lineWidth = Math.max(1, T * (style === 'painterly' ? 0.02 : 0.011));   // etwas kräftiger: bleibt in den Mipmaps sichtbar
       ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(sx + Math.cos(an) * len, sy + Math.sin(an) * len); ctx.stroke();
     }
-  } else zweigBueschel(ctx, T, bp, r, hsl, P);
+  } else if (bp.typ === 'wedel') wedelKarte(ctx, T, bp, r, hsl, P);
+  else if (bp.typ === 'bluete') blueteKarte(ctx, T, bp, r, hsl, P, style);
+  else zweigBueschel(ctx, T, bp, r, hsl, P);
   ctx.restore();
 }
 /** Atlas mit 4 Blattgruppen (2×2), Alpha + vorgezogene Randfarbe; avg = mittlere Laubfarbe. */
-export function laubAtlas(art, style = 'natural') {
+export function laubAtlas(art, style = 'natural', o = {}) {
   const sp = artVon(art), T = 256;
   if (typeof document === 'undefined' && typeof OffscreenCanvas === 'undefined') {   // ohne Canvas (Node-Tests): einfarbiger Ersatz
-    const [hh, ss, ll] = sp.blatt.hsl[style] || sp.blatt.hsl.natural, avg = new THREE.Color().setHSL(hh / 360, ss / 100, ll / 100, THREE.SRGBColorSpace);
+    const [hh, ss, ll] = blattHsl(sp, style, o.palette), avg = new THREE.Color().setHSL(hh / 360, ss / 100, ll / 100, THREE.SRGBColorSpace);
     const c = avg.clone().convertLinearToSRGB(), d = new Uint8Array(4 * 4 * 4);
     for (let i = 0; i < d.length; i += 4) { d[i] = c.r * 255; d[i + 1] = c.g * 255; d[i + 2] = c.b * 255; d[i + 3] = 255; }
     return { tex: dataTex(d, 4, 4, true, false, false), avg };
   }
   const cv = leinwand(2 * T), ctx = cv.getContext('2d');
   const r = rngFrom(hash2(sp.blatt.atlas, { natural: 1, painterly: 2, ps2: 3 }[style] || 1));
-  for (let k = 0; k < 4; k++) { ctx.save(); ctx.translate((k % 2) * T, (k >> 1) * T); drawSpray(ctx, T, sp, style, r); ctx.restore(); }
+  for (let k = 0; k < 4; k++) { ctx.save(); ctx.translate((k % 2) * T, (k >> 1) * T); drawSpray(ctx, T, sp, style, r, o.palette); ctx.restore(); }
   let W = 2 * T, src = cv;
   if (style === 'ps2') { const c2 = leinwand(128); const x2 = c2.getContext('2d'); x2.imageSmoothingEnabled = true; x2.drawImage(cv, 0, 0, 128, 128); src = c2; W = 128; }
   const img = src.getContext('2d').getImageData(0, 0, W, W).data, data = new Uint8Array(img.length);
@@ -257,13 +325,13 @@ export function laubAtlas(art, style = 'natural') {
 
 /** Materialbibliothek: je Art × Stil genau ein Rinden- und ein Laubmaterial (geteilt von Exemplar + allen Waldbäumen). */
 const cache = new Map();
-export function baumwerkLook(art, style = 'natural') {
-  const key = artVon(art).key + '|' + style; if (cache.has(key)) return cache.get(key);
-  const bt = rindenTextur(art, style), la = laubAtlas(art, style);
+export function baumwerkLook(art, style = 'natural', o = {}) {
+  const key = artVon(art).key + '|' + style + (o.palette ? '|p:' + o.palette : ''); if (cache.has(key)) return cache.get(key);
+  const bt = rindenTextur(art, style), la = laubAtlas(art, style, o);
   const m = { ...baumwerkMaterialien({ rinde: bt.map, rindeNormal: bt.normal, laub: la.tex }, style), avg: la.avg, textures: [bt.map, bt.normal, la.tex].filter(Boolean) };
   cache.set(key, m); return m;
 }
 /** Gibt alle gecachten Materialien frei, deren Stil nicht stilBehalten ist (ohne Argument: alle). */
 export function baumwerkLookAufraeumen(keepStyle) {
-  for (const [k, m] of cache) if (!keepStyle || !k.endsWith('|' + keepStyle)) { [m.bark, m.leaf, m.barkDepth, m.leafDepth].forEach(x => x.dispose()); m.textures.forEach(t => t.dispose()); cache.delete(k); }
+  for (const [k, m] of cache) if (!keepStyle || k.split('|')[1] !== keepStyle) { [m.bark, m.leaf, m.barkDepth, m.leafDepth].forEach(x => x.dispose()); m.textures.forEach(t => t.dispose()); cache.delete(k); }
 }

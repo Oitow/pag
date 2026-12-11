@@ -15,15 +15,15 @@ import { baueGruppe } from '../../../engine/models/natur/landschaftsgruppen.js';
 import { baueFundmodell } from '../../../engine/models/natur/fundmodelle.js';
 import { createAssetCache } from '../../../engine/models/natur/natur-assets.js';
 import { baueAstbaum, baueAstbaumFern, kannAstbaum } from '../../../engine/models/natur/astbaum.js';
-import { createBaumImpostor } from '../../../engine/render/baum-impostor.js?v=20261210-bw2';
+import { createBaumImpostor } from '../../../engine/render/baum-impostor.js?v=20261211-k1';
 import { UEBER_ZONE_VERT_KOPF, UEBER_FRAG_KOPF, UEBER_FRAG, ueberZone } from '../../../engine/render/ueberblenden.js';
-import { STREU_ARTEN, STRIDE } from './natur-streu.js?v=20261210-urwald1';
+import { STREU_ARTEN, STRIDE } from './natur-streu.js?v=20261211-k0';
 import { kugelZuWuerfel } from './boden-netz.js';
 import { bildPxProMeter, sichtgroessenStufe } from '../../../engine/render/sichtgroessen-lod.js';
 import { planeLodBudget } from '../../../engine/render/lod-budget.js';
 import { baueWildgrundPalme } from './wald-palme.js';
 import { waldAusblendMitte, waldDeckung, waldStufe } from './wald-lod.js';
-import { WALD_BAUMWERK, baueWaldBaum, waldBaumMaterial, waldBaumAufraeumen, waldBaumSchritt, waldBaumFertig } from './wald-baumwerk.js?v=20261210-bw3';
+import { NAH_AUS, WALD_BAUMWERK, WALD_ZONEN_BAEUME, waldBaumBasis, waldBaumSchnee, baueWaldBaum, waldBaumMaterial, waldBaumAufraeumen, waldBaumSchritt, waldBaumFertig } from './wald-baumwerk.js?v=20261211-k0';
 
 const FUNDUS = new Set(['granitblock', 'schiefer', 'rohrkolben', 'seerose', 'steinpilz', 'forelle', 'barsch']);
 const VOLL = [1.08, 1.25, 0.88];
@@ -35,20 +35,20 @@ const GRUPPEN = new Set(['wollgras', 'pilzholz', 'flechtenbank']);   // engine/m
 const FUNDE = new Set(['erzbrocken', 'ammonit', 'quarzdruse']);       // engine/models/natur/fundmodelle.js
 // Werfen Schatten (Gras, Moos, Blumen u. ä. nicht – kostet viel, sieht man kaum)
 const WIRFT = (art) => BAUM.has(art) || MITTEL.has(art) || ['granitblock', 'schiefer', 'felsnadel', 'pilzholz', 'flechtenbank', 'rohrkolben', 'erzbrocken', 'quarzdruse'].includes(art);
-const BAUM = new Set(['fichte', 'birke', 'kiefer', 'tanne', 'eiche', 'buche', 'ahorn', 'weide', 'tropenbaum', 'palme', 'akazie', 'olive', 'pinie', 'toterBaum']);
+const BAUM = new Set(['fichte', 'birke', 'kiefer', 'tanne', 'eiche', 'buche', 'ahorn', 'weide', 'tropenbaum', 'palme', 'akazie', 'olive', 'pinie', 'toterBaum', 'bambushorst', ...WALD_ZONEN_BAEUME]);
 const NADEL = new Set(['fichte', 'tanne']);
-const KLEIN = new Set(['ammonit', 'wollgras', 'pilzholz', 'farn', 'wedelfarn', 'zwergstrauch', 'moospolster', 'laubstreu', 'blume', 'pilz', 'steinpilz', 'seerose', 'rohrkolben']);
-const MITTEL = new Set(['erzbrocken', 'quarzdruse', 'flechtenbank', 'busch', 'beerenbusch', 'ginster', 'busch_unterholz', 'kaktus', 'saeulenkaktus', 'agave', 'baumstumpf', 'liegenderStamm', 'geroell']);
+const KLEIN = new Set(['heidekraut', 'bromelie', 'bluetenblaetter', 'ammonit', 'wollgras', 'pilzholz', 'farn', 'wedelfarn', 'zwergstrauch', 'moospolster', 'laubstreu', 'blume', 'pilz', 'steinpilz', 'seerose', 'rohrkolben']);
+const MITTEL = new Set(['riesenblatt', 'termitenhuegel', 'schneehaufen', 'erzbrocken', 'quarzdruse', 'flechtenbank', 'busch', 'beerenbusch', 'ginster', 'busch_unterholz', 'kaktus', 'saeulenkaktus', 'agave', 'baumstumpf', 'liegenderStamm', 'geroell']);
 // Pro Variante höchstens diese vielen nahen Detailmodelle. Weiter weg bleibt das bisherige Modell.
 const WALDBODEN_NAH = { farn: [16, 8], moospolster: [12, 6], liegenderStamm: [22, 3] };
 const FISCH = new Set(['forelle', 'barsch']);
-const BW_STAMM = { birke: 0xcfcac0, buche: 0x7d7d78, tanne: 0x6f706d };   // Stammfarbe der einfachen Fernform (Baumwerk)
+const BW_STAMM = { birke: 0xcfcac0, buche: 0x7d7d78, tanne: 0x6f706d, mammutbaum: 0x8a4a30, baobab: 0x948a7c, kirsche: 0x5a3c34, urwaldriese: 0x9a9284 };   // Stammfarbe der einfachen Fernform (Baumwerk)
 // Zielhöhe (m) je Art: jedes Asset wird beim Laden darauf gebracht – egal, wie groß es gebaut ist
 // (Naturfundus und Engine dürfen ihre Modelle frei ändern). Ohne Eintrag: Größe des Assets bleibt.
 // Sichtweiten (m): nah = volles Asset, fern = Fern-Form (nur Bäume)
 function sicht(art) {
   // Schwellen für einen 18-m-Baum. Die tatsächliche Größe und das Geräteprofil steuern die Wahl.
-  if (WALD_BAUMWERK.has(art)) return { nah: 12, mittel: 28, weit: 90, fern: STREU_FERN, varianten: 3 };   // Baumwerk: nah, mittel, weit, Foto
+  if (WALD_BAUMWERK.has(art)) return { nah: 12, mittel: 28, weit: 90, fern: STREU_FERN, varianten: WALD_ZONEN_BAEUME.has(art) ? 2 : 3 };   // Baumwerk: nah, mittel, weit, Foto
   if (NADEL.has(art)) return { nah: 12, mittel: 75, fern: STREU_FERN, varianten: 3 };
   if (art === 'palme') return { nah: 26, mittel: 82, fern: STREU_FERN, varianten: 3 };
   if (kannAstbaum(art)) return { nah: 13, mittel: 26, weit: 90, fern: STREU_FERN, varianten: 3 };
@@ -173,6 +173,9 @@ function streuGrenzen(daten) {
 // (sonst stecken Pflanzen an Klippen/Böschungen im Boden oder schweben, weil das Netz gröber ist als die echte Höhe).
 // bodenNetz (boden-netz.js) statt bodenRadius: Würfellage je Stück wird einmal gemerkt, Höhe nur neu, wenn sich das Netz ändert
 // (vorher: bei jedem Neuaufbau für ALLE Stücke Newton + Text-Schlüssel → 10 fps beim Hinunterfliegen).
+// Bildschirmfotos: ?atlas=sofort nimmt alle Fernbaum-Fotos im ersten Bild auf (Spiel normal: wenige je Bild, ruckelfrei).
+const ATLAS_SOFORT = new URLSearchParams(globalThis.location?.search ?? '').get('atlas') === 'sofort';
+
 export function createNatur(scene, { istWeg = () => false, renderer = null, bodenRadius = null, bodenNetz = null, kleinerAtlas = false, freihalten = null, waldboden = false, kronenprobe = false, kronenfilter = true } = {}) {
   const gruppe = new THREE.Group();
   scene.add(gruppe);
@@ -200,7 +203,8 @@ export function createNatur(scene, { istWeg = () => false, renderer = null, bode
       sh.vertexShader = KOPF + sh.vertexShader.replace('#include <begin_vertex>', KOERPER);
       // Streulicht durch Laub und vom Boden: Schatten- und Rückseiten nicht schwarz
       sh.fragmentShader = UEBER_FRAG_KOPF + sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * 0.28;')
-        .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n' + UEBER_FRAG);
+        .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n' + UEBER_FRAG)
+        .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n' + NAH_AUS);   // Büsche/Blumen vor der Kamera und zwischen Kamera und Figur ausdünnen
       if (weich) sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal *= faceDirection;');
     };
     m.customProgramCacheKey = () => 'kugelwind-' + schl;
@@ -328,7 +332,7 @@ export function createNatur(scene, { istWeg = () => false, renderer = null, bode
       });
       toepfe.push(...FERN[art]);
     } else if (cfg.fern) {
-      const farben = bwMat ? { krone: bwMat.avg.clone().multiplyScalar(0.62), stamm: new THREE.Color(BW_STAMM[art] ?? 0x5a4a3c) } : null;
+      const farben = bwMat ? { krone: bwMat.avg.clone().multiplyScalar(0.62), stamm: new THREE.Color(BW_STAMM[waldBaumBasis(art)] ?? 0x5a4a3c) } : null;
       FERN[art] = [{ art, geo: fernForm(art, erste, farben), mat: material(0), mesh: null, n: 0, kap: 0, stufe: 'fern' }]; toepfe.push(...FERN[art]);
     }
     // Kollisionsradius bei Skala 1 (Geh-Modus): Fundus von Hand, Engine aus dem Asset
@@ -340,9 +344,13 @@ export function createNatur(scene, { istWeg = () => false, renderer = null, bode
   // Die Welt startet mit einfachen Fernmodellen. Fotos werden nach dem ersten Bild in kleinen Schritten gerendert.
   const fernErsatz = { ...FERN };
   // Baumwerk: Fotos mit Rinden- und Laubtextur, aus der Mittelstufe (gleiches Skelett, ~4× weniger Dreiecke → Aufnahme ruckelt nicht)
-  const atlasBaeume = Object.keys(FERN).flatMap(art => NAH[art].map((t, v) => ({
+  // Fotos: Zonenarten 1, sonst höchstens 2 Formen je Art – aus der Ferne reicht die Drehung je Baum als Abwechslung.
+  // (71 statt 43 Einträge kosteten doppelt so viel Atlas-Speicher und Aufnahmezeit.)
+  const atlasFormen = (art) => Math.min(NAH[art].length, WALD_ZONEN_BAEUME.has(art) ? 1 : 2);
+  const atlasBaeume = Object.keys(FERN).flatMap(art => NAH[art].slice(0, atlasFormen(art)).map((t, v) => ({
     art: art + '#' + v, geometrie: t.atlasGeo ?? (t.mat.karten && MITTEL_T[art] ? MITTEL_T[art][v].geo : t.geo),
     ...(t.mat.karten ? { karten: t.mat.karten, mittelFarbe: t.mat.avg } : {}),
+    ...(waldBaumSchnee(art) ? { schnee: waldBaumSchnee(art) } : {}),
   })));
   let impostor = null, atlasFehler = false, letzteBildzeit = 0;
   function setzeFernformen(art, neue) {
@@ -369,10 +377,10 @@ export function createNatur(scene, { istWeg = () => false, renderer = null, bode
         });
         impostor.material.defines = { ...impostor.material.defines, FERN_EINFACH: '' };   // Bergschatten: 4 statt 16 Abfragen (fernschatten.js)
       }
-      if (!impostor.weiter(kleinerAtlas ? 4 : 8) || renderer.getContext().isContextLost()) return;
+      if (!impostor.weiter(ATLAS_SOFORT ? Infinity : kleinerAtlas ? 4 : 8) || renderer.getContext().isContextLost()) return;
       for (const art of Object.keys(fernErsatz)) {
         const neue = NAH[art].map((_, v) => ({
-          art, geo: impostor.geometrie(art + '#' + v), mat: impostor.material, mesh: null, kap: 0, impostor: true, stufe: 'fern',
+          art, geo: impostor.geometrie(art + '#' + (v % atlasFormen(art))), mat: impostor.material, mesh: null, kap: 0, impostor: true, stufe: 'fern',
         }));
         setzeFernformen(art, neue);
       }
@@ -711,6 +719,7 @@ export function createNatur(scene, { istWeg = () => false, renderer = null, bode
   /** Sichtweiten-Faktor (Grafik-Stufe), 0.5 … 1 */
   function setzeWeite(f) { weiteF = f; schmutzig = true; for (const m of materialien.values()) { if (m.userData.u) m.userData.u.kwWeite.value = m.userData.weite * f; } }
   return { update, fernAtlasSchritt, naheHindernisse, finde, kleineIm, alleIm, form, setzeWind, setzeWeite, neu: () => { schmutzig = true; }, dispose, get info() {
-    return { anzahl, dreiecke: Math.round(dreiecke), top, atlasFertig: impostor?.fertig ?? false };
+    return { anzahl, dreiecke: Math.round(dreiecke), top, atlasFertig: impostor?.fertig ?? false,
+      atlasStand: impostor ? (impostor.fertig ? 'fertig' : 'nimmt auf') : atlasFehler ? 'fehler' : waldBaumFertig() ? 'wartet' : 'rinden', atlasEintraege: atlasBaeume.length, atlasTexturen: impostor?.atlas ?? null };
   } };
 }
