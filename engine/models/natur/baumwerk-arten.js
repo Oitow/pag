@@ -155,12 +155,12 @@ export const BAUMWERK_ARTEN = {
     lv: [{ seg: 0.4, wander: 0.008, kink: 0, trop: 0.012, rad: 12 }, { seg: 0.35, wander: 0.04, kink: 0.04, kinkAmt: 0.12, trop: 0.002, rad: 6 },
          { seg: 0.22, wander: 0.06, kink: 0, trop: 0.006, rad: 3 }],
     grow: [0.62, 0.3, 0.18], delay: [0, 0.01, 0.01], wind: [0.008, 0.045, 0.06, 0.03],
-    leafMin: 1, leafAlong: true, spray: 0.115, card: 1.3, cardUp: 0.05, droop: 0.08, gap: 0.08, gapScale: 0.7, fold: 0.03, asym: 0.03,
+    leafMin: 1, leafAlong: true, spray: 0.19, card: 1.46, cardUp: 0.05, droop: 0.08, gap: 0.08, gapScale: 0.7, fold: 0.03, asym: 0.03,
     rinde: { typ: 'glatt', seed: 83, farbe: [0.44, 0.45, 0.44], striche: true },
     blatt: { typ: 'nadel', atlas: 7, stiel: '#3e2e22', hsl: { natural: [132, 34, 19], painterly: [160, 36, 21], ps2: [134, 38, 19] } },
     trunk: (r, H) => H,
     spawn(b, r, H, S, out) {
-      if (b.level === 0) quirle(b, r, H, S, out, { ab: 0.6, nMin: 4, n: 4, l0: 0.4, breite: 0.2, form: 0.85, spitze: 0.9, hoch: 160, winkel: 84, streu: 12, abstand: 0.66 });
+      if (b.level === 0) quirle(b, r, H, S, out, { ab: 0.6, nMin: 4, n: 4, l0: 0.4, breite: 0.2, form: 0.85, spitze: 0.9, hoch: 160, winkel: 84, streu: 12, abstand: 0.81 });
       else if (b.level === 1) {   // Tanne: flache, zweiseitige Zweige
         const n = Math.round(b.len / 0.38 * S.dens);
         for (let i = 0; i < n; i++) { const t = 0.12 + 0.88 * (i + 0.4 * r()) / Math.max(1, n); out.push({ t, phi: (i % 2 ? 0 : Math.PI) + (r() - 0.5) * 0.4, ang: (48 + 18 * r()) * D, len: (0.18 + b.len * 0.3 * (1 - 0.62 * t)) * (0.8 + 0.4 * r()) }); }

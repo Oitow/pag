@@ -59,6 +59,9 @@ export function baueGeometrie(sk, o) {
     const ring = ss.filter((s, i) => i === 0 || s - ss[i - 1] > 0.015);
     const uRep = Math.max(1, Math.round(2 * Math.PI * rBase / (sp.rinde?.kachel ?? 0.5))),   // kachel = Rindenkachel-Breite in m (größer = im Spiel lesbarer)
       vScale = 1 / (2 * Math.PI * rBase / uRep * 2);
+    // Unterseite kräftiger Eichengabeln: Maserung und Kragen folgen dem tragenden Stamm.
+    const gabel = sk.spKey === 'eiche' && lod === 0 && b.level === 1 && !b.dead
+      ? sampleCurve(b.parent, b.t * b.parent.len).d : null;
     let Nn = null; const start = vtx;
     for (const s of ring) {
       const at = sampleCurve(b, s), T = at.d;
@@ -77,9 +80,10 @@ export function baueGeometrie(sk, o) {
       for (let j = 0; j <= rad; j++) {
         const th = j / rad * Math.PI * 2, cs = Math.cos(th), sn = Math.sin(th);
         dv.set(Nn.x * cs + B.x * sn, Nn.y * cs + B.y * sn, Nn.z * cs + B.z * sn);
-        const rr = r * (1 + fl * (0.65 + 0.55 * Math.cos(sp.lobes * th + b.phase) + 0.2 * Math.cos((sp.lobes + 3) * th)));
+        const achsel = gabel ? Math.max(0, -dv.dot(gabel)) * Math.exp(-s / (2 * rBase + 0.01)) : 0;
+        const rr = (1 + 0.48 * achsel) * r * (1 + fl * (0.65 + 0.55 * Math.cos(sp.lobes * th + b.phase) + 0.2 * Math.cos((sp.lobes + 3) * th)));
         P.push(at.p.x + dv.x * rr, at.p.y + dv.y * rr, at.p.z + dv.z * rr); N.push(dv.x, dv.y, dv.z);
-        UV.push(j / rad * uRep, s * vScale); C.push(cr * ao, cg * ao, cb * ao);
+        UV.push(j / rad * uRep, (s - achsel * rBase * 0.55) * vScale); C.push(cr * ao, cg * ao, cb * ao);
         WW.push(w0, w[0], w[1], 0); WP.push(b.p1, b.p2, 0);
       }
       vtx += rad + 1;
@@ -130,7 +134,12 @@ export function baueGeometrie(sk, o) {
       if (vnoise3(at.p.x * sp.gapScale, at.p.y * sp.gapScale, at.p.z * sp.gapScale, (S.seed * 7 + 3) | 0) < sp.gap) continue;
       out.subVectors(at.p, cr.c).divide(cr.rv); const inner = out.length(); if (inner < 1e-4) out.copy(UP); out.normalize();
       upv.copy(at.d).multiplyScalar(0.5).addScaledVector(out, 0.65); upv.x += (u[1] - 0.5) * 0.9; upv.y += (u[2] - 0.5) * 0.5 + sp.cardUp - sp.droop; upv.z += (u[3] - 0.5) * 0.9; upv.normalize();
-      rnd.set(u[4] - 0.5, u[5] - 0.5, u[6] - 0.5); side.crossVectors(upv, rnd); if (side.lengthSq() < 1e-6) side.set(1, 0, 0); side.normalize(); nn.crossVectors(side, upv);
+      rnd.set(u[4] - 0.5, u[5] - 0.5, u[6] - 0.5); if (sk.spKey === 'tanne') {
+        // Nadeltriebe folgen dem Ast in flachen, leicht gegeneinander geneigten Fächern.
+        upv.set(at.d.x + 0.32 * out.x, 0.40 * at.d.y + 0.22 * (u[2] - 0.5), at.d.z + 0.32 * out.z).normalize();
+        rnd.set((u[4] - 0.5) * 0.75, 1, (u[6] - 0.5) * 0.75);
+      }
+      side.crossVectors(upv, rnd); if (side.lengthSq() < 1e-6) side.set(1, 0, 0); side.normalize(); nn.crossVectors(side, upv);
       if (nn.dot(out) + 0.4 * nn.y < 0) { side.negate(); nn.negate(); }
       const size = sp.card * (0.75 + 0.5 * u[7]) * sizeMul, tile = Math.floor(u[0] * 97) % 4, col = tile % 2, row = tile >> 1;
       const aoMin = sp.laubAo ?? 0.5, ao = aoMin + (1 - aoMin) * sstep(0.15, 0.95, inner);   // innen dunkler, aber nicht schwarz

@@ -45,7 +45,9 @@ export function baueWaldBaum(art, v, stufe, zielHoehe) {
   return fertig;
 }
 function baueWaldBaumNeu(art, v, stufe, zielHoehe) {
-  const b = baueBaumwerk(art, 31 + v * 977, { ...STUFE[stufe], hoehe: zielHoehe ? zielHoehe / HOEHE_ZU_H : null });
+  // Drei vorhandene Eichenformen für lichte, gemischte und dichte Bestände.
+  const wuchs = art === 'eiche' ? { breite: [1.12, 1, 0.83][v] ?? 1, dichte: v === 0 ? 0.82 : 1 } : {};
+  const b = baueBaumwerk(art, 31 + v * 977, { ...STUFE[stufe], ...wuchs, hoehe: zielHoehe ? zielHoehe / HOEHE_ZU_H : null });
   b.rinde.setAttribute('laubig', new THREE.BufferAttribute(new Float32Array(b.rinde.attributes.position.count), 1));
   b.laub.setAttribute('laubig', new THREE.BufferAttribute(new Float32Array(b.laub.attributes.position.count).fill(1), 1));
   const geo = mergeGeometries([b.rinde, b.laub], true);
