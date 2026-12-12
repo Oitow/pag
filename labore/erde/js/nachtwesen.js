@@ -106,7 +106,7 @@ export function createNachtwesen(welt) {
   // ---------- Kampf-Dienst ----------
   const kampfZiele = () => liste.filter((s) => !s.tot && s.zustand !== 'vergehen').map((s) => {
     tmp.copy(s.pos).normalize().multiplyScalar(0.9 * s.skala * s.auf).add(s.pos);
-    return { id: s.id, art: 'schemen', x: tmp.x, y: tmp.y, z: tmp.z, r: 0.6 * s.skala, schade: (n, o) => schade(s, n, o) };
+    return { id: s.id, art: 'schemen', x: tmp.x, y: tmp.y, z: tmp.z, r: 0.7 * s.skala, schade: (n, o) => schade(s, n, o) };
   });
   function schade(s, n, o = {}) {
     const t = treffer(s.leben, n);
@@ -148,7 +148,7 @@ export function createNachtwesen(welt) {
         else wunsch.crossVectors(u, rel).normalize().multiplyScalar(s.kreis);
         if (s.test) v = 0;
         break;
-      case 'naehern': case 'angriff': wunsch.copy(rel).normalize(); if (abstand < 2.2) v = 0; break;
+      case 'naehern': case 'angriff': wunsch.copy(rel).normalize(); if (abstand < 1.5) v = 0; break;   // so nah, dass auch die Faust (1,6 m + r) trifft
       case 'zurueck': case 'fliehen': wunsch.copy(rel).negate().normalize(); break;
       default: v = 0;
     }
@@ -172,6 +172,14 @@ export function createNachtwesen(welt) {
       tmp.addScaledVector(u, -hh);
       const d = tmp.length(), rr = h.r + 0.35;
       if (d < rr && d > 1e-4) a.addScaledVector(tmp, (rr - d) / d);
+    }
+    for (const o of liste) {   // Schemen stehen nie ineinander: paarweise auseinanderschieben (je die Hälfte)
+      if (o === s || o.zustand === 'vergehen') continue;
+      tmp.subVectors(a, o.pos); tmp.addScaledVector(u, -tmp.dot(u));
+      const d = tmp.length(), rr = 1.1 * Math.max(s.skala, o.skala);
+      if (d >= rr) continue;
+      if (d < 1e-3) tmp.crossVectors(u, s.vorn).multiplyScalar(s.id < o.id ? 1 : -1);
+      if (tmp.lengthSq() > 1e-9) a.addScaledVector(tmp.normalize(), (rr - d) * 0.5);
     }
     if (a.distanceToSquared(s.probeP) > NEU_PROBE * NEU_PROBE) {
       const br = bodenR(a);
