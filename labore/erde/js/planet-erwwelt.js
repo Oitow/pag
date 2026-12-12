@@ -18,6 +18,7 @@ export function createErwWelt(k) {
 const erwWelt = {
   THREE, scene, R, seed: SEED, anker, cam, oben, vorn, blick, planet: k.planet, inventar, zw, natur, eingriffe, dienste: {}, ohneStartgeschenke: WILDSTART,
   regionen,   // Fantasy-Regionen (null ohne ?regionen=1): am(x,y,z) → { id, typ, w, kern }, weltbaeume, zellen
+  stollen: k.stollen,
   bodenHoehe: (d) => boden(d),
   bodenPunkt(d, out = new THREE.Vector3()) {
     out.copy(d).normalize();

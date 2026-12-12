@@ -324,7 +324,7 @@ export async function richteStartEin(k) {
     cam.copy(dir(1.5, -1.2)).multiplyScalar(R + boden(dir(1.5, -1.2)) + AUGE);
     k.neigung = -0.45;
     // ?stollentest=1 (in der Grube vor dem Mundloch) | 2 (im Stollen) | 3 (von oben am Grubenrand) | 4 (im Stollen, Blick hinaus)
-    // | 5 (nur Grube: am Grubenboden vor der Wand, selbst graben mit G / ⛏)
+    // | 5 (selbst graben) | 6 (Bergheim mit ?test=1)
     const st = +P.get('stollentest');
     if (st) inventar.gib('eisenhacke', 1);   // Testszene: Fels (Granit, Basalt) muss gehen
     if (st === 5) { const b = hier(dir(8, 0)); cam.copy(dir(8.2, 0)).multiplyScalar(R + b + AUGE); k.neigung = -0.05; }
@@ -344,7 +344,13 @@ export async function richteStartEin(k) {
       const mitte = dir(9, 0).multiplyScalar(R + boden0);
       const raeumen = (n) => { const l = natur.kleineIm(mitte, 9); for (const o of l) eingriffe.entferne(o.id); if (l.length) natur.neu(); else if (n) setTimeout(() => raeumen(n - 1), 1500); };
       setTimeout(() => raeumen(8), 3000);
-      if (st === 1) { cam.copy(dir(6.6, 0)).multiplyScalar(R + boden0 + AUGE); k.neigung = -0.06; }
+      if (st === 6 && P.has("test")) {
+        cam.copy(dir(18.5, 0)).multiplyScalar(R + boden0 - 1.4 + AUGE);
+        k.neigung = -0.07;
+        for (const id of ["holz", "steine", "stoecke"]) inventar.gib(id, 32);
+        MENUE.auf = false; menueZeigen();
+        melde("Bergheim · Kammer erweitert den Stollen. Danach Bauen öffnen.");
+      } else if (st === 1) { cam.copy(dir(6.6, 0)).multiplyScalar(R + boden0 + AUGE); k.neigung = -0.06; }
       else if (st === 2 || st === 4) { cam.copy(dir(15, 0)).multiplyScalar(R + boden0 - 0.7 + AUGE); k.neigung = -0.08; if (st === 4) vorn.negate(); }
       else { cam.copy(dir(2.6, 0.4)).multiplyScalar(R + boden(dir(2.6, 0.4)) + AUGE + 0.4); k.neigung = -0.32; }
     }

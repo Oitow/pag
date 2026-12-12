@@ -14,6 +14,12 @@ const CSS = `
 #bauLeiste .knoepfe{display:flex;gap:6px}
 #bauLeiste .k{min-width:74px;height:38px;border-radius:12px;background:rgba(6,10,20,.6);border:1px solid rgba(255,255,255,.18);color:#eef3fa;
   display:flex;align-items:center;justify-content:center;font-size:13px;user-select:none;-webkit-user-select:none;cursor:pointer;padding:0 8px}
+@media (max-width: 700px), (max-height: 580px) {
+  #bauLeiste{width:calc(96vw / var(--ui,1));max-width:390px;background:rgba(20,21,24,.88);padding:5px;border-radius:14px;box-sizing:border-box}
+  #bauLeiste .teile{width:100%;min-width:0;flex-wrap:nowrap;justify-content:flex-start;overflow-x:auto;touch-action:pan-x;scroll-snap-type:x proximity}
+  #bauLeiste .t{flex:none;scroll-snap-align:start}
+  #bauLeiste .k{min-width:0;flex:1;padding:0 2px;font-size:12px;white-space:nowrap}
+}
 #bauLeiste .k.setzen{background:rgba(60,120,70,.75)}
 `;
 
@@ -32,7 +38,8 @@ export function createBauLeiste({ teile, waehle, setzen, abreissen, drehen }) {
     const b = document.createElement('div');
     b.className = 't'; b.title = name;
     b.innerHTML = `${SYMBOL[art] || '■'}<small>${KURZ[art] || name}</small>`;
-    tipp(b, () => api.waehle(art));
+    // Beim Wischen durch die Bauteile erst nach einem echten Tipp auswählen.
+    b.addEventListener('click', () => api.waehle(art));
     reihe.appendChild(b); wahlEl.set(art, b);
   }
   for (const [text, fn, kl] of [['⟳ Drehen', drehen, ''], ['✖ Abreißen', abreissen, ''], ['✔ Setzen', setzen, 'setzen']]) {

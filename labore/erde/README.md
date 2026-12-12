@@ -1,5 +1,7 @@
 # 🌍 Wildgrund (Erde-Labor)
 
+**[Bergheim ausprobieren](https://oitow.github.io/pag/labore/erde/?ort=wald&test=1&stollentest=6&seed=1337&person=1)** · Im Teststollen waagerecht auf die Wand zielen, **Kammer** (B) drücken, dann **Bauen → Fundament → Setzen**. Zum Weitergraben den Baumodus beenden. Im normalen Spiel öffnet **Graben** (G) einen Gang in einem steilen Hang. Unter genügend Fels ersetzt **Kammer** das Aufschütten. Ein Ausbau hat bis zu 5,2 m Breite und mittig 3,65 m Höhe. Für lange Räume vorgehen und wiederholen. Die Testprobe speichert nichts.
+
 Im Weltmenü öffnet **Zauberwerkstatt** die Werkzeuge direkt am Standort. Krater im freien Spiel werden gespeichert. Im Zauberbuch startet **Bannstein verteidigen** fünf Wellen. `messung=1` zeigt die p95-Bildzeit und zählt Bilder über 50 ms.
 
 Erfundener Planet (Standard R = 100 km) vom Orbit bis zum Boden, zu Fuß begehbar, mit Geologie, Klima, Wetter, Natur und Graben.

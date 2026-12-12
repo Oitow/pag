@@ -49,6 +49,16 @@ export function createPlanetNacht(k) {
     const d = new THREE.Vector3().fromArray(o.cam).normalize();
     oben.copy(d);
     cam.copy(d).multiplyScalar(R + boden(d) + k.AUGE);   // auf den heutigen Boden setzen (Eingriffe, Kacheln)
+    // Nur einen tatsächlich freien Innenraum wieder betreten. Alte Stände und
+    // fehlende Höhlen fallen auf die heutige Oberfläche zurück.
+    const alt = new THREE.Vector3().fromArray(o.cam);
+    if (k.stollen && alt.length() < cam.length() && k.stollen.abstand(...o.cam) < -0.15) {
+      const h = k.stollen.boden(alt, k.AUGE);
+      if (Number.isFinite(h) && Math.abs(alt.length() - R - k.AUGE - h) < 0.6) {
+        const ziel = d.clone().multiplyScalar(R + h + k.AUGE);
+        if (k.stollen.abstand(ziel.x, ziel.y, ziel.z) < -0.15) cam.copy(ziel);
+      }
+    }
     if (Array.isArray(o.heimat) && o.heimat.every(Number.isFinite)) k.heimat.fromArray(o.heimat).normalize();
     const v = Array.isArray(o.vorn) ? new THREE.Vector3().fromArray(o.vorn).projectOnPlane(d) : null;
     if (v && v.lengthSq() > 1e-8) vorn.copy(v.normalize()); else vorn.projectOnPlane(d).normalize();
