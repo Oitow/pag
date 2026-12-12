@@ -246,3 +246,13 @@ body.menueAuf #taldemo{visibility:hidden}
 #rucksack .atlas section span{float:right;color:#c9dcab;font-size:11px}
 #rucksack .atlas section div{margin-top:5px;color:#d5d9cb}
 @media(max-height:500px){#rucksack .reise{grid-column:1/-1}#rucksack[open]{grid-template-rows:auto auto auto 1fr}#rucksack .inhalt,#rucksack aside,#rucksack footer{grid-row:4}#rucksack .inhalt.atlas{grid-column:1/-1}#rucksack:has(.atlas) aside{display:none}}
+
+/* Die Versuchstasten nehmen im Flug den Platz des Temporeglers ein. */
+body.vulkanprobe:not(.zuFuss) #unten,body.vulkanprobe #status,body.vulkanprobe #minikarte,
+body.zuFuss #ausbruch,body.menueAuf #ausbruch{display:none}
+#ausbruch{position:fixed;z-index:6;left:50%;bottom:var(--rand-u);transform:translateX(-50%);width:min(346px,96vw);text-align:center}
+#ausbruch output{display:inline-block;background:var(--glas);color:var(--text);border-radius:12px;padding:5px 12px;font-size:12px;margin-bottom:5px}
+#ausbruch div{display:grid;grid-template-columns:1.2fr 1fr 1fr 44px;gap:5px}
+#ausbruch button{background:var(--glas-dicht);padding:4px}
+#ausbruch button:first-child{background:#a63713;border-color:#ffc47a;color:#fff4db}
+#ausbruch button:last-child{font-size:21px}

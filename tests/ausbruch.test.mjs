@@ -44,3 +44,12 @@ test('Ausbruch läuft unabhängig von der Bildrate mit Land- und Wassertreffern'
   }
   assert.deepEqual(lauf(.1),lauf(1/60));
 });
+
+test('Dieselben Würfe bei Regen und Sonne, auch nach dem ersten Wasserkontakt',()=>{
+  function wurf(regen) {
+    const sim=createAusbruchPhysik({seed:7,probe:()=>({h:-5,wasser:0}),verforme:()=>{},effekt:()=>{}});
+    for(let i=0;i<70;i++) sim.update(.1,regen);
+    return sim.brocken().slice(-8).map(k=>k.vel);
+  }
+  assert.deepEqual(wurf(0),wurf(.5));
+});
