@@ -6,7 +6,7 @@
 import { createAufgaben } from '../../../engine/gameplay/aufgaben.js';
 import { gegenstandName } from './aktionen.js';
 import { biom, BIOM_NAME } from './klima.js';
-import { ZIELE, SPAETER, verlangteDinge, naechstesZiel, entdeckungBei } from './tagebuch-daten.js';
+import { ZIELE, SPAETER, verlangteDinge, naechstesZiel, entdeckungBei } from './tagebuch-daten.js?v=20261212-nacht';
 
 const STIL = `
 #tbZeile .t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
@@ -70,6 +70,7 @@ export function createTagebuch(welt) {
     if (anzahl(d.felder?.beete?.()) > 0) gesehen.add('feld');
     const g = d.gleiter;
     if (typeof g?.fliegt === 'function' ? g.fliegt() : g && (rekord.gleiter || 0) > 0) gesehen.add('fliegt');
+    if (d.licht?.fackel?.brennt) gesehen.add('fackelBrennt');
   }
 
   // ---------- Meldungen (nacheinander, je 2,4 s in der Ziel-Zeile) ----------

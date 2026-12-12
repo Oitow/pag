@@ -35,7 +35,7 @@ import { createTiere } from './tiere.js';
 import { createHerstellen } from './herstellen.js';
 import { createGleiter } from './gleiter.js';
 import { createFelder } from './felder.js';
-import { createTagebuch } from './tagebuch.js?v=20261209-ui';
+import { createTagebuch } from './tagebuch.js?v=20261212-nacht';
 import { createSpielerfigur } from './spielerfigur.js?v=20261212-nacht';
 import { createKlangKulisse } from './klang.js';
 import { createVoegel } from './voegel.js';
