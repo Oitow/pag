@@ -13,6 +13,10 @@
 | Klimazonen & lebendige Vegetation K0–K5 (`labore/erde/js/klimazonen.js`, `natur-streu.js`, Baumwerk-Arten, `engine/models/natur/pflanze-zonen.js`, Schnee in `baumwerk-material.js`/`wald-baumwerk.js`; Plan `docs/plaene/KLIMAZONEN.md`) | Claude (+ Agents Baumarten/Bodenpflanzen/Schnee) | `ccr-a0958b94-kpnwzd` | 11.12. | 10 neue Klimazonen, Waldstruktur, Wärme |
 | Asset-Baukasten P2: Bauplan-Generator (`engine/world/bauplan.js`) | Claude | `claude/bau-bauplan` | 06.12. | Plan `docs/plaene/ASSET-BAUKASTEN.md` P2 |
 | Lebende Welt Nebenprojekt (`labore/lebende-welt/`, Plan `docs/plaene/LEBENDE-WELT.md`) | Claude (+ Agents je Phase) | `claude/lebende-welt-*` | 30.11. | Kern zerlegen, dann parallel Schönheit, Materialien, Partikel, Größe |
+| Gefährliche Nacht N1 Schemen (`engine/models/kreaturen/schemen.js`, `labore/erde/js/nachtwesen*.js`; Plan `docs/plaene/NACHT-GEGNER.md`) | Claude (Agent) | `claude/great-wozniak-m421sr` (Worktree) | 12.12. | Nachtwesen im Dunkeln, scheuen Licht |
+| Gefährliche Nacht N2 Fackel & Licht (`labore/erde/js/fackel*.js`) | Claude (Agent) | `claude/great-wozniak-m421sr` (Worktree) | 12.12. | Fackel in der Hand, `welt.dienste.licht` |
+| Gefährliche Nacht N3 Kampf zu Fuß (`labore/erde/js/kampf-*.js`, Kampfziel-Zeilen in `tiere.js`) | Claude (Agent) | `claude/great-wozniak-m421sr` (Worktree) | 12.12. | Schlag, Block, Ausweichen, `welt.dienste.kampf` |
+| Gefährliche Nacht N4 Steinwächter (`engine/models/kreaturen/steinwaechter.js`, `labore/erde/js/steinwaechter*.js`) | Claude (Agent) | `claude/great-wozniak-m421sr` (Worktree) | 12.12. | Riese an Steinkreisen, erwacht nachts |
 
 ## Geteilte Dateien (nur beim Zusammenführen ändern)
 Diese Dateien fasst nur der **Zusammenführ-Schritt** an (ein eigener Branch/PR, nachdem die Modul-PRs drin sind),

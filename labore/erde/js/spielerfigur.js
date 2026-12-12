@@ -30,14 +30,31 @@ export function createSpielerfigur(welt) {
 
   const fuss = new THREE.Vector3(), vorher = new THREE.Vector3(), quer = new THREE.Vector3(), m = new THREE.Matrix4();
   const richtung = new THREE.Vector3(0, 0, 1);
-  let erstes = true;
+  let erstes = true, vornBis = 0;
+  // Dienst für Kampf und Fackel (Verträge: docs/plaene/NACHT-GEGNER.md §3). Wirkt auch in der Ich-Sicht (Figur dann unsichtbar).
+  // hand = 'handL' | 'handR'. axtAus = true blendet das Beil der rechten Hand aus (z. B. wenn dort eine Waffe hängt).
+  const figur = {
+    befestigen: (hand, obj) => modell.befestigen(hand, obj),
+    loesen: (obj) => modell.loesen(obj),
+    spiele: (clip, o) => anim.spiele(clip, o),
+    stoppe: (clip) => anim.stoppe(clip),
+    treffer: (...a) => anim.treffer(...a),
+    umfallen: (...a) => anim.umfallen(...a),
+    aufstehen: (dauer) => anim.aufstehen(dauer),
+    blickNachVorn(sek) { vornBis = Math.max(vornBis, sek); },   // so lange schaut die Figur wie die Kamera (Schlag, Block)
+    axtAus: false,
+    get sichtbar() { return huelle.visible; },
+    get huelle() { return huelle; },
+  };
+  welt.dienste.figur = figur;
   const zustand = { tempo: 0, amBoden: true, vel: { y: 0 }, imWasser: false, eintauchen: 0, gleitet: false };
 
   function update(dt) {
     const sp = welt.spieler();
     const zeigen = sp.gehen && welt.ansicht?.() === 3;
     huelle.visible = zeigen;
-    axt.visible = welt.inventar.zaehle?.('axt') > 0 || welt.inventar.zaehle?.('eisenaxt') > 0 || welt.inventar.zaehle?.('kupferaxt') > 0;
+    axt.visible = !figur.axtAus && (welt.inventar.zaehle?.('axt') > 0 || welt.inventar.zaehle?.('eisenaxt') > 0 || welt.inventar.zaehle?.('kupferaxt') > 0);
+    vornBis = Math.max(0, vornBis - dt);
     if (!zeigen) { erstes = true; return; }
     // Füße: unter dem Auge entlang der Ortsnormale
     fuss.copy(welt.cam).addScaledVector(welt.oben, -AUGE);
@@ -48,7 +65,8 @@ export function createSpielerfigur(welt) {
       quer.subVectors(fuss, vorher).projectOnPlane(welt.oben);
       const v = quer.length() / dt;
       zustand.tempo = Math.min(12, v);
-      if (v > 0.4) richtung.copy(quer).normalize();
+      if (vornBis > 0) richtung.lerp(welt.vorn, Math.min(1, dt * 12)).projectOnPlane(welt.oben).normalize();
+      else if (v > 0.4) richtung.copy(quer).normalize();
       else richtung.lerp(welt.vorn, Math.min(1, dt * 3)).projectOnPlane(welt.oben).normalize();
     } else richtung.copy(welt.vorn);
     erstes = false;
@@ -69,6 +87,6 @@ export function createSpielerfigur(welt) {
   return {
     name: 'spielerfigur',
     update,
-    dispose() { stiel.geometry.dispose(); kopf.geometry.dispose(); holz.dispose(); eisen.dispose(); welt.anker.remove(huelle); anim.dispose?.(); modell.dispose(); },
+    dispose() { if (welt.dienste.figur === figur) delete welt.dienste.figur; stiel.geometry.dispose(); kopf.geometry.dispose(); holz.dispose(); eisen.dispose(); welt.anker.remove(huelle); anim.dispose?.(); modell.dispose(); },
   };
 }

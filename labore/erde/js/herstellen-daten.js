@@ -21,6 +21,8 @@ export const NAMEN = {
   holzkohle: 'Holzkohle', kupferbarren: 'Kupferbarren', eisenbarren: 'Eisenbarren', naegel: 'Nägel',
   gleiter: 'Gleiter', kupferaxt: 'Kupfer-Axt', kupferhacke: 'Kupfer-Spitzhacke', eisenaxt: 'Eisen-Axt', eisenspeer: 'Eisenspeer',
   schmelzofen: 'Schmelzofen', amboss: 'Amboss', eisentuer: 'Verstärkte Tür',
+  // Gefährliche Nacht (docs/plaene/NACHT-GEGNER.md): Beute der Schemen und des Steinwächters
+  schattenstaub: 'Schattenstaub', runenstein: 'Runenstein',
 };
 
 /** Anzeigenamen der Stationen (Rezept-Feld station). */
