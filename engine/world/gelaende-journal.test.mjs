@@ -77,3 +77,29 @@ test('Spielstand bleibt klein: 200 Grabschläge + 10 Krater auf der Kugel < 30 K
   const groesse = JSON.stringify(j.export()).length;
   assert.ok(groesse < 30_000, `${groesse} Zeichen`);
 });
+
+test('Viele gleichzeitige Abläufe erhalten Reihenfolge, Folgefristen und neue Eingriffe aus Hörern', () => {
+  let zeit = 0;
+  const j = createGelaendeJournal({ jetzt: () => zeit }), weg = [];
+  for (let i = 0; i < 10_000; i++) j.merke('riss', i, { dauer: i % 2 ? 1 : 0 });
+  j.onAenderung(({ art, op }) => {
+    if (art !== 'weg') return;
+    weg.push(op.daten);
+    if (op.daten === 9999) j.merke('rest', 10000, { dauer: 2 });
+  });
+  zeit = 1;
+  assert.equal(j.update(), 5000);
+  assert.deepEqual(weg, Array.from({ length: 5000 }, (_, i) => 9999 - 2 * i));
+  assert.deepEqual(j.ops.map(o => o.daten), Array.from({ length: 5001 }, (_, i) => i * 2));
+  zeit = 3;
+  assert.equal(j.update(), 1);
+  assert.equal(weg.at(-1), 10000);
+});
+
+test('Auch 0 und false als gepackte Werte werden sofort und bei später Anmeldung entpackt', () => {
+  const werte = [], art = { entpacke: wert => ({ wert }), anwenden: d => werte.push(d) };
+  const j = createGelaendeJournal({ arten: { feld: art } });
+  j.import({ ops: [['feld', 0], ['stollen', false]] });
+  j.registriere('stollen', art);
+  assert.deepEqual(werte, [{ wert: 0 }, { wert: false }]);
+});

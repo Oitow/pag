@@ -91,7 +91,15 @@ export function createBauen(welt) {
     if (pl.teile.length && !pl.gruppe.parent) anker.add(pl.gruppe);
     if (!pl.teile.length) { anker.remove(pl.gruppe); if (plaetze.includes(pl)) plaetze.splice(plaetze.indexOf(pl), 1); }
   }
-  const alleFeuer = () => plaetze.flatMap((pl) => pl.feuer.map((f) => ({ ...f, pl })));
+  // Nur bei Bauänderungen neu sammeln. Gleichstände bleiben in Bauplatz-Reihenfolge.
+  let feuerStand = -1, feuerListe = [];
+  function alleFeuer() {
+    if (feuerStand !== zeichenNr) {
+      feuerListe = plaetze.flatMap((pl) => pl.feuer.map((f) => ({ ...f, pl })));
+      feuerStand = zeichenNr;
+    }
+    return feuerListe;
+  }
 
   // Vorschau (halbdurchsichtig grün/rot)
   const vorMat = new THREE.MeshBasicMaterial({ color: 0x55ff77, transparent: true, opacity: 0.42, depthWrite: false });
@@ -109,12 +117,20 @@ export function createBauen(welt) {
       const pk = new THREE.Points(geo, funkenMat); pk.frustumCulled = false; anker.add(pk); funken.push(pk);
     }
   }
-  function feuerBild(dt) {
-    const fs = alleFeuer();
+  const fs = [];
+  function feuerBild() {
+    // Nur die drei nächsten Lichtquellen brauchen einen Platz, auch in großen Siedlungen.
+    fs.length = 0;
+    for (const f of alleFeuer()) {
+      f.d = f.w.distanceToSquared(cam);
+      let i = fs.length;
+      while (i && f.d < fs[i - 1].d) i--;
+      if (i >= MAX_LICHT) continue;
+      for (let j = Math.min(fs.length, MAX_LICHT - 1); j > i; j--) fs[j] = fs[j - 1];
+      fs[i] = f;
+    }
     if (fs.length) feuerSlots(MAX_LICHT);   // alle Lichter auf einmal anlegen: nur EIN Shader-Neuübersetzen statt eines je Feuer
-    for (const f of fs) f.d = f.w.distanceToSquared(cam);
-    fs.sort((a, b) => a.d - b.d);
-    for (const pl of plaetze) for (const f of pl.feuer) if (f.k.flackern) {   // Flammen flackern (Höhe je Feuer eigene Phase)
+    for (const f of alleFeuer()) if (f.k.flackern) {   // Flammen flackern (Höhe je Feuer eigene Phase)
       const ph = f.i * 2.3 + f.t.x;
       f.fl.setMatrixAt(f.i, matrix(f.t, 0.85 + 0.2 * Math.sin(zeit * 11 + ph) + 0.1 * Math.sin(zeit * 23.7 + ph * 1.7)));
       f.fl.instanceMatrix.needsUpdate = true;
@@ -231,6 +247,7 @@ export function createBauen(welt) {
   // Ort der Änderung: Richtung d (Feld, Mulde) bzw. Stollen-Punkt a; sonst gilt die Nähe zum Spieler
   let nachpruefen = null;
   const journalAb = welt.journal?.onAenderung?.(({ op }) => {
+    if (!plaetze.length || op?.typ === 'weg') return;   // Entfernte Pflanzen ändern die Statik nicht
     const d = op?.daten?.d, a = op?.daten?.a, wo = Array.isArray(d) ? V().fromArray(d).setLength(welt.R) : V().fromArray(Array.isArray(a) ? a : cam.toArray()).setLength(welt.R);
     (nachpruefen ??= []).push({ wo, r: (+op?.daten?.r || 10) + PLATZ_R + 20 });
   });
@@ -240,7 +257,11 @@ export function createBauen(welt) {
       if (!orte.some((o) => o.wo.distanceTo(t1) < o.r)) continue;
       pl.memo.clear();
       const s = statik(pl.teile, pl.boden), fallen = pl.teile.filter((t) => pl.ok?.has(t.id) && !s.get(t.id).ok);
-      if (!fallen.length) continue;
+      if (!fallen.length) {
+        // Auch ein früher haltloser Altbau kann durch Aufschütten wieder Halt erlangen.
+        pl.ok = new Set(pl.teile.filter((t) => s.get(t.id).ok).map((t) => t.id));
+        continue;
+      }
       const rest = pl.teile.filter((t) => !fallen.includes(t));
       pl.teile = rest; neuZeichnen(pl); stand(pl);
       einst.starte(pl, fallen, rest);
@@ -363,8 +384,8 @@ export function createBauen(welt) {
       const gehen = welt.spieler().gehen;
       leiste.zeige(modus && gehen);
       if (modus && gehen) vorschauRechnen(); else vorschau.visible = false;
-      if (plaetze.length) feuerBild(dt);
       if (nachpruefen) { const o = nachpruefen; nachpruefen = null; pruefePlaetze(o); }
+      if (plaetze.length || fs.length || feuerListe.length) feuerBild();
       einst.update(dt);
     },
     /** Für Prüfungen: Plätze und fallende Teile; reisseAb(id) wie „Abreißen“ ohne Zielen. */
@@ -383,15 +404,27 @@ export function createBauen(welt) {
       return `Bauen       ${TEILE[wahl].name} (${k}) · ${vor ? (vor.ok ? '✓ passt' : vor.grund) : ''}`;
     },
     zustand() {
-      return { id: naechsteId, plaetze: plaetze.map((pl) => ({ C: pl.C.toArray(), U: pl.U.toArray(), N: pl.N.toArray(), teile: pl.teile })) };
+      return { id: naechsteId, plaetze: plaetze.map((pl) => ({ C: pl.C.toArray(), U: pl.U.toArray(), N: pl.N.toArray(),
+        teile: pl.teile.map((t) => ({ ...t })),
+        // Beim Speichern zwischen Eingriff und nächstem Bild zählt noch der Halt VOR dem Graben.
+        ...(nachpruefen && { vorher: [...pl.ok] }) })) };
     },
     lade(z) {
+      nachpruefen = null;
+      einst.dispose();
+      for (const pl of [...plaetze]) { pl.teile = []; neuZeichnen(pl); }
       naechsteId = z?.id || 1;
       for (const d of z?.plaetze || []) {
         if (!d.teile?.length) continue;
         const pl = neuerPlatz(V().fromArray(d.C), V().fromArray(d.U), V().fromArray(d.N));
-        pl.teile = d.teile.filter((t) => TEILE[t.art]);
-        plaetze.push(pl); neuZeichnen(pl); stand(pl);
+        pl.teile = d.teile.filter((t) => ARTEN.includes(t?.art)).map((t) => ({ ...t }));
+        if (!pl.teile.length) continue;
+        for (const t of pl.teile) if (Number.isSafeInteger(t.id)) naechsteId = Math.max(naechsteId, t.id + 1);
+        plaetze.push(pl); neuZeichnen(pl);
+        if (Array.isArray(d.vorher)) {
+          pl.ok = new Set(d.vorher);
+          (nachpruefen ??= []).push({ wo: pl.C.clone().setLength(welt.R), r: PLATZ_R });
+        } else stand(pl);
       }
     },
     dispose() {

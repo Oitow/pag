@@ -1,5 +1,5 @@
 import { createPlanetMessung } from './planet-messung.js';
-import { createPlanetSpeicher } from './planet-speicher.js';
+import { createPlanetSpeicher } from './planet-speicher.js?v=20261212-s1';
 import { createKontextWache } from './planet-kontext.js';
 import { createPlanetHud } from './planet-hud-text.js';
 import { createPlanetMenue } from './planet-menue.js?v=20261209-ui';
@@ -29,7 +29,7 @@ import { setzeJahr, startTag, JAHR_ZWANG } from './jahreszeit.js';
 import { createInventar } from '../../../engine/gameplay/inventar.js';
 import { maxStufeFuer } from './planet-baum.js';
 import { ZELLEN } from './kachel-bau.js';
-import { createErweiterungen } from './erweiterungen.js?v=20261210-regionen5';
+import { createErweiterungen } from './erweiterungen.js?v=20261212-s1';
 import { createVulkanRauch } from './vulkan-rauch.js';
 import { createWolken } from './wolken.js';
 import { createPlanetNacht } from './planet-nacht.js';
@@ -72,9 +72,10 @@ const { ladeText, GITTER, geo, geoMs, regionen } = await ladeGeologie({ SEED, R,
 // Testflug und automatische Tests sind temporär (aus). Speichern: planet-speicher.js (engine/core/speicher, sofort beim App-Wechsel).
 const spielstand = createPlanetSpeicher({
   storage: GRAT || GRATBLICK ? null : undefined,
-  seed: SEED, radius: R, laden: !GRAT && !GRATBLICK && !GRIFFPROBE && !DAEMMERTEST && !HOFTEST && !KUESTEN_LICHT && !LICHTPROBE && !WALDRAND.probe && !PILOT && !TALDEMO && !P.has('neu') && !P.has('test'), aus: GRAT || GRATBLICK || GRIFFPROBE || DAEMMERTEST || HOFTEST || !!KUESTEN_LICHT || !!LICHTPROBE || WALDRAND.probe || PILOT || TALDEMO || !!P.get('test'),
+  seed: SEED, radius: R, laden: !GRAT && !GRATBLICK && !GRIFFPROBE && !DAEMMERTEST && !HOFTEST && !KUESTEN_LICHT && !LICHTPROBE && !WALDRAND.probe && !PILOT && !TALDEMO && !P.has('neu') && !P.has('test'), aus: GRAT || GRATBLICK || GRIFFPROBE || DAEMMERTEST || HOFTEST || !!KUESTEN_LICHT || !!LICHTPROBE || WALDRAND.probe || PILOT || TALDEMO || P.has('test'),
   hole: () => spielstandDaten(),
-  beiFehler: () => melde('Spielstand nicht gesichert – Browser-Speicher voll oder gesperrt', false),
+  beiFehler: (grund) => melde(grund === 'konflikt' ? 'Anderer Tab hat gespeichert – bitte neu laden' :
+    grund === 'unlesbar' ? 'Spielstand nicht lesbar – Überschreiben gesperrt' : 'Spielstand nicht gesichert – Browser-Speicher voll oder gesperrt', false),
 });
 const stand = spielstand.stand;
 const eingriffe = createEingriffe({ radius: R });   // Inhalt (wie feld, stollen) kommt aus dem Gelände-Journal, s. u.
@@ -352,6 +353,7 @@ nachtModul.richteKnopfEin();
 if (WILDSTART && !(ERSTE_STUNDE && stand?.inventar)) inventar.leere();   // Startgeschenke weg – aber einen gespeicherten Rucksack behalten
 nachtModul.ladeStunde(stand);
 speicherBereit = true;
+journal.onAenderung(speichern);   // Auch neue Eingriffsarten lösen eine gebündelte Sicherung aus.
 
 // ---------- Aktionen zu Fuß (Blickstrahl, Nehmen/Graben/Bauen, Zeitraffer, Reset) → planet-aktionen.js ----------
 const meldungEl = document.getElementById('meldung');

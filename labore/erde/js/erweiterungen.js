@@ -30,7 +30,7 @@
 //   regionen     Fantasy-Regionen oder null (nur ?regionen=1): am(x,y,z) → { id, typ, w, kern }, weltbaeume, zellen
 
 import { createUeberleben } from './ueberleben.js?v=20261206-handfeuer';
-import { createBauen } from './bauen.js?v=20261209-einsturz';
+import { createBauen } from './bauen.js?v=20261212-s1';
 import { createTiere } from './tiere.js';
 import { createHerstellen } from './herstellen.js';
 import { createGleiter } from './gleiter.js';
