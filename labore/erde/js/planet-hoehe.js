@@ -7,7 +7,7 @@ import { createNoise3D } from '../../../engine/core/noise.js';
 import { createGeoGitter } from './geo-gitter.js';
 import { GESTEIN_FARBE } from './geologie.js?v=20261209-g2';
 import { tempAm, bodenFarbe } from './klima.js?v=20261211-j0';
-import { createGelaendeformen } from './gelaendeformen/index.js?v=20261210-formen5';
+import { createGelaendeformen } from './gelaendeformen/index.js?v=20261212-funde';
 import { createHangFeld } from './gelaendeformen/hang.js?v=20261210-formen5';
 import { kuestenProfil, kuestenRelief } from './kuestenprofil.js';
 import { klimazone, zonenBoden, createZonenRauschen } from './klimazonen.js?v=20261211-k0';

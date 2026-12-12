@@ -1,7 +1,7 @@
 // Worker: baut Planeten-Kacheln im Hintergrund, damit das Bild nicht ruckelt.
 // Bekommt einmal die fertige Geologie (Typed Arrays) vom Hauptthread. Streut auch die Natur je Streu-Kachel.
-import { createPlanetHoehe } from './planet-hoehe.js?v=20261211-k0';
-import { baueKachel, ZELLEN } from './kachel-bau.js?v=20261211-j0';
+import { createPlanetHoehe } from './planet-hoehe.js?v=20261212-funde';
+import { baueKachel, ZELLEN } from './kachel-bau.js?v=20261212-funde';
 import { streueKachel } from './natur-streu.js?v=20261211-j0';
 import { createEingriffe } from './eingriffe.js';
 import { createGrabFeld } from './graben-feld.js';

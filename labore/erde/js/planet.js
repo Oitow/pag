@@ -16,7 +16,7 @@ import { createGehen } from './planet-gehen.js?v=20261209-ui';
 // Höhe/Farbe je Punkt (planet-hoehe), Natur aus dem Naturfundus (natur-streu → natur),
 // Kachelbau + Streuung im Worker (kachel-worker, Rückfall: Hauptthread), Kamera bleibt im Ursprung (Floating Origin).
 import * as THREE from 'three';
-import { createPlanetHoehe } from './planet-hoehe.js?v=20261211-k0';
+import { createPlanetHoehe } from './planet-hoehe.js?v=20261212-funde';
 import { ladeGeologie, sucheGratMassiv, spieleStandNach } from './planet-welt.js?v=20261210-regionen4';
 import { createNatur } from './natur.js?v=20261212-umriss';
 import { installiereDunst, aktualisiereDunst } from './dunst.js?v=20261212-dunst2';

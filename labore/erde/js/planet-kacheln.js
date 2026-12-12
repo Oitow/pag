@@ -160,7 +160,7 @@ function workerVerloren(w) {
 function starteWorker() {
   const n = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 4) - 1));
   for (let i = 0; i < n; i++) try {
-    const w = new Worker(new URL('./kachel-worker.js?v=20261211-j0', import.meta.url), { type: 'module' });
+    const w = new Worker(new URL('./kachel-worker.js?v=20261212-funde', import.meta.url), { type: 'module' });
     w.offen = new Map();
     w.onmessage = ({ data: d }) => {
       if (!z.worker.includes(w)) return;
