@@ -132,7 +132,7 @@ test('enges Quad umschließt den Baum in allen Aufnahmen, ist aber kleiner als d
   assert.ok((x1 - x0) * (y1 - y0) < 0.6 * (2 * S) ** 2, 'deutlich kleiner als das volle Quadrat');
   assert.ok(x0 >= -S && x1 <= S && y0 >= -S && y1 <= S, 'nie größer als die Aufnahme');
   const renderer = rendererProbe(), baeume = [{ art: 'b', geometrie: testbaum() }];
-  const eng = createBaumImpostor({ renderer, baeume, richtungen: 2 }), voll = createBaumImpostor({ renderer, baeume, richtungen: 2, eng: false });
+  const eng = createBaumImpostor({ renderer, baeume, richtungen: 2, umriss: 0 }), voll = createBaumImpostor({ renderer, baeume, richtungen: 2, eng: false, umriss: 0 });
   const breite = (a) => { const q = a.geometrie('b').attributes.position.array; return q[3] - q[0]; };
   assert.ok(breite(eng) < breite(voll));
   // UV passt zur Lage: gleiche Weltlage → gleiche Atlas-Stelle wie im vollen Quad
@@ -140,4 +140,29 @@ test('enges Quad umschließt den Baum in allen Aufnahmen, ist aber kleiner als d
   const ue = qe.attributes.impUv.array[0], xe = qe.attributes.position.array[0];
   assert.ok(Math.abs(ue - (xe + Sv) / (2 * Sv)) < 1e-6);
   eng.dispose(); voll.dispose(); g.dispose();
+});
+
+test('Umriss je Aufnahme: 8 Ecken als Fächer, umschließt den Baum in jeder Aufnahme, kleiner als das Rechteck', async () => {
+  const { huelle, aufnahmePunkte } = await import('./baum-impostor.js');
+  const { umrissFlaeche } = await import('./impostor-umriss.js');
+  const g = new THREE.ConeGeometry(2, 10, 12).translate(0, 5, 0);   // Fichte: Kegel
+  g.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 3).fill(0.5), 3));
+  const renderer = rendererProbe();
+  renderer.capabilities.maxTextureSize = 1024;   // px 128 → Rand 3 Texel ≈ 0,24 m
+  const a = createBaumImpostor({ renderer, baeume: [{ art: 'f', geometrie: g }], richtungen: 4, px: 128 });
+  const q = a.geometrie('f');
+  assert.equal(q.attributes.position.count, 8);
+  assert.deepEqual(Array.from(q.attributes.impUmr.array).filter((_, i) => i % 3 === 0), [0, 1, 2, 3, 4, 5, 6, 7]);
+  assert.equal(q.index.count, 18);
+  const daten = a.atlas.umriss.image.data, S = q.attributes.impUmr.array[2], p = g.attributes.position.array;
+  const [x0, x1, y0, y1] = huelle(p, 5, S, 4, 3 * (2 * S) / 128);   // Rechteck mit gleichem Rand
+  for (let k = 0; k < 8; k++) {
+    const roh = daten.subarray(k * 32, k * 32 + 32), poly = roh.filter((_, i) => i % 4 < 2), pk = aufnahmePunkte(p, 5, k, 4);
+    for (let i = 0; i < pk.length; i += 2) for (let e = 0; e < 8; e++) {   // jeder Punkt links jeder Kante (gegen den Uhrzeigersinn)
+      const ax = poly[2 * e], ay = poly[2 * e + 1], bx = poly[(2 * e + 2) % 16], by = poly[(2 * e + 3) % 16];
+      if (Math.hypot(bx - ax, by - ay) > 1e-6) assert.ok((bx - ax) * (pk[i + 1] - ay) - (by - ay) * (pk[i] - ax) >= -1e-4 * S, `Aufnahme ${k}: Punkt draußen`);
+    }
+    if (k < 4) assert.ok(umrissFlaeche(poly) < 0.75 * (x1 - x0) * (y1 - y0), `Aufnahme ${k}: nicht enger als das Rechteck`);
+  }
+  a.dispose(); g.dispose();
 });

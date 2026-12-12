@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { LOCH_MAX } from './voxel-erde.js';
 import { STOLLEN_GLSL } from './stollen.js?v=20261206-gebirgshoehle';
-import { createPlanetOberflaeche } from './planet-oberflaeche.js?v=20261212-j3';
+import { createPlanetOberflaeche } from './planet-oberflaeche.js?v=20261212-ufer';
 
 export function createPlanetMaterialien({ VOXEL_MODUS, WALDERDE, WALDSTIL, HANGAUSSCHNITT, HANGBILD, R, MAX_STUFE, planetLicht }) {
 // Loch-Maske: wo das Höhenfeld im Hohlraum liegt, wirft der Bodenshader es weg. Standard: Stollen-Mundlöcher (stollen.js, Kapseln

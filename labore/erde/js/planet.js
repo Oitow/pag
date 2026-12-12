@@ -16,9 +16,9 @@ import { createGehen } from './planet-gehen.js?v=20261209-ui';
 // Höhe/Farbe je Punkt (planet-hoehe), Natur aus dem Naturfundus (natur-streu → natur),
 // Kachelbau + Streuung im Worker (kachel-worker, Rückfall: Hauptthread), Kamera bleibt im Ursprung (Floating Origin).
 import * as THREE from 'three';
-import { createPlanetHoehe } from './planet-hoehe.js?v=20261211-k0';
+import { createPlanetHoehe } from './planet-hoehe.js?v=20261212-funde';
 import { ladeGeologie, sucheGratMassiv, spieleStandNach } from './planet-welt.js?v=20261210-regionen4';
-import { createNatur } from './natur.js?v=20261212-j1';
+import { createNatur } from './natur.js?v=20261212-umriss';
 import { installiereDunst, aktualisiereDunst } from './dunst.js?v=20261212-dunst2';
 import { DAEMMER_FERN, daemmerFaktor, findeDaemmerHain } from './daemmerwald-ort.js';
 import { createMond } from '../../../engine/render/mond.js';
@@ -46,7 +46,7 @@ import { wildgrundLicht } from './planet-lichtstil.js?v=20261209-g1b';
 import { KLIMAZONEN } from './klimazonen.js?v=20261211-k0';
 import { WALDRAND_METER } from './waldrand.js';
 import { kuestenDunst } from './kuestenlicht.js';
-import { BODEN_PER, SCHICHT_PER } from './planet-oberflaeche.js?v=20261212-j3';
+import { BODEN_PER, SCHICHT_PER } from './planet-oberflaeche.js?v=20261212-ufer';
 import { createPlanetMinikarte } from './planet-minikarte.js?v=20261210-perf1';
 import { createAutoAufloesung, ZIELE } from './leistung.js';
 import { createPlanetMesslauf } from './planet-messlauf.js';

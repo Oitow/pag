@@ -1,5 +1,10 @@
 # Engine-Changelog
 
+## 2026-12-12 – Funde aus der Community (Plan docs/plaene/FUNDE-DEZ.md)
+- **neu** `render/impostor-umriss` 1.0.0: enger, konservativer Umriss (konvexes 8-Eck) um die Punkte einer Impostor-Aufnahme, dazu Gehrung zum Versetzen nach außen. Idee nach omid3098/tangram-impostors (MIT).
+- render/baum-impostor 1.9.0 (additiv): Option `umriss = 8` – je Aufnahme ein eigenes Polygon statt eines Rechtecks für alle Aufnahmen (Fläche im Mittel ~60 %); fern wächst der Rand per Gehrung um 2 Bildpunkte (Mip-Saum der Krone bleibt sichtbar). `umriss: 0` = Verhalten wie 1.8. Neues Attribut `impUmr`, Textur `atlas.umriss`, `material.onBeforeRender` setzt die Bildpunktgröße.
+- **neu** `render/wasser-ufer` 1.0.0 (entwurf): GLSL-Bausteine für Küsten ohne zusätzlichen Render-Durchlauf – Facetten-Glitzern, Spülsaum mit nassem Sand, sandig-grünes Flachwasser, alternder Schaum. Techniken nach IanCadle/Ultra-Water (MIT). In Wildgrund (`planet-oberflaeche`) eingehängt, `?ufer=0` = alt.
+
 ## 2026-12-11 – Jahreszeiten (Plan docs/plaene/JAHRESZEITEN.md)
 - **neu** `world/phaenologie` 1.0.0: Laub, Herbstfarbe, Blüte, Schnee und Gras-Grün aus Klima (tMittel, Feuchte, Breite) und Jahresanteil, in JS und als gleiches GLSL (`PHAENOLOGIE_GLSL`, Test vergleicht beide). `jahresTemp` = Jahresgang der Temperatur (Wildgrund `klima.tempJetzt` nutzt ihn).
 - render/baum-impostor 1.8.0 (additiv): Option `jahreszeit: { glsl, uJahr, arten }` – Fotos folgen der Jahreszeit (Laub dünnt aus und gibt die Äste frei, Herbstton je Baum, Blüte, Schnee nach der Foto-Normale); Laub/Rinde je Texel im Alpha des Normalen-Atlas, Art-Werte als Quad-Attribut `impJz`. Ohne Option unverändert.
