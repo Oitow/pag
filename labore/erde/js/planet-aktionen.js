@@ -3,7 +3,7 @@
 // `h.invText` ist der Tascheninhalt für das HUD; späte Bindungen (erw, clutterTasche, handfeuer) kommen über Getter von `k`.
 import * as THREE from 'three';
 import { felsText } from './felsprobe.js';
-import { gegenstandName } from './aktionen.js';
+import { gegenstandName } from './aktionen.js?v=bio1';
 import { WERKZEUGE } from './herstellen-daten.js';
 import { zielO, zielD } from './planet-ziel.js?v=20261210-zielen1';
 
@@ -56,7 +56,7 @@ export function createPlanetAktionen(k) {
     else if (was === 'graben') r = z.art === 'natur' ? aktionen.nehmen(z.o) : aktionen.graben(z.p, z.richtung);
     else if (kammerAktiv()) r = z.art === 'boden' ? aktionen.graben(z.p, z.richtung, true) : { ok: false, text: 'Auf die Felswand zielen' };
     else r = aktionen.bauen(z.p, z.richtung ?? blick.clone());
-    if (was === 'bauen' && r.ok && kammerAktiv()) {
+    if (was === 'bauen' && r.ok && kammerAktiv() && !r.regional) {
       const bericht = felsText(k.erwWelt);
       if (bericht) r.text += ' · ' + bericht;
     }

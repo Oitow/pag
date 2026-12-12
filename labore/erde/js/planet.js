@@ -1,13 +1,13 @@
 import { createPlanetMessung } from './planet-messung.js';
 import { createPlanetSpeicher } from './planet-speicher.js?v=20261212-s1';
 import { createKontextWache } from './planet-kontext.js';
-import { createPlanetHud } from './planet-hud-text.js';
+import { createPlanetHud } from './planet-hud-text.js?v=bio1';
 import { createPlanetMenue } from './planet-menue.js?v=20261209-ui';
 import { createErwWelt } from './planet-erwwelt.js?v=20261212-berg1';
 import { createPlanetGrafik } from './planet-grafik.js';
 import { createPlanetEingabe } from './planet-eingabe.js';
 import { richteStartEin } from './planet-startorte.js?v=20261212-berg1';
-import { createPlanetGelaende } from './planet-gelaende.js?v=20261212-s2';
+import { createPlanetGelaende } from './planet-gelaende.js?v=bio1';
 import { createPlanetMaterialien } from './planet-materialien.js';
 import { createPlanetKacheln } from './planet-kacheln.js?v=20261212-j1';
 import { createGehen } from './planet-gehen.js?v=20261212-s2';
@@ -29,11 +29,11 @@ import { setzeJahr, startTag, JAHR_ZWANG } from './jahreszeit.js';
 import { createInventar } from '../../../engine/gameplay/inventar.js';
 import { maxStufeFuer } from './planet-baum.js';
 import { ZELLEN } from './kachel-bau.js';
-import { createErweiterungen } from './erweiterungen.js?v=20261212-fels1';
+import { createErweiterungen } from './erweiterungen.js?v=bio1';
 import { createVulkanRauch } from './vulkan-rauch.js';
 import { createWolken } from './wolken.js';
 import { createPlanetNacht } from './planet-nacht.js?v=20261212-berg1';
-import { createPlanetAktionen } from './planet-aktionen.js?v=20261212-fels1';
+import { createPlanetAktionen } from './planet-aktionen.js?v=bio1';
 import { createErsteStunde } from './erste-stunde.js';
 import { createFernSchatten } from './fernschatten.js?v=20261210-perf1';
 import { createGrasTeppich } from './gras-teppich.js';
@@ -183,7 +183,7 @@ if (JAHR_ZWANG != null) zw.uhr.setze({ tag: startTag() });   // ?jahr= gewinnt a
     else { zw.uhr.setze({ tag }); fertig(); }   // mit Region: Neuladen über den vorhandenen ?ort=zone-<key>-Weg
   } }));
 }
-const inventar = createInventar({ plaetze: 30, stapel: 999 });
+const inventar = createInventar({ plaetze: 48, stapel: 999 });
 if (stand?.inventar) inventar.lade(stand.inventar);
 else if (!WILDSTART) for (const w of ['axt', 'schaufel', 'spitzhacke']) inventar.gib(w, 1);
 let erw = null, speicherBereit = false;
@@ -502,7 +502,7 @@ function bild() {
   blick.copy(vorn).multiplyScalar(Math.cos(neigung)).addScaledVector(oben, Math.sin(neigung));
   rechts.crossVectors(vorn, oben).normalize();
   const imWasser = spieler.gehen && !spieler.schwimmt ? erwWelt.dienste.wasserAmSpieler : null;   // Furt: langsamer + Abdrift (fluss-furt.js)
-  const tempo = spieler.gehen ? GEH_TEMPO * (spieler.schwimmt ? 0.45 : imWasser?.furt.tempo ?? 1) * 2 ** (+tempoEl.value) : Math.max(3, hoeheBoden * 1.2) * 2 ** (+tempoEl.value);
+  const tempo = spieler.gehen ? GEH_TEMPO * (spieler.schwimmt ? 0.45 : imWasser?.furt.tempo ?? erwWelt.dienste.biomreise?.tempo ?? 1) * 2 ** (+tempoEl.value) : Math.max(3, hoeheBoden * 1.2) * 2 ** (+tempoEl.value);
   let vor = -stick.y, seit = stick.x, hoch = eingabe.hochRunter;
   if (tasten.has('KeyW') || tasten.has('ArrowUp')) vor += 1;
   if (tasten.has('KeyS') || tasten.has('ArrowDown')) vor -= 1;

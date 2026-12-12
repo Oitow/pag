@@ -32,7 +32,10 @@
 import { createUeberleben } from './ueberleben.js?v=20261206-handfeuer';
 import { createBauen } from './bauen.js?v=20261212-fels1';
 import { createTiere } from './tiere.js';
-import { createHerstellen } from './herstellen.js';
+import { createHerstellen } from './herstellen.js?v=bio1';
+import { createBiomreise } from './biomreise.js';
+import { createRucksack } from './rucksack.js';
+import { createErzzeichen } from './erzzeichen.js';
 import { createGleiter } from './gleiter.js';
 import { createFelder } from './felder.js';
 import { createTagebuch } from './tagebuch.js?v=20261209-ui';
@@ -51,7 +54,7 @@ import { createRegionAnzeige } from './regionen/regionen-anzeige.js?v=20261210-r
 
 // Reihenfolge = Reihenfolge bei aktion(): wer zuerst kommt, darf zuerst übernehmen
 // flussFurt vor Überleben: wasserAmSpieler steht so schon im selben Bild bereit.
-const LISTE = [createWeltbaum, createRegionAnzeige, createTiere, createBaumfall, createLoseDinge, createKleinzeug, createFundorteErw, createGrosszauberErw, createBauen, createFelder, createHerstellen, createFlussFurt, createUeberleben, createGleiter, createTagebuch, createSpielerfigur, createKlangKulisse, createVoegel, createGluehen];
+const LISTE = [createWeltbaum, createRegionAnzeige, createTiere, createBaumfall, createLoseDinge, createKleinzeug, createFundorteErw, createGrosszauberErw, createBauen, createFelder, createHerstellen, createFlussFurt, createUeberleben, createGleiter, createTagebuch, createSpielerfigur, createKlangKulisse, createVoegel, createGluehen, createBiomreise, createRucksack, createErzzeichen];
 
 export function createErweiterungen(welt, stand = {}) {
   const module = [];

@@ -9,14 +9,14 @@ import { ernte } from '../labore/erde/js/ernte.js';
 import { grabung } from '../labore/erde/js/boden.js';
 
 // Gegenstands-IDs laut docs/plaene/ERDE-UEBERLEBEN.md (Vertrag mit Ernte, Graben, Tiere, Bauen)
-const BEKANNT = new Set(('holz rinde ruten stoecke beeren fasern schilf moos laub pilz steinpilz fisch kokosnuss oliven kaktusfleisch ' +
+const BEKANNT = new Set(('frostglas glutharz mondstein windkiesel sonnenglas blattkupfer gluteisen holz rinde ruten stoecke beeren fasern schilf moos laub pilz steinpilz fisch kokosnuss oliven kaktusfleisch ' +
   'steine schieferplatten wolle flechten eisenerz kupfererz kohle gold salz feuerstein quarz ammonit erde lehm sand ' +
   'axt schaufel spitzhacke eisenhacke fleisch fell knochen seil speer fackel fellmantel fellstiefel gebratenesFleisch ' +
   'gebratenerFisch beerenbrei pfeil bogen lagerfeuer werkbank ' +
   'holzkohle kupferbarren eisenbarren naegel kupferaxt kupferhacke eisenaxt eisenspeer schmelzofen amboss eisentuer gleiter ' + 'weizen roggen kartoffel mais reis hirse brot gebackeneKartoffel geroesteterMais reisbrei hirsebrei').split(' '));
 const STATION = new Set(['lagerfeuer', 'werkbank', 'schmelzofen', 'amboss', 'schmiede']);
 
-function neu(plaetze = 30) {
+function neu(plaetze = 48) {
   const r = createRezepte();
   r.definiereAlle(REZEPTE);
   return { r, inv: createInventar({ plaetze, stapel: 999 }) };
