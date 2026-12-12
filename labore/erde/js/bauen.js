@@ -328,6 +328,26 @@ export function createBauen(welt) {
   // ---------- Dienste ----------
   const dienste = {
     get version() { return zeichenNr; },
+    // Nur statisch gehaltene Pfosten im Messquerschnitt mit Felskontakt am Kopf.
+    felsStuetzen(auge, quer) {
+      const xs = [];
+      if (!welt.stollen) return xs;
+      const vor = quer.clone().cross(auge).normalize();
+      for (const pl of plaetze) {
+        if (!pl.innen || pl.C.distanceTo(auge) > PLATZ_R + 12) continue;
+        for (const t of pl.teile) {
+          if (t.art !== 'pfosten' || !pl.ok?.has(t.id)) continue;
+          const kopf = absolut(pl,t.x,huelle(t)[3],t.z);
+          const lokalKopf = kopf.clone().sub(auge);
+          if (Math.abs(lokalKopf.dot(vor)) > 0.35 || lokalKopf.dot(pl.U) <= 0) continue;
+          const x = lokalKopf.dot(quer);
+          if (Math.abs(x) > 12) continue;
+          kopf.addScaledVector(pl.U, 0.12);
+          if (welt.stollen.fest(kopf.x,kopf.y,kopf.z)) xs.push(x);
+        }
+      }
+      return xs;
+    },
     /** Lagerfeuer (absolute Punkte, Kopien) im Umkreis r um p – für Zierrat wie glühen.js. */
     feuerPunkte(p, r = 40) { return alleFeuer().filter((f) => f.w.distanceTo(p) <= r).map((f) => f.w.clone()); },
     waermeBei(p) {
