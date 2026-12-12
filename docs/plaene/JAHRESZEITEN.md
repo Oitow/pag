@@ -45,10 +45,10 @@ bereits (`klima.js`). Ab jetzt folgt ihr auch das Aussehen.
 | Teil | Inhalt | Dateien (nur diese ändern) |
 |---|---|---|
 | **J0** ✅ | Phänologie, `uJahr`, Klima je Instanz/Geländepunkt/Fernpunkt, Start im Sommer, `?jahr=` | Hauptmodell |
-| **J1** Nah-Bäume | Laub fällt (Blattkarten ausdünnen, kahle Äste), Herbstfarbe je Baum leicht anders, Austrieb hellgrün, Blüte (Kirsche, Ginster), Schnee obenauf auf allen Bäumen und Büschen, Schatten passend (Tiefenmaterial ohne gefallenes Laub) | `labore/erde/js/wald-baumwerk.js`; in `natur.js` NUR die Funktion `material()`; additiv in `engine/render/baumwerk-material.js` |
-| **J2** Fern | Impostor-Fotos und Fernwald-Punkte folgen der Jahreszeit (kahl, bunt, Schnee), damit der Übergang Foto ↔ 3D stimmt | `engine/render/baum-impostor.js` (additive Option, Minor-Version); `labore/erde/js/planet-fernwald.js`; in `natur.js` NUR der Block `createBaumImpostor({…})` samt `impostor.material`-Zeilen |
-| **J3** Boden | Schnee auf flachem Boden nach `jzPhaeno.w`, Gras/Boden-Farbe nach `jzGruen` (Stroh im Winter und in der Dürre), Gras-Teppich passend (gelb, unter Schnee weg) | `labore/erde/js/planet-oberflaeche.js`, `labore/erde/js/gras-teppich.js` |
-| **J4** Startwahl | Beim ersten Öffnen ohne Spielstand: Jahreszeit (Frühling/Sommer/Herbst/Winter/Zufall) und Startregion (Klimazonen oder Zufall). Anzeige der Jahreszeit im HUD | neu `labore/erde/js/startwahl.js`; in `planet.js` ein markierter Block mit höchstens ~15 Zeilen; HUD-Text in `zeit-wetter.js` (`text()`) |
+| **J1** ✅ Nah-Bäume | Laub fällt (Blattkarten ausdünnen, kahle Äste), Herbstfarbe je Baum leicht anders, Austrieb hellgrün, Blüte (Kirsche, Ginster), Schnee obenauf auf allen Bäumen und Büschen, Schatten passend (Tiefenmaterial ohne gefallenes Laub) | `labore/erde/js/wald-baumwerk.js`; in `natur.js` NUR die Funktion `material()`; additiv in `engine/render/baumwerk-material.js` |
+| **J2** ✅ Fern | Impostor-Fotos und Fernwald-Punkte folgen der Jahreszeit (kahl, bunt, Schnee), damit der Übergang Foto ↔ 3D stimmt | `engine/render/baum-impostor.js` (additive Option, Minor-Version); `labore/erde/js/planet-fernwald.js`; in `natur.js` NUR der Block `createBaumImpostor({…})` samt `impostor.material`-Zeilen |
+| **J3** ✅ Boden | Schnee auf flachem Boden nach `jzPhaeno.w`, Gras/Boden-Farbe nach `jzGruen` (Stroh im Winter und in der Dürre), Gras-Teppich passend (gelb, unter Schnee weg) | `labore/erde/js/planet-oberflaeche.js`, `labore/erde/js/gras-teppich.js` |
+| **J4** ✅ Startwahl | Beim ersten Öffnen ohne Spielstand: Jahreszeit (Frühling/Sommer/Herbst/Winter/Zufall) und Startregion (Klimazonen oder Zufall). Anzeige der Jahreszeit im HUD | neu `labore/erde/js/startwahl.js`; in `planet.js` ein markierter Block mit höchstens ~15 Zeilen; HUD-Text in `zeit-wetter.js` (`text()`) |
 
 ## Abnahme je Teil
 - **J1:** Vier Bilder von Goldwald und Blütenhain (gleiche Kamera). Winter zeigt kahle Laubbäume mit Schnee, der Herbst ist bunt, der Frühling blüht und der Sommer ist unverändert. Keine Konsolenfehler. Dreiecke und Bildzeit nicht schlechter.
@@ -59,3 +59,6 @@ bereits (`klima.js`). Ab jetzt folgt ihr auch das Aussehen.
 ## Offene Fragen an Goi (nicht still entscheiden)
 - Schneetaiga im Sommer tauen lassen (echter) oder immer verschneit (heute so, Vorschlag: so lassen)?
 - Goldwald im Winter kahl (heute so geplant) oder immer golden belaubt?
+- Sträucher behalten im Winter 30–35 % trockenes Laub (J1 so gebaut) – gut so oder ganz kahl?
+- Startwahl mit Region überspringt die „erste Stunde“ (Aufwachstelle, Geschenke); beim späteren Öffnen landet man wieder am Turm. So lassen oder Region merken?
+- `?neu=1` zeigt die Startwahl nicht – soll „Neues Spiel“ die Auswahl zeigen?
