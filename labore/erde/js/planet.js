@@ -19,7 +19,7 @@ import * as THREE from 'three';
 import { createPlanetHoehe } from './planet-hoehe.js?v=20261211-k0';
 import { ladeGeologie, sucheGratMassiv, spieleStandNach } from './planet-welt.js?v=20261210-regionen4';
 import { createNatur } from './natur.js?v=20261212-j1';
-import { installiereDunst, aktualisiereDunst } from './dunst.js?v=20261210-dunst1';
+import { installiereDunst, aktualisiereDunst } from './dunst.js?v=20261212-dunst2';
 import { DAEMMER_FERN, daemmerFaktor, findeDaemmerHain } from './daemmerwald-ort.js';
 import { createMond } from '../../../engine/render/mond.js';
 import { createEingriffe } from './eingriffe.js';
@@ -390,7 +390,7 @@ setTimeout(() => { const h = document.getElementById('hilfe'); if (h) h.style.tr
 // ---------- Grafik: Stufen + einzelne Regler (Handy: Mittel) → planet-grafik.js ----------
 // Bildrate-Ziel: Auflösung passt sich an (leistung.js); „Auflösung“ im Grafik-Fenster ist die schärfste erlaubte Stufe
 if (MENUE.fps == null) MENUE.fps = true;
-const aufl = createAutoAufloesung({ renderer, ziel: P.get('ziel') ? (isNaN(+P.get('ziel')) ? P.get('ziel') : +P.get('ziel')) : MENUE.ziel ?? 'max' });
+const aufl = createAutoAufloesung({ renderer, ziel: P.get('ziel') ? (isNaN(+P.get('ziel')) ? P.get('ziel') : +P.get('ziel')) : MENUE.ziel ?? 60 });   // Standard 60 fps: „max“ = Bildschirmtakt (165 Hz) ist auf Handys unerreichbar
 const grafikWahl = createPlanetGrafik({ P, storage: GRIFFPROBE ? null : undefined, M: MENUE, menueSichern, aufl, ziele: ZIELE, messfahrt: () => mess.starte(), anwenden(g) {
   aufl.setzeMax(g.pixel);
   natur.setzeWeite(g.natur);
@@ -477,6 +477,7 @@ const kamera = createPlanetKamera({
 });
 const grau = new THREE.Color(), abend = new THREE.Color(1, 0.55, 0.3);
 const blau = new THREE.Color(0x8fbfea), nacht = new THREE.Color(0x0a1020), schwarz = new THREE.Color(0x01030a), himmel = new THREE.Color();
+let cpuMs = 0;   // Hauptthread-Zeit je Bild (geglättet) – fürs Info-Feld: CPU- oder grafikgebunden?
 let alt = performance.now(), fpsT = 0, fpsN = 0, fps = 0, info = { angezeigt: 0, gebaut: 0, laufend: 0, offen: 0 };
 let geladen = false, tempoAnzeige = 0;
 const ladeEl = document.getElementById('load');
@@ -706,7 +707,8 @@ S.clutterTasche?.update(cam,naturAn,jetzt / 1000);
   if (!geladen && (info.angezeigt > 0 && info.offen < 8 || jetzt > 8000)) { geladen = true; ladeEl.remove(); if (!WALDRAND.gang) bildzeiten?.bereit(jetzt); }
   else if (!geladen) ladeEl.querySelector('i').textContent = `${info.angezeigt} Kacheln`;
 
-  hud.bild(jetzt, dt, { geladen, hoeheBoden, g2, ueberMeer, tempoAnzeige, info, fps });
+  hud.bild(jetzt, dt, { geladen, hoeheBoden, g2, ueberMeer, tempoAnzeige, info, fps, cpuMs });
+  cpuMs += (performance.now() - jetzt - cpuMs) * 0.05;
   requestAnimationFrame(bild);
 }
 

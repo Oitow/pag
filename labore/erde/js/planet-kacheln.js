@@ -13,7 +13,7 @@ import { createBodenNetz } from './boden-netz.js';
 import { createGehboden } from './planet-gehboden.js';
 import { GRAS_EBENE } from './gras-teppich.js';
 import { EBENE_FERN } from './fernschatten.js?v=20261210-perf1';
-import { baueFernmarken, createPlanetFernwald } from './planet-fernwald.js';
+import { baueFernmarken, createPlanetFernwald } from './planet-fernwald.js?v=20261212-j5';
 import { MARKEN_BLENDE, MARKEN_INDEX, STREU_FERN } from './waldmassstab.js';
 
 /**

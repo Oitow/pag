@@ -1,7 +1,7 @@
 // Wildgrund-Leistung: Bildschirm-Takt erkennen, Auflösungsstufen, Messfahrt-Auswertung (reine Logik).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { erkenneTakt, aufloesungsStufen, MIN_PIXEL } from '../labore/erde/js/leistung.js';
+import { erkenneTakt, aufloesungsStufen, aufloesungZwecklos, MIN_PIXEL } from '../labore/erde/js/leistung.js';
 import { auswerten } from '../labore/erde/js/messfahrt.js';
 
 test('Takt: 120-Hz-Bildschirm trotz einzelner langsamer Bilder, 60 Hz bei 30 fps', () => {
@@ -27,4 +27,15 @@ test('Messfahrt-Auswertung: Mittel, 1 % tief, Ruckler', () => {
   assert.equal(e.ruckler, 1);
   assert.equal(e.schlimmste, 100);
   assert.equal(auswerten([]).fps, 0);
+});
+
+test('Auflösung zwecklos: weniger Pixel, aber kaum schneller → zurück auf scharf (Handy 28 fps bei 0,6×)', () => {
+  const st = aufloesungsStufen(1.5);
+  const cpu = st.map(() => 0); cpu[0] = 35; cpu[4] = 34;              // CPU-gebunden: 1,5× → 0,95× bringt nichts
+  assert.equal(aufloesungZwecklos(cpu, st, 4), 0);
+  const gpu = st.map(() => 0); gpu[0] = 35; gpu[4] = 20;              // Pixel-gebunden: deutlich schneller → weiter senken
+  assert.equal(aufloesungZwecklos(gpu, st, 4), -1);
+  const kurz = st.map(() => 0); kurz[0] = 35; kurz[1] = 35;           // ein Schritt (~20 % Fläche) ist noch kein Beweis
+  assert.equal(aufloesungZwecklos(kurz, st, 1), -1);
+  assert.equal(aufloesungZwecklos([], st, 3), -1);
 });

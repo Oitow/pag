@@ -3,7 +3,7 @@
 // Jahreszeit (Plan JAHRESZEITEN J2): Phänologie je Punkt aus jzKlima + uJahr (jahreszeit.js). Laub-Punkte werden kahl
 // (dünner, graubraun, durchsichtiger) und im Herbst bunt, Nadeln im Winter weißlich. Ohne jzKlima (Attribut fehlt): Sommer.
 import * as THREE from 'three';
-import { DUNST_GLSL } from './dunst.js?v=20261210-dunst1';
+import { DUNST_GLSL, DUNST_U } from './dunst.js?v=20261212-dunst2';
 import { UEBER_FRAG_KOPF } from '../../../engine/render/ueberblenden.js';
 import { uJahr, PHAENOLOGIE_GLSL } from './jahreszeit.js';
 
@@ -36,11 +36,16 @@ void main() {
   vec3 welt = (modelMatrix * vec4(mitte, 1.0)).xyz + uPlanetCam;
   vec3 oben = mat3(viewMatrix) * normalize(welt);
   #ifdef WALDMARKEN
+  float variante = fract(dot(normalize(welt), vec3(1901.71, 3837.69, 5871.37)));
   float fussAbstand = length(mv.xyz - oben * groesse * 0.45);
-  float deckung = smoothstep(uMarkeNah - uMarkeBlende, uMarkeNah, fussAbstand) * smoothstep(1.2, 3.0, pixel);
+  float deckung = smoothstep(uMarkeNah - uMarkeBlende, uMarkeNah, fussAbstand);
   #else
-  float deckung = smoothstep(uNah * 0.97, uNah * 1.16, abstand) * smoothstep(1.2, 3.0, pixel);
+  float variante = fract(dot(mitte, vec3(0.1031, 0.11369, 0.13787)));
+  float deckung = smoothstep(uNah * 0.97, uNah * 1.16, abstand);
   #endif
+  // Winzige Punkte (1–3 px) blenden je ganzem Punkt aus, nicht je Pixel: Pixel-Dither
+  // auf 2-px-Punkten flimmert bei niedriger Auflösung als helles Gesprenkel im Nebel.
+  if (fract(variante * 97.31 + 0.137) > smoothstep(1.2, 3.0, pixel)) deckung = 0.0;
   if (deckung < 0.015) {
     gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
     gl_PointSize = 1.0;
@@ -54,11 +59,6 @@ void main() {
   vec2 bildOben = mix(vec2(0.0, 1.0), achse / max(0.001, laenge), smoothstep(0.07, 0.2, laenge));
   bildOben = length(bildOben) > 0.01 ? normalize(bildOben) : vec2(0.0, 1.0);
   vOben = vec3(bildOben, clamp(laenge, 0.0, 1.0));
-  #ifdef WALDMARKEN
-  float variante = fract(dot(normalize(welt), vec3(1901.71, 3837.69, 5871.37)));
-  #else
-  float variante = fract(dot(mitte, vec3(0.1031, 0.11369, 0.13787)));
-  #endif
   vProfil = vec3(variante, art, deckung);
   vFarbe = farbe;
   // Jahreszeit je Punkt: (laub, herbst, –, schnee); nur Laub-Punkte (art 1) werfen Laub ab und färben sich
@@ -83,6 +83,7 @@ void main() {
 const fragmentShader = `
 uniform vec3 uLicht, uNebelFarbe, uSonneV, uSonneFarbe;
 uniform float uNebelDichte;
+uniform vec4 uDunstU;
 varying vec3 vFarbe, vRicht, vProfil, vOben;
 varying vec4 vJz;
 #include <logdepthbuf_pars_fragment>
@@ -169,13 +170,15 @@ void main() {
   blaetter = mix(vec3(0.27, 0.245, 0.215), blaetter, vJz.x);
   vec3 farbe = laub > 0.5 ? mix(nadeln, blaetter, min(1.0, vProfil.y)) * licht : vec3(0.17, 0.153, 0.126);
   if (laub > 0.5) farbe = mix(farbe, vec3(0.78, 0.84, 0.92) * (0.85 + 0.25 * y), vJz.w * schneeMuster);   // Winter: weißlich
-  float nebel = dunstAnteil(uNebelDichte, -vRicht.z);   // gleiche Kurve wie das Gelände (sonst schweben ferne Bäume im Dunst)
+  // gleiche Kurve wie das Gelände, MIT Höhenabnahme: sonst leuchten ferne Bäume vom Berg aus weiß über dem Boden (Regen)
+  float nebel = dunstAnteil(dunstHoehe(uNebelDichte, uDunstU, vRicht), -vRicht.z);
   vec3 luft = uNebelFarbe + dunstGlanz(vRicht, uSonneV, uSonneFarbe, nebel);
   gl_FragColor = vec4(mix(farbe * uLicht, luft, nebel), 1.0);
 }`;
 
 export function createPlanetFernwald(uniforms, { marken = false } = {}) {
   uniforms.uJahr = uJahr;   // dasselbe Objekt (planet.js setzt es je Bild), nicht kopieren
+  uniforms.uDunstU = { value: DUNST_U };   // dunst.js setzt es je Bild
   const m = new THREE.ShaderMaterial({ uniforms, vertexShader, fragmentShader, defines: marken ? { WALDMARKEN: 1 } : {} });
   m.defaultAttributeValues = { ...m.defaultAttributeValues, jzKlima: [0, 0, 0] };   // fehlt das Klima (Fernmarken): Sommer
   return m;

@@ -100,7 +100,8 @@ export function createPlanetHud(k) {
       (erwWelt.dienste.physik?.info ? ((i) => `Physik      ${i.ms.toFixed(2)} ms (max ${i.msMax.toFixed(1)}) · wach ${i.wach}/${i.maxWach} · ${i.anzahl} Körper · ${i.hz} Hz\n`)(erwWelt.dienste.physik.info) : '') +
       `Natur       ${natur.info.anzahl.toLocaleString('de-DE')} Stück · ${natur.info.dreiecke.toLocaleString('de-DE')} Dreiecke (${natur.info.top}) · ${streuDa.size} Streu-Kacheln\n` +
       `Geologie    ${geo.platten.length} Platten · Land ${(geo.stat.land * 100).toFixed(0)} % · ${geo.stat.flussZellen} Fluss- · ${geo.stat.seeZellen} See-Zellen · ${(geoMs / 1000).toFixed(1)} s\n` +
-      `Dreiecke    ${r.triangles.toLocaleString('de-DE')} · ${r.calls} Draw-Calls · ${fps.toFixed(0)} fps\n` +
+      // CPU = Zeit des Hauptthreads je Bild (Update + Zeichenbefehle); nahe an der Bildzeit → CPU-gebunden, sonst Grafikchip
+      `Bild        ${fps.toFixed(0)} fps · CPU ${(v.cpuMs ?? 0).toFixed(1)} ms · ${r.calls} Calls · ${Math.round(r.triangles / 1000)}k Dreiecke\n` +
       `Bildrate    ${aufl.text()} · Bildschirm ${aufl.takt} Hz · Schatten neu ${s.schattenQuote}`) + s.messwertText + (s.flussHinweis ? '\n' + s.flussHinweis : '') + (ns.nachtStatus ? '\n' + ns.nachtStatus : '');
     }, mess.laeuft || MENUE.info !== 'aus');   // Text 4×/s statt jedes Bild
   }
