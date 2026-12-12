@@ -1,12 +1,12 @@
 /**
  * @modul    modul-teile
  * @zweck    Raster-Bauteile für begehbare Gebäude: Geometrie, lokale Kollision, Öffnungsanker und Teilgeometrien
- * @api      RASTER ; createWand(opts) ; createBoden(opts) ; createDach(opts) ; createTreppe(opts) ; createStuetze(opts) ; createGelaender(opts) ; createFundament(opts)
+ * @api      RASTER ; createWand(opts) ; createBoden(opts) ; createDach({ …, form, spann, giebel }) ; createTreppe({ …, lauf }) ; createEcke(opts) ; createStuetze(opts) ; createGelaender(opts) ; createFundament(opts)
  * @beispiel
  *   import { createWand } from '../../engine/models/bau/modul-teile.js';
  *   const wand = createWand({ seed: 7, stil: 'fachwerk', oeffnung: 'tuer' });
  * @tags     bau, gebaeude, asset, modular, kollision
- * @version  1.0.0
+ * @version  1.1.0
  * @status   entwurf
  * @three    ja
  */
@@ -126,24 +126,33 @@ export function createBoden(opts = {}) {
 
 export function createDach(opts = {}) {
   const { form = 'sattel' } = opts, t = teil('dach', opts), { gruppen: g, c } = t;
-  const ueber = 0.24, r = R + ueber, h = 1.40, f = t.stil === 'stein' ? F.dachSchiefer : DACH[t.v];
+  // spann: Felder quer zum First (nur Satteldach, gleiche Neigung) – ein Dach über die ganze Hausbreite statt Zickzack.
+  // giebel: 'beide' | 'vorne' (+z) | 'hinten' (−z) | 'keine' – innere Stücke einer Dachreihe ohne Giebel und ohne Überstand.
+  const spann = form === 'sattel' ? Math.max(1, Math.round(opts.spann ?? 1)) : 1, W = RASTER * spann, RS = W / 2;
+  const seiten = opts.giebel ?? 'beide', vorn = seiten === 'beide' || seiten === 'vorne', hint = seiten === 'beide' || seiten === 'hinten';
+  const ueber = 0.24, r = RS + ueber, h = 1.40 * spann, f = t.stil === 'stein' ? F.dachSchiefer : DACH[t.v];
+  const uv = vorn ? ueber : 0, uh = hint ? ueber : 0, lang = RASTER + uv + uh, dz = (uv - uh) / 2;
   const k = [];
   if (form === 'sattel') {
     // Gleiche Traufe auf allen Seiten; Dachüberstand erzeugt keine negative Höhe.
-    const tra = ueber * h / R;
-    satteldach({ box: (...a) => g[(a[4]?.x ?? 0) < 0 ? 0 : 1].box(...a) },
-      { w: RASTER, d: RASTER, y: tra, h, ueber, farbe: f, farbe2: t.stil === 'stein' ? '#626973' : '#aa6450', reihen: 4 });
+    const tra = ueber * h / RS;
+    satteldach({ box: (w, hh, d, ff, o = {}) => g[(o.x ?? 0) < 0 ? 0 : 1].box(w, hh, d, ff, { ...o, z: (o.z ?? 0) + dz }) },
+      { w: W, d: lang - 2 * ueber, y: tra, h, ueber, farbe: f, farbe2: t.stil === 'stein' ? '#626973' : '#aa6450', reihen: 4 * spann });
+    // Traufbalken auf der Wandkrone: schließt den Spalt zwischen Wand und Dachhaut an den Traufseiten.
+    const balken = t.stil === 'stein' ? c.stein : t.stil === 'fachwerk' ? F.fachwerk : F.holzDunkel;
+    for (const s of [-1, 1]) g[s < 0 ? 0 : 1].box(0.30, tra + 0.03, RASTER, balken, { x: s * RS, y: (tra + 0.03) / 2 });
     for (const [i, z] of [-R, R].entries()) {
+      if (!(z > 0 ? vorn : hint)) continue;
       const kreuz = g[i + 2], hinter = t.stil === 'fachwerk' ? c.putz : t.stil === 'stein' ? c.stein : c.holz;
-      kreuz.box(RASTER, tra, 0.20, hinter, { y: tra / 2, z });
-      giebel(kreuz, RASTER, h, 0.20, hinter, { y: tra, z });
+      kreuz.box(W, tra, 0.20, hinter, { y: tra / 2, z });
+      giebel(kreuz, W, h, 0.20, hinter, { y: tra, z });
       if (t.stil === 'fachwerk') {
         kreuz.box(0.14, h, 0.22, F.fachwerk, { y: tra + h / 2, z });
-        kreuz.box(RASTER, 0.09, 0.23, F.fachwerk, { y: 0.07, z });
+        kreuz.box(W, 0.09, 0.23, F.fachwerk, { y: 0.07, z });
       }
-      for (let j = 0; j < 8; j++) {
-        const w = RASTER / 8, x = -R + (j + 0.5) * w;
-        k.push(kol(x, 0, z, w, tra + h * (1 - (Math.abs(x) + w / 2) / R), 0.20));
+      for (let j = 0; j < 8 * spann; j++) {
+        const w = W / (8 * spann), x = -RS + (j + 0.5) * w;
+        k.push(kol(x, 0, z, w, tra + h * (1 - (Math.abs(x) + w / 2) / RS), 0.20));
       }
     }
   } else if (form === 'pult') {
@@ -160,30 +169,32 @@ export function createDach(opts = {}) {
   } else throw new RangeError('Unbekannte Dachform: ' + form);
 
   // Nur die Dachhaut angenähert, nicht das Dreieck unter dem Dach. An den Rasterrändern bleibt der Innenraum frei.
-  const n = 8, dx = 2 * r / n, dachdicke = 0.18;
+  const n = 8 * spann, dx = 2 * r / n, dachdicke = 0.18;
   for (let i = 0; i < n; i++) for (let j = 0; j < (form === 'zelt' ? n : 1); j++) {
-    const x = -r + (i + 0.5) * dx, z = form === 'zelt' ? -r + (j + 0.5) * dx : 0;
+    const x = -r + (i + 0.5) * dx, z = form === 'zelt' ? -r + (j + 0.5) * dx : form === 'sattel' ? dz : 0;
     const y = form === 'pult' ? h * (r - x) / (2 * r)
       : h * (1 - (form === 'zelt' ? Math.max(Math.abs(x), Math.abs(z)) : Math.abs(x)) / r)
-        * (form === 'sattel' ? r / R : 1);
-    k.push(kol(x, y, z, dx, dachdicke, form === 'zelt' ? dx : 2 * r));
+        * (form === 'sattel' ? r / RS : 1);
+    k.push(kol(x, y, z, dx, dachdicke, form === 'zelt' ? dx : form === 'sattel' ? lang : 2 * r));
   }
   return t.fertig(k);
 }
 
 export function createTreppe(opts = {}) {
   const t = teil('treppe', opts), { gruppen: g, c } = t;
-  const stufen = 16, dz = RASTER / stufen, dy = H / stufen, w = 1.14, k = [];
+  // lauf < RASTER: Treppe endet oben an der Zellkante, unten bleibt Platz (Antritt neben einer Wand); Standard = ganze Zelle.
+  const lauf = Math.min(RASTER, Math.max(1.5, opts.lauf ?? RASTER)), z0 = lauf - R;
+  const stufen = 16, dz = lauf / stufen, dy = H / stufen, w = 1.14, k = [];
   for (let i = 0; i < stufen; i++) {
-    const z = R - (i + 0.5) * dz, y = (i + 1) * dy, b = g[Math.floor(i / 4)];
-    const dicke = t.stil === 'stein' ? dy : 0.10;
+    const z = z0 - (i + 0.5) * dz, y = (i + 1) * dy, b = g[Math.floor(i / 4)];
+    const dicke = t.stil === 'stein' ? y : 0.10;                          // Stein: massiver Treppenblock statt schwebender Platten
     const farbe = t.stil === 'stein' ? (i % 4 ? c.stein : F.steinHell) : i % 4 ? c.holz : F.holzHell;
     b.box(w, dicke, dz + 0.016, farbe, { y: y - dicke / 2, z });
     k.push(kol(0, y - dicke, z, w, dicke, dz, true));
   }
-  if (t.stil !== 'stein') for (const [i, x] of [-0.44, 0.44].entries()) g[i].box(0.12, 0.17, Math.hypot(H, RASTER) - 0.1,
-    F.holzDunkel, { x, y: H / 2 - 0.047, rx: Math.PI / 4 });
-  return t.fertig(k, { antritt: anker(0, 0, R, w, H), austritt: anker(0, H, -R, w, H) });
+  if (t.stil !== 'stein') for (const [i, x] of [-0.44, 0.44].entries()) g[i].box(0.12, 0.17, Math.hypot(H, lauf) - 0.1,
+    F.holzDunkel, { x, y: H / 2 - 0.047, z: z0 - lauf / 2, rx: Math.atan2(H, lauf) });
+  return t.fertig(k, { antritt: anker(0, 0, z0, w, H), austritt: anker(0, H, -R, w, H) });
 }
 
 export function createStuetze(opts = {}) {
@@ -207,6 +218,15 @@ export function createGelaender(opts = {}) {
       { x: s * (0.17 + 0.42 * i), y: 0.485, rz: (r() - 0.5) * 0.045 });
   }
   return t.fertig([kol(0, 0, 0, RASTER, 0.98, 0.16)]);
+}
+
+/** Eckpfosten (0.34 m) für Außenecken: schließt die Fuge, wo zwei Rasterwände aufeinandertreffen. Stein = Eckquader im Verband. */
+export function createEcke(opts = {}) {
+  const t = teil('ecke', opts), { gruppen: g, c } = t, b = 0.34;
+  if (t.stil === 'stein') for (let j = 0; j < 5; j++) g[j % 2].box(j % 2 ? b + 0.12 : b, H / 5 - 0.02, j % 2 ? b : b + 0.12,
+    j % 2 ? F.steinHell : c.stein, { y: (j + 0.5) * H / 5 });
+  else g[0].box(b, H, b, t.stil === 'fachwerk' ? F.fachwerk : F.holzDunkel, { y: H / 2 });
+  return t.fertig([kol(0, 0, 0, b, H, b)]);
 }
 
 export function createFundament(opts = {}) {

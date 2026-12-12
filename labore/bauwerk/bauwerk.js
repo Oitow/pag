@@ -1,4 +1,4 @@
-// Kleine Prüfseite für P1. Die Musterhütte ist eine feste Beispielanordnung, kein Bauplan-Generator.
+// Kleine Prüfseite für P1 (Bauteile einzeln). Die Musterhütte ist eine feste Beispielanordnung; Generator-Gebäude: gebaeude.js.
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { standardMaterial } from '../../engine/render/mesh-builder.js';
@@ -9,8 +9,6 @@ const ort = document.querySelector('#objekt'), stil = document.querySelector('#s
 const ansicht = document.querySelector('#ansicht'), info = document.querySelector('#info'), varianteKnopf = document.querySelector('#variante');
 const deko = document.querySelector('#deko');
 let variante = 0;
-const start = new URLSearchParams(location.search).get('ort') || 'haus';
-if ([...ort.options].some(o => o.value === start)) ort.value = start;
 
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(1.5, devicePixelRatio));
@@ -67,7 +65,7 @@ new ResizeObserver(resize).observe(ansicht);
 function baue() {
   gruppe.clear(); for (const a of assets) a.dispose(); assets = [];
   dekogruppe.clear(); hof?.dispose(); hof = null;
-  deko.disabled = ort.value !== 'haus';
+  deko.disabled = ort.value !== 'muster';
   const opts = { seed: 7, stil: stil.value, variante, form: form.value };
   varianteKnopf.textContent = 'Variante ' + (variante + 1) + '/5';
   const dazu = (factory, x = 0, y = 0, z = 0, a = 0, extra = {}) => {
@@ -77,7 +75,7 @@ function baue() {
     mesh.castShadow = mesh.receiveShadow = true;
     mesh.position.set(x, y, z); mesh.rotation.y = a; gruppe.add(mesh);
   };
-  if (ort.value === 'haus') {
+  if (ort.value === 'muster') {
     dazu(createFundament);
     gruppe.children[0].scale.set(1.11, 1, 1.11);
     dazu(createBoden, 0, 0.50);
@@ -98,7 +96,7 @@ function baue() {
   steuer.target.copy(c); kamera.position.copy(c).add(new THREE.Vector3(0.56, 0.40, 0.72).normalize().multiplyScalar(dist));
   steuer.update(); zeichne();
 }
-for (const el of [ort, stil, form]) el.addEventListener('change', baue);
+for (const el of [stil, form]) el.addEventListener('change', baue);
 deko.addEventListener('change', zeichne);
 varianteKnopf.addEventListener('click', () => { variante = (variante + 1) % 5; baue(); });
 resize(); baue();
