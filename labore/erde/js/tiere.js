@@ -151,7 +151,12 @@ export function createTiere(welt) {
       if (neu === 'fliehen' && t.art === 'hase') wunsch.addScaledVector(seite.crossVectors(u, wunsch), Math.sin(zeit * 4 + t.phase) * 0.7).normalize();
       if (neu === 'angriff' && abstand < a.radius * t.skala + 1.1) {   // dran: stehen bleiben und beißen/stoßen
         v = 0; t.biss -= dt;
-        if (t.biss <= 0) { t.biss = a.takt; welt.dienste.ueberleben?.schaden?.(a.schaden, a.name); }
+        if (t.biss <= 0) {
+          t.biss = a.takt;
+          // Kampf zu Fuß (Block/Parade/Ausweichen) rechnet mit; ohne Kampf-Dienst gehen Bisse direkt an Überleben
+          const ab = welt.dienste.kampf?.angriff?.(a.schaden, { von: t.pos, grund: a.name, art: 'biss' }) ?? welt.dienste.ueberleben?.schaden?.(a.schaden, a.name);
+          if (ab?.abgewehrt === 'parade') t.biss = a.takt + 1;   // Parade: Angreifer taumelt kurz
+        }
       } else t.biss = Math.min(t.biss, 0.4);
     } else {
       t.timer -= dt;
@@ -230,6 +235,36 @@ export function createTiere(welt) {
 
   if (schalter === 'test') globalThis.erdeTiere = { alle, welt };   // nur zum Nachsehen im Testmodus
 
+  /** Schlag auf ein Tier (Jagd per „Nehmen“ und Kampf zu Fuß): Leben, Reizung, Beute → { tot, text } */
+  function triff(t, schaden) {
+    const s = schlag(t.art, t.leben, schaden);
+    t.leben = s.leben; t.blitz = 0.3; t.gereizt = 12; t.test = false;
+    return { tot: s.tot, text: '', s };
+  }
+  function beuteText(t, s) {
+    t.tot = 0; t.tempo = 0; tot[t.id] = spielStunde();
+    const teile = [];
+    for (const [id, n] of s.beute) { const rest = welt.inventar.gib(id, n) || 0; if (n - rest > 0) teile.push(`+${n - rest} ${id[0].toUpperCase() + id.slice(1)}`); }
+    return `${t.a.name} erlegt${teile.length ? ': ' + teile.join(', ') : ' – Tasche voll'}`;
+  }
+  // Lebende Tiere als Kampfziele (kampf-zufuss.js ruft die Liste nur während eines Schlags, nur nahe Tiere)
+  const kampfZiele = () => {
+    const l = [];
+    for (const t of alle()) {
+      if (t.tot >= 0 || t.pos.distanceToSquared(cam) > 144) continue;
+      tmp.copy(t.pos).normalize().multiplyScalar(t.a.hoehe * t.skala * 0.6).add(t.pos);
+      l.push({ id: t.id, art: t.art, x: tmp.x, y: tmp.y, z: tmp.z, r: t.a.radius * t.skala * 1.15 + 0.15, schade(n, o = {}) {
+        const warGereizt = t.gereizt > 0, s = triff(t, n);
+        if (o.stoss) { u.copy(t.pos).normalize(); t.pos.addScaledVector(rel.copy(o.stoss).projectOnPlane(u), 0.6); }
+        if (s.tot) welt.melde(beuteText(t, s.s), true);
+        else if (!warGereizt) welt.melde(`${t.a.name} ${t.art === 'keiler' || t.art === 'wolf' ? 'greift an!' : 'flieht'}`, true);
+        return { tot: s.tot };
+      } });
+    }
+    return l;
+  };
+  const kampfAb = welt.dienste.kampf?.ziel?.(kampfZiele);
+
   function aktion(was, ziel) {
     if ((was !== 'nehmen' && was !== 'graben') || !welt.spieler().gehen) return null;
     const lebend = alle().filter((t) => t.tot < 0);
@@ -242,16 +277,12 @@ export function createTiere(welt) {
     const hit = strahlTreffer(zielO, zielD, ziele, w.reichweite);
     if (!hit) return null;
     if (ziel?.art === 'natur' && ziel.p && zielO.distanceTo(ziel.p) < hit.t - 0.4) return null;   // Baum steht davor
-    const t = lebend[hit.i], s = schlag(t.art, t.leben, w.schaden);
-    t.leben = s.leben; t.blitz = 0.3; t.gereizt = 12; t.test = false;
+    const t = lebend[hit.i], r = triff(t, w.schaden), s = r.s;
     if (!s.tot) {
       const reaktion = t.art === 'keiler' || t.art === 'wolf' ? `${t.a.name} greift an!` : `${t.a.name} flieht`;
       return { ok: true, text: `Treffer (${w.name}) – ${reaktion}` };
     }
-    t.tot = 0; t.tempo = 0; tot[t.id] = spielStunde();
-    const teile = [];
-    for (const [id, n] of s.beute) { const rest = welt.inventar.gib(id, n) || 0; if (n - rest > 0) teile.push(`+${n - rest} ${id[0].toUpperCase() + id.slice(1)}`); }
-    return { ok: true, text: `${t.a.name} erlegt${teile.length ? ': ' + teile.join(', ') : ' – Tasche voll'}` };
+    return { ok: true, text: beuteText(t, s) };
   }
 
   function update(dt) {
@@ -294,6 +325,7 @@ export function createTiere(welt) {
     zustand() { const jetzt = spielStunde(), z = {}; for (const [id, s] of Object.entries(tot)) if (!wiederDa(s, jetzt) && !id.startsWith('test:')) z[id] = s; return { tot: z }; },
     lade(z) { tot = { ...(z?.tot || {}) }; },
     dispose() {
+      kampfAb?.();
       welt.anker.remove(gruppe);
       for (const mo of Object.values(modelle)) { mo.meshes.forEach((x) => x.dispose()); mo.modell.dispose(); }
       mat.dispose(); rudel.clear(); plaene.clear();
