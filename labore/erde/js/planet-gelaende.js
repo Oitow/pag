@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { createVoxelErde } from './voxel-erde.js';
 import { createStollen } from './stollen.js?v=20261212-s2';
-import { createAktionen } from './aktionen.js?v=20261212-s2';
+import { createAktionen } from './aktionen.js?v=bio1';
 import { verbindeStollen } from './gelaende-arten.js';
 
 export function createPlanetGelaende(k) {
