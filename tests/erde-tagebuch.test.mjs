@@ -25,7 +25,7 @@ test('Jeder verlangte Gegenstand existiert (Herstellen, Ernte, Boden) oder ist a
 });
 
 test('Kette läuft durch: Tasche + Ereignisse erledigen alle Ziele, fehlende Module werden übersprungen und später nachgeholt', () => {
-  const tasche = new Map(), da = new Set(['felder']);
+  const tasche = new Map(), da = new Set(['felder', 'licht', 'kampf']);   // Dienste der Gefährlichen Nacht (NACHT-GEGNER.md) gibt es im Spiel
   const a = createAufgaben({ daten: ZIELE, zaehle: (id) => tasche.get(id) ?? 0 });
   const verfuegbar = (z) => !z.dienst || da.has(z.dienst);
   const fertig = [];
