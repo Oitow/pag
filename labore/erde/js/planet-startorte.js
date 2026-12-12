@@ -416,13 +416,13 @@ export async function richteStartEin(k) {
     menueZeigen();
     if (k.taldemo) { k.taldemo.oeffne(); return; }
     document.body.classList.add('taldemo-aktiv');
-    const { createTaldemo } = await import('./taldemo.js');
+    const { createTaldemo } = await import('./taldemo.js?v=elm1');
     if (k.taldemo) return;
     const normalSuche = new URLSearchParams(demoSuche);
     normalSuche.delete('ort');
     k.taldemo = createTaldemo({
       planet: k.planet, geo, gitter: GITTER, seed: SEED, anker, cam, vorn, blick, start: orte.fluss, abfluss: orte.flussAb,
-      testflug: TALDEMO,
+      testflug: TALDEMO, elemente: erwWelt.dienste.elemente,
       ruecklink: normalSuche.size ? '?' + normalSuche : './',
       setzeFlug() { k.auto = null; setzeGehen(false); },
       setzeNeigung(winkel) { k.neigung = winkel; },

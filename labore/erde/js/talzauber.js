@@ -1,7 +1,7 @@
-import { zielO, zielD } from './planet-ziel.js?v=20261210-zielen1';
+import { bodenZiel } from './elemente-ziel.js';
 import { createBannstein } from './bannstein.js';
 import { rng } from '../../../engine/core/rng.js';
-import { URGEWALTEN, WELTZAUBER, createWeltmagie } from './weltmagie.js';
+import { URGEWALTEN, WELTZAUBER, createWeltmagie } from './weltmagie.js?v=elm1';
 import { createRiss } from '../../../engine/gameplay/grosszauber-riss.js';
 import { createRissAnsicht } from '../../../engine/render/grosszauber-riss.js';
 import * as THREE from 'three';
@@ -22,13 +22,13 @@ const MAX_HORDE = 192;
 const MAX_ENTFERNUNG = 220;
 const MAX_KRATER = 32;
 
-export function createTalzauber({ anker, planet, cam, vorn, blick, seed, verforme, beiMeteor = () => {}, melde = () => {} }) {
+export function createTalzauber({ anker, planet, cam, vorn, blick, seed, verforme, elemente, beiMeteor = () => {}, melde = () => {} }) {
   const R = planet.radius;
   const gruppe = new THREE.Group();
   anker.add(gruppe);
   const ursprung = new THREE.Vector3(), oben = new THREE.Vector3();
   const rechts = new THREE.Vector3(), vor = new THREE.Vector3();
-  const hilfe = new THREE.Vector3(), strahl = new THREE.Vector3();
+  const hilfe = new THREE.Vector3();
   const raster = new Map(), meteore = [];
   let gesetzt = false, krater = 0, hordenZiel = null;
   let rasterVersion = -1, explosionRest = 0;
@@ -81,6 +81,7 @@ export function createTalzauber({ anker, planet, cam, vorn, blick, seed, verform
     }
     if (art === 'sintflut') {
       magie.boden('wasser', p, 5);
+      elemente?.quelle(ort(p.x,p.z,hilfe),'wasser',5,9);
       effekte.funken({ ...p, y: p.y + 9 }, { farbe: 0x9ecfff, anzahl: 45, schwerkraft: 32, tempo: 4, dauer: 1, groesse: 0.4 });
       if (unwetter.takte % 3) return;
     }
@@ -104,29 +105,9 @@ export function createTalzauber({ anker, planet, cam, vorn, blick, seed, verform
     unwetter = null;
     bannstein.beende();
     magie?.dispose();
-    magie = createWeltmagie({ welt: basis, gruppe, horde, fx: effekte, melde });
+    magie = createWeltmagie({ welt: basis, gruppe, horde, fx: effekte, melde,
+      guss: p=>elemente?.quelle(ort(p.x,p.z,hilfe),'wasser') });
     gesetzt = true;
-  }
-  function amStrahl(t) {
-    strahl.copy(zielO).addScaledVector(zielD, t);
-    const l = strahl.length();
-    const p = probe(hilfe.copy(strahl).divideScalar(l));
-    return l - R - Math.max(p.h, p.wasser, 0);
-  }
-  function zielpunkt() {
-    // Radialer Geländetest entlang des Fadenkreuzes, unabhängig vom aktuellen Kachel-LOD.
-    for (let t = 3; t <= MAX_ENTFERNUNG; t += 3) {
-      if (amStrahl(t) > 0) continue;
-      let a = Math.max(0, t - 3), b = t;
-      for (let i = 0; i < 7; i++) {
-        const m = (a + b) / 2;
-        if (amStrahl(m) > 0) a = m;
-        else b = m;
-      }
-      amStrahl(b);
-      return strahl;
-    }
-    return null;
   }
   function einschlag(p, meteor) {
     const radius = meteor ? 12 : 7, tiefe = meteor ? 4.5 : 2;
@@ -137,6 +118,7 @@ export function createTalzauber({ anker, planet, cam, vorn, blick, seed, verform
       verforme(d.toArray(), radius, -tiefe);
       krater++;
     }
+    if (meteor) elemente?.quelle(d, 'lava', 32, 54);
     const farbe = meteor ? 0xff7532 : 0xffba57;
     effekte.ring(p, { radius: radius * 2, farbe, dauer: 0.75 });
     effekte.funken(p, { farbe, anzahl: 90, tempo: 17, hoch: 8, groesse: 1, dauer: 1.6, schwerkraft: 11 });
@@ -156,7 +138,7 @@ export function createTalzauber({ anker, planet, cam, vorn, blick, seed, verform
     get krater() { return krater; },
     wirke(art) {
       if (art === 'explosion' && explosionRest > 0) return 'Explosion klingt ab.';
-      const treffer = zielpunkt();
+      const treffer = bodenZiel(planet,MAX_ENTFERNUNG);
       if (!treffer) return 'Ins Gelände zielen – bis 220 m.';
       if (meteore.length && (art === 'meteor' || treffer.distanceTo(ursprung) > 300)) return 'Meteor ist unterwegs.';
       const d = treffer.clone().normalize();
@@ -220,6 +202,7 @@ export function createTalzauber({ anker, planet, cam, vorn, blick, seed, verform
       }
       if (Object.hasOwn(WELTZAUBER, art)) return magie.wirke(art, ziel, yaw);
       const id = gross.wirke(art, { von, punkt: ziel, yaw, kraft: 1.45 });
+      if(id!=null && art==='welle') elemente?.quelle(d,'wasser',44,30);
       return id != null ? { riss: 'Erdriss', sturm: 'Tornado', wand: 'Erdwall', welle: 'Flutwelle' }[art] : 'Zu viele Zauber aktiv.';
     },
     update(dt, hoehePx) {

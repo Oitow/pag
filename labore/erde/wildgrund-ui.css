@@ -256,3 +256,17 @@ body.zuFuss #ausbruch,body.menueAuf #ausbruch{display:none}
 #ausbruch button{background:var(--glas-dicht);padding:4px}
 #ausbruch button:first-child{background:#a63713;border-color:#ffc47a;color:#fff4db}
 #ausbruch button:last-child{font-size:21px}
+
+/* Elemente am aktuellen Standort, im Flug oder zu Fuß. */
+body.elemente-an #status,body.elemente-an #unten,body.elemente-an #ausbruch,body.elemente-an #taldemo,
+body.elemente-an #talvisier,body.elemente-an #leiste,body.elemente-an #zauberFach,
+body.menueAuf #elemente{display:none}
+body.elemente-an #ziel{display:block!important;box-shadow:0 0 0 1px #142629;border-color:#fff;box-sizing:border-box}
+body.elemente-an #ziel::after{display:none}
+#elemente{position:fixed;z-index:7;bottom:var(--rand-u);left:50%;transform:translateX(-50%);width:min(360px,96vw);text-align:center}
+#elemente div{display:grid;grid-template-columns:repeat(3,1fr) 44px 44px;gap:4px}
+#elemente .b{background:var(--glas-dicht);padding:4px}
+#elemente .b:first-child{color:#ffd2af;background:#903812}
+#elemente .b:nth-child(2){color:#e1fbff;background:#145972}
+#elemente .b:nth-last-child(-n+2){font-size:21px}
+#elemente output{display:inline-block;background:var(--glas-dicht);border-radius:12px;padding:5px 10px;margin-bottom:5px;font-size:12px}

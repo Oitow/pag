@@ -24,7 +24,7 @@ export const URGEWALTEN = {
   hurrikan: 'Hurrikan', beben: 'Erdbeben', blink: 'Blinzeln',
 };
 
-export function createWeltmagie({ welt, gruppe, horde, fx, melde }) {
+export function createWeltmagie({ welt, gruppe, horde, fx, melde, guss }) {
   const elemente = createElementReaktionen({ maxFlecken: 40 });
   const anzeige = createZauberAnzeige({ szene: gruppe, welt, fx, anteil: 0.6 });
   const buch = createZauberbuch({ welt, zauber: WELTZAUBER, freiesMana: true });
@@ -84,6 +84,7 @@ export function createWeltmagie({ welt, gruppe, horde, fx, melde }) {
         if (e.typ === 'strahl') fx.blitz(e.punkte, { farbe });
         if (e.pos && ['einschlag', 'nova', 'feld', 'feldTakt', 'ankuendigung'].includes(e.typ)) {
           fx.ring(e.pos, { radius: e.radius || 1, farbe, dauer: 0.45 });
+          if (e.typ === 'einschlag' && e.def.element === 'wasser') guss?.(e.pos);
           if (e.typ === 'einschlag' || e.typ === 'nova') boden(e.def.element, e.pos, e.radius || 1);
         }
       }

@@ -79,6 +79,7 @@ export function createGrosszauberErw(welt) {
     if (s.ops.length) welt.verformeViele?.(s.ops);
     if (s.einschlag) {
       physik?.einschlag(s.einschlag.punkt.toArray(), { brocken: s.einschlag.brocken, r: s.einschlag.r, dh: s.einschlag.dh });
+      if (!s.einschlag.klein) welt.dienste.elemente?.quelle(s.einschlag.punkt,'lava',38,60);
       const oben = s.einschlag.punkt.clone().normalize();
       effekt.einschlag(s.einschlag.punkt, oben, s.einschlag.klein ? 0.3 : 1);
     }
