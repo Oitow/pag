@@ -1,6 +1,6 @@
-import { WELTZAUBER, URGEWALTEN } from './weltmagie.js';
+import { WELTZAUBER, URGEWALTEN } from './weltmagie.js?v=elm1';
 import { createTalflug, findeTalachse } from './talflug.js';
-import { createTalzauber } from './talzauber.js';
+import { createTalzauber } from './talzauber.js?v=elm1';
 
 const LICHT = {
   tag: [13, 'klar'],

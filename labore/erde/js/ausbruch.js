@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import {findeSchlot,kegel} from './ausbruch-ort.js';
-import {createAusbruchPhysik} from './ausbruch-physik.js';
-import {createAusbruchAnsicht} from './ausbruch-ansicht.js';
+import {createAusbruchPhysik} from './ausbruch-physik.js?v=elm1';
+import {createAusbruchAnsicht} from './ausbruch-ansicht.js?v=elm1';
 
 export function createAusbruch(k) {
   const {R,cam,oben,vorn,planet,zw,SEED,anker,P,verformeViele}=k;
@@ -97,5 +97,11 @@ export function createAusbruch(k) {
     const p=gruppe.position;
     return (a-p.x)**2+(b-p.y)**2+(c-p.z)**2 < 100**2;
   }
-  return {update,frei,stand,get info(){return sim.info;}};
+  // Ein Guss auf den Testkegel gehört in dessen bestehendes Flussfeld.
+  function quelle(q,art,menge,takte) {
+    if(q.distanceToSquared(y)*R*R>90**2) return null;
+    if(!laeuft) umschalten();
+    return sim.quelle(q.dot(x)*R,q.dot(z)*R,art,menge,takte);
+  }
+  return {update,frei,stand,quelle,get info(){return sim.info;}};
 }

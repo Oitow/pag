@@ -1,16 +1,16 @@
 // Vulkanprobe: je Zelle Schichtdicken in Metern. Meer = Reservoir, kein
 // Strömungslöser für das Meer. Fluss und Wärmeverlust in 1/15-s-Schritten.
 import { createKoerperWelt } from '../../../engine/gameplay/koerper.js';
+import { createSchichten } from './elemente-fluss.js';
 import { rng, hashSeed } from '../../../engine/core/rng.js';
 
 export const G = 9.81; // wie beim Gehen in Wildgrund
 export const N = 105, M = (N - 1) / 2, DX = 2, MITTE = M * N + M;
 export const xVon = i => (i % N - M) * DX;
 export const zVon = i => (Math.floor(i / N) - M) * DX;
-import { createSchichten } from './elemente-fluss.js';
 
 export function createLavafeld(boden, wasser) {
-  return createSchichten({boden, wasser, n:N, dx:DX});
+  return createSchichten({boden, wasser, n:N, dx:DX, mitGuss:true});
 }
 
 // Ein eigener, ortsfester Rahmen hält die Probe unabhängig von Kamerasprüngen.
@@ -68,6 +68,13 @@ export function createAusbruchPhysik({ seed, probe, verforme, effekt }) {
       auftrieb:.38, haftung:.93, reibung:3, daten:{start:tick/30, dreh:zufall()*6}});
     effekt('glut',k.pos.x,k.pos.y,k.pos.z,1);
   }
+  const zulaeufe=[];
+  function quelle(x,z,art,menge,takte) {
+    if(zulaeufe.length>=6) return false;
+    const i=MITTE+Math.round(x/DX)+N*Math.round(z/DX);
+    zulaeufe.push({i,art,takte,rate:menge/(DX*DX*takte)});
+    return true;
+  }
   function schritt(regen) {
     // Drei Druckstöße, dazwischen läuft die Schmelze weiter.
     if (tick===0 || tick===99 || tick===204) for(let j=0;j<8;j++) wurf(j);
@@ -98,6 +105,13 @@ export function createAusbruchPhysik({ seed, probe, verforme, effekt }) {
           auswurf+=menge*DX*DX;
         }
       }
+      for(let j=zulaeufe.length-1;j>=0;j--) {
+        const q=zulaeufe[j];
+        for(const k of [0,1,-1,N,-N]) feld.zufluss(q.i+k,q.rate/5,q.art);
+        if(q.art==='lava') auswurf+=q.rate*DX*DX;
+        if(!--q.takte) zulaeufe.splice(j,1);
+      }
+      if(feld.aktiv) version++;
       feld.schritt(regen,(i,dicke,nass)=>{
         if(nebel()<Math.min(1,dicke*(nass?1.1:.16))) {
           effekt('dampf',xVon(i),Math.max(wasser[i],boden[i]+feld.basalt[i]+feld.lava[i]),zVon(i),nass?1:.45);
@@ -110,7 +124,7 @@ export function createAusbruchPhysik({ seed, probe, verforme, effekt }) {
     akku+=Math.min(.2,dt);
     while(akku>=1/30-1e-10){ schritt(regen); akku-=1/30; }
   }
-  return { feld, update, aktualisiere, schicht, get version(){return version;}, brocken:physik.alle, dispose:physik.dispose,
+  return { feld, quelle, update, aktualisiere, schicht, get version(){return version;}, brocken:physik.alle, dispose:physik.dispose,
     get zeit(){return tick/30;},
-    get info(){return {zeit:tick/30,treffer,platscher,krater,auswurf,basalt:feld.erstarrt,meer:feld.meer,wach:physik.wach};} };
+    get info(){return {zeit:tick/30,treffer,platscher,krater,auswurf,basalt:feld.erstarrt,meer:feld.meer,verdampft:feld.verdampft,wach:physik.wach};} };
 }

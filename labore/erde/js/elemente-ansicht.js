@@ -25,18 +25,20 @@ export function gestein(gruppe, N, DX, frei=false) {
     uniforms:{zeit:{value:0}},
     vertexShader:`
     attribute vec3 schicht;
+    varying vec2 ab;
     varying vec3 masse;
     varying vec3 p;
     #include <common>
     #include <logdepthbuf_pars_vertex>
     void main(){
-      p=position; masse=schicht;
+      p=position; masse=schicht; ab=normal.xz;
       gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
       #include <logdepthbuf_vertex>
     }`,
     fragmentShader:`
     varying vec3 masse;
     varying vec3 p;
+    varying vec2 ab;
     uniform float zeit;
     #include <logdepthbuf_pars_fragment>
     ${rauschen}
@@ -53,17 +55,31 @@ export function gestein(gruppe, N, DX, frei=false) {
       if(r+f*7.>95. && masse.x+masse.y<.001) discard;
       vec3 n=normalize(cross(dFdx(p),dFdy(p)));
       float hell=.58+.42*dot(n,normalize(vec3(-.6,.65,.43)));
+      #ifdef FREI
+      float rippe=noise2(stein*1.6+f*2.7)+.4*noise2(stein*4.5);
+      #else
       float rippe=noise2(24.*uv/max(r,1.)+r*.04+f*.42);
+      #endif
       vec3 fels=mix(vec3(.026,.023,.032),vec3(.145,.115,.103),f*f+rippe*.36)*hell;
       fels*=1.-.6*smoothstep(.002,.045,masse.y);
       #ifdef FREI
-      vec2 strom=uv-n.xz*zeit*2.7;
+      // Überblendete Phasen vermeiden periodische Sprünge und langgezogene Streifen.
+      float phase=fract(zeit*.64);
+      vec2 strom=uv-ab*phase*2.9;
+      vec2 strom2=uv-ab*fract(phase+.5)*2.9;
+      float gewicht=abs(phase*2.-1.);
       #else
       vec2 strom=uv-uv/max(r,1.)*zeit*1.6;
       #endif
       float scholle=noise2(strom*.57+f)+.29*noise2(strom*1.38);
+      #ifdef FREI
+      scholle=mix(scholle,noise2(strom2*.57+f)+.29*noise2(strom2*1.38),gewicht);
+      #endif
       float glut=smoothstep(.003,.051,masse.x);
       float bruch=noise2(strom*.88+scholle*1.35)+.28*noise2(strom*2.7);
+      #ifdef FREI
+      bruch=mix(bruch,noise2(strom2*.88+scholle*1.35)+.28*noise2(strom2*2.7),gewicht);
+      #endif
       float kruste=smoothstep(.72,.93,bruch)*(1.-.6*smoothstep(.03,.25,masse.x));
       glut*=1.-.97*kruste;
       float fluss=smoothstep(.34,.83,scholle);
@@ -71,14 +87,16 @@ export function gestein(gruppe, N, DX, frei=false) {
       lava=mix(lava,vec3(4.,1.95,.26),smoothstep(.84,1.18,scholle));
       float rand=smoothstep(.003,.12,masse.x);
       vec3 farbe=mix(fels,lava*(.36+.64*rand),glut);
+      #ifndef FREI
+      farbe+=vec3(.23,.021,.001)*exp(-r*.155)*(.84+.16*sin(zeit*7.));
+      #endif
+      float kraeuseln=noise2(uv*1.4+zeit*.43)+noise2(uv*3.1-zeit*.65)*.32;
       #ifdef FREI
-      float kraeuseln=noise2(strom*1.4+zeit*.43)+noise2(uv*3.1-zeit*.65)*.32;
+      kraeuseln=mix(noise2(strom*1.1),noise2(strom2*1.1),gewicht)+noise2(uv*3.1-zeit*.65)*.32;
+      #endif
       vec3 wasser=mix(vec3(.016,.16,.22),vec3(.11,.51,.63),kraeuseln);
       wasser+=vec3(.55,.74,.76)*smoothstep(.88,1.14,kraeuseln);
       farbe=mix(farbe,wasser,smoothstep(.002,.021,masse.z));
-      #else
-      farbe+=vec3(.23,.021,.001)*exp(-r*.155)*(.84+.16*sin(zeit*7.));
-      #endif
       gl_FragColor=vec4(farbe,1.);
       #include <colorspace_fragment>
     }`
@@ -95,6 +113,7 @@ export function gestein(gruppe, N, DX, frei=false) {
       a.setY(i,feld.boden[i]+(frei ? .095 : .44)+b+l+w);
       schicht.setXYZ(i,l,b,w);
     }
+    if(frei) geo.computeVertexNormals();
     a.needsUpdate=schicht.needsUpdate=true;
   };
 }

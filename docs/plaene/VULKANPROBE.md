@@ -18,3 +18,9 @@ Die 24 Brocken nutzen die Körperphysik mit 30 Hz, höchstens fünf Einschläge 
 2. Positionen fest auf der Kugel. Bis zu drei örtliche Felder, ohne aktive Quelle keine Flussrechnung. Der Spielstand behält sein Schema. Flüssigkeiten und Basalt bleiben temporär.
 3. Wettereinfluss, Bodeneingriffe, Fußhöhe und Hitze am Spieler. Meteor und Wasserzauber erhalten Zugang über die Weltdienste.
 4. Über „Elemente“ im normalen Weltmenü mit dem gemeinsamen Fadenkreuz zielen. Direktlink zur Küste ohne Spielstand. Abnahme an zwei Seeds, Wasserbilanz und erneuter Vulkanvergleich.
+
+### Bedienung und Grenzen
+
+[Direkt an die Küste](https://oitow.github.io/pag/labore/erde/index.html?ort=elemente&seed=1337) oder im Menü unter Spiel → Elemente. Fadenkreuz auf den Boden richten, Lava antippen, während des Zuflusses Wasser darübergeben. Alternativ einen Graben ziehen oder einen Damm aufschütten und den Flussweg vergleichen. ↻ entfernt die Schichten, in der Vulkanprobe startet es den gesamten Versuch neu. × schließt die Leiste und nimmt den dort aktivierten Sturm zurück.
+
+Der freie Versuch nutzt bis zu drei getrennte, jeweils 56 m breite Ausschnitte. Bei Bedarf weicht der älteste ruhende Ausschnitt. Am Rand läuft Wasser aus dem Versuch, Schmelze erstarrt dort. Schichten werden weder zwischen Ausschnitten übertragen noch im Spielstand gespeichert. Wasserstand, Wärmeverlust und Versickerung sind vereinfachte Spielregeln. Am Küstenschlot landen die Güsse direkt im größeren Feld des Vulkans.
