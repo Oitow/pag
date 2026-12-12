@@ -19,9 +19,14 @@ const ORTE = {
   inselberge: { h: 300, temp: 20, feuchte: 0.3, gebirge: 0, see: 0, kueste: 0, meer: 0, hang: 0.4, fall: Float64Array.of(0, 0, 1), sw: sw(2) },
   flussformen: { h: 140, temp: 12, feuchte: 0.5, gebirge: 0.1, see: 0, kueste: 0, meer: 0, hang: 0.05, fall: Float64Array.of(0, 0, 1), sw: sw(3), talD: 120, talW: 40, talH: 125, talSuche() {} },   // 120 m neben einem Fluss (40 km² Einzugsgebiet), 15 m über der Sohle
   kuestenformen: { h: 6, temp: 12, feuchte: 0.5, gebirge: 0, see: 0, kueste: 0.6, kuesteSanft: 0.5, kuesteFels: 0.1, meer: 0, hang: 0.05, fall: Float64Array.of(0, 0, 1), sw: sw(0) },   // Strand hinter einer sanften Bucht
+  turmkarst: { h: 120, temp: 24, feuchte: 0.8, gebirge: 0, see: 0, kueste: 0, meer: 0, hang: 0.1, fall: Float64Array.of(0, 0, 1), sw: sw(1) },
+  basaltsaeulen: { h: 300, temp: 10, feuchte: 0.5, gebirge: 0.3, see: 0, kueste: 0, kuesteFels: 0, meer: 0, hang: 0.5, fall: Float64Array.of(0, 0, 1), sw: sw(4) },
+  tafelberge: { h: 400, temp: 22, feuchte: 0.5, gebirge: 0, see: 0, kueste: 0, meer: 0, hang: 0.1, fall: Float64Array.of(0, 0, 1), sw: sw(0) },
+  drumlins: { h: 150, temp: 0, feuchte: 0.5, gebirge: 0, see: 0, kueste: 0, meer: 0, hang: 0.05, fall: Float64Array.of(0, 0, 1), sw: sw(3) },
 };
 const punkt = (i) => { const a = i * 0.37, b = i * 0.91; const c = Math.cos(b); return [R * c * Math.cos(a), R * Math.sin(b), R * c * Math.sin(a)]; };
-const GRENZE = { erosionsrinnen: 5, schichtstufen: 60, duenenfelder: 24, karst: 40, glazial: 480, inselberge: 55, flussformen: 40, kuestenformen: 38 };
+const PROBEN = { turmkarst: 4000, tafelberge: 4000, drumlins: 4000 };   // seltene Formen: mehr Stichproben, damit genug Treffer entstehen
+const GRENZE = { erosionsrinnen: 5, schichtstufen: 60, duenenfelder: 24, karst: 40, glazial: 480, inselberge: 55, flussformen: 40, kuestenformen: 38, turmkarst: 160, basaltsaeulen: 6, tafelberge: 300, drumlins: 26 };
 
 test('Jede Form: deterministisch je Seed, dh begrenzt, wirkt am passenden Ort', () => {
   for (const make of FORMEN) {
@@ -29,7 +34,7 @@ test('Jede Form: deterministisch je Seed, dh begrenzt, wirkt am passenden Ort', 
     if (f.entwurf) continue;                                               // Form im Aufbau: noch keine Wirkung verlangt
     const ort = ORTE[f.name];
     let max = 0, verschieden = 0;
-    for (let i = 0; i < 400; i++) {
+    for (let i = 0; i < (PROBEN[f.name] || 400); i++) {
       const [x, y, z] = punkt(i);
       const a = f.dh(x, y, z, ort, 1);
       assert.equal(a, g.dh(x, y, z, ort, 1));
@@ -121,3 +126,19 @@ test('Dünen: Höhe wechselt feldweise (flache und hohe Felder), kein gleichmä�
   }
   assert.ok(Math.min(...felder) < 0.4 * Math.max(...felder) && Math.max(...felder) > 8, 'Höhen: ' + felder.map((v) => v.toFixed(0)).join(' '));
 });
+
+test('Turmkarst: nicht in kaltem oder trockenem Kalk, nicht im Gebirge', () => {
+  const f = createFormen('turmkarst'), o = ORTE.turmkarst;
+  assert.ok(f.gewicht(o) > 0.5);
+  for (const abw of [{ temp: 5 }, { feuchte: 0.3 }, { gebirge: 0.8 }, { sw: sw(2) }]) assert.equal(f.gewicht({ ...o, ...abw }), 0, JSON.stringify(abw));
+});
+
+test('Flussnähe: Türme, Tafelberge und Drumlins schütten keinen Fluss zu', () => {
+  for (const name of ['turmkarst', 'tafelberge', 'drumlins']) {
+    const f = createFormen(name), am = { ...ORTE[name], talSuche() { this.talD = 0; } }, fern = { ...ORTE[name], talSuche() { this.talD = 5000; } };
+    let nah = 0, weit = 0;
+    for (let i = 0; i < 4000; i++) { const [x, y, z] = punkt(i); nah = Math.max(nah, f.dh(x, y, z, am, 1)); weit = Math.max(weit, f.dh(x, y, z, fern, 1)); }
+    assert.ok(weit > 5 && nah < 1, `${name}: am Fluss ${nah.toFixed(1)} m, fern ${weit.toFixed(1)} m`);
+  }
+});
+function createFormen(name) { return FORMEN.map((m) => m({ seed: 3, R })).find((f) => f.name === name); }

@@ -10,8 +10,12 @@ import { createGlazial } from './glazial.js?v=20261210-formen5';
 import { createInselberge } from './inselberge.js?v=20261210-formen5';
 import { createFlussformen } from './flussformen.js?v=20261210-formen5';
 import { createKuestenformen } from './kuestenformen.js?v=20261210-formen5';
+import { createTurmkarst } from './turmkarst.js?v=20261212-funde';
+import { createBasaltsaeulen } from './basaltsaeulen.js?v=20261212-funde';
+import { createTafelberge } from './tafelberge.js?v=20261212-funde';
+import { createDrumlins } from './drumlins.js?v=20261212-funde';
 
-export const FORMEN = [createErosionsrinnen, createSchichtstufen, createDuenenfelder, createKarst, createGlazial, createInselberge, createFlussformen, createKuestenformen];
+export const FORMEN = [createErosionsrinnen, createSchichtstufen, createDuenenfelder, createKarst, createGlazial, createInselberge, createFlussformen, createKuestenformen, createTurmkarst, createBasaltsaeulen, createTafelberge, createDrumlins];
 
 const SCHWELLE = 0.12, K = 1 / (1 - SCHWELLE);
 /** `aus` = Namen abgeschalteter Formen. anwenden() → Summe der gewichteten Höhenänderungen (m). */
