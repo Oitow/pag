@@ -43,4 +43,7 @@ und Eintrag in [`docs/FREMDCODE.md`](../FREMDCODE.md).
 Bilder ansehen (gucker), `STAND.md`, Push → 4. Goi testet am Handy.
 
 ## 4 · Stand
-12.12.: Plan geschrieben, Agents A/B/C gestartet.
+12.12.: Alle drei Pakete gebaut, zusammengeführt, `npm test` grün. A hat das Hauptmodell selbst gebaut (Agent durfte im Hintergrund keine Shell nutzen).
+- **A** fertig: Fläche ~60 % (Buche 49 % … Mammutbaum 74 %), fern Gehrung +2 Bildpunkte (sonst wirkten ferne Kronen dünner – Mip-Saum), Bild gleich.
+- **B** Turmkarst + Tafelberge aktiv; Basaltsäulen (Stufen nur 0,3–0,8 m) und Drumlins (zu schwach) bleiben `entwurf`.
+- **C** Flachwasser + Schaum gesehen; Glitzern nur in einer Testszene, Spülsaum im Spiel nicht gesehen.
