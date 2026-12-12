@@ -11,3 +11,10 @@
 [Seed 1337 starten](https://oitow.github.io/pag/labore/erde/?ort=ausbruch&seed=1337). Mit `&manuell=1` auf „Ausbruch“ warten. „Pause“ hält die lokale Simulation an, das Weltwetter läuft weiter. „Ufer“ wechselt die Kamera, „Sturm“ setzt das Wetter für den Vergleich, ↻ lädt den Versuch neu. „Orte & Tests“ übernimmt Seed und Radius. Sichtweite anfangs 4 km, über die Weltsteuerung änderbar.
 
 Die 24 Brocken nutzen die Körperphysik mit 30 Hz, höchstens fünf Einschläge heben Mulden aus. Die Schmelze wird im 208 × 208 m großen Ausschnitt alle 1/15 s verteilt. Die Anzeige zählt zuerst die erstarrte Menge, bei Meerwasserkontakt den dort erstarrten Anteil und zum Schluss den gesamten Basalt. Das Abkühlmodell ist für kurze Spielversuche beschleunigt. Eine Wärmeleitung im Gestein, Verdrängung von Meerwasser und Kollisionen der Brocken untereinander sind nicht simuliert.
+
+## Zweiter Schritt · Elemente am Spielort
+
+1. Derselbe Flusslöser für Vulkan und lokale Quellen. Wassergüsse haben ein begrenztes Volumen. Nur das Wasser, das die Schmelze erreicht, kann sie direkt kühlen. Gewässer behalten ihren Pegel.
+2. Positionen fest auf der Kugel. Bis zu drei örtliche Felder, ohne aktive Quelle keine Flussrechnung. Der Spielstand behält sein Schema. Flüssigkeiten und Basalt bleiben temporär.
+3. Wettereinfluss, Bodeneingriffe, Fußhöhe und Hitze am Spieler. Meteor und Wasserzauber erhalten Zugang über die Weltdienste.
+4. Über „Elemente“ im normalen Weltmenü mit dem gemeinsamen Fadenkreuz zielen. Direktlink zur Küste ohne Spielstand. Abnahme an zwei Seeds, Wasserbilanz und erneuter Vulkanvergleich.
