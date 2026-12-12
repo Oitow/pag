@@ -64,7 +64,10 @@ void main() {
   // Jahreszeit je Punkt: (laub, herbst, –, schnee); nur Laub-Punkte (art 1) werfen Laub ab und färben sich
   vec4 jzP = dot(jzKlima, jzKlima) < 1e-8 ? vec4(1.0, 0.0, 0.0, 0.0) : jzPhaeno(jzKlima, uJahr);
   float jzLw = art > 0.5 && art < 1.5 ? 1.0 : 0.0;
-  vJz = vec4(mix(1.0, jzP.x, jzLw), jzP.y * jzLw, 0.0, jzP.w);
+  // nicht alle Bäume am selben Tag (wie die 3D-Bäume, Zufall = variante)
+  float jzL = clamp(jzP.x + (variante - 0.5) * 1.2 * jzP.x * (1.0 - jzP.x), 0.0, 1.0);
+  float jzH = clamp(jzP.y + (variante - 0.5) * 1.2 * jzP.y * (1.0 - jzP.y), 0.0, 1.0);
+  vJz = vec4(mix(1.0, jzL, jzLw), jzH * jzLw, 0.0, jzP.w);
   vRicht = mv.xyz;
   #ifdef WALDMARKEN
   // Quads behalten auch nahe der Überblendzone ihre volle Größe. Punkt-Sprites sind auf 64 Pixel begrenzt.

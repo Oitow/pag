@@ -3,7 +3,7 @@
  * @zweck    Ferne Bäume als „Foto“ des echten Modells: jede Art wird aus N Richtungen und 2 Höhen (seitlich, 40° von oben) in einen Atlas (Farbe + Normale) gerendert und fern als EIN Quad (2 Dreiecke) gezeigt, das sich zur Kamera dreht; Licht aus der gebackenen Normale → sieht aus wie der nahe Baum, kostet fast nichts
  * @api      createBaumImpostor({ renderer, baeume: [{ art, geometrie, karten?: [Textur|null je Gruppe], mittelFarbe?: THREE.Color, schnee?: 0…1 (Schnee nach Normale·oben in die Kartenfarbe backen, wie baumwerk-material) }], richtungen = 8, px = 128, streulicht = 0.28, alphaTest = 0.42, spalten = 1, zone = false, saum = 0.25, mipAlpha = 0, normalStaerke = 1, schrittweise = false, eng = true, jahreszeit = null }) · huelle(p, cy, S, richtungen, rand) → [x0, x1, y0, y1] (Instanz-Attribut `ueber` optional, engine/render/ueberblenden, mit Option zone das Attribut `ueberZone` und Abstand im Shader, mit Option spalten liegen Einträge nebeneinander im Atlas, z. B. Varianten – `art` ist nur ein Schlüssel) -> { material, geometrie(art) -> BufferGeometry (Quad, für InstancedMesh), hat(art), weiter(maxBilder = 8) -> fertig, fertig, dispose() }
  *           Jahreszeit (optional): jahreszeit: { glsl: PHAENOLOGIE_GLSL, uJahr: { value }, arten: { [art]: { typ: 'sommergruen'|'immergruen'|…, bluete?: [r,g,b]|null, minHerbst?, minSchnee?, rinde?: [r,g,b] (linear) } } | (art) => {…} }
- *           → Instanz-Attribut `jzKlima` (vec3: tMittel °C, Feuchte, sinBreite – ohne Attribut: Sommer). Laub dünnt aus (Äste dahinter bleiben), Herbstfarbe je Baum, Blüte, Schnee nach der Foto-Normale.
+ *           → Instanz-Attribut `jzKlima` (vec3: tMittel °C, Feuchte, sinBreite – ohne Attribut: Sommer). Laub dünnt aus (Äste dahinter bleiben), Herbstfarbe je Baum (Zufall aus Instanzfarbe, minHerbst > 0: Laub ist schon herbstlich, nicht umfärben), frisches Laub, Blüte, Schnee nach der Foto-Normale.
  *           · jahreszeitTexel(a, laub, zweig?) -> { laub, blatt, sicht } (wie der Shader: Anteile eines Atlas-Texels) · jahreszeitArtWerte(art, schnee) -> [4] (Quad-Attribut impJz)
  * @beispiel
  *   import { createBaumImpostor } from '../../engine/render/baum-impostor.js';
@@ -62,7 +62,10 @@ export function jahreszeitArtWerte({ typ, bluete = null, minHerbst = 0, minSchne
   const q = (x) => Math.round(Math.min(1, Math.max(0, x)) * 255);
   return [(JZ_TYP_LAUBWERFEND.has(typ) ? 1 : 0) + (schnee > 0 ? 2 : 0) + 4 * (q(minHerbst) + 256 * q(minSchnee)), packe(bluete), packe(rinde ?? JZ_RINDE_STANDARD), 0];
 }
-// Phänologie je Vertex (aus jzKlima + uJahr), mit der Art verrechnet → vJz = (laub, herbst, blüte, schnee)
+// Phänologie je Vertex (aus jzKlima + uJahr), mit der Art verrechnet – dieselben Regeln wie die 3D-Bäume (Wildgrund
+// wald-baumwerk.js JZ_VERT_KOPF): Zufall je Baum aus Instanzfarbe + Breite, Bäume fallen/färben nicht alle am selben Tag,
+// Mindest-Herbst = Laub ist schon herbstlich (Goldwald) → nicht umfärben, aber im Winter kahl.
+// vJz = (Laub, Umfärben, Blüte-Anteil, Schnee) · vJzF = (Blüte rgb, frisches Laub) · vJzR = (Rinde rgb, 4·hoch + Zufall je Baum)
 const jzVertKopf = (glsl) => `
 attribute vec3 jzKlima;
 attribute vec4 impJz;
@@ -72,37 +75,52 @@ vec3 jzEntpacke(float p) { return vec3(floor(p / 65536.0), mod(floor(p / 256.0),
 ${glsl}
 `;
 const JZ_VERT = `
-{ vec4 jzP = dot(jzKlima, jzKlima) < 1e-8 ? vec4(1.0, 0.0, 0.0, 0.0) : jzPhaeno(jzKlima, uJahr);   // ohne Klima: Sommer
+{ vec3 k = jzKlima;
+  vec4 jzP = vec4(1.0, 0.0, 0.0, 0.0);
+  float jzFrisch = 0.0, jzBaum = 0.5;
+#ifdef USE_INSTANCING_COLOR
+  jzBaum = fract(sin(dot(instanceColor, vec3(12.9898, 78.233, 37.719)) + k.z * 4321.7) * 43758.5453);
+#endif
+  if (k.y > 0.0 || k.x != 0.0) {   // ohne Klima (Attribut fehlt): Sommer
+    jzP = jzPhaeno(k, uJahr);
+    float s = jzSeite(k), ph = 6.2831853 * (uJahr - 0.06);
+    jzFrisch = (1.0 - jzGlatt(0.25, -0.25, cos(ph) * s)) * jzGlatt(0.75, 0.2, sin(ph) * s) * jzGlatt(9.0, 3.0, k.x - jzAmp(k));
+  }
   float jzLw = mod(impJz.x, 2.0), jzGeb = mod(floor(impJz.x / 2.0), 2.0);
   float jzMinH = mod(floor(impJz.x / 4.0), 256.0) / 255.0, jzMinS = floor(impJz.x / 1024.0) / 255.0;
-  vJz = vec4(mix(1.0, jzP.x, jzLw), max(jzP.y * jzLw, jzMinH), jzP.z * step(0.5, impJz.y), max(jzP.w, jzMinS) * (1.0 - jzGeb));
-  // Herbstton je Baum aus der Instanz-Drehung (gleich in jeder LOD-Stufe, unabhängig vom gleitenden Ursprung)
-  vJzF = vec4(jzEntpacke(impJz.y), fract(sin(dot(instanceMatrix[0].xyz, vec3(12.9898, 78.233, 37.719))) * 43758.5453));
-  vJzR = vec4(jzEntpacke(impJz.z), iHoch); }
+  float jzUm = jzLw * (jzMinH > 0.0 ? 0.0 : 1.0);
+  float jzWechsel = 1.2 * jzP.x * (1.0 - jzP.x);
+  float jzHerbst = max(clamp(jzP.y + (jzBaum - 0.5) * 1.2 * jzP.y * (1.0 - jzP.y), 0.0, 1.0), jzMinH);
+  vJz = vec4(mix(1.0, clamp(jzP.x + (jzBaum - 0.5) * jzWechsel, 0.0, 1.0), jzLw), jzUm * jzHerbst,
+    jzP.z * 0.5 * step(0.5, impJz.y), max(jzP.w, jzMinS) * (1.0 - jzGeb));
+  vJzF = vec4(jzEntpacke(impJz.y), jzUm * jzFrisch * jzP.x);
+  vJzR = vec4(jzEntpacke(impJz.z), iHoch * 4.0 + jzBaum); }
 `;
-// Nach dem Farb-Atlas (impFarbe, Deckung in impFarbe.a): ausdünnen, färben, freigelegte Äste
+// Nach dem Farb-Atlas (impFarbe, Deckung in impFarbe.a): ausdünnen, färben (Formeln wie JZ_FRAG_KOPF der 3D-Bäume), freigelegte Äste
 const JZ_FRAG = `
 vec4 impN4 = texture2D(impNormal, vImpUv);
 float jzA = clamp(impN4.a / max(impFarbe.a, 1e-4), 0.0, 1.0);
 float jzL = min(1.0, 2.0 - 2.0 * jzA), jzAst = min(1.0, 2.0 * jzA);
-float jzBel = max(vJz.x, vJz.z);                       // Blüte hält die Krone auch vor dem Austrieb voll
-float jzBlatt = 1.0 - jzL + jzL * jzBel;
-float jzSicht = jzBlatt + jzL * (1.0 - jzBel) * (${JZ_ZWEIG.toFixed(3)} + ${(1 - JZ_ZWEIG).toFixed(3)} * jzAst);
+float jzBlatt = 1.0 - jzL + jzL * vJz.x;
+float jzSicht = jzBlatt + jzL * (1.0 - vJz.x) * (${JZ_ZWEIG.toFixed(3)} + ${(1 - JZ_ZWEIG).toFixed(3)} * jzAst);
 float jzH = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));   // Bildschirm-Raster: fein in jeder Entfernung
 if (jzH >= jzSicht) discard;
 float jzRinde = 1.0 - jzL, jzFrei = 0.0;
 { vec3 c = impFarbe.rgb;
-  vec3 hf = mix(vec3(0.86, 0.60, 0.10), vec3(0.72, 0.20, 0.06), vJzF.w);
-  // Herbst: Helligkeit bleibt; nur grünes Laub färbt sich (schon goldenes Laub der Goldwald-Varianten nicht doppelt)
-  c = mix(c, hf * (dot(c, vec3(0.2126, 0.7152, 0.0722)) / dot(hf, vec3(0.2126, 0.7152, 0.0722))), vJz.y * jzL * smoothstep(0.0, 0.04, c.g - c.r));
-  c = mix(c, vJzF.rgb * 0.85, vJz.z * jzL);              // Blüte (Fotos bekommen zusätzlich Streulicht)
+  float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+  float jzHoch = step(2.0, vJzR.w);
+  vec3 ziel = mix(vec3(0.86, 0.60, 0.10), vec3(0.72, 0.20, 0.06), vJzR.w - 4.0 * jzHoch);   // Herbstton je Baum
+  c = mix(c, ziel * (min(l, 0.3) * 1.15 / dot(ziel, vec3(0.2126, 0.7152, 0.0722))), vJz.y * jzL);   // Herbst: Ton der Zielfarbe, Helligkeit des Laubs
+  c *= 1.0 + vec3(0.2, 0.14, -0.3) * vJzF.w * jzL;                                                    // frisches Laub: heller, gelbgrün
+  float jzH2 = fract(52.9829189 * fract(dot(gl_FragCoord.xy + vec2(19.0, 7.0), vec2(0.00583715, 0.06711056))));
+  if (jzH2 < vJz.z * jzL) c = vJzF.rgb * (0.3 + 0.8 * min(l, 0.4));                                   // Blüte (wie Blattkarten: ein Teil blüht)
   if (jzH >= jzBlatt) { c = vJzR.rgb; jzRinde = 1.0; jzFrei = 1.0; }   // Laub gefallen: Ast dahinter (Normale im Atlas gehört dem Laub)
   impFarbe.rgb = c; }
 `;
 // Schnee obenauf nach der Normale des Fotos (Aufnahme-Raum: oben = (0, cos e, sin e)); Maske wie baumwerk-material.
 // Freigelegte Äste haben im Atlas die Normale des Laubs davor → nur ein schmaler Schneestreif (im Mittel ~ein Viertel).
 const JZ_SCHNEE = `
-{ float jzE = vJzR.w * ${HOCH.toFixed(4)};
+{ float jzE = step(2.0, vJzR.w) * ${HOCH.toFixed(4)};
   float jzK = dot(normalize(iN), vec3(0.0, cos(jzE), sin(jzE))) - (1.0 - vJz.w) * 1.3 + 0.12 - jzRinde * 0.6;
   float jzM = mix(smoothstep(0.0, 0.3, jzK) * (0.88 - jzRinde * 0.2), 0.25 * vJz.w, jzFrei) * min(1.0, vJz.w * 10.0);
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.70, 0.76, 0.84), jzM); }

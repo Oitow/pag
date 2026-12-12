@@ -118,7 +118,7 @@ test('Jahreszeit-Option: Art im Quad gepackt, eigener Shader, Äste-Durchgang nu
   const shader = { uniforms: {}, vertexShader: '#include <project_vertex>', fragmentShader: '#include <map_fragment>\n#include <normal_fragment_begin>' };
   mit.material.onBeforeCompile(shader);
   assert.equal(shader.uniforms.uJahr, jahreszeit.uJahr, 'dasselbe Uniform-Objekt');
-  assert.match(shader.vertexShader, /jzPhaeno\(jzKlima, uJahr\)/);
+  assert.match(shader.vertexShader, /jzPhaeno\(k, uJahr\)/);
   assert.ok(shader.fragmentShader.indexOf('discard') < shader.fragmentShader.indexOf('diffuseColor *= impFarbe'));
   ohne.dispose(); mit.dispose(); geometrie.dispose();
 });
