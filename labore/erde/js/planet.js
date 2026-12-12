@@ -9,7 +9,7 @@ import { createPlanetEingabe } from './planet-eingabe.js';
 import { richteStartEin } from './planet-startorte.js?v=20261210-perf1';
 import { createPlanetGelaende } from './planet-gelaende.js?v=20261209-zauber';
 import { createPlanetMaterialien } from './planet-materialien.js';
-import { createPlanetKacheln } from './planet-kacheln.js?v=20261210-perf1';
+import { createPlanetKacheln } from './planet-kacheln.js?v=20261212-j1';
 import { createGehen } from './planet-gehen.js?v=20261209-ui';
 // Erde-Labor: erfundener Planet mit Detailstufen, nahtlos vom Orbit bis zum Boden – und zu Fuß begehbar.
 // Würfel-Kugel + Quadtree-Kacheln (planet-baum), Geologie/Klima/Gestein einmal beim Start (geologie),
@@ -18,7 +18,7 @@ import { createGehen } from './planet-gehen.js?v=20261209-ui';
 import * as THREE from 'three';
 import { createPlanetHoehe } from './planet-hoehe.js?v=20261211-k0';
 import { ladeGeologie, sucheGratMassiv, spieleStandNach } from './planet-welt.js?v=20261210-regionen4';
-import { createNatur } from './natur.js?v=20261211-j0';
+import { createNatur } from './natur.js?v=20261212-j1';
 import { installiereDunst, aktualisiereDunst } from './dunst.js?v=20261210-dunst1';
 import { DAEMMER_FERN, daemmerFaktor, findeDaemmerHain } from './daemmerwald-ort.js';
 import { createMond } from '../../../engine/render/mond.js';
@@ -46,7 +46,7 @@ import { wildgrundLicht } from './planet-lichtstil.js?v=20261209-g1b';
 import { KLIMAZONEN } from './klimazonen.js?v=20261211-k0';
 import { WALDRAND_METER } from './waldrand.js';
 import { kuestenDunst } from './kuestenlicht.js';
-import { BODEN_PER, SCHICHT_PER } from './planet-oberflaeche.js?v=20261208-pegel';
+import { BODEN_PER, SCHICHT_PER } from './planet-oberflaeche.js?v=20261212-j3';
 import { createPlanetMinikarte } from './planet-minikarte.js?v=20261210-perf1';
 import { createAutoAufloesung, ZIELE } from './leistung.js';
 import { createPlanetMesslauf } from './planet-messlauf.js';

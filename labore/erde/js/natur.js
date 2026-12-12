@@ -15,7 +15,7 @@ import { baueGruppe } from '../../../engine/models/natur/landschaftsgruppen.js';
 import { baueFundmodell } from '../../../engine/models/natur/fundmodelle.js';
 import { createAssetCache } from '../../../engine/models/natur/natur-assets.js';
 import { baueAstbaum, baueAstbaumFern, kannAstbaum } from '../../../engine/models/natur/astbaum.js';
-import { createBaumImpostor } from '../../../engine/render/baum-impostor.js?v=20261211-k2';
+import { createBaumImpostor } from '../../../engine/render/baum-impostor.js?v=20261212-j2';
 import { uJahr, PHAENOLOGIE_GLSL, jzArt } from './jahreszeit.js';   // J2: Fotos folgen der Jahreszeit
 import { UEBER_ZONE_VERT_KOPF, UEBER_FRAG_KOPF, UEBER_FRAG, ueberZone } from '../../../engine/render/ueberblenden.js';
 import { STREU_ARTEN, STRIDE } from './natur-streu.js?v=20261211-j0';
@@ -24,7 +24,7 @@ import { bildPxProMeter, sichtgroessenStufe } from '../../../engine/render/sicht
 import { planeLodBudget } from '../../../engine/render/lod-budget.js?v=20261211-k2';
 import { baueWildgrundPalme } from './wald-palme.js';
 import { waldAusblendMitte, waldDeckung, waldStufe } from './wald-lod.js';
-import { NAH_AUS, WALD_BAUMWERK, WALD_ZONEN_BAEUME, waldBaumBasis, waldBaumSchnee, baueWaldBaum, waldBaumMaterial, waldBaumAufraeumen, waldBaumSchritt, waldBaumFertig, jzUniforms, JZ_VERT_KOPF, JZ_NATUR_VERT_KOPF, jzNaturKoerper, JZ_NATUR_FRAG } from './wald-baumwerk.js?v=20261211-k0';
+import { NAH_AUS, WALD_BAUMWERK, WALD_ZONEN_BAEUME, waldBaumBasis, waldBaumSchnee, baueWaldBaum, waldBaumMaterial, waldBaumAufraeumen, waldBaumSchritt, waldBaumFertig, jzUniforms, JZ_VERT_KOPF, JZ_NATUR_VERT_KOPF, jzNaturKoerper, JZ_NATUR_FRAG } from './wald-baumwerk.js?v=20261212-j1';
 
 const FUNDUS = new Set(['granitblock', 'schiefer', 'rohrkolben', 'seerose', 'steinpilz', 'forelle', 'barsch']);
 const VOLL = [1.08, 1.25, 0.88];

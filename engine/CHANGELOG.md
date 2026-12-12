@@ -2,6 +2,7 @@
 
 ## 2026-12-11 – Jahreszeiten (Plan docs/plaene/JAHRESZEITEN.md)
 - **neu** `world/phaenologie` 1.0.0: Laub, Herbstfarbe, Blüte, Schnee und Gras-Grün aus Klima (tMittel, Feuchte, Breite) und Jahresanteil, in JS und als gleiches GLSL (`PHAENOLOGIE_GLSL`, Test vergleicht beide). `jahresTemp` = Jahresgang der Temperatur (Wildgrund `klima.tempJetzt` nutzt ihn).
+- render/baum-impostor 1.8.0 (additiv): Option `jahreszeit: { glsl, uJahr, arten }` – Fotos folgen der Jahreszeit (Laub dünnt aus und gibt die Äste frei, Herbstton je Baum, Blüte, Schnee nach der Foto-Normale); Laub/Rinde je Texel im Alpha des Normalen-Atlas, Art-Werte als Quad-Attribut `impJz`. Ohne Option unverändert.
 - render/baumwerk-material 1.2.0 (additiv): `BAUMWERK_SCHNEE_GLSL.frag(rinde, rauheit, menge?)` – Schneemenge optional als GLSL-Ausdruck (z. B. varying aus der Phänologie) statt nur Uniform `bwSchnee`; `rinde` darf ein Ausdruck sein.
 
 ## 2026-12-11 – Weicher Übergang Foto ↔ 3D-Baum (Wildgrund)
