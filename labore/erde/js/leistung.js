@@ -47,6 +47,11 @@ export function aufloesungZwecklos(mess, stufen, jetzt) {
 export function createAutoAufloesung({ renderer, dpr = globalThis.devicePixelRatio || 1, ziel = 'max', min = MIN_PIXEL } = {}) {
   let maxPixel = Math.min(dpr, 1.5), takt = 60, q = null, pause = false, pixel = 0;
   const abst = [];
+  let innen = false, wechselMs = 0, proben = 0;
+  let summe = 0, spitze = 0;
+  function resetMessung() {
+    seitWechsel = proben = summe = spitze = 0;
+  }
   let abstI = 0, taktUhr = 0, warm = 0;
   let stufen = [], mess = [], seitWechsel = 0, sperre = 0;   // Bildzeit je Stufe; Sperre = „Auflösung hilft nicht“ (ms)
 
@@ -58,7 +63,7 @@ export function createAutoAufloesung({ renderer, dpr = globalThis.devicePixelRat
   }
   function neu() {
     stufen = aufloesungsStufen(maxPixel, Math.min(min, maxPixel));
-    mess = []; seitWechsel = 0; sperre = 0;
+    mess = []; resetMessung(); sperre = 0;
     // möglichst bei der jetzigen Schärfe weitermachen (kein Sprung beim Umschalten)
     let start = 0;
     if (pixel) for (let i = 0; i < stufen.length; i++) if (stufen[i].pixel >= pixel - 1e-3) start = i;
@@ -84,7 +89,15 @@ export function createAutoAufloesung({ renderer, dpr = globalThis.devicePixelRat
     /** Für Messfahrten: Automatik anhalten und feste, schärfste Auflösung (vergleichbar). */
     pausiere(an) { pause = !!an; neu(); },
     /** Jedes Bild mit der echten Bildzeit (ms); 0 = nicht werten (z. B. solange die Welt noch lädt). */
-    bild(dtMs) {
+    bild(dtMs, unterTage = false) {
+      if (!(dtMs > 0 && dtMs <= 500)) return;
+      // Am Eingang erst nach einem stabilen Wechsel die Messreihe trennen.
+      // Die aktuelle Auflösung bleibt erhalten, die alte Sperre entfällt.
+      wechselMs = unterTage === innen ? 0 : wechselMs + dtMs;
+      if (wechselMs >= 600) {
+        innen = unterTage; wechselMs = 0;
+        if (q && !pause && ziel !== 'aus') neu();
+      }
       if (dtMs > 0 && dtMs < 200) { abst[abstI] = dtMs; abstI = (abstI + 1) % 240; }
       taktUhr += dtMs;
       if (taktUhr > 2000) {   // Takt nur nach oben korrigieren (schwere Bilder verfälschen sonst)
@@ -95,23 +108,34 @@ export function createAutoAufloesung({ renderer, dpr = globalThis.devicePixelRat
       if (!q || pause || ziel === 'aus') return;
       if (warm < 3000) { warm += dtMs; return; }   // erste Sekunden nach dem Laden ruckeln (Kacheln, Shader) – nicht werten
       if (sperre > 0) {   // scharf bleiben, nach einer Minute neu messen (die Szene kann sich geändert haben)
-        if ((sperre -= dtMs) <= 0) { mess = []; seitWechsel = 0; q.fest(false); }
+        if ((sperre -= dtMs) <= 0) { mess = []; resetMessung(); q.fest(false); }
         return;
       }
       seitWechsel += dtMs;
       const vorher = q.nr;
-      if (seitWechsel > 800 && dtMs > 0 && dtMs < 500) mess[vorher] = mess[vorher] > 0 ? mess[vorher] + (dtMs - mess[vorher]) * 0.06 : dtMs;
+      // Resize und einzelne Shader-Hänger sollen keinen dauerhaften
+      // Engpass vortäuschen. Pro Stufe das langsamste Bild ausklammern.
+      if (seitWechsel > 400) {
+        summe += dtMs; spitze = Math.max(spitze, dtMs);
+        if (++proben >= 8) mess[vorher] = (summe - spitze) / (proben - 1);
+      }
+      if (seitWechsel > 2400) resetMessung();   // alte Last nicht unbegrenzt mitteln
       const s = q.update(dtMs / 1000);
-      if (!s) return;
-      seitWechsel = 0;
-      const zurueck = s.nr > vorher ? aufloesungZwecklos(mess, stufen, vorher) : -1;
+      // Auch auf der untersten Stufe prüfen, wo kein weiterer Wechsel auslöst.
+      const unten = vorher === stufen.length - 1 && seitWechsel >= 1600;
+      if (!s && !unten) return;
+      if (s && s.nr < vorher) mess = [];
+      const zurueck = (s ? s.nr > vorher : q.fps < zielHz() * 0.9)
+        ? aufloesungZwecklos(mess, stufen, vorher) : -1;
+      resetMessung();
+      if (!s && zurueck < 0) return;
       if (zurueck >= 0) { wende(q.setze(zurueck)?.pixel ?? stufen[zurueck].pixel); sperre = 60000; return; }
       wende(s.pixel);
     },
     text() {
       const p = pixel.toFixed(2).replace(/0$/, '') + '×';
       if (ziel === 'aus') return `fest ${p}`;
-      return `Auto ${zielHz()} · ${p}${sperre > 0 ? ' (scharf: Auflösung hilft hier nicht)' : ''}`;
+      return `Auto ${zielHz()} · ${p}${sperre > 0 ? ` · Test in ${Math.ceil(sperre / 1000)} s` : ''}`;
     },
   };
 }

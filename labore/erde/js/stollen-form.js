@@ -100,13 +100,13 @@ export function createStollenForm({ zustand = null } = {}) {
   /** Kapseln aus der Natur (Höhlen), nicht gespeichert. liste = [{ a, b, r, boden }] → Würfel, die neu gebaut werden müssen */
   function natur(liste) {
     const keys = new Set();
+    version++;   // Alte Worker-Netze dürfen das neue Mundloch noch nicht öffnen.
     for (const q of liste) {
       const k = kapsel(q.a, q.b, q.r, q.boden);
       k.natur = true;
       kapseln.push(k);
       for (const key of einordnen(kapseln.length - 1)) keys.add(key);
     }
-    version++;
     return [...keys];
   }
   if (zustand) lade(zustand);

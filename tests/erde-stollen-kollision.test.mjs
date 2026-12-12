@@ -61,3 +61,22 @@ test('Standort nach Neuladen in der Kammer, bei fehlendem Hohlraum auf dem Berg'
   n.stelleGespeichertenOrt(stand);
   assert.ok(Math.abs(cam.y - R - 13.7) < 0.002);
 });
+
+test('Entfernte Stollen werden lokal nachgeladen, benachbarte Naturhöhlen erneuern alte Netze', () => {
+  const jobs = [];
+  const s = createStollen({ THREE, planet:{radius:R,probe:()=>({h:1})}, sende:j=>{jobs.push(j);return true;},
+    zustand:{k:[gang(1.3),gang(1.3,-500)]} });
+  function lade(z) {
+    for(let i=0;i<11;i++) s.update(ort(0,z),false);
+    const liste = jobs.splice(0);
+    for(const job of liste) s.fertig({...job,index:[]});
+    return liste;
+  }
+  const nah = lade(0);
+  assert.ok(nah.length && nah.every(j=>j.k.length===1 && j.k[0][2]===0));
+  s.hoehleFertig('neu',{kapseln:[{a:[-3,R,0],b:[3,R,0],r:1.6}]});
+  const neu = lade(0);
+  assert.ok(neu.some(j=>j.k.length===2 && j.v>nah[0].v));
+  assert.ok(lade(-500).some(j=>j.k[0][2]===-500));
+  assert.ok(lade(0).some(j=>j.k.length===2));
+});
