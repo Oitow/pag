@@ -7,48 +7,10 @@ export const G = 9.81; // wie beim Gehen in Wildgrund
 export const N = 105, M = (N - 1) / 2, DX = 2, MITTE = M * N + M;
 export const xVon = i => (i % N - M) * DX;
 export const zVon = i => (Math.floor(i / N) - M) * DX;
-const nachbarn = [1,-1,N,-N,N+1,N-1,-N+1,-N-1];
+import { createSchichten } from './elemente-fluss.js';
 
 export function createLavafeld(boden, wasser) {
-  const lava = new Float32Array(N*N), basalt = lava.slice(), delta = lava.slice();
-  const gefaelle = new Float32Array(8);
-  let erstarrt = 0, meer = 0, aktiv = false;
-  function zufluss(i, dicke) { lava[i] += dicke; aktiv = true; }
-  function schritt(regen, dampf) {
-    if (!aktiv) return;
-    aktiv = false;
-    delta.fill(0);
-    for (let i=0; i<lava.length; i++) {
-      const l = lava[i];
-      if (!l) continue;
-      const unten = boden[i] + basalt[i], nass = wasser[i] > unten;
-      // Im Wasser erstarrt die eingetauchte Schicht sofort. Dünne Ränder
-      // verlieren in Luft schneller ihre gesamte Wärme als der heiße Kern.
-      const fest = Math.min(l, nass ? wasser[i]-unten+.05 : .0018 + .012*regen);
-      basalt[i] += fest;
-      erstarrt += fest*DX*DX;
-      if (nass) meer += fest*DX*DX;
-      if (nass || regen > 0) dampf?.(i, fest, nass);
-      lava[i] -= fest;
-      if (!lava[i]) continue;
-      aktiv = true;
-      if (i<N || i>=N*(N-1) || i%N===0 || i%N===N-1) continue;
-      let summe = 0, max = 0;
-      for (let k=0;k<8;k++) {
-        const j=i+nachbarn[k];
-        const fall = Math.max(0, unten+l - (boden[j]+basalt[j]+lava[j])) * (k<4 ? 1 : Math.SQRT1_2);
-        max = Math.max(max, fall);
-        summe += gefaelle[k] = fall**3;
-      }
-      if (!summe) continue;
-      const ab = Math.min(lava[i]*.72, max*.4);
-      delta[i] -= ab;
-      for (let k=0;k<8;k++) delta[i+nachbarn[k]] += ab*gefaelle[k]/summe;
-    }
-    for (let i=0; i<lava.length; i++) lava[i] += delta[i];
-  }
-  return { lava, basalt, boden, wasser, zufluss, schritt, get aktiv(){return aktiv;},
-    get erstarrt(){return erstarrt;}, get meer(){return meer;} };
+  return createSchichten({boden, wasser, n:N, dx:DX});
 }
 
 // Ein eigener, ortsfester Rahmen hält die Probe unabhängig von Kamerasprüngen.
