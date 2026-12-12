@@ -1,6 +1,6 @@
 // Geländehöhen und Schichtdicken in Metern. Ein Schritt entspricht 1/15 s.
 // „wasser“ ist der Pegel der Welt, „guss“ ein endlicher Wasservorrat pro Zelle.
-export function createSchichten({boden, wasser, n, dx, heiss=null, mitGuss=false}) {
+export function createSchichten({boden, wasser, n, dx, heiss=null, mitGuss=false, strom=null, sickerung=.0014}) {
   const lava=new Float32Array(n*n), basalt=lava.slice(), delta=lava.slice();
   const guss=mitGuss ? lava.slice() : null;
   const nachbarn=[1,-1,n,-n,n+1,n-1,-n+1,-n-1], gefaelle=new Float32Array(8);
@@ -59,7 +59,7 @@ export function createSchichten({boden, wasser, n, dx, heiss=null, mitGuss=false
       // Die natürlichen Lavaseen der Geologie sind dauerhafte Wärmequellen.
       const dampfW=kontakt+(heiss?.[i]>.3 ? Math.min(w-kontakt,.045) : 0);
       if(w) {
-        const verlust=Math.min(w-dampfW,.0014);
+        const verlust=Math.min(w-dampfW,sickerung);
         guss[i]=w-dampfW-verlust;
         verdampft+=dampfW*flaeche;
         versickert+=verlust*flaeche;
@@ -67,7 +67,11 @@ export function createSchichten({boden, wasser, n, dx, heiss=null, mitGuss=false
       if(nass || regen>0 || dampfW>0) dampf?.(i,Math.max(fest,dampfW),nass||dampfW>0);
     }
     verteile(lava,false);
-    if(guss) verteile(guss,true);
+    if(guss && strom) {
+      const fluss=strom.schritt(guss,boden,basalt,lava,wasser);
+      abfluss+=fluss.raus*flaeche;
+      aktiv ||= fluss.aktiv;
+    } else if(guss) verteile(guss,true);
   }
   return {lava,basalt,boden,wasser,guss,zufluss,schritt,
     get aktiv(){return aktiv;},get erstarrt(){return erstarrt;},get meer(){return meer;},
