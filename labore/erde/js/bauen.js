@@ -54,16 +54,23 @@ export function createBauen(welt) {
   }
   const lokal = (pl, p) => { t2.set(p.x - pl.C.x, p.y - pl.C.y, p.z - pl.C.z); return { x: t2.dot(pl.E), y: t2.dot(pl.U), z: t2.dot(pl.N) }; };
   const absolut = (pl, x, y, z, out = V()) => out.copy(pl.C).addScaledVector(pl.E, x).addScaledVector(pl.U, y).addScaledVector(pl.N, z);
-  const imStollen = (p) => !!welt.stollen && welt.stollen.abstand(p.x, p.y, p.z) < 0;
+  const inKapsel = (p) => !!welt.stollen && welt.stollen.abstand(p.x, p.y, p.z) < 0;
+  // Am Mundloch ragt die Kapsel ins Freie. Dort gilt weiter das Außenraster.
+  function imStollen(p) {
+    if (!inKapsel(p)) return false;
+    const l = p.length();
+    return l - welt.R < (welt.planet?.probe(p.x / l, p.y / l, p.z / l, 0.5).h ?? Infinity);
+  }
   const platzBei = (p, innen) => {
     if (!plaetze.length) return null;
-    innen ??= imStollen(p);
     let best = null, bd = PLATZ_R * PLATZ_R;
     for (const pl of plaetze) {
+      const d = pl.C.distanceToSquared(p);
+      if (d >= bd) continue;
+      innen ??= imStollen(p);
       // Eigene Raster für die Oberfläche und für übereinanderliegende Galerien.
       if (pl.innen !== innen || (innen && Math.abs(pl.C.length() - p.length() + AUGE) > 2.5)) continue;
-      const d = pl.C.distanceToSquared(p);
-      if (d < bd) { bd = d; best = pl; }
+      bd = d; best = pl;
     }
     return best;
   };
@@ -166,8 +173,7 @@ export function createBauen(welt) {
 
   // ---------- Vorschau berechnen ----------
   let vorlaeufig = null;   // Rahmen für den ersten Teil eines neuen Bauplatzes (Raster folgt der Blickrichtung)
-  function rahmenHier(ziel) {
-    const innen = imStollen(cam);
+  function rahmenHier(ziel, innen) {
     const pl = platzBei(ziel, innen);
     if (pl) return pl;
     const p = innen ? ziel.clone().setLength(cam.length() - AUGE) : welt.bodenPunkt(ziel, V());
@@ -182,25 +188,26 @@ export function createBauen(welt) {
     const h = huelle(teil), start = teil.art === 'fundament' ? teil.y : h[2] + 0.07;
     const ende = teil.art === 'fundament' ? teil.y + AUGE + 0.1 : h[3];
     absolut(pl, teil.x, teil.y + 0.2, teil.z, t1);
-    for (let i = 1; i < 10; i++) if (!imStollen(t2.lerpVectors(cam, t1, i / 10))) return false;
+    for (let i = 1; i < 10; i++) if (!inKapsel(t2.lerpVectors(cam, t1, i / 10))) return false;
     const n = Math.max(1, Math.ceil((ende - start) / 0.4));
     for (let i = 0; i <= n; i++) {
       const y = start + (ende - start) * i / n;
       for (const x of [h[0], teil.x, h[1]]) for (const z of [h[4], teil.z, h[5]]) {
-        if (!imStollen(absolut(pl, x, y, z, t1))) return false;
+        if (!inKapsel(absolut(pl, x, y, z, t1))) return false;
       }
     }
     return true;
   }
   function vorschauRechnen() {
-    const reichweite = imStollen(cam) ? 2 : VOR;
-    const zielW = V().copy(cam).addScaledVector(vorn, reichweite), pl = rahmenHier(zielW);
+    const innen = imStollen(cam), reichweite = innen ? 2 : VOR;
+    const zielW = V().copy(cam).addScaledVector(vorn, reichweite), pl = rahmenHier(zielW, innen);
     const ziel = lokal(pl, zielW), auge = lokal(pl, cam);
     const rot = (ausrichtung(vorn.dot(pl.E), vorn.dot(pl.N)) + drehung) % 4;
     const neigung = Math.asin(THREE.MathUtils.clamp(blick.dot(oben), -1, 1));
     const teile = naheTeile(pl, ziel.x, ziel.z);
     const teil = einrasten(wahl, ziel.x, ziel.z, rot, teile, { boden: pl.boden, wunschY: auge.y + Math.tan(neigung) * reichweite - 0.8 });
     let r = pruefe(teil, teile, pl.boden);
+    if (r.ok && !pl.innen && imStollen(zielW)) r = { ok: false, grund: 'Zum Innenbau in den Stollen gehen' };
     if (r.ok && pl.innen && !passtInStollen(pl, teil)) r = { ok: false, grund: 'Mehr Platz im Fels nötig' };
     if (r.ok && baumImWeg(pl, teil)) r = { ok: false, grund: 'Baum/Fels im Weg' };
     const fehl = fehlt(wahl, (id) => inventar.zaehle(id));
@@ -248,6 +255,8 @@ export function createBauen(welt) {
   function anvisiert() {   // erstes Teil auf dem Blickstrahl (bis 6 m)
     for (let s = 0.3; s <= 6; s += 0.1) {
       t1.copy(zielO).addScaledVector(zielD, s);
+      // Ein Wechsel des Bauplatzes darf den Blickstrahl nicht durch Fels führen.
+      if (welt.stollen?.fest(t1.x, t1.y, t1.z)) return null;
       const pl = platzBei(t1);
       if (!pl) continue;
       const p = lokal(pl, t1);
@@ -356,9 +365,18 @@ export function createBauen(welt) {
     },
     /** Höhe über R der begehbaren Oberseite unter p (p = Augenpunkt; Stufen bis 0,55 m werden erstiegen) oder null. */
     bodenUnter(p) {
-      const pl = platzBei(p); if (!pl) return null;
-      const l = lokal(pl, p), y = oberflaeche(naheTeile(pl, l.x, l.z, 3), l.x, l.z, l.y - AUGE + 0.55);
-      return y === null ? null : absolut(pl, l.x, y, l.z, t1).length() - welt.R;
+      // Auch die Nahwelt fragt häufig ab. Erst bei einer tatsächlich begehbaren
+      // Fläche im Umkreis brauchen wir die teurere Stollen- und Geländeprobe.
+      let innen, hoehe = null;
+      for (const pl of plaetze) {
+        if (pl.C.distanceToSquared(p) > PLATZ_R * PLATZ_R) continue;
+        const l = lokal(pl, p), y = oberflaeche(naheTeile(pl, l.x, l.z, 3), l.x, l.z, l.y - AUGE + 0.55);
+        if (y === null) continue;
+        innen ??= imStollen(p);
+        if (pl.innen !== innen || (innen && Math.abs(l.y - AUGE) > 2.5)) continue;
+        hoehe = Math.max(hoehe ?? -Infinity, absolut(pl, l.x, y, l.z, t1).length() - welt.R);
+      }
+      return hoehe;
     },
   };
   welt.dienste.bau = dienste;

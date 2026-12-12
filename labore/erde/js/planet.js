@@ -7,10 +7,10 @@ import { createErwWelt } from './planet-erwwelt.js?v=20261212-berg1';
 import { createPlanetGrafik } from './planet-grafik.js';
 import { createPlanetEingabe } from './planet-eingabe.js';
 import { richteStartEin } from './planet-startorte.js?v=20261212-berg1';
-import { createPlanetGelaende } from './planet-gelaende.js?v=20261212-berg1';
+import { createPlanetGelaende } from './planet-gelaende.js?v=20261212-s2';
 import { createPlanetMaterialien } from './planet-materialien.js';
 import { createPlanetKacheln } from './planet-kacheln.js?v=20261212-j1';
-import { createGehen } from './planet-gehen.js?v=20261209-ui';
+import { createGehen } from './planet-gehen.js?v=20261212-s2';
 // Erde-Labor: erfundener Planet mit Detailstufen, nahtlos vom Orbit bis zum Boden – und zu Fuß begehbar.
 // Würfel-Kugel + Quadtree-Kacheln (planet-baum), Geologie/Klima/Gestein einmal beim Start (geologie),
 // Höhe/Farbe je Punkt (planet-hoehe), Natur aus dem Naturfundus (natur-streu → natur),
@@ -29,7 +29,7 @@ import { setzeJahr, startTag, JAHR_ZWANG } from './jahreszeit.js';
 import { createInventar } from '../../../engine/gameplay/inventar.js';
 import { maxStufeFuer } from './planet-baum.js';
 import { ZELLEN } from './kachel-bau.js';
-import { createErweiterungen } from './erweiterungen.js?v=20261212-berg1';
+import { createErweiterungen } from './erweiterungen.js?v=20261212-s2';
 import { createVulkanRauch } from './vulkan-rauch.js';
 import { createWolken } from './wolken.js';
 import { createPlanetNacht } from './planet-nacht.js?v=20261212-berg1';
@@ -48,7 +48,7 @@ import { WALDRAND_METER } from './waldrand.js';
 import { kuestenDunst } from './kuestenlicht.js';
 import { BODEN_PER, SCHICHT_PER } from './planet-oberflaeche.js?v=20261212-ufer';
 import { createPlanetMinikarte } from './planet-minikarte.js?v=20261210-perf1';
-import { createAutoAufloesung, ZIELE } from './leistung.js';
+import { createAutoAufloesung, ZIELE } from './leistung.js?v=20261212-s2';
 import { createPlanetMesslauf } from './planet-messlauf.js';
 import { createSchattenCache } from './schatten-cache.js';
 import { createPlanetTurm } from './planet-turm.js';
@@ -481,6 +481,7 @@ const grau = new THREE.Color(), abend = new THREE.Color(1, 0.55, 0.3);
 const blau = new THREE.Color(0x8fbfea), nacht = new THREE.Color(0x0a1020), schwarz = new THREE.Color(0x01030a), himmel = new THREE.Color();
 let cpuMs = 0;   // Hauptthread-Zeit je Bild (geglättet) – fürs Info-Feld: CPU- oder grafikgebunden?
 let alt = performance.now(), fpsT = 0, fpsN = 0, fps = 0, info = { angezeigt: 0, gebaut: 0, laufend: 0, offen: 0 };
+let unterTageZuletzt = false;
 let geladen = false, tempoAnzeige = 0;
 const ladeEl = document.getElementById('load');
 
@@ -488,7 +489,7 @@ function bild() {
   const jetzt = performance.now(), dtMs = jetzt - alt, dt = Math.min(0.1, dtMs / 1000);
   alt = jetzt;
   if (geladen && bildzeiten && !document.hidden && (!HOFFLUG || (S.hofFliegt && S.hoflauf !== null)) && (!WALDRAND.gang || (S.waldrandLaeuft && S.waldrandMeter !== null))) bildzeiten.bild(jetzt);
-  aufl.bild(geladen ? dtMs : 0);   // Bildrate-Ziel: Auflösung anpassen (erst, wenn die Welt steht)
+  aufl.bild(geladen ? dtMs : 0, unterTageZuletzt);   // Bildrate-Ziel: Auflösung anpassen (erst, wenn die Welt steht)
   fpsT += dtMs / 1000; fpsN++; if (fpsT > 0.5) { fps = fpsN / fpsT; fpsT = 0; fpsN = 0; }
 
   oben.copy(cam).normalize();
@@ -533,7 +534,8 @@ function bild() {
   // Nie unter den Boden (Augenhöhe 1,7 m), nie zu weit weg. Zu Fuß: im tiefen Wasser schwimmen (Kopf über Wasser).
   if (geladen) S.taldemo?.flug(dt);
   probenLauf(dt, jetzt, geladen, info);
-  const { hoeheBoden: hoeheNeu, g2 } = gehModul.halteAmBoden(dt, { altPos, kleben, fallVAnfang, warAmBoden });
+  const { hoeheBoden: hoeheNeu, g2, unterTage } = gehModul.halteAmBoden(dt, { altPos, kleben, fallVAnfang, warAmBoden });
+  unterTageZuletzt = unterTage;
   hoeheBoden = hoeheNeu;
   tempoAnzeige = THREE.MathUtils.lerp(tempoAnzeige, cam.distanceTo(altPos) / Math.max(dt, 1e-3), 0.1);
 

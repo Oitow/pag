@@ -3,8 +3,8 @@
 // k = Kontext von planet.js: feste Werte direkt, späte/veränderliche Bindungen (strom, grasTeppich, worker, wi, kachelVersion) als Zugriffsfunktionen.
 import * as THREE from 'three';
 import { createVoxelErde } from './voxel-erde.js';
-import { createStollen } from './stollen.js?v=20261212-berg1';
-import { createAktionen } from './aktionen.js?v=20261212-berg1';
+import { createStollen } from './stollen.js?v=20261212-s2';
+import { createAktionen } from './aktionen.js?v=20261212-s2';
 import { verbindeStollen } from './gelaende-arten.js';
 
 export function createPlanetGelaende(k) {
