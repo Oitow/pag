@@ -12,6 +12,9 @@
 | Baumwerk: ein Baum-Generator (`engine/models/natur/baumwerk*.js`, `engine/render/baumwerk-*.js`, `labore/treeclaude/`, Bäume in `labore/erde/js/natur.js`; Plan `docs/plaene/BAUMWERK.md`) | Claude | `ccr-a0958b94-kpnwzd` | 10.12. | B1 Baukasten → B2 Wildgrund → B3 Aufräumen |
 | Klimazonen & lebendige Vegetation K0–K5 (`labore/erde/js/klimazonen.js`, `natur-streu.js`, Baumwerk-Arten, `engine/models/natur/pflanze-zonen.js`, Schnee in `baumwerk-material.js`/`wald-baumwerk.js`; Plan `docs/plaene/KLIMAZONEN.md`) | Claude (+ Agents Baumarten/Bodenpflanzen/Schnee) | `ccr-a0958b94-kpnwzd` | 11.12. | 10 neue Klimazonen, Waldstruktur, Wärme |
 | Asset-Baukasten P2: Bauplan-Generator (`engine/world/bauplan.js`) | Claude | `claude/bau-bauplan` | 06.12. | Plan `docs/plaene/ASSET-BAUKASTEN.md` P2 |
+| Funde A: Tangram-Fernbäume (`engine/render/impostor-umriss.js`, Option `umriss` in `engine/render/baum-impostor.js`; Plan `docs/plaene/FUNDE-DEZ.md`) | Claude (+ Agent) | `claude/great-wozniak-m421sr` | 12.12. | Weniger Überzeichnung im Fernwald |
+| Funde B: neue Geländeformen (`labore/erde/js/gelaendeformen/{turmkarst,basaltsaeulen,tafelberge,drumlins}.js`) | Claude (+ Agent) | `claude/great-wozniak-m421sr` | 12.12. | Landmarken aus glsl-studies |
+| Funde C: lebendige Küste (`engine/render/wasser-ufer.js`, Wasserteil `planet-oberflaeche.js`) | Claude (+ Agent) | `claude/great-wozniak-m421sr` | 12.12. | Glitzern, Spülsaum, Flachwasser nach Ultra-Water |
 | Lebende Welt Nebenprojekt (`labore/lebende-welt/`, Plan `docs/plaene/LEBENDE-WELT.md`) | Claude (+ Agents je Phase) | `claude/lebende-welt-*` | 30.11. | Kern zerlegen, dann parallel Schönheit, Materialien, Partikel, Größe |
 
 ## Geteilte Dateien (nur beim Zusammenführen ändern)
