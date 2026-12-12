@@ -24,3 +24,10 @@ Die 24 Brocken nutzen die Körperphysik mit 30 Hz, höchstens fünf Einschläge 
 [Direkt an die Küste](https://oitow.github.io/pag/labore/erde/index.html?ort=elemente&seed=1337) oder im Menü unter Spiel → Elemente. Fadenkreuz auf den Boden richten, Lava antippen, während des Zuflusses Wasser darübergeben. Alternativ einen Graben ziehen oder einen Damm aufschütten und den Flussweg vergleichen. ↻ entfernt die Schichten, in der Vulkanprobe startet es den gesamten Versuch neu. × schließt die Leiste und nimmt den dort aktivierten Sturm zurück.
 
 Der freie Versuch nutzt bis zu drei getrennte, jeweils 56 m breite Ausschnitte. Bei Bedarf weicht der älteste ruhende Ausschnitt. Am Rand läuft Wasser aus dem Versuch, Schmelze erstarrt dort. Schichten werden weder zwischen Ausschnitten übertragen noch im Spielstand gespeichert. Wasserstand, Wärmeverlust und Versickerung sind vereinfachte Spielregeln. Am Küstenschlot landen die Güsse direkt im größeren Feld des Vulkans.
+
+## Dritter Schritt · Fluss und Staudamm
+
+1. Einen lokalen Fluss in Wildgrund speisen. Der Zufluss reagiert auf Regen, der Abfluss folgt dem Gelände.
+2. Damm im Flussbett aufbauen, öffnen und wieder schließen. Jede Änderung muss die tatsächliche Wasserverteilung beeinflussen.
+3. Überflutete Ufer, Überlauf und die Welle nach dem Öffnen sichtbar machen. Der Versuchsstart bleibt vom Spielstand getrennt.
+4. Volumenbilanz, Rückstau und Durchbruch prüfen. Bedienung und Ansicht im Hoch- und Querformat testen.
