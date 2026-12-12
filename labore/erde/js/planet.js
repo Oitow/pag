@@ -350,6 +350,7 @@ const nachtModul = createPlanetNacht({
   get neigung() { return neigung; }, set neigung(v) { neigung = v; },
 });
 const { n: ns, nachtLage, nachtAktualisieren, stelleGespeichertenOrt } = nachtModul;
+if (AUSBRUCH) erwWelt.ohneStartgeschenke = true;   // Kein Saatgut-Hinweis vor dem Schlot
 erw = createErweiterungen(erwWelt, stand?.erw);
 nachtModul.richteKnopfEin();
 
@@ -747,7 +748,7 @@ await richteStartEin(Object.defineProperties(S, Object.getOwnPropertyDescriptors
   get ortBereit() { return ortBereit; }, set ortBereit(v) { ortBereit = v; },
 })));
 const vulkanLink = document.getElementById('bAusbruch');
-vulkanLink.href = '?ort=ausbruch&seed=' + SEED + '&r=' + R / 1000;
+if (vulkanLink) vulkanLink.href = '?ort=ausbruch&seed=' + SEED + '&r=' + R / 1000;
 if (AUSBRUCH) {
   const { createAusbruch } = await import('./ausbruch.js');
   S.ausbruch = createAusbruch({ R, cam, spieler, erwWelt, oben, vorn, planet, zw, SEED, anker, P, geo, orte, setzeOrt, melde, setzeGehen, MENUE, menueZeigen, verformeViele, set neigung(v) { neigung = v; }, set auto(v) { auto = v; } });
