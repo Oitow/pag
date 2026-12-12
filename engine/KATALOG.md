@@ -1387,7 +1387,7 @@ if (gedrueckt('rollen') && !ausdauer.zahle('rollen')) absicht.rollen = false;
 ausdauer.update(dt);              // Erholung (nach Verzögerung seit dem letzten Verbrauch)
 ```
 
-Genutzt von: – · Tags: ausdauer, stamina, sprint, klettern, schwimmen, rolle, erschoepft, gameplay · THREE: nein
+Genutzt von: erde · Tags: ausdauer, stamina, sprint, klettern, schwimmen, rolle, erschoepft, gameplay · THREE: nein
 
 ### bedrohung · `engine/gameplay/bedrohung.js` · v1.0.0 · entwurf
 Klassische Aggro-Tabelle: Bedrohung je Gegner und Quelle, Zielwechsel erst bei 110 %, Spott, Heilungs-Bedrohung
@@ -2038,7 +2038,7 @@ import { WAFFEN } from '../../engine/gameplay/nahkampf-daten.js';
 const s = WAFFEN.schwert.leicht[0]; // { clip:'schlagen', vorlauf, aktiv, nachlauf, schaden, reichweite, winkel, wucht, stoss, schritt }
 ```
 
-Genutzt von: – · Tags: kampf, nahkampf, waffe, kombo, daten, mmo · THREE: nein
+Genutzt von: erde · Tags: kampf, nahkampf, waffe, kombo, daten, mmo · THREE: nein
 
 ### nahkampf · `engine/gameplay/nahkampf.js` · v1.0.0 · entwurf
 Deterministischer Action-Nahkampf als reine Logik: Kombo-Kette, schwerer Schlag, Block/Parade, Ausweichen, Taumeln, Kegel-Treffer
@@ -2054,7 +2054,7 @@ nk.angriff('leicht');
 for (const e of nk.update(dt, { x, y, z, yaw }, [{ id:'wolf', x:1, y:0, z:2, radius:0.5 }])) if (e.typ === 'treffer') kampf.schade(...);
 ```
 
-Genutzt von: enklave, figuren · Tags: kampf, nahkampf, kombo, waffe, parade, ausweichen, block, mmo, deterministisch · THREE: nein
+Genutzt von: enklave, erde, figuren · Tags: kampf, nahkampf, kombo, waffe, parade, ausweichen, block, mmo, deterministisch · THREE: nein
 
 ### progression · `engine/gameplay/progression.js` · v1.0.0 · entwurf
 Stufen 1–15 (XP-Kurve), Talentpunkte, Klassen-Attribute pro Stufe und Talentbaum (3 Zweige × 4 Talente je Klasse) als reine Logik; werte() summiert Grund + Stufe + Talente + Ausrüstung
