@@ -29,11 +29,11 @@ import { setzeJahr, startTag, JAHR_ZWANG } from './jahreszeit.js';
 import { createInventar } from '../../../engine/gameplay/inventar.js';
 import { maxStufeFuer } from './planet-baum.js';
 import { ZELLEN } from './kachel-bau.js';
-import { createErweiterungen } from './erweiterungen.js?v=20261212-s2';
+import { createErweiterungen } from './erweiterungen.js?v=20261212-fels1';
 import { createVulkanRauch } from './vulkan-rauch.js';
 import { createWolken } from './wolken.js';
 import { createPlanetNacht } from './planet-nacht.js?v=20261212-berg1';
-import { createPlanetAktionen } from './planet-aktionen.js?v=20261212-berg1';
+import { createPlanetAktionen } from './planet-aktionen.js?v=20261212-fels1';
 import { createErsteStunde } from './erste-stunde.js';
 import { createFernSchatten } from './fernschatten.js?v=20261210-perf1';
 import { createGrasTeppich } from './gras-teppich.js';
@@ -363,6 +363,7 @@ function melde(text, gut = true) {
   clearTimeout(meldungT); meldungT = setTimeout(() => { meldungEl.style.opacity = 0; }, 2200);
 }
 const aktionenHud = createPlanetAktionen({
+  erwWelt,
   spieler, cam, blick, loch, natur, stollen, aktionen, inventar, zw, ns, spielstand, melde, speichern, nachtAktualisieren, VOXEL_MODUS, TALDEMO, PILOT,
   get erw() { return erw; }, get clutterTasche() { return S.clutterTasche; }, get handfeuer() { return S.handfeuer; },
   set speicherBereit(v) { speicherBereit = v; },

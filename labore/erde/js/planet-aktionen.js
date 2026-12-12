@@ -2,6 +2,7 @@
 // Ziel-Anzeige am Fadenkreuz, Tascheninhalt als Text, Zeitraffer- und Reset-Knopf, regelmäßiges Sichern.
 // `h.invText` ist der Tascheninhalt für das HUD; späte Bindungen (erw, clutterTasche, handfeuer) kommen über Getter von `k`.
 import * as THREE from 'three';
+import { felsText } from './felsprobe.js';
 import { gegenstandName } from './aktionen.js';
 import { WERKZEUGE } from './herstellen-daten.js';
 import { zielO, zielD } from './planet-ziel.js?v=20261210-zielen1';
@@ -44,13 +45,22 @@ export function createPlanetAktionen(k) {
     }
     const re = k.erw.aktion(was, z);
     if (re) { melde(re.text, re.ok); h.invText = inventarText(); speichern(); return; }
+    // Fundtaschen, Gegenstände und Modulaktionen behalten Vorrang.
+    if (was === 'nehmen' && z?.art !== 'natur' && !VOXEL_MODUS && stollen.innen()) {
+      const bericht = felsText(k.erwWelt);
+      if (bericht) { melde(bericht, !bericht.startsWith('Dünne')); return; }
+    }
     if (!z) { melde('Nichts in Reichweite', false); return; }
     let r;
     if (was === 'nehmen') r = z.art === 'natur' ? aktionen.nehmen(z.o) : { ok: false, text: 'Hier ist nichts zum Nehmen – graben?' };
     else if (was === 'graben') r = z.art === 'natur' ? aktionen.nehmen(z.o) : aktionen.graben(z.p, z.richtung);
     else if (kammerAktiv()) r = z.art === 'boden' ? aktionen.graben(z.p, z.richtung, true) : { ok: false, text: 'Auf die Felswand zielen' };
     else r = aktionen.bauen(z.p, z.richtung ?? blick.clone());
-    melde(r.text, r.ok);
+    if (was === 'bauen' && r.ok && kammerAktiv()) {
+      const bericht = felsText(k.erwWelt);
+      if (bericht) r.text += ' · ' + bericht;
+    }
+    melde(r.text, r.ok && !r.text.includes('Dünne Decke!'));
     h.invText = inventarText();
   }
   const nehmenEl = document.getElementById('aNehmen');
