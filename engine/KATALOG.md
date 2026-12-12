@@ -199,6 +199,7 @@
 | sichtgroessen-lod | `engine/render/sichtgroessen-lod.js` | Wählt die Modellstufe nach projizierter Größe auf dem Bildschirm. Hysterese bremst Wechsel bei kleinen Kamerabewegungen. | entwurf |
 | splat-look | `engine/render/splat-look.js` | Gaussian-Splat-Look für eine fertige Szene: das Bild wird klein gerendert und als zehntausende weiche, längliche Gauß-Flecken neu gemalt (entlang der Kanten ausgerichtet, nah größer als fern) – Stil-Experiment, keine echten 3D-Splats | entwurf |
 | ueberblenden | `engine/render/ueberblenden.js` | Weiches Überblenden zwischen Detailstufen (LOD) per Bildschirm-Raster: zwei Stufen zeichnen sich mit Gegen-Vergleich auf dasselbe 4×4-Raster → keine Lücke, kein Doppel, kein Ploppen; je Instanz ein Wert `ueber` | entwurf |
+| wasser-ufer | `engine/render/wasser-ufer.js` | Lebendige Küste nur mit Pixelrechnung (kein Extra-Durchlauf, keine Render-Targets): Sonnenglitzern aus endlich vielen Facetten, Spülsaum mit nassem Sand, sandig-grünes Flachwasser und alternder Schaum. Techniken nach IanCadle/Ultra-Water (MIT, © 2026 Humpalumps) | entwurf |
 | zauber-effekte | `engine/render/zauber-effekte.js` | Leichte Zauber-Effekte fürs Handy: ein Partikel-Points-Objekt (Funken, Schweife), leuchtende Geschoss-Kugeln, Schockwellen-Ringe, Blitze, Erdstacheln, Schutz-Aura, Meteor-Sturz – alles aus Pools | entwurf |
 | modul-bewohner | `engine/spiel/modul-bewohner.js` | Spiel-Modul 'bewohner': 6–10 Siedler an welt.ort('siedlung') mit Tagesablauf (character-brain, Stunde aus himmel.uhr), Namensschildern, Entität je Bewohner (Team freund), Treffer/Tod-Reaktion, LOD (ferne NPCs seltener, ganz ferne eingefroren) | entwurf |
 | modul-dorf | `engine/spiel/modul-dorf.js` | Spiel-Modul 'dorf': Startdorf Erlenwacht am Ort 'siedlung' – Plan (world/dorf-plan) + Gebäude/Kleinkram (models/bau) als Instanzen mit Kollision (render/bau-instanzen), Licht in der Nacht (render/licht-pool), Platz + Gassen als Boden, Felder voller Beete, Brücke über den Erlbach, Treffpunkt-Stationen (Brunnen, Schrein, Anschlagbrett, Amboss, Lagerfeuer) für Tutorial und Spieler | entwurf |
@@ -527,6 +528,8 @@
 | gitter | raum-gitter, worldgen-grid |
 | glanz | wasser-glanz |
 | gleiten | character-motor, character-anim-zustand |
+| glitzern | wasser-ufer |
+| glsl | wasser-ufer |
 | glut | grosszauber-riss-ansicht |
 | graben | grosszauber-riss, fundmodelle, gelaende-journal, voxel-kugel, welt-aenderung |
 | grading | psx |
@@ -638,6 +641,7 @@
 | krit | kampf-werte |
 | krone | character-parts-hut, character-parts-kopf, laub-klumpen, riesenbaum-krone, laub-karten |
 | kronen | kronen-lichtkarte |
+| kueste | wasser-ufer |
 | kugel | kugelraster, nahwelt, voxel-kugel |
 | körper | character-parts, figur-form, figur-haut, figur-koerper |
 | l-system | baum-skelett |
@@ -839,7 +843,7 @@
 | schaedel | kleinzeug |
 | schal | character-parts-zubehoer |
 | schatten | kronen-lichtkarte, mond, qualitaet, modul-himmel, riesenwald-teile, himmel |
-| schaum | fluss-mesh, wasser-glanz |
+| schaum | wasser-ufer, fluss-mesh, wasser-glanz |
 | scherbe | kleinzeug |
 | schild | character-ausruestung, ziel-rahmen |
 | schilf | pflanze-boden |
@@ -870,7 +874,7 @@
 | sekundaer | character-sekundaer |
 | seltenheit | beute, gegenstaende-daten |
 | server | befehle |
-| shader | baumwerk-material, figur-material, gauss-wolke, grosszauber-riss-ansicht, grosszauber-sturm-ansicht, grosszauber-welle-ansicht, laub-karten, natur-material, natur-oberflaeche, niederschlag, psx, splat-look, ueberblenden, zauber-effekte, fluss-mesh, himmel, phaenologie, wasser-glanz |
+| shader | baumwerk-material, figur-material, gauss-wolke, grosszauber-riss-ansicht, grosszauber-sturm-ansicht, grosszauber-welle-ansicht, laub-karten, natur-material, natur-oberflaeche, niederschlag, psx, splat-look, ueberblenden, wasser-ufer, zauber-effekte, fluss-mesh, himmel, phaenologie, wasser-glanz |
 | sicht | character-sinne |
 | siedlung | modul-bewohner, modul-dorf, dorf-plan |
 | skelett | character-rig, baum-skelett, baumwerk-skelett, riesenknochen |
@@ -913,6 +917,7 @@
 | stil | splat-look |
 | stimmung | psx |
 | strahl | kollision |
+| strand | wasser-ufer |
 | strasse | fundorte |
 | strassen | worldgen-wege |
 | strauch | pflanze-busch |
@@ -972,7 +977,7 @@
 | tutorial | aufgaben, modul-tutorial, tutorial-daten, aufgaben-anzeige, welt-plan |
 | ueberblenden | ueberblenden |
 | ueberzeichnen | impostor-umriss |
-| ufer | landschaftsgruppen, terrain-farben, wasser-glanz |
+| ufer | landschaftsgruppen, wasser-ufer, terrain-farben, wasser-glanz |
 | uhr | zeit, modul-himmel |
 | ui | modul-oberflaeche, oberflaeche-fenster, aufgaben-anzeige, chat, figur-editor, figur-schild, hud, inventar-ansicht, kampf-leiste, menue, minikarte, treffer-zahlen, zauber-leiste, ziel-rahmen |
 | umfallen | character-reaktion |
@@ -1006,7 +1011,7 @@
 | waldläufer | klassen-daten |
 | wand | grosszauber-wand, grosszauber, klettern, grosszauber-mesh, grosszauber-wand-ansicht, zauber-gross |
 | wandern | character-steering |
-| wasser | grosszauber-welle, grosszauber-welle-ansicht, modul-welt, fluss-mesh, terrain-mesh, wasser-glanz, worldgen-adapter, worldgen-hydrology, worldgen-rivers |
+| wasser | grosszauber-welle, grosszauber-welle-ansicht, wasser-ufer, modul-welt, fluss-mesh, terrain-mesh, wasser-glanz, worldgen-adapter, worldgen-hydrology, worldgen-rivers |
 | webaudio | klang |
 | wedel | pflanze-formen |
 | weg | riesenwald-plan |
@@ -1015,7 +1020,7 @@
 | wegpunkt | modul-tutorial |
 | wegweiser | bau-wegbau |
 | welle | grosszauber-welle, grosszauber, grosszauber-mesh, grosszauber-welle-ansicht, zauber-gross |
-| welt | noise, rng, sdf-netz, sdf, grosszauber, kampf, welt-dinge, modul-welt, zauber-gross, boden-anpassung, chunk-strom, dorf-plan, fern-wald, fluss-mesh, fundorte, gelaende-journal, gras-feld, kollision, kugel-region, kugelraster, nahwelt, scatter-mesh, terrain-farben, terrain-mesh, voxel-kugel, wasser-glanz, wege-lage, wege-mesh, welt-aenderung, welt-plan-formen, welt-plan, welt-regionen, welt-streu, worldgen-adapter, worldgen-biomes, worldgen-chunkfluss, worldgen-chunks, worldgen-climate, worldgen-erosion, worldgen-grid, worldgen-height, worldgen-hydrology, worldgen-path, worldgen-presets, worldgen-query, worldgen-rivers, worldgen-scatter, worldgen-shape, worldgen-sites, worldgen-vegetation, worldgen-wege, worldgen |
+| welt | noise, rng, sdf-netz, sdf, grosszauber, kampf, welt-dinge, wasser-ufer, modul-welt, zauber-gross, boden-anpassung, chunk-strom, dorf-plan, fern-wald, fluss-mesh, fundorte, gelaende-journal, gras-feld, kollision, kugel-region, kugelraster, nahwelt, scatter-mesh, terrain-farben, terrain-mesh, voxel-kugel, wasser-glanz, wege-lage, wege-mesh, welt-aenderung, welt-plan-formen, welt-plan, welt-regionen, welt-streu, worldgen-adapter, worldgen-biomes, worldgen-chunkfluss, worldgen-chunks, worldgen-climate, worldgen-erosion, worldgen-grid, worldgen-height, worldgen-hydrology, worldgen-path, worldgen-presets, worldgen-query, worldgen-rivers, worldgen-scatter, worldgen-shape, worldgen-sites, worldgen-vegetation, worldgen-wege, worldgen |
 | werfen | welt-dinge |
 | werkbank | rezepte, stationen |
 | werkzeug | hand, rohstoffe, character-ausruestung |
@@ -4308,6 +4313,28 @@ nah.setAttribute… ueberWert(f, 'aus'); fern … ueberWert(f, 'ein');   // 0 = 
 ```
 
 Genutzt von: erde · Tags: render, lod, ueberblenden, dither, crossfade, instanzen, shader · THREE: nein
+
+### wasser-ufer · `engine/render/wasser-ufer.js` · v1.0.0 · entwurf
+Lebendige Küste nur mit Pixelrechnung (kein Extra-Durchlauf, keine Render-Targets): Sonnenglitzern aus endlich vielen Facetten, Spülsaum mit nassem Sand, sandig-grünes Flachwasser und alternder Schaum. Techniken nach IanCadle/Ultra-Water (MIT, © 2026 Humpalumps)
+
+- `WASSER_UFER_GLSL (alles)`
+- `GLITZERN_GLSL`
+- `SPUELSAUM_GLSL`
+- `FLACHWASSER_GLSL`
+- `SCHAUM_ALTER_GLSL`
+- `wasserUferUniforms({an,glitzer}) -> {uUferAn,uUferGlitz}`
+- `hochlaufHoehe(zeit,phase,amp)`
+- `hochlauf(tiefe,zeit,phase,amp)`
+- `UFER`
+
+```js
+import { WASSER_UFER_GLSL, wasserUferUniforms } from '../../engine/render/wasser-ufer.js';
+Object.assign(shader.uniforms, wasserUferUniforms());
+shader.fragmentShader = WASSER_UFER_GLSL + shader.fragmentShader;
+// im Fragment: uGlUV/uGlFw setzen, dann spuelsaum(…), flachwasser(…), glitzern(…), schaumAlter(…) aufrufen
+```
+
+Genutzt von: erde · Tags: wasser, ufer, kueste, strand, schaum, glitzern, shader, glsl, welt · THREE: ja
 
 ### zauber-effekte · `engine/render/zauber-effekte.js` · v1.1.0 · entwurf
 Leichte Zauber-Effekte fürs Handy: ein Partikel-Points-Objekt (Funken, Schweife), leuchtende Geschoss-Kugeln, Schockwellen-Ringe, Blitze, Erdstacheln, Schutz-Aura, Meteor-Sturz – alles aus Pools

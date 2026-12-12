@@ -10,3 +10,4 @@
 | gokayfem/glsl-studies `terrain/lib/24_tepui_cloud_forest.glsl` | MIT, © 2026 Gökay Aydoğan | Tafelberge/Tepuis nachgebaut | `labore/erde/js/gelaendeformen/tafelberge.js` |
 | gokayfem/glsl-studies `terrain/lib/26_autumn_drumlins.glsl` | MIT, © 2026 Gökay Aydoğan | Drumlins nachgebaut; Oser nur nach der Beschreibung von `59_drumlin_esker_crosscut` (Datei nicht gelesen) – Entwurf | `labore/erde/js/gelaendeformen/drumlins.js` |
 | gokayfem/glsl-studies `terrain/lib/53_basalt_column_amphitheater.glsl` | MIT, © 2026 Gökay Aydoğan | Nur Anregung (Säulenzellen mit Höhenstufen), eigene Konstruktion – Entwurf | `labore/erde/js/gelaendeformen/basaltsaeulen.js` |
+| [IanCadle/Ultra-Water](https://github.com/IanCadle/ultra-water) | MIT, © 2026 Humpalumps | Techniken nachgeschrieben (Facetten-Glitzern, Spülsaum, Schaumalterung, sandiges Flachwasser), kein Code kopiert | `engine/render/wasser-ufer.js`, Wasserteil `labore/erde/js/planet-oberflaeche.js` |

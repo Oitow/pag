@@ -46,7 +46,7 @@ import { wildgrundLicht } from './planet-lichtstil.js?v=20261209-g1b';
 import { KLIMAZONEN } from './klimazonen.js?v=20261211-k0';
 import { WALDRAND_METER } from './waldrand.js';
 import { kuestenDunst } from './kuestenlicht.js';
-import { BODEN_PER, SCHICHT_PER } from './planet-oberflaeche.js?v=20261212-j3';
+import { BODEN_PER, SCHICHT_PER } from './planet-oberflaeche.js?v=20261212-ufer';
 import { createPlanetMinikarte } from './planet-minikarte.js?v=20261210-perf1';
 import { createAutoAufloesung, ZIELE } from './leistung.js';
 import { createPlanetMesslauf } from './planet-messlauf.js';
