@@ -1,7 +1,7 @@
 /**
  * @modul    baum-impostor
  * @zweck    Ferne Bäume als „Foto“ des echten Modells: jede Art wird aus N Richtungen und 2 Höhen (seitlich, 40° von oben) in einen Atlas (Farbe + Normale) gerendert und fern als EIN Quad (2 Dreiecke) gezeigt, das sich zur Kamera dreht; Licht aus der gebackenen Normale → sieht aus wie der nahe Baum, kostet fast nichts
- * @api      createBaumImpostor({ renderer, baeume: [{ art, geometrie, karten?: [Textur|null je Gruppe], mittelFarbe?: THREE.Color, schnee?: 0…1 (Schnee nach Normale·oben in die Kartenfarbe backen, wie baumwerk-material) }], richtungen = 8, px = 128, streulicht = 0.28, alphaTest = 0.42, spalten = 1, zone = false, saum = 0.25, mipAlpha = 0, normalStaerke = 1, schrittweise = false, eng = true, jahreszeit = null }) · huelle(p, cy, S, richtungen, rand) → [x0, x1, y0, y1] (Instanz-Attribut `ueber` optional, engine/render/ueberblenden, mit Option zone das Attribut `ueberZone` und Abstand im Shader, mit Option spalten liegen Einträge nebeneinander im Atlas, z. B. Varianten – `art` ist nur ein Schlüssel) -> { material, geometrie(art) -> BufferGeometry (Quad, für InstancedMesh), hat(art), weiter(maxBilder = 8) -> fertig, fertig, dispose() }
+ * @api      createBaumImpostor({ renderer, baeume: [{ art, geometrie, karten?: [Textur|null je Gruppe], mittelFarbe?: THREE.Color, schnee?: 0…1 (Schnee nach Normale·oben in die Kartenfarbe backen, wie baumwerk-material) }], richtungen = 8, px = 128, streulicht = 0.28, alphaTest = 0.42, spalten = 1, zone = false, saum = 0.25, mipAlpha = 0, normalStaerke = 1, schrittweise = false, eng = true, jahreszeit = null, umriss = 8 (Ecken des engen Umrisses je Aufnahme, Fächer; 0 = Rechteck wie bis 1.8, engine/render/impostor-umriss) }) · huelle(p, cy, S, richtungen, rand) → [x0, x1, y0, y1] (Instanz-Attribut `ueber` optional, engine/render/ueberblenden, mit Option zone das Attribut `ueberZone` und Abstand im Shader, mit Option spalten liegen Einträge nebeneinander im Atlas, z. B. Varianten – `art` ist nur ein Schlüssel) -> { material, geometrie(art) -> BufferGeometry (Quad, für InstancedMesh), hat(art), weiter(maxBilder = 8) -> fertig, fertig, dispose() }
  *           Jahreszeit (optional): jahreszeit: { glsl: PHAENOLOGIE_GLSL, uJahr: { value }, arten: { [art]: { typ: 'sommergruen'|'immergruen'|…, bluete?: [r,g,b]|null, minHerbst?, minSchnee?, rinde?: [r,g,b] (linear) } } | (art) => {…} }
  *           → Instanz-Attribut `jzKlima` (vec3: tMittel °C, Feuchte, sinBreite – ohne Attribut: Sommer). Laub dünnt aus (Äste dahinter bleiben), Herbstfarbe je Baum (Zufall aus Instanzfarbe, minHerbst > 0: Laub ist schon herbstlich, nicht umfärben), frisches Laub, Blüte, Schnee nach der Foto-Normale.
  *           · jahreszeitTexel(a, laub, zweig?) -> { laub, blatt, sicht } (wie der Shader: Anteile eines Atlas-Texels) · jahreszeitArtWerte(art, schnee) -> [4] (Quad-Attribut impJz)
@@ -10,7 +10,7 @@
  *   const imp = createBaumImpostor({ renderer, baeume: [{ art: 'eiche', geometrie: eicheGeo }] });
  *   const fern = new THREE.InstancedMesh(imp.geometrie('eiche'), imp.material, 500);   // Instanz-Matrix: Fußpunkt, +Y = oben, Drehung, Skala
  * @tags     render, baum, impostor, billboard, atlas, lod, fern, wald, performance, handy, jahreszeit
- * @version  1.8.0
+ * @version  1.9.0
  * @status   entwurf
  * @three    ja
  */
@@ -18,6 +18,7 @@ import * as THREE from 'three';
 import { aktiviereNaturOberflaeche } from './natur-oberflaeche.js';
 import { BAUMWERK_SCHNEE_GLSL } from './baumwerk-material.js';
 import { UEBER_VERT_KOPF, UEBER_VERT, UEBER_FRAG_KOPF, UEBER_FRAG, UEBER_ZONE_VERT_KOPF } from './ueberblenden.js';
+import { umrissPolygon, umrissMitGehrung } from './impostor-umriss.js';
 
 // Schnee in die Aufnahme backen (Farbpass, Mesh steht im Ursprung → Objekt-Normale = Welt-Normale, oben = +Y); gleiche Maske wie nah
 function schneeMaterial(m, schnee, rinde) {
@@ -34,6 +35,7 @@ function schneeMaterial(m, schnee, rinde) {
 }
 
 const HOCH = 40 * Math.PI / 180;   // zweite Aufnahme-Höhe (Blick von schräg oben, z. B. Gleiter)
+const RAND_TEXEL = 3, RAND_PX = 2;   // Umriss: fester Rand in Atlas-Texeln, fern mindestens so viele Bildpunkte
 
 // ---------- Jahreszeit (Option jahreszeit) ----------
 // Alpha des Normalen-Atlas sagt, was ein Texel zeigt: 1 = Rinde, 0,5 = Laub mit Ast dahinter, 0 = nur Laub (leer: Deckung 0).
@@ -126,7 +128,11 @@ const JZ_SCHNEE = `
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.70, 0.76, 0.84), jzM); }
 `;
 
-const vertKopf = (zone) => (zone ? UEBER_ZONE_VERT_KOPF : UEBER_VERT_KOPF) + `
+const vertKopf = (zone, umriss = 0) => (zone ? UEBER_ZONE_VERT_KOPF : UEBER_VERT_KOPF) + (umriss ? `
+attribute vec3 impUmr;   // Ecke, Eintrag, S (ein Attribut: WebGL2 hat nur 16 Plätze)
+uniform sampler2D impUmriss;
+uniform vec2 impPixel;   // Meter je Bildpunkt: x · Abstand + y (perspektivisch / orthografisch)
+uniform float impRand0;` : '') + `
 attribute float impZeile, impSpalte;
 attribute vec2 impUv;
 attribute float impMitte;
@@ -135,7 +141,7 @@ varying vec2 vImpUv;
 varying vec3 vImpSeite, vImpOben, vImpZu;
 `;
 // Quad steht im Fußpunkt der Instanz, dreht sich um deren +Y zur Kamera; Bild = die Aufnahme aus der passenden Richtung
-const vertProjekt = (zone, jz = false) => (zone ? '' : UEBER_VERT) + `
+const vertProjekt = (zone, jz = false, umriss = 0) => (zone ? '' : UEBER_VERT) + `
 mat4 iM = modelMatrix * instanceMatrix;
 vec3 iBasis = iM[3].xyz;
 ${zone ? 'vUeber = ueberZoneWert(length(iBasis));' : ''}
@@ -154,9 +160,14 @@ float iE = iHoch * ${HOCH.toFixed(4)};
 vec3 iZu = normalize(iZuH * cos(iE) + iOben * sin(iE));
 vec3 iSeite = normalize(cross(iOben, iZuH));
 vec3 iAuf = cross(iZu, iSeite);
-vImpUv = vec2((impSpalte * impRichtungen + iBild + impUv.x) / (impRichtungen * impSpalten), (impZeile * 2.0 + iHoch + impUv.y) / impZeilen);
+${umriss ? `int iZ = int((impUmr.y * 2.0 + iHoch) * impRichtungen + iBild + 0.5), iEk = int(impUmr.x + 0.5);
+vec4 iT = texelFetch(impUmriss, ivec2(iEk, iZ), 0);
+float iD = max(0.0, ${RAND_PX.toFixed(1)} * (impPixel.x * length(cameraPosition - iMitte) + impPixel.y) / iS - impUmr.z * impRand0);
+vec2 iXY = clamp(iT.xy + iT.zw * iD, -impUmr.z, impUmr.z);
+vec2 iUv = (iXY + impUmr.z) / (2.0 * impUmr.z);` : 'vec2 iXY = position.xy, iUv = impUv;'}
+vImpUv = vec2((impSpalte * impRichtungen + iBild + iUv.x) / (impRichtungen * impSpalten), (impZeile * 2.0 + iHoch + iUv.y) / impZeilen);
 vImpSeite = iSeite; vImpOben = iAuf; vImpZu = iZu;
-vec4 mvPosition = viewMatrix * vec4(iMitte + (iSeite * position.x + iAuf * position.y) * iS, 1.0);
+vec4 mvPosition = viewMatrix * vec4(iMitte + (iSeite * iXY.x + iAuf * iXY.y) * iS, 1.0);
 gl_Position = projectionMatrix * mvPosition;
 ${zone ? 'if (vUeber < 0.0) gl_Position = vec4(0.0, 0.0, -2.0, 1.0);' : ''}
 ${jz ? JZ_VERT : ''}`;
@@ -179,6 +190,29 @@ export function huelle(p, cy, S, richtungen, rand = 0) {
   return [Math.max(-S, x0 - rand), Math.min(S, x1 + rand), Math.max(-S, y0 - rand), Math.min(S, y1 + rand)];
 }
 
+/** Punkte p (x, y, z …) in der Bildebene der Aufnahme k (0 … 2·richtungen − 1, wie huelle) → [X0, Y0, X1, Y1, …] (Meter). */
+export function aufnahmePunkte(p, cy, k, richtungen) {
+  const th = ((k % richtungen) / richtungen) * Math.PI * 2, e = k < richtungen ? 0 : HOCH;
+  const wx = Math.sin(th) * Math.cos(e), wy = Math.sin(e), wz = Math.cos(th) * Math.cos(e);
+  const l = Math.hypot(wz, wx), ax = wz / l, az = -wx / l, bx = wy * az, by = wz * ax - wx * az, bz = -wy * ax;
+  const aus = new Float32Array((p.length / 3) * 2);
+  for (let i = 0, j = 0; i < p.length; i += 3, j += 2) { aus[j] = p[i] * ax + p[i + 2] * az; aus[j + 1] = p[i] * bx + (p[i + 1] - cy) * by + p[i + 2] * bz; }
+  return aus;
+}
+
+// Umriss je Aufnahme (Option umriss): konvexes Polygon mit `ecken` Ecken, sonst das Rechteck dieser einen Aufnahme
+function aufnahmeUmriss(pk, ecken, rand, S) {
+  const poly = umrissPolygon(pk, { ecken, rand, grenze: S });
+  if (poly) return poly;
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  for (let i = 0; i < pk.length; i += 2) { x0 = Math.min(x0, pk[i]); x1 = Math.max(x1, pk[i]); y0 = Math.min(y0, pk[i + 1]); y1 = Math.max(y1, pk[i + 1]); }
+  if (!(x0 <= x1)) { x0 = y0 = -S; x1 = y1 = S; }
+  const a = Math.max(-S, x0 - rand), b = Math.min(S, x1 + rand), c = Math.max(-S, y0 - rand), d = Math.min(S, y1 + rand);
+  const r4 = [a, c, b, c, b, d, a, d], aus = new Float32Array(ecken * 2);
+  for (let i = 0; i < ecken; i++) { aus[2 * i] = r4[2 * Math.min(i, 3)]; aus[2 * i + 1] = r4[2 * Math.min(i, 3) + 1]; }
+  return aus;
+}
+
 /** Atlas bauen: Zeile = Art, Spalte = Richtung. Ursprung der Geometrien am Fußpunkt, +Y oben, Meter. */
 // saum: Helligkeit der Randfarbe (× mittlere Kronenfarbe) – 1 = keine dunklen Umrisse in der Ferne (alt 0.25)
 // normalStaerke: < 1 mischt die gebackene Normale mit „zur Kamera“ → keine dunklen Ränder an der Krone (1 = wie bisher)
@@ -187,7 +221,7 @@ export function huelle(p, cy, S, richtungen, rand = 0) {
 // eng: Anzeige-Quad nur so groß wie der Baum in irgendeiner Aufnahme (+3 Texel Rand) statt des ganzen Quadrats –
 //      gleiches Bild, aber ~40–70 % weniger Pixel, die Atlas lesen und dann verworfen werden (Wald: Überzeichnen sinkt)
 // jahreszeit: { glsl, uJahr, arten } – Fotos folgen der Jahreszeit (siehe Kopf); ohne die Option bleibt alles wie in 1.7.
-export function createBaumImpostor({ renderer, baeume, richtungen = 8, px = 128, streulicht = 0.28, alphaTest = 0.42, spalten = 1, zone = false, saum = 0.25, mipAlpha = 0, normalStaerke = 1, kantenfarbe = false, schrittweise = false, eng = true, jahreszeit = null } = {}) {
+export function createBaumImpostor({ renderer, baeume, richtungen = 8, px = 128, streulicht = 0.28, alphaTest = 0.42, spalten = 1, zone = false, saum = 0.25, mipAlpha = 0, normalStaerke = 1, kantenfarbe = false, schrittweise = false, eng = true, jahreszeit = null, umriss = 8 } = {}) {
   const jz = jahreszeit?.glsl && jahreszeit.uJahr ? jahreszeit : null;
   spalten = Math.max(1, Math.min(spalten | 0, baeume.length));
   const n = Math.max(1, Math.ceil(baeume.length / spalten));
@@ -195,6 +229,13 @@ export function createBaumImpostor({ renderer, baeume, richtungen = 8, px = 128,
   px = Math.min(px, Math.floor(limit / Math.max(richtungen * spalten, n * 2)));
   if (px < 1) throw new RangeError('Baum-Atlas überschreitet die maximale Texturgröße.');
   const W = richtungen * px * spalten, H = n * 2 * px;
+  // umriss: je Aufnahme ein enges Polygon (RGBA32F, ein Texel je Ecke = x, y, Gehrung; Zeile = Eintrag·2·richtungen + Aufnahme).
+  // Fern wächst der Rand im Shader um ~2 Bildpunkte (Gehrung): Mip-Stufen verschmieren die Krone über ihren Umriss hinaus.
+  umriss = umriss > 0 ? Math.max(4, Math.min(16, (umriss + 1) & ~1)) : 0;
+  if (baeume.length * 2 * richtungen > limit) umriss = 0;
+  const umrissDaten = umriss ? new Float32Array(baeume.length * 2 * richtungen * umriss * 4) : null;
+  const umrissTex = umriss ? new THREE.DataTexture(umrissDaten, umriss, baeume.length * 2 * richtungen, THREE.RGBAFormat, THREE.FloatType) : null;
+  if (umrissTex) { umrissTex.minFilter = umrissTex.magFilter = THREE.NearestFilter; umrissTex.generateMipmaps = false; }
   const ziel = (srgb) => {
     const rt = new THREE.WebGLRenderTarget(W, H, { minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false, depthBuffer: true });
     rt.texture.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
@@ -294,29 +335,46 @@ export function createBaumImpostor({ renderer, baeume, richtungen = 8, px = 128,
           renderer.clear(true, true, false);
           renderer.render(szene, cam);
           if (rt === normRT && astPass) { mesh.material = astPass; renderer.render(szene, cam); mesh.material = mat; }
+          if (umriss && rt === farbRT) umrissDaten.set(umrissMitGehrung(aufnahmeUmriss(aufnahmePunkte(p, cy, k, richtungen), umriss, RAND_TEXEL * (2 * S) / px, S)), (nr * 2 * richtungen + k) * umriss * 4);   // je Aufnahme: verteilt die Rechnung auf die Bilder
           yield;
         }
       }
       } finally { eigene?.forEach((paar) => paar?.forEach((m) => m?.dispose())); if (farbeMat !== farbMat) farbeMat.dispose(); }   // auch bei Abbruch (dispose während der Aufnahme)
       // Anzeige-Quad (um die Baummitte: x quer, y hoch; impMitte = Höhe der Mitte)
-      const [qx0, qx1, qy0, qy1] = eng ? huelle(p, cy, S, richtungen, 3 * (2 * S) / px) : [-S, S, -S, S];
       const u = (x) => (x + S) / (2 * S);
       const q = new THREE.BufferGeometry();
-      q.setAttribute('position', new THREE.Float32BufferAttribute([qx0, qy0, 0, qx1, qy0, 0, qx1, qy1, 0, qx0, qy1, 0], 3));
-      q.setAttribute('impMitte', new THREE.Float32BufferAttribute([cy, cy, cy, cy], 1));
-      q.setAttribute('normal', new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1], 3));
-      q.setAttribute('impUv', new THREE.Float32BufferAttribute([u(qx0), u(qy0), u(qx1), u(qy0), u(qx1), u(qy1), u(qx0), u(qy1)], 2));
-      q.setAttribute('impZeile', new THREE.Float32BufferAttribute([zeile, zeile, zeile, zeile], 1));
-      q.setAttribute('impSpalte', new THREE.Float32BufferAttribute([spalte, spalte, spalte, spalte], 1));
+      let ecken = 4, pos, uv;
+      if (umriss) {   // Fächer aus `umriss` Ecken; der Shader holt die Ecken der gewählten Aufnahme aus umrissTex
+        ecken = umriss;
+        const p0 = umrissDaten.subarray(nr * 2 * richtungen * umriss * 4, (nr * 2 * richtungen + 1) * umriss * 4);
+        pos = []; uv = [];
+        for (let i = 0; i < ecken; i++) { pos.push(p0[4 * i], p0[4 * i + 1], 0); uv.push(u(p0[4 * i]), u(p0[4 * i + 1])); }
+        q.setAttribute('impUmr', new THREE.Float32BufferAttribute(Array.from({ length: ecken }, (_, i) => [i, nr, S]).flat(), 3));
+        const idx = [];
+        for (let i = 1; i < ecken - 1; i++) idx.push(0, i, i + 1);
+        q.setIndex(idx);
+      } else {
+        const [qx0, qx1, qy0, qy1] = eng ? huelle(p, cy, S, richtungen, 3 * (2 * S) / px) : [-S, S, -S, S];
+        pos = [qx0, qy0, 0, qx1, qy0, 0, qx1, qy1, 0, qx0, qy1, 0];
+        uv = [u(qx0), u(qy0), u(qx1), u(qy0), u(qx1), u(qy1), u(qx0), u(qy1)];
+        q.setIndex([0, 1, 2, 0, 2, 3]);
+      }
+      const je = (w) => new Array(ecken).fill(w);
+      q.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      q.setAttribute('impMitte', new THREE.Float32BufferAttribute(je(cy), 1));
+      q.setAttribute('normal', new THREE.Float32BufferAttribute(Array.from({ length: ecken }, () => [0, 0, 1]).flat(), 3));
+      q.setAttribute('impUv', new THREE.Float32BufferAttribute(uv, 2));
+      q.setAttribute('impZeile', new THREE.Float32BufferAttribute(je(zeile), 1));
+      q.setAttribute('impSpalte', new THREE.Float32BufferAttribute(je(spalte), 1));
       if (jz) {   // Art des Eintrags für die Jahreszeit (je Quad konstant)
         const w = jahreszeitArtWerte((typeof jz.arten === 'function' ? jz.arten(art) : jz.arten?.[art]) ?? {}, schnee);
-        q.setAttribute('impJz', new THREE.Float32BufferAttribute([...w, ...w, ...w, ...w], 4));
+        q.setAttribute('impJz', new THREE.Float32BufferAttribute(Array.from({ length: ecken }, () => w).flat(), 4));
       }
-      q.setIndex([0, 1, 2, 0, 2, 3]);
       q.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, cy, 0), S * 1.5);
       quads.set(art, q);
     }
 
+    if (umrissTex) umrissTex.needsUpdate = true;
     // Three.js erzeugt Mipmaps nach renderer.render(). Erst nach der letzten Aufnahme
     // einschalten und je Textur einen leeren Renderdurchlauf auslösen.
     szene.remove(mesh);
@@ -354,8 +412,9 @@ export function createBaumImpostor({ renderer, baeume, richtungen = 8, px = 128,
     sh.uniforms.impZeilen = { value: n * 2 };
     sh.uniforms.impSpalten = { value: spalten };
     sh.uniforms.impNormal = { value: normRT.texture };
+    if (umrissTex) Object.assign(sh.uniforms, { impUmriss: { value: umrissTex }, impPixel: pixelU, impRand0: { value: RAND_TEXEL * 2 / px } });
     if (jz) sh.uniforms.uJahr = jz.uJahr;   // dasselbe Objekt (je Bild gesetzt), nicht kopiert
-    sh.vertexShader = vertKopf(zone) + (jz ? jzVertKopf(jz.glsl) : '') + sh.vertexShader.replace('#include <project_vertex>', vertProjekt(zone, !!jz));
+    sh.vertexShader = vertKopf(zone, umriss) + (jz ? jzVertKopf(jz.glsl) : '') + sh.vertexShader.replace('#include <project_vertex>', vertProjekt(zone, !!jz, umriss));
     sh.fragmentShader = UEBER_FRAG_KOPF + 'uniform sampler2D impNormal;\nvarying vec2 vImpUv;\nvarying vec3 vImpSeite, vImpOben, vImpZu;\n' + (jz ? 'varying vec4 vJz, vJzF, vJzR;\n' : '') + sh.fragmentShader
       .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n' + UEBER_FRAG)
       .replace('#include <map_fragment>', `
@@ -376,8 +435,13 @@ ${jz ? JZ_SCHNEE : ''}
   normal = normalize((viewMatrix * vec4(normalize(vImpSeite * iN.x + vImpOben * iN.y + vImpZu * iN.z), 0.0)).xyz); }`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * ${streulicht.toFixed(3)};`);
   };
+  const pixelU = { value: new THREE.Vector2(2 * Math.tan(Math.PI / 6) / 900, 0) }, groesse = new THREE.Vector2();
+  if (umrissTex) material.onBeforeRender = (r, _szene, kamera) => {   // Meter je Bildpunkt für den fernen Rand des Umrisses
+    const ziel = r.getRenderTarget(), h = Math.max(1, ziel ? ziel.height : r.getDrawingBufferSize(groesse).y), w = 2 / (kamera.projectionMatrix.elements[5] * h);
+    pixelU.value.set(kamera.isOrthographicCamera ? 0 : w, kamera.isOrthographicCamera ? w : 0);
+  };
   if (jz) material.defaultAttributeValues = { ...material.defaultAttributeValues, jzKlima: [0, 0, 0] };   // fehlt das Attribut: Sommer
-  material.customProgramCacheKey = () => 'baum-impostor' + (zone ? '-zone' : '') + (mipAlpha > 0 ? '-mip' + mipAlpha : '') + (normalStaerke !== 1 ? '-n' + normalStaerke : '') + (kantenfarbe ? '-kantenfarbe' : '') + (jz ? '-jz' : '');
+  material.customProgramCacheKey = () => 'baum-impostor' + (zone ? '-zone' : '') + (mipAlpha > 0 ? '-mip' + mipAlpha : '') + (normalStaerke !== 1 ? '-n' + normalStaerke : '') + (kantenfarbe ? '-kantenfarbe' : '') + (jz ? '-jz' : '') + (umriss ? '-u' + umriss : '');
 
   const atlas = {
     material, weiter,
@@ -385,14 +449,14 @@ ${jz ? JZ_SCHNEE : ''}
     geometrie: (art) => fertig ? quads.get(art) : undefined,
     hat: (art) => fertig && quads.has(art),
     /** Nur für Tests/Galerie: die Atlas-Texturen. */
-    atlas: { farbe: farbRT.texture, normale: normRT.texture },
+    atlas: { farbe: farbRT.texture, normale: normRT.texture, umriss: umrissTex },
     dispose() {
       if (entsorgt) return;
       entsorgt = true;
       if (!fertig) { arbeit.return(); farbMat.dispose(); normMat.dispose(); }
       for (const q of quads.values()) q.dispose();
       quads.clear();
-      material.dispose(); farbRT.dispose(); normRT.dispose();
+      material.dispose(); farbRT.dispose(); normRT.dispose(); umrissTex?.dispose();
     },
   };
   if (!schrittweise) {

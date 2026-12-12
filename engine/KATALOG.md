@@ -182,6 +182,9 @@
 | grosszauber-wand-ansicht | `engine/render/grosszauber-wand.js` | Ansicht des Großzaubers 'Erdwall': kantige Felspfeiler (InstancedMesh, Low-Poly, Risse + Moos), Erdwulst und Trümmer am Fuß, Staubwolke beim Aufsteigen und Zerfallen, Zittern beim Steigen | entwurf |
 | grosszauber-welle-ansicht | `engine/render/grosszauber-welle.js` | Ansicht der Flutwelle: gebogenes, verformtes Wellen-Gitter mit überrollendem Kamm, Schaumkrone und Fresnel-Rand, Gischt als Punkte, auslaufende Flutfläche – 3 Draw-Calls, ~3500 Dreiecke, Tiefenfarben + Schaumstreifen prozedural, keine Schatten | entwurf |
 | horde-mesh | `engine/render/horde-mesh.js` | Zeichnet eine Horde (gameplay/horde) mit wenigen Draw-Calls: je Modell und Lauf-Bild ein InstancedMesh; Hüpfer, Überschlag im Flug, Treffer-Aufblitzen, Leichen auf der Seite, Versinken | entwurf |
+| impostor-umriss | `engine/render/impostor-umriss.js` | Eng anliegender, konservativer Umriss (konvexes Polygon mit wenigen Ecken) um die Punkte einer Impostor-Aufnahme –
+        statt eines Rechtecks: weniger leere Pixel, die gerastert, gelesen und verworfen werden (Überzeichnen im Fernwald).
+        Idee nach omid3098/tangram-impostors (MIT, © 2026 Omid Saadat); hier einfach und konservativ nachgebaut. | entwurf |
 | kronen-lichtkarte | `engine/render/kronen-lichtkarte.js` | Lichtkarte unter einem Kronendach: kleines Render-Target, orthografisch entlang der Licht-(Sonnen-/Mond-)Richtung, nur Verdecker (Laub, Stämme) – selten neu gerendert (Sonne merklich gewandert oder Mitte verlassen). Liefert Sonnentupfer für beliebige beleuchtete Materialien (ein Texture-Lookup je Fragment, dämpft nur das erste Richtungslicht), GLSL für eigene Shader, CPU-Abfrage aus dem Readback (Lücken für Lichtstrahlen) und reine Helfer zur Lücken-Wahl | entwurf |
 | laub-karten | `engine/render/laub-karten.js` | Dichtes Laub als EIN instanziertes Mesh aus Blatt-Karten (zur Kamera gedreht): Blatt-Silhouette prozedural im Fragment-Shader (keine Textur), Alpha-Test bzw. alphaToCoverage, Richtungslicht mit Durchscheinen zur Sonne, dunkler Kern, Wind, exp²-Nebel + eigener Höhendunst | entwurf |
 | licht-pool | `engine/render/licht-pool.js` | Wenige echte PointLights, die sich die nächsten Lichtquellen zum Fokus greifen (Lagerfeuer bevorzugt), weich ein-/ausblenden, Feuer flackert, Laternen tags aus | entwurf |
@@ -539,7 +542,7 @@
 | halten | zauber-leiste |
 | haltung | kampf-werte, ziel-rahmen |
 | hand | hand, figur-koerper |
-| handy | touch-stick, baum-impostor, grosszauber-sturm-ansicht, grosszauber-wand-ansicht, qualitaet, modul-kampf, modul-oberflaeche, modul-zauber, chat, figur-editor, menue, minikarte, zauber-leiste |
+| handy | touch-stick, baum-impostor, grosszauber-sturm-ansicht, grosszauber-wand-ansicht, impostor-umriss, qualitaet, modul-kampf, modul-oberflaeche, modul-zauber, chat, figur-editor, menue, minikarte, zauber-leiste |
 | hang | klettern, character-anim-hang |
 | hase | hase |
 | hash | rng |
@@ -568,13 +571,14 @@
 | hotbar | inventar-ansicht, kampf-leiste, zauber-leiste |
 | hp | figur-schild |
 | hud | modul-oberflaeche, figur-schild, hud, inventar-ansicht |
+| huelle | impostor-umriss |
 | hut | character-parts-hut, character-parts-kopf |
 | hydraulik | worldgen-erosion |
 | hydrologie | worldgen-chunkfluss |
 | id | entitaeten |
 | idle | character-anim-idle, character-clips-mehr |
 | ik | character-anim-hang, character-gang |
-| impostor | baum-impostor, riesenwald-teile, fern-wald |
+| impostor | baum-impostor, impostor-umriss, riesenwald-teile, fern-wald |
 | insel | worldgen-presets, worldgen-shape, worldgen |
 | instanced | character-lod, kleinzeug |
 | instancedmesh | bau-instanzen, horde-mesh |
@@ -658,7 +662,7 @@
 | localStorage | speicher |
 | lock-on | follow-camera, ziel-wahl, modul-spieler |
 | locken | character-parts-haar, figur-haar |
-| lod | character-lod, astbaum, baumwerk, laub-klumpen, nadelbaum, baum-impostor, baumwerk-material, lod-budget, sichtgroessen-lod, ueberblenden, modul-bewohner, modul-riesenwald, modul-welt, riesenwald-teile, chunk-strom, fern-wald |
+| lod | character-lod, astbaum, baumwerk, laub-klumpen, nadelbaum, baum-impostor, baumwerk-material, impostor-umriss, lod-budget, sichtgroessen-lod, ueberblenden, modul-bewohner, modul-riesenwald, modul-welt, riesenwald-teile, chunk-strom, fern-wald |
 | logik | pflanze-formen, bauplan |
 | lokal | nahwelt |
 | look | character-look, figur-material, psx, splat-look, figur-editor |
@@ -739,7 +743,7 @@
 | partikel | niederschlag, zauber-effekte |
 | patrouille | character-steering-extra, character-steering |
 | pause | menue |
-| performance | character-lod, baum-impostor, lod-budget, qualitaet, sichtgroessen-lod |
+| performance | character-lod, baum-impostor, impostor-umriss, lod-budget, qualitaet, sichtgroessen-lod |
 | persistenz | speicher |
 | pfad | character-steering, welt-plan, worldgen-path, worldgen-wege |
 | pfeil | aufgaben-anzeige |
@@ -759,6 +763,7 @@
 | poi | worldgen-sites |
 | pointlight | licht-pool |
 | poisson | worldgen-scatter |
+| polygon | impostor-umriss |
 | pool | licht-pool |
 | pose | character-pose |
 | postprocessing | splat-look |
@@ -795,7 +800,7 @@
 | registry | natur-assets |
 | reh | reh |
 | reichweite | faehigkeiten, interaktion |
-| render | baum-impostor, grosszauber-mesh, grosszauber-riss-ansicht, grosszauber-sturm-ansicht, grosszauber-wand-ansicht, grosszauber-welle-ansicht, kronen-lichtkarte, laub-karten, lod-budget, natur-material, natur-oberflaeche, sichtgroessen-lod, ueberblenden, gras-feld |
+| render | baum-impostor, grosszauber-mesh, grosszauber-riss-ansicht, grosszauber-sturm-ansicht, grosszauber-wand-ansicht, grosszauber-welle-ansicht, impostor-umriss, kronen-lichtkarte, laub-karten, lod-budget, natur-material, natur-oberflaeche, sichtgroessen-lod, ueberblenden, gras-feld |
 | render-target | kronen-lichtkarte |
 | renderer | spiel |
 | rendern | horde-mesh |
@@ -966,12 +971,14 @@
 | turm | ruine, tempel |
 | tutorial | aufgaben, modul-tutorial, tutorial-daten, aufgaben-anzeige, welt-plan |
 | ueberblenden | ueberblenden |
+| ueberzeichnen | impostor-umriss |
 | ufer | landschaftsgruppen, terrain-farben, wasser-glanz |
 | uhr | zeit, modul-himmel |
 | ui | modul-oberflaeche, oberflaeche-fenster, aufgaben-anzeige, chat, figur-editor, figur-schild, hud, inventar-ansicht, kampf-leiste, menue, minikarte, treffer-zahlen, zauber-leiste, ziel-rahmen |
 | umfallen | character-reaktion |
 | umhang | character-parts-ruecken, character-parts, character-sekundaer |
 | umkreis | raum-gitter |
+| umriss | impostor-umriss |
 | undo | welt-aenderung |
 | unendlich | chunk-strom, worldgen-chunkfluss, worldgen-chunks |
 | unterholz | pflanze-unterwuchs |
@@ -995,7 +1002,7 @@
 | wachturm | wachturm |
 | waffe | gegenstaende-daten, nahkampf-daten, nahkampf, character-ausruestung |
 | wahrnehmung | character-sinne |
-| wald | baum, baumwerk-arten, baumwerk, riesenbaum, baum-impostor, kronen-lichtkarte, modul-riesenwald, fern-wald, riesenwald-plan |
+| wald | baum, baumwerk-arten, baumwerk, riesenbaum, baum-impostor, impostor-umriss, kronen-lichtkarte, modul-riesenwald, fern-wald, riesenwald-plan |
 | waldläufer | klassen-daten |
 | wand | grosszauber-wand, grosszauber, klettern, grosszauber-mesh, grosszauber-wand-ansicht, zauber-gross |
 | wandern | character-steering |
@@ -3876,10 +3883,11 @@ Teil: { id, typ, variante = 0, x, z, winkel (Drehung um Y; lokal +z zeigt nach (
 Welt = (x + lx·cos w + lz·sin w, z − lx·sin w + lz·cos w). Kasten-bx/bz der Assets sind HALBE Maße (wie in world/kollision).
 Anker-Eintrag: { teilId, typ, art (Anker-Name, bei station deren art), x, y, z, winkel, daten (Original-Anker) }.
 
-### baum-impostor · `engine/render/baum-impostor.js` · v1.8.0 · entwurf
+### baum-impostor · `engine/render/baum-impostor.js` · v1.9.0 · entwurf
 Ferne Bäume als „Foto“ des echten Modells: jede Art wird aus N Richtungen und 2 Höhen (seitlich, 40° von oben) in einen Atlas (Farbe + Normale) gerendert und fern als EIN Quad (2 Dreiecke) gezeigt, das sich zur Kamera dreht; Licht aus der gebackenen Normale → sieht aus wie der nahe Baum, kostet fast nichts
 
-- `createBaumImpostor({ renderer, baeume: [{ art, geometrie, karten?: [Textur|null je Gruppe], mittelFarbe?: THREE.Color, schnee?: 0…1 (Schnee nach Normale·oben in die Kartenfarbe backen, wie baumwerk-material) }], richtungen = 8, px = 128, streulicht = 0.28, alphaTest = 0.42, spalten = 1, zone = false, saum = 0.25, mipAlpha = 0, normalStaerke = 1, schrittweise = false, eng = true, jahreszeit = null }) · huelle(p, cy, S, richtungen, rand) → [x0, x1, y0, y1] (Instanz-Attribut `ueber` optional, engine/render/ueberblenden, mit Option zone das Attribut `ueberZone` und Abstand im Shader, mit Option spalten liegen Einträge nebeneinander im Atlas, z. B. Varianten – `art` ist nur ein Schlüssel) -> { material, geometrie(art) -> BufferGeometry (Quad, für InstancedMesh), hat(art), weiter(maxBilder = 8) -> fertig, fertig, dispose() }
+- `createBaumImpostor({ renderer, baeume: [{ art, geometrie, karten?: [Textur|null je Gruppe], mittelFarbe?: THREE.Color, schnee?: 0…1 (Schnee nach Normale·oben in die Kartenfarbe backen, wie baumwerk-material) }], richtungen = 8, px = 128, streulicht = 0.28, alphaTest = 0.42, spalten = 1, zone = false, saum = 0.25, mipAlpha = 0, normalStaerke = 1, schrittweise = false, eng = true, jahreszeit = null, umriss = 8 (Ecken des engen Umrisses je Aufnahme, Fächer`
+- `0 = Rechteck wie bis 1.8, engine/render/impostor-umriss) }) · huelle(p, cy, S, richtungen, rand) → [x0, x1, y0, y1] (Instanz-Attribut `ueber` optional, engine/render/ueberblenden, mit Option zone das Attribut `ueberZone` und Abstand im Shader, mit Option spalten liegen Einträge nebeneinander im Atlas, z. B. Varianten – `art` ist nur ein Schlüssel) -> { material, geometrie(art) -> BufferGeometry (Quad, für InstancedMesh), hat(art), weiter(maxBilder = 8) -> fertig, fertig, dispose() }
         Jahreszeit (optional): jahreszeit: { glsl: PHAENOLOGIE_GLSL, uJahr: { value }, arten: { [art]: { typ: 'sommergruen'|'immergruen'|…, bluete?: [r,g,b]|null, minHerbst?, minSchnee?, rinde?: [r,g,b] (linear) } } | (art) => {…} }
         → Instanz-Attribut `jzKlima` (vec3: tMittel °C, Feuchte, sinBreite – ohne Attribut: Sommer). Laub dünnt aus (Äste dahinter bleiben), Herbstfarbe je Baum (Zufall aus Instanzfarbe, minHerbst > 0: Laub ist schon herbstlich, nicht umfärben), frisches Laub, Blüte, Schnee nach der Foto-Normale.
         · jahreszeitTexel(a, laub, zweig?) -> { laub, blatt, sicht } (wie der Shader: Anteile eines Atlas-Texels) · jahreszeitArtWerte(art, schnee) -> [4] (Quad-Attribut impJz)`
@@ -4063,6 +4071,25 @@ hm.update(horde.wesen);   // jedes Bild nach horde.update()
 Genutzt von: enklave, erde, figuren · Tags: horde, gegner, instancing, instancedmesh, rendern, schwarm, ratte, monster · THREE: ja
 Erwartet je Wesen (wie gameplay/horde): { def: { modell }, x, y, z, yaw, skala, phase, hub, dreh, zustand, blitz, verfall, ton, hoehe }.
 Modelle: Nase nach +Z, Füße auf y = 0. Die Geometrien gehören dem Aufrufer (dispose() gibt sie nicht frei).
+
+### impostor-umriss · `engine/render/impostor-umriss.js` · v1.0.0 · entwurf
+Eng anliegender, konservativer Umriss (konvexes Polygon mit wenigen Ecken) um die Punkte einer Impostor-Aufnahme –
+        statt eines Rechtecks: weniger leere Pixel, die gerastert, gelesen und verworfen werden (Überzeichnen im Fernwald).
+        Idee nach omid3098/tangram-impostors (MIT, © 2026 Omid Saadat); hier einfach und konservativ nachgebaut.
+
+- `umrissPolygon(punkte, { ecken = 8, rand = 0, grenze = Infinity }) -> Float32Array(2·ecken) oder null
+        punkte = [x0, y0, x1, y1, …], Ergebnis gegen den Uhrzeigersinn, konvex, umschließt alle Punkte samt Rand, liegt in ±grenze,
+        hat die Hülle weniger Ecken, wird die letzte wiederholt, null, wenn die Reduktion scheitert (dann Rechteck nehmen).
+        umrissMitGehrung(poly, maxM = 4) -> Float32Array [x, y, mx, my, …]: Ecke + d·m = Umriss um d nach außen versetzt.
+        umrissFlaeche(poly) -> m² · kandidaten(punkte, spalten = 48) -> [x, y, …]: höchstens 4·spalten Punkte, deren Hülle alle umschließt.`
+
+```js
+import { umrissPolygon, umrissFlaeche } from '../../engine/render/impostor-umriss.js';
+const poly = umrissPolygon([0, 0, 2, 0, 1, 3], { ecken: 8, rand: 0.05, grenze: 4 });   // Dreieck mit 5 cm Rand
+const anteil = umrissFlaeche(poly) / (8 * 8);
+```
+
+Genutzt von: – · Tags: render, impostor, umriss, polygon, huelle, ueberzeichnen, lod, wald, performance, handy · THREE: nein
 
 ### kronen-lichtkarte · `engine/render/kronen-lichtkarte.js` · v1.0.0 · entwurf
 Lichtkarte unter einem Kronendach: kleines Render-Target, orthografisch entlang der Licht-(Sonnen-/Mond-)Richtung, nur Verdecker (Laub, Stämme) – selten neu gerendert (Sonne merklich gewandert oder Mitte verlassen). Liefert Sonnentupfer für beliebige beleuchtete Materialien (ein Texture-Lookup je Fragment, dämpft nur das erste Richtungslicht), GLSL für eigene Shader, CPU-Abfrage aus dem Readback (Lücken für Lichtstrahlen) und reine Helfer zur Lücken-Wahl

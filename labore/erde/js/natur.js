@@ -15,7 +15,7 @@ import { baueGruppe } from '../../../engine/models/natur/landschaftsgruppen.js';
 import { baueFundmodell } from '../../../engine/models/natur/fundmodelle.js';
 import { createAssetCache } from '../../../engine/models/natur/natur-assets.js';
 import { baueAstbaum, baueAstbaumFern, kannAstbaum } from '../../../engine/models/natur/astbaum.js';
-import { createBaumImpostor } from '../../../engine/render/baum-impostor.js?v=20261212-j2';
+import { createBaumImpostor } from '../../../engine/render/baum-impostor.js?v=20261212-umriss';
 import { uJahr, PHAENOLOGIE_GLSL, jzArt } from './jahreszeit.js';   // J2: Fotos folgen der Jahreszeit
 import { UEBER_ZONE_VERT_KOPF, UEBER_FRAG_KOPF, UEBER_FRAG, ueberZone } from '../../../engine/render/ueberblenden.js';
 import { STREU_ARTEN, STRIDE } from './natur-streu.js?v=20261211-j0';
@@ -177,6 +177,7 @@ function streuGrenzen(daten) {
 // (vorher: bei jedem Neuaufbau für ALLE Stücke Newton + Text-Schlüssel → 10 fps beim Hinunterfliegen).
 // Bildschirmfotos: ?atlas=sofort nimmt alle Fernbaum-Fotos im ersten Bild auf (Spiel normal: wenige je Bild, ruckelfrei).
 const ATLAS_SOFORT = new URLSearchParams(globalThis.location?.search ?? '').get('atlas') === 'sofort';
+const FERN_UMRISS = new URLSearchParams(globalThis.location?.search ?? '').get('umriss') === '0' ? 0 : 8;   // enger Umriss je Aufnahme (baum-impostor 1.9); ?umriss=0 = altes Rechteck zum Vergleichen
 // Vergleichsbilder: ?lodstufe=foto|3d zwingt alle Bäume aufs Foto bzw. die letzte 3D-Stufe davor (ohne Dreiecksbudget).
 const LOD_ZWANG = { foto: 0, '3d': 1 }[new URLSearchParams(globalThis.location?.search ?? '').get('lodstufe')] ?? -1;
 
@@ -389,7 +390,7 @@ export function createNatur(scene, { istWeg = () => false, renderer = null, bode
       if (!impostor) {
         impostor = createBaumImpostor({
           renderer, baeume: atlasBaeume, spalten: 4, px: kleinerAtlas ? 80 : 112, richtungen: kleinerAtlas ? 6 : 8,
-          zone: true, saum: 0.85, mipAlpha: 0.18, normalStaerke: 0.7, kantenfarbe: kronenfilter, streulicht: 0.32, schrittweise: true,
+          zone: true, saum: 0.85, mipAlpha: 0.18, normalStaerke: 0.7, kantenfarbe: kronenfilter, streulicht: 0.32, schrittweise: true, umriss: FERN_UMRISS,
           jahreszeit: { glsl: PHAENOLOGIE_GLSL, uJahr, arten: atlasJahreszeit },   // Laub, Herbst, Blüte, Schnee wie die 3D-Bäume
         });
         impostor.material.defines = { ...impostor.material.defines, FERN_EINFACH: '' };   // Bergschatten: 4 statt 16 Abfragen (fernschatten.js)
