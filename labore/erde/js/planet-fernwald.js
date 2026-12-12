@@ -1,16 +1,22 @@
 // Ferne Baumkronen aus den vorhandenen, an Geländekacheln gebundenen Punkten.
 // Ein Punkt je Baum oder Baumgruppe, mit Silhouetten statt zusätzlicher Geometrie.
+// Jahreszeit (Plan JAHRESZEITEN J2): Phänologie je Punkt aus jzKlima + uJahr (jahreszeit.js). Laub-Punkte werden kahl
+// (dünner, graubraun, durchsichtiger) und im Herbst bunt, Nadeln im Winter weißlich. Ohne jzKlima (Attribut fehlt): Sommer.
 import * as THREE from 'three';
-import { DUNST_GLSL } from './dunst.js?v=20261210-dunst1';
+import { DUNST_GLSL, DUNST_U } from './dunst.js?v=20261212-dunst2';
 import { UEBER_FRAG_KOPF } from '../../../engine/render/ueberblenden.js';
+import { uJahr, PHAENOLOGIE_GLSL } from './jahreszeit.js';
 
 const vertexShader = `
 attribute float groesse;
 attribute float art;
 attribute vec3 farbe;
-uniform float uPixel, uNah, uMarkeNah, uMarkeBlende;
+attribute vec3 jzKlima;
+uniform float uPixel, uNah, uMarkeNah, uMarkeBlende, uJahr;
 uniform vec3 uPlanetCam;
 varying vec3 vFarbe, vRicht, vProfil, vOben;
+varying vec4 vJz;
+${PHAENOLOGIE_GLSL}
 #ifdef WALDMARKEN
 attribute vec3 markeMitte;
 varying vec2 vBild;
@@ -30,11 +36,16 @@ void main() {
   vec3 welt = (modelMatrix * vec4(mitte, 1.0)).xyz + uPlanetCam;
   vec3 oben = mat3(viewMatrix) * normalize(welt);
   #ifdef WALDMARKEN
+  float variante = fract(dot(normalize(welt), vec3(1901.71, 3837.69, 5871.37)));
   float fussAbstand = length(mv.xyz - oben * groesse * 0.45);
-  float deckung = smoothstep(uMarkeNah - uMarkeBlende, uMarkeNah, fussAbstand) * smoothstep(1.2, 3.0, pixel);
+  float deckung = smoothstep(uMarkeNah - uMarkeBlende, uMarkeNah, fussAbstand);
   #else
-  float deckung = smoothstep(uNah * 0.97, uNah * 1.16, abstand) * smoothstep(1.2, 3.0, pixel);
+  float variante = fract(dot(mitte, vec3(0.1031, 0.11369, 0.13787)));
+  float deckung = smoothstep(uNah * 0.97, uNah * 1.16, abstand);
   #endif
+  // Winzige Punkte (1–3 px) blenden je ganzem Punkt aus, nicht je Pixel: Pixel-Dither
+  // auf 2-px-Punkten flimmert bei niedriger Auflösung als helles Gesprenkel im Nebel.
+  if (fract(variante * 97.31 + 0.137) > smoothstep(1.2, 3.0, pixel)) deckung = 0.0;
   if (deckung < 0.015) {
     gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
     gl_PointSize = 1.0;
@@ -48,13 +59,15 @@ void main() {
   vec2 bildOben = mix(vec2(0.0, 1.0), achse / max(0.001, laenge), smoothstep(0.07, 0.2, laenge));
   bildOben = length(bildOben) > 0.01 ? normalize(bildOben) : vec2(0.0, 1.0);
   vOben = vec3(bildOben, clamp(laenge, 0.0, 1.0));
-  #ifdef WALDMARKEN
-  float variante = fract(dot(normalize(welt), vec3(1901.71, 3837.69, 5871.37)));
-  #else
-  float variante = fract(dot(mitte, vec3(0.1031, 0.11369, 0.13787)));
-  #endif
   vProfil = vec3(variante, art, deckung);
   vFarbe = farbe;
+  // Jahreszeit je Punkt: (laub, herbst, –, schnee); nur Laub-Punkte (art 1) werfen Laub ab und färben sich
+  vec4 jzP = dot(jzKlima, jzKlima) < 1e-8 ? vec4(1.0, 0.0, 0.0, 0.0) : jzPhaeno(jzKlima, uJahr);
+  float jzLw = art > 0.5 && art < 1.5 ? 1.0 : 0.0;
+  // nicht alle Bäume am selben Tag (wie die 3D-Bäume, Zufall = variante)
+  float jzL = clamp(jzP.x + (variante - 0.5) * 1.2 * jzP.x * (1.0 - jzP.x), 0.0, 1.0);
+  float jzH = clamp(jzP.y + (variante - 0.5) * 1.2 * jzP.y * (1.0 - jzP.y), 0.0, 1.0);
+  vJz = vec4(mix(1.0, jzL, jzLw), jzH * jzLw, 0.0, jzP.w);
   vRicht = mv.xyz;
   #ifdef WALDMARKEN
   // Quads behalten auch nahe der Überblendzone ihre volle Größe. Punkt-Sprites sind auf 64 Pixel begrenzt.
@@ -70,7 +83,9 @@ void main() {
 const fragmentShader = `
 uniform vec3 uLicht, uNebelFarbe, uSonneV, uSonneFarbe;
 uniform float uNebelDichte;
+uniform vec4 uDunstU;
 varying vec3 vFarbe, vRicht, vProfil, vOben;
+varying vec4 vJz;
 #include <logdepthbuf_pars_fragment>
 ${DUNST_GLSL}
 #ifdef WALDMARKEN
@@ -107,6 +122,8 @@ void main() {
   float stammX = neigung * y;
   float laub;
   float relief;
+  float schneeMuster = 0.3;   // wie viel der Krone der Schnee bedeckt
+  float kahl = 1.0 - vJz.x;
 
   if (vProfil.y < 0.5) {
     // Gestaffelte Astkränze: von schmalen Fichten bis zu breiten, alten Tannen.
@@ -115,6 +132,7 @@ void main() {
     float rand = abs(x - stammX) / max(0.015, breite);
     laub = step(0.15 + 0.12 * variante, y) * (1.0 - step(0.98, y)) * (1.0 - step(1.0, rand));
     relief = 0.12 * etage + 0.1 * (1.0 - min(rand, 1.0));
+    schneeMuster = 0.1 + 0.85 * smoothstep(0.45, 0.85, etage);   // Schnee oben auf den Astkränzen, darunter bleibt es grün
   } else if (vProfil.y < 1.5) {
     // Gestaffelte, asymmetrische Lappen statt einer annähernd runden Krone.
     vec2 p = vec2((x - stammX) * (0.90 + 0.25 * variante), y);
@@ -122,8 +140,11 @@ void main() {
     float links = kronenLappen(p, vec2(-0.22 + 0.07 * variante, 0.53 + 0.17 * variante), vec2(0.17, 0.12 + 0.06 * variante));
     float rechtsA = kronenLappen(p, vec2(0.20, 0.66 - 0.18 * variante), vec2(0.18, 0.18));
     float rand = min(kopf, min(links, rechtsA));
-    laub = 1.0 - step(1.0, rand);
+    laub = 1.0 - step(1.0 - 0.22 * kahl, rand);   // kahl: Krone dünner …
+    // … und durchsichtig (nur das Zweiggerüst bleibt, Raster wie das Überblenden)
+    if (kahl > 0.01 && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)) + 0.37)) > 1.0 - 0.55 * kahl) laub = 0.0;
     relief = 0.18 * (1.0 - min(rand, 1.0));
+    schneeMuster = 0.22;
   } else {
     vec2 p = vec2(x - neigung * 0.82, y - 0.80);
     laub = max(palmWedel(p, -1.0, 0.39, 0.31, 0.48), palmWedel(p, 1.0, 0.44, 0.23, 0.37));
@@ -143,14 +164,24 @@ void main() {
   float licht = 0.73 + 0.23 * y + relief + 0.35 * x * sonnenSeite;
   vec3 nadeln = vFarbe * vec3(0.89, 0.98, 1.05);
   vec3 blaetter = vFarbe * mix(vec3(0.85, 0.95, 1.06), vec3(1.08, 0.93, 0.82), variante);
+  // Herbst: Ton je Baum zwischen Gelb und Rot (wie die Fotos, hier im Ausgaberaum), Helligkeit bleibt; kahl: graubraune Zweige
+  vec3 herbstTon = pow(mix(vec3(0.86, 0.60, 0.10), vec3(0.72, 0.20, 0.06), variante), vec3(0.4545));
+  blaetter = mix(blaetter, herbstTon * (dot(blaetter, vec3(0.2126, 0.7152, 0.0722)) / dot(herbstTon, vec3(0.2126, 0.7152, 0.0722))), vJz.y * smoothstep(0.0, 0.06, blaetter.g - blaetter.r));   // nur grünes Laub
+  blaetter = mix(vec3(0.27, 0.245, 0.215), blaetter, vJz.x);
   vec3 farbe = laub > 0.5 ? mix(nadeln, blaetter, min(1.0, vProfil.y)) * licht : vec3(0.17, 0.153, 0.126);
-  float nebel = dunstAnteil(uNebelDichte, -vRicht.z);   // gleiche Kurve wie das Gelände (sonst schweben ferne Bäume im Dunst)
+  if (laub > 0.5) farbe = mix(farbe, vec3(0.78, 0.84, 0.92) * (0.85 + 0.25 * y), vJz.w * schneeMuster);   // Winter: weißlich
+  // gleiche Kurve wie das Gelände, MIT Höhenabnahme: sonst leuchten ferne Bäume vom Berg aus weiß über dem Boden (Regen)
+  float nebel = dunstAnteil(dunstHoehe(uNebelDichte, uDunstU, vRicht), -vRicht.z);
   vec3 luft = uNebelFarbe + dunstGlanz(vRicht, uSonneV, uSonneFarbe, nebel);
   gl_FragColor = vec4(mix(farbe * uLicht, luft, nebel), 1.0);
 }`;
 
 export function createPlanetFernwald(uniforms, { marken = false } = {}) {
-  return new THREE.ShaderMaterial({ uniforms, vertexShader, fragmentShader, defines: marken ? { WALDMARKEN: 1 } : {} });
+  uniforms.uJahr = uJahr;   // dasselbe Objekt (planet.js setzt es je Bild), nicht kopieren
+  uniforms.uDunstU = { value: DUNST_U };   // dunst.js setzt es je Bild
+  const m = new THREE.ShaderMaterial({ uniforms, vertexShader, fragmentShader, defines: marken ? { WALDMARKEN: 1 } : {} });
+  m.defaultAttributeValues = { ...m.defaultAttributeValues, jzKlima: [0, 0, 0] };   // fehlt das Klima (Fernmarken): Sommer
+  return m;
 }
 
 export function baueFernmarken(daten, material) {
@@ -163,6 +194,7 @@ export function baueFernmarken(daten, material) {
   g.setAttribute('groesse', new THREE.InterleavedBufferAttribute(groesse, 1, 0));
   g.setAttribute('art', new THREE.InterleavedBufferAttribute(groesse, 1, 1));
   g.setAttribute('farbe', new THREE.InstancedBufferAttribute(daten.farbe, 3, true));
+  if (daten.klima) g.setAttribute('jzKlima', new THREE.InstancedBufferAttribute(daten.klima, 3));   // Jahreszeit, sobald kachel-bau es liefert
   g.instanceCount = mitte.count;
   g.boundingSphere = new THREE.Box3().setFromBufferAttribute(mitte).getBoundingSphere(new THREE.Sphere());
   for (let i = 0, max = g.boundingSphere.radius; i < mitte.count; i++) {

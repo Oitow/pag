@@ -247,6 +247,7 @@
 | kugel-region | `engine/world/kugel-region.js` | Verbindet einen Ausschnitt auf der Kugel mit lokalen Metern: x nach Osten, z nach Süden, Entfernung zum Mittelpunkt entlang der Kugel; funktioniert auch an Polen und Längengrenzen. | entwurf |
 | kugelraster | `engine/world/kugelraster.js` | Gleichmäßiges Zellenraster auf der Kugel (Würfelkugel, gleichwinklig): stabile Zellen-Schlüssel "f,i,j" für Streugut, Kleinzeug, Spielstand – ohne Pole und Nähte (reine Logik) | entwurf |
 | nahwelt | `engine/world/nahwelt.js` | Flache Karte um den Spieler auf einem Kugelplaneten: lokale Meter (x Ost, y Höhe über dem Meer radial, z Nord – rechtshändig wie three.js) ↔ Planetenkoordinaten. Erfüllt den Welt-Vertrag (bodenHoehe, wasserHoehe, hindernisse, strahl), damit kollision, koerper, character-motor und grosszauber unverändert auf der Kugel laufen; der Mittelpunkt wandert mit dem Spieler mit | entwurf |
+| phaenologie | `engine/world/phaenologie.js` | Jahreszeiten der Pflanzen aus Klima und Jahresanteil: Laub, Herbstfarbe, Blüte, Schnee, Grün – in JS und als gleiches GLSL | entwurf |
 | riesenwald-plan | `engine/world/riesenwald-plan.js` | Plan eines Riesenwalds als reine Daten (ohne THREE): Urwald-Riesen in Reihen entlang von Wegen (Weg bleibt frei), Tor-Paar links/rechts am Waldeingang, Kranz um eine Lichtung, Hinterland bis zu einer Tiefe aufgefüllt – deterministisch per Seed | entwurf |
 | scatter-mesh | `engine/world/scatter-mesh.js` | Zeichnet die Objekte einer erzeugten Welt (welt.objekte) als InstancedMesh je (Typ, Variante): mit Asset-Cache prozedurale Natur-Assets in Metern (Bäume, Felsen, Büsche, Bodendecker …) mit Wind, sonst einfache Low-Poly-FORMEN; unbekannte Typen → Ersatz nach Art oder weglassen; Seerosen auf dem Wasser | entwurf |
 | terrain-farben | `engine/world/terrain-farben.js` | Geländefarben je Gitterzelle aus einer erzeugten Welt: weiche Biom-Übergänge mit ausgefransten Grenzen, Wiesenflecken und trockene Grastöne, Mikrovariation, Hangfels mit Gesteinsbändern, nasser Sand, Flusskies und Seeschlamm, festgetretene Wege (FLAG.WEG), Meeresgrund nach Tiefe, Schnee mit Rauschgrenze (an Nordhängen tiefer), Mulden dunkler | entwurf |
@@ -382,6 +383,7 @@
 | blitz | grosszauber-sturm, grosszauber-sturm-ansicht, zauber-effekte |
 | block | nahkampf |
 | blue-noise | worldgen-scatter |
+| bluete | phaenologie |
 | bluetenblaetter | pflanze-zonen |
 | blume | pflanze-blume, pflanze-boden, pflanze-formen |
 | boden | element-reaktionen, grosszauber-wand, zauber-anzeige, boden-anpassung, gras-feld, wege-lage, worldgen-adapter |
@@ -546,6 +548,7 @@
 | heap | worldgen-grid |
 | heide | pflanze-busch, pflanze-zonen |
 | helm | character-parts-hut, character-parts-kopf |
+| herbst | phaenologie |
 | herde | character-gruppe |
 | herstellen | rezepte, stationen |
 | hilfen | character-parts-basis |
@@ -584,7 +587,7 @@
 | inventar | behaelter, hand, inventar, rezepte, welt-dinge, modul-fortschritt, modul-oberflaeche, oberflaeche-fenster, inventar-ansicht |
 | irrlicht | irrlicht |
 | jagd | hase, reh |
-| jahreszeit | zeit, baum |
+| jahreszeit | zeit, baum, baum-impostor, phaenologie |
 | journal | gelaende-journal |
 | joystick | move-input, touch-stick |
 | kachel | welt-streu |
@@ -614,7 +617,7 @@
 | klein | hase |
 | kleinzeug | kleinzeug, kugelraster |
 | klettern | ausdauer, klettern, modul-spieler |
-| klima | baumwerk-arten-zonen, wetter, worldgen-biomes, worldgen-climate |
+| klima | baumwerk-arten-zonen, phaenologie, wetter, worldgen-biomes, worldgen-climate |
 | klimazone | pflanze-zonen |
 | knochen | kleinzeug, riesenknochen, fundorte |
 | knoepfe | touch-stick |
@@ -640,7 +643,7 @@
 | lagerfeuer | bau-licht, licht-pool |
 | landmarke | fundorte |
 | laterne | bau-licht, character-ausruestung, licht-pool |
-| laub | astbaum, baumwerk-texturen, baumwerk, laub-klumpen, pflanze-unterwuchs, riesenbaum-krone, baumwerk-material, gauss-saat, gauss-wolke, laub-karten, modul-riesenwald |
+| laub | astbaum, baumwerk-texturen, baumwerk, laub-klumpen, pflanze-unterwuchs, riesenbaum-krone, baumwerk-material, gauss-saat, gauss-wolke, laub-karten, modul-riesenwald, phaenologie |
 | laufen | character-animator, character-gang |
 | lava | grosszauber-riss, grosszauber-riss-ansicht |
 | leben | entitaeten, kampf-werte, kampf, modul-entitaeten, hud |
@@ -840,7 +843,7 @@
 | schluessel | behaelter, tueren |
 | schmiede | schmiede |
 | schmuck | character-parts-zubehoer |
-| schnee | pflanze-zonen, niederschlag, terrain-farben, wetter |
+| schnee | pflanze-zonen, niederschlag, phaenologie, terrain-farben, wetter |
 | schnellleiste | hand, inventar-ansicht |
 | schock | element-reaktionen |
 | schockwelle | zauber-effekte |
@@ -862,7 +865,7 @@
 | sekundaer | character-sekundaer |
 | seltenheit | beute, gegenstaende-daten |
 | server | befehle |
-| shader | baumwerk-material, figur-material, gauss-wolke, grosszauber-riss-ansicht, grosszauber-sturm-ansicht, grosszauber-welle-ansicht, laub-karten, natur-material, natur-oberflaeche, niederschlag, psx, splat-look, ueberblenden, zauber-effekte, fluss-mesh, himmel, wasser-glanz |
+| shader | baumwerk-material, figur-material, gauss-wolke, grosszauber-riss-ansicht, grosszauber-sturm-ansicht, grosszauber-welle-ansicht, laub-karten, natur-material, natur-oberflaeche, niederschlag, psx, splat-look, ueberblenden, zauber-effekte, fluss-mesh, himmel, phaenologie, wasser-glanz |
 | sicht | character-sinne |
 | siedlung | modul-bewohner, modul-dorf, dorf-plan |
 | skelett | character-rig, baum-skelett, baumwerk-skelett, riesenknochen |
@@ -976,7 +979,7 @@
 | urwald | pflanze-unterwuchs, riesenbaum-form, riesenbaum, modul-riesenwald, riesenwald-plan |
 | varianten | natur-assets |
 | variation | character-anim-idle |
-| vegetation | baum, natur-assets, natur-material, sichtgroessen-lod, gras-feld, scatter-mesh, welt-streu, worldgen-vegetation |
+| vegetation | baum, natur-assets, natur-material, sichtgroessen-lod, gras-feld, phaenologie, scatter-mesh, welt-streu, worldgen-vegetation |
 | verdeckung | boden-anpassung |
 | verfall | ruine |
 | verfolgen | horde |
@@ -3873,10 +3876,13 @@ Teil: { id, typ, variante = 0, x, z, winkel (Drehung um Y; lokal +z zeigt nach (
 Welt = (x + lx·cos w + lz·sin w, z − lx·sin w + lz·cos w). Kasten-bx/bz der Assets sind HALBE Maße (wie in world/kollision).
 Anker-Eintrag: { teilId, typ, art (Anker-Name, bei station deren art), x, y, z, winkel, daten (Original-Anker) }.
 
-### baum-impostor · `engine/render/baum-impostor.js` · v1.7.2 · entwurf
+### baum-impostor · `engine/render/baum-impostor.js` · v1.8.0 · entwurf
 Ferne Bäume als „Foto“ des echten Modells: jede Art wird aus N Richtungen und 2 Höhen (seitlich, 40° von oben) in einen Atlas (Farbe + Normale) gerendert und fern als EIN Quad (2 Dreiecke) gezeigt, das sich zur Kamera dreht; Licht aus der gebackenen Normale → sieht aus wie der nahe Baum, kostet fast nichts
 
-- `createBaumImpostor({ renderer, baeume: [{ art, geometrie, karten?: [Textur|null je Gruppe], mittelFarbe?: THREE.Color, schnee?: 0…1 (Schnee nach Normale·oben in die Kartenfarbe backen, wie baumwerk-material) }], richtungen = 8, px = 128, streulicht = 0.28, alphaTest = 0.42, spalten = 1, zone = false, saum = 0.25, mipAlpha = 0, normalStaerke = 1, schrittweise = false, eng = true }) · huelle(p, cy, S, richtungen, rand) → [x0, x1, y0, y1] (Instanz-Attribut `ueber` optional, engine/render/ueberblenden, mit Option zone das Attribut `ueberZone` und Abstand im Shader, mit Option spalten liegen Einträge nebeneinander im Atlas, z. B. Varianten – `art` ist nur ein Schlüssel) -> { material, geometrie(art) -> BufferGeometry (Quad, für InstancedMesh), hat(art), weiter(maxBilder = 8) -> fertig, fertig, dispose() }`
+- `createBaumImpostor({ renderer, baeume: [{ art, geometrie, karten?: [Textur|null je Gruppe], mittelFarbe?: THREE.Color, schnee?: 0…1 (Schnee nach Normale·oben in die Kartenfarbe backen, wie baumwerk-material) }], richtungen = 8, px = 128, streulicht = 0.28, alphaTest = 0.42, spalten = 1, zone = false, saum = 0.25, mipAlpha = 0, normalStaerke = 1, schrittweise = false, eng = true, jahreszeit = null }) · huelle(p, cy, S, richtungen, rand) → [x0, x1, y0, y1] (Instanz-Attribut `ueber` optional, engine/render/ueberblenden, mit Option zone das Attribut `ueberZone` und Abstand im Shader, mit Option spalten liegen Einträge nebeneinander im Atlas, z. B. Varianten – `art` ist nur ein Schlüssel) -> { material, geometrie(art) -> BufferGeometry (Quad, für InstancedMesh), hat(art), weiter(maxBilder = 8) -> fertig, fertig, dispose() }
+        Jahreszeit (optional): jahreszeit: { glsl: PHAENOLOGIE_GLSL, uJahr: { value }, arten: { [art]: { typ: 'sommergruen'|'immergruen'|…, bluete?: [r,g,b]|null, minHerbst?, minSchnee?, rinde?: [r,g,b] (linear) } } | (art) => {…} }
+        → Instanz-Attribut `jzKlima` (vec3: tMittel °C, Feuchte, sinBreite – ohne Attribut: Sommer). Laub dünnt aus (Äste dahinter bleiben), Herbstfarbe je Baum (Zufall aus Instanzfarbe, minHerbst > 0: Laub ist schon herbstlich, nicht umfärben), frisches Laub, Blüte, Schnee nach der Foto-Normale.
+        · jahreszeitTexel(a, laub, zweig?) -> { laub, blatt, sicht } (wie der Shader: Anteile eines Atlas-Texels) · jahreszeitArtWerte(art, schnee) -> [4] (Quad-Attribut impJz)`
 
 ```js
 import { createBaumImpostor } from '../../engine/render/baum-impostor.js';
@@ -3884,16 +3890,16 @@ const imp = createBaumImpostor({ renderer, baeume: [{ art: 'eiche', geometrie: e
 const fern = new THREE.InstancedMesh(imp.geometrie('eiche'), imp.material, 500);   // Instanz-Matrix: Fußpunkt, +Y = oben, Drehung, Skala
 ```
 
-Genutzt von: erde, wald-lod · Tags: render, baum, impostor, billboard, atlas, lod, fern, wald, performance, handy · THREE: ja
+Genutzt von: erde, wald-lod · Tags: render, baum, impostor, billboard, atlas, lod, fern, wald, performance, handy, jahreszeit · THREE: ja
 
-### baumwerk-material · `engine/render/baumwerk-material.js` · v1.1.0 · entwurf
+### baumwerk-material · `engine/render/baumwerk-material.js` · v1.2.0 · entwurf
 Shader-Teil von Baumwerk: kohärenter Wind (aWindW/aWindP), LOD-Überblendung per Dither (aFade), Durchscheinen + helle Unterseiten fürs Laub; Materialien je Stil aus fertigen Texturen
 
 - `BAUMWERK_U (geteilte Uniforms: uTime, uWindDir, uWindStr, uWindQ, uSunView, uSunI, uTransCol)`
 - `baumwerkPatch(mat, art) -> mat`
 - `baumwerkMaterialien({ rinde, rindeNormal, laub }, stil, { schnee = 0 }) -> { bark, leaf, barkDepth, leafDepth, bwSchnee } (Schnee 0…1 auf oberen Flächen, Uniform bwSchnee live regelbar)`
 - `baumwerkSchneeRegelbar(an) (baut danach alle Materialien mit Schnee-Shader, Regler BAUMWERK_U.bwSchnee)`
-- `BAUMWERK_SCHNEE_GLSL { vertKopf, fragKopf, vert(up), frag(rinde, rauheit) } für fremde Shader`
+- `BAUMWERK_SCHNEE_GLSL { vertKopf, fragKopf, vert(up), frag(rinde, rauheit, menge?) } für fremde Shader (menge = GLSL-Ausdruck, z. B. varying je Instanz, statt Uniform bwSchnee)`
 - `BAUMWERK_WIND_GLSL`
 - `BAUMWERK_WIND_FN (Funktion baumwerkWind(wd, ph0, t, s, q) für fremde Shader)`
 - `BAUMWERK_DITHER_GLSL`
@@ -5102,6 +5108,22 @@ Höhe und Wasser werden in einem Raster (`zelle` m, 0 = aus) zwischengespeichert
 Abweichung durch die Krümmung: Abstände bis 1,5 km auf wenige cm genau; Höhe ist radial, also exakt.
 Rahmen: x, y, z sind rechtshändig in Weltkoordinaten (x × y = z) → `makeBasis(r.x, r.y, r.z)` ist eine echte Drehung, kein Spiegel.
 2.0.0: z zeigt nach Norden (1.0.0: Süd → linkshändig, gespiegelte Würfe/Drehungen).
+
+### phaenologie · `engine/world/phaenologie.js` · v1.0.0 · entwurf
+Jahreszeiten der Pflanzen aus Klima und Jahresanteil: Laub, Herbstfarbe, Blüte, Schnee, Grün – in JS und als gleiches GLSL
+
+- `jahresTemp(tMittel,feuchte,sinBreite,jahr)->°C`
+- `phaenologie(tMittel,feuchte,sinBreite,jahr,out?)->{laub,herbst,bluete,schnee,gruen}`
+- `PHAENOLOGIE_GLSL`
+- `JZ_LAG`
+
+```js
+import { phaenologie, PHAENOLOGIE_GLSL } from '../../engine/world/phaenologie.js';
+const p = phaenologie(9, 0.6, Math.sin(50 * Math.PI / 180), uhr.jahresAnteil);   // p.laub, p.herbst …
+// Shader: PHAENOLOGIE_GLSL einfügen, dann  vec4 jz = jzPhaeno(klima, uJahr);  // klima = vec3(tMittel, feuchte, sinBreite)
+```
+
+Genutzt von: erde · Tags: jahreszeit, klima, vegetation, laub, herbst, schnee, bluete, shader · THREE: nein
 
 ### riesenwald-plan · `engine/world/riesenwald-plan.js` · v1.0.0 · entwurf
 Plan eines Riesenwalds als reine Daten (ohne THREE): Urwald-Riesen in Reihen entlang von Wegen (Weg bleibt frei), Tor-Paar links/rechts am Waldeingang, Kranz um eine Lichtung, Hinterland bis zu einer Tiefe aufgefüllt – deterministisch per Seed

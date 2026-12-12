@@ -2,6 +2,8 @@
 // Die Automatik selbst ist engine/render/qualitaet.js (Hysterese, kein Hin-und-her); hier nur: Stufen = Pixelverhältnisse,
 // Takt erkennen (60/90/120/144 Hz …) und das Ergebnis auf den Renderer anwenden.
 // Ziel „max“ = so schnell wie der Bildschirm kann: am Anschlag wird die Auflösung vorsichtig erhöht, bei Einbruch gesenkt.
+// Standard ist 60 fps (planet.js): „max“ auf einem 165-Hz-Handy ist unerreichbar und drückte die Auflösung auf 0,6× (Goi, 11.12.).
+// Bringt weniger Auflösung nichts (CPU-/Geometrie-gebunden), geht es zurück auf scharf (aufloesungZwecklos).
 import { createQualitaet } from '../../../engine/render/qualitaet.js';
 
 export const ZIELE = ['aus', 30, 60, 90, 120, 'max'];
@@ -28,11 +30,25 @@ export function aufloesungsStufen(max, min = MIN_PIXEL) {
   return st;
 }
 
+/**
+ * Bringt weniger Auflösung überhaupt etwas? mess[i] = geglättete Bildzeit (ms) auf Stufe i, stufen = aufloesungsStufen.
+ * Vergleicht die schärfste gemessene Stufe mit Stufe `jetzt`: ≥ 35 % weniger Pixel, aber < 10 % schneller → nein
+ * (die Bildzeit hängt dann an CPU/Geometrie, nicht an den Pixeln – unscharf zu rendern kostet nur Bildqualität).
+ * Gibt die Stufe zurück, auf die es zurück soll, sonst -1. Reine Logik.
+ */
+export function aufloesungZwecklos(mess, stufen, jetzt) {
+  const oben = mess.findIndex((m) => m > 0);
+  if (oben < 0 || oben >= jetzt || !(mess[jetzt] > 0)) return -1;
+  const flaeche = (stufen[jetzt].pixel / stufen[oben].pixel) ** 2;
+  return flaeche <= 0.65 && mess[jetzt] >= 0.9 * mess[oben] ? oben : -1;
+}
+
 /** renderer = THREE.WebGLRenderer; dpr = Geräte-Pixelverhältnis; ziel = Eintrag aus ZIELE. */
 export function createAutoAufloesung({ renderer, dpr = globalThis.devicePixelRatio || 1, ziel = 'max', min = MIN_PIXEL } = {}) {
   let maxPixel = Math.min(dpr, 1.5), takt = 60, q = null, pause = false, pixel = 0;
   const abst = [];
   let abstI = 0, taktUhr = 0, warm = 0;
+  let stufen = [], mess = [], seitWechsel = 0, sperre = 0;   // Bildzeit je Stufe; Sperre = „Auflösung hilft nicht“ (ms)
 
   const zielHz = () => (ziel === 'max' ? takt : Math.min(+ziel, takt));
   function wende(p) {
@@ -41,7 +57,8 @@ export function createAutoAufloesung({ renderer, dpr = globalThis.devicePixelRat
     renderer.setPixelRatio(p);   // setzt die Zeichenfläche neu (setSize mit gleicher CSS-Größe)
   }
   function neu() {
-    const stufen = aufloesungsStufen(maxPixel, Math.min(min, maxPixel));
+    stufen = aufloesungsStufen(maxPixel, Math.min(min, maxPixel));
+    mess = []; seitWechsel = 0; sperre = 0;
     // möglichst bei der jetzigen Schärfe weitermachen (kein Sprung beim Umschalten)
     let start = 0;
     if (pixel) for (let i = 0; i < stufen.length; i++) if (stufen[i].pixel >= pixel - 1e-3) start = i;
@@ -77,13 +94,24 @@ export function createAutoAufloesung({ renderer, dpr = globalThis.devicePixelRat
       }
       if (!q || pause || ziel === 'aus') return;
       if (warm < 3000) { warm += dtMs; return; }   // erste Sekunden nach dem Laden ruckeln (Kacheln, Shader) – nicht werten
+      if (sperre > 0) {   // scharf bleiben, nach einer Minute neu messen (die Szene kann sich geändert haben)
+        if ((sperre -= dtMs) <= 0) { mess = []; seitWechsel = 0; q.fest(false); }
+        return;
+      }
+      seitWechsel += dtMs;
+      const vorher = q.nr;
+      if (seitWechsel > 800 && dtMs > 0 && dtMs < 500) mess[vorher] = mess[vorher] > 0 ? mess[vorher] + (dtMs - mess[vorher]) * 0.06 : dtMs;
       const s = q.update(dtMs / 1000);
-      if (s) wende(s.pixel);
+      if (!s) return;
+      seitWechsel = 0;
+      const zurueck = s.nr > vorher ? aufloesungZwecklos(mess, stufen, vorher) : -1;
+      if (zurueck >= 0) { wende(q.setze(zurueck)?.pixel ?? stufen[zurueck].pixel); sperre = 60000; return; }
+      wende(s.pixel);
     },
     text() {
       const p = pixel.toFixed(2).replace(/0$/, '') + '×';
       if (ziel === 'aus') return `fest ${p}`;
-      return `Auto ${zielHz()} · ${p}`;
+      return `Auto ${zielHz()} · ${p}${sperre > 0 ? ' (scharf: Auflösung hilft hier nicht)' : ''}`;
     },
   };
 }

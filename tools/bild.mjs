@@ -16,7 +16,7 @@ const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2);
 const opt = (n, d) => { const i = args.indexOf('--' + n); return i < 0 ? d : args[i + 1]; };
 const ziel = args.find(a => !a.startsWith('--') && args[args.indexOf(a) - 1]?.startsWith('--') !== true) || args[0];
-if (!ziel) { console.log('Aufruf: node tools/bild.mjs <spiel|pfad.html> [--query "?…"] [--warte ms] [--hoch] [--name x] [--fps]'); process.exit(2); }
+if (!ziel) { console.log('Aufruf: node tools/bild.mjs <spiel|pfad.html> [--query "?…"] [--warte ms] [--hoch] [--dpr 0.6] [--name x] [--fps]'); process.exit(2); }
 const ort = ziel.endsWith('.html') ? null : findeOrt(ziel);
 if (!ziel.endsWith('.html') && !ort) { console.log(`Unbekannter Ort „${ziel}“ – siehe tools/orte.mjs`); process.exit(2); }
 const pfad = ort ? `${ort.dir}index.html` : ziel;
@@ -28,7 +28,8 @@ const srv = spawn('python3', ['-m', 'http.server', String(port), '--bind', '127.
 await new Promise(r => setTimeout(r, 700));
 const chrome = process.env.PAG_CHROME || (fs.existsSync(chromium.executablePath()) ? undefined : '/usr/bin/google-chrome');
 const browser = await chromium.launch({ executablePath: chrome, args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
-const page = await browser.newPage({ viewport: args.includes('--hoch') ? { width: 412, height: 915 } : { width: 960, height: 540 } });
+// --dpr 0.6 = Handy mit heruntergeregelter Auflösung nachstellen (Auto-Auflösung, Gesprenkel prüfen)
+const page = await browser.newPage({ viewport: args.includes('--hoch') ? { width: 412, height: 915 } : { width: 960, height: 540 }, deviceScaleFactor: +opt('dpr', 1) });
 await page.route(/three@([\d.]+)\/(build|examples)\/(.*)$/, (route, req) => {
   const m = req.url().match(/three@([\d.]+)\/(build|examples)\/(.*)$/);
   const datei = path.join(THREE_LOKAL, m[2], m[3]);

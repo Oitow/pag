@@ -24,6 +24,8 @@ vec3 dunstGlanz(vec3 richtung, vec3 sonneRicht, vec3 sonneFarbe, float anteil) {
 let _da = false;
 // Gemeinsames Uniform (Verweis, kein Klon): xyz = Oben im Sichtraum, w = Kamerahöhe über Meer. Null = altes Verhalten (Tal).
 const dunstU = { x: 0, y: 0, z: 0, w: 0 };
+/** Dasselbe Objekt für eigene Shader (Fernwald): `uniforms.uDunstU = { value: DUNST_U }`, nicht kopieren. */
+export const DUNST_U = dunstU;
 export function installiereDunst() {
   if (_da) return; _da = true;
   for (const k in THREE.ShaderLib) { const u = THREE.ShaderLib[k].uniforms; if (u && u.fogColor) u.dunstU = { value: dunstU }; }

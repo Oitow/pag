@@ -4,7 +4,7 @@
 // Plan und Verträge: docs/plaene/KLIMAZONEN.md (K0). Gleicher Seed → gleiche Zonen.
 import { createNoise3D } from '../../../engine/core/noise.js';
 import { hashSeed } from '../../../engine/core/rng.js';
-import { BIOM } from './klima.js?v=20261211-k0';
+import { BIOM } from './klima.js?v=20261211-j0';
 
 const glatt = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 /** Weiches Trapez 0…1: unter a / über d nichts, zwischen b und c voll. */

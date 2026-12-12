@@ -15,15 +15,16 @@ import { baueGruppe } from '../../../engine/models/natur/landschaftsgruppen.js';
 import { baueFundmodell } from '../../../engine/models/natur/fundmodelle.js';
 import { createAssetCache } from '../../../engine/models/natur/natur-assets.js';
 import { baueAstbaum, baueAstbaumFern, kannAstbaum } from '../../../engine/models/natur/astbaum.js';
-import { createBaumImpostor } from '../../../engine/render/baum-impostor.js?v=20261211-k2';
+import { createBaumImpostor } from '../../../engine/render/baum-impostor.js?v=20261212-j2';
+import { uJahr, PHAENOLOGIE_GLSL, jzArt } from './jahreszeit.js';   // J2: Fotos folgen der Jahreszeit
 import { UEBER_ZONE_VERT_KOPF, UEBER_FRAG_KOPF, UEBER_FRAG, ueberZone } from '../../../engine/render/ueberblenden.js';
-import { STREU_ARTEN, STRIDE } from './natur-streu.js?v=20261211-k0';
+import { STREU_ARTEN, STRIDE } from './natur-streu.js?v=20261211-j0';
 import { kugelZuWuerfel } from './boden-netz.js';
 import { bildPxProMeter, sichtgroessenStufe } from '../../../engine/render/sichtgroessen-lod.js';
 import { planeLodBudget } from '../../../engine/render/lod-budget.js?v=20261211-k2';
 import { baueWildgrundPalme } from './wald-palme.js';
 import { waldAusblendMitte, waldDeckung, waldStufe } from './wald-lod.js';
-import { NAH_AUS, WALD_BAUMWERK, WALD_ZONEN_BAEUME, waldBaumBasis, waldBaumSchnee, baueWaldBaum, waldBaumMaterial, waldBaumAufraeumen, waldBaumSchritt, waldBaumFertig } from './wald-baumwerk.js?v=20261211-k0';
+import { NAH_AUS, WALD_BAUMWERK, WALD_ZONEN_BAEUME, waldBaumBasis, waldBaumSchnee, baueWaldBaum, waldBaumMaterial, waldBaumAufraeumen, waldBaumSchritt, waldBaumFertig, jzUniforms, JZ_VERT_KOPF, JZ_NATUR_VERT_KOPF, jzNaturKoerper, JZ_NATUR_FRAG } from './wald-baumwerk.js?v=20261212-j1';
 
 const FUNDUS = new Set(['granitblock', 'schiefer', 'rohrkolben', 'seerose', 'steinpilz', 'forelle', 'barsch']);
 const VOLL = [1.08, 1.25, 0.88];
@@ -185,38 +186,43 @@ export function createNatur(scene, { istWeg = () => false, renderer = null, bode
   const wind = { kwZeit: { value: 0 }, kwStaerke: { value: 1 }, kwRicht: { value: new THREE.Vector3(1, 0.3, 0.6).normalize() }, kwCam: { value: new THREE.Vector3() } };
   let weiteF = 1; // Grafik-Stufe: Sichtweiten der Natur × weiteF
   let letztesBudget = 0;
-  const materialien = new Map(); // weite → Material (+ .tiefe für den Schatten: gleicher Wind, gleiches Ausblenden)
+  const materialien = new Map(); // Stil+weite+Jahreszeit-Werte → Material (+ .tiefe für den Schatten: gleicher Wind, gleiches Ausblenden)
   // weich = Astbaum: runde Normalen, Blätter beidseitig, Normalen nicht umdrehen (Krone von außen beleuchtet)
-  const material = (weite, weich = false, nadel = false, palme = false) => {
-    const schl = (weich ? 'w' : nadel ? 'n' : palme ? 'p' : '') + weite;
-    if (materialien.has(schl)) return materialien.get(schl);
+  // art: Jahreszeit je Art (wald-baumwerk.js jzUniforms) – gleiche Werte teilen ein Material, alle Arten einen Shader je Stil
+  // krone: einfache Fernform (Krone = Teile mit Wind), damit auch goldene/rosa Kronen im Winter kahl werden
+  const material = (weite, weich = false, nadel = false, palme = false, art = '', krone = false) => {
+    const schl = (krone ? 'k' : '') + (weich ? 'w' : nadel ? 'n' : palme ? 'p' : '') + weite;
+    const jz = jzUniforms(art), jzSchl = schl + '|' + jz.schluessel;
+    if (materialien.has(jzSchl)) return materialien.get(jzSchl);
     const tiefe = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
-    tiefe.customProgramCacheKey = () => 'kugelwind-tiefe2-' + weite;
+    tiefe.customProgramCacheKey = () => 'kugelwind-tiefe2-jz-' + (krone ? 'k' : '') + weite;
     if (palme) tiefe.side = THREE.DoubleSide;
     const m = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: !weich, roughness: 0.9, metalness: 0, side: weich || palme ? THREE.DoubleSide : THREE.FrontSide });
     m.tiefe = tiefe;
     m.userData.weite = weite;
     m.userData.u = { kwWeite: { value: weite * weiteF } };
     tiefe.onBeforeCompile = (sh) => {
-      Object.assign(sh.uniforms, wind, m.userData.u);
-      sh.vertexShader = KOPF + sh.vertexShader.replace('#include <begin_vertex>', KOERPER);
+      Object.assign(sh.uniforms, wind, m.userData.u, jz);
+      sh.vertexShader = KOPF + JZ_VERT_KOPF + JZ_NATUR_VERT_KOPF + sh.vertexShader.replace('#include <begin_vertex>', KOERPER + jzNaturKoerper(false, krone));   // gefallenes Laub wirft keinen Schatten
       sh.fragmentShader = UEBER_FRAG_KOPF + sh.fragmentShader.replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n' + UEBER_FRAG);
     };
     m.onBeforeCompile = (sh) => {
-      Object.assign(sh.uniforms, wind, m.userData.u);
-      sh.vertexShader = KOPF + sh.vertexShader.replace('#include <begin_vertex>', KOERPER);
+      Object.assign(sh.uniforms, wind, m.userData.u, jz);
+      sh.vertexShader = KOPF + JZ_VERT_KOPF + JZ_NATUR_VERT_KOPF + sh.vertexShader.replace('#include <begin_vertex>', KOERPER + jzNaturKoerper(true, krone));
       // Streulicht durch Laub und vom Boden: Schatten- und Rückseiten nicht schwarz
-      sh.fragmentShader = UEBER_FRAG_KOPF + sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * 0.28;')
+      sh.fragmentShader = UEBER_FRAG_KOPF + JZ_NATUR_FRAG.kopf + sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * 0.28;')
         .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n' + UEBER_FRAG)
-        .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n' + NAH_AUS);   // Büsche/Blumen vor der Kamera und zwischen Kamera und Figur ausdünnen
+        .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n' + NAH_AUS)   // Büsche/Blumen vor der Kamera und zwischen Kamera und Figur ausdünnen
+        .replace('#include <color_fragment>', '#include <color_fragment>\n' + JZ_NATUR_FRAG.farbe)                  // Herbst, Stroh, frisches Laub, Blüte
+        .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + JZ_NATUR_FRAG.schnee);   // Schnee obenauf
       if (weich) sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal *= faceDirection;');
     };
-    m.customProgramCacheKey = () => 'kugelwind-' + schl;
+    m.customProgramCacheKey = () => 'kugelwind-jz-' + schl;
     if (nadel) {
       aktiviereNaturOberflaeche(m);
       aktiviereNaturOberflaeche(tiefe, { farbe: false });
     }
-    materialien.set(schl, m);
+    materialien.set(jzSchl, m);
     return m;
   };
 
@@ -286,7 +292,7 @@ export function createNatur(scene, { istWeg = () => false, renderer = null, bode
       if (v === 0) { cfg.s0 = s0; cfg.stamm = stammRadius; }
       erste ??= atlasGeo ?? geo;
       const weite = BAUM.has(art) && cfg.fern ? 0 : cfg.nah;
-      NAH[art].push({ art, geo, atlasGeo, mat: bwMat ?? material(weite, ast, nadel, palme), mesh: null, n: 0, kap: 0, stufe: 'nah' });
+      NAH[art].push({ art, geo, atlasGeo, mat: bwMat ?? material(weite, ast, nadel, palme, art), mesh: null, n: 0, kap: 0, stufe: 'nah' });
     }
     toepfe.push(...NAH[art]);
     if (bodenDetail && WALDBODEN_NAH[art]) {
@@ -305,7 +311,7 @@ export function createNatur(scene, { istWeg = () => false, renderer = null, bode
         const g = bw ? baueWaldBaum(art, v, 'mittel', ZIEL_HOEHE[art]).geo : ast ? astbaum(art, v, 1).geometrie : palme ? baueWildgrundPalme(v, 1).geometrie : engineGrob.holen(art, v).geometrie;
         g.scale(skalierung[v], skalierung[v], skalierung[v]);
         if (!bw) waldPalette(g);
-        MITTEL_T[art].push({ art, geo: g, mat: bwMat ?? material(0, ast, nadel, palme), mesh: null, n: 0, kap: 0, stufe: 'mittel' });
+        MITTEL_T[art].push({ art, geo: g, mat: bwMat ?? material(0, ast, nadel, palme, art), mesh: null, n: 0, kap: 0, stufe: 'mittel' });
       }
       toepfe.push(...MITTEL_T[art]);
     }
@@ -315,7 +321,7 @@ export function createNatur(scene, { istWeg = () => false, renderer = null, bode
         const g = bw ? baueWaldBaum(art, v, 'weit', ZIEL_HOEHE[art]).geo : astbaum(art, v, 0).geometrie;
         g.scale(skalierung[v], skalierung[v], skalierung[v]);
         if (!bw) waldPalette(g);
-        WEIT_T[art].push({ art, geo: g, mat: bwMat ?? material(0, true), mesh: null, n: 0, kap: 0, stufe: 'weit' });
+        WEIT_T[art].push({ art, geo: g, mat: bwMat ?? material(0, true, false, false, art), mesh: null, n: 0, kap: 0, stufe: 'weit' });
       }
       toepfe.push(...WEIT_T[art]);
     }
@@ -324,7 +330,7 @@ export function createNatur(scene, { istWeg = () => false, renderer = null, bode
       for (let v = 0; v < V; v++) {
         const g = baueAstbaumFern(art, astSeed(v)); g.scale(skalierung[v], skalierung[v], skalierung[v]);
         waldPalette(g);
-        FERN[art].push({ art, geo: g, mat: material(0, true), mesh: null, n: 0, kap: 0, stufe: 'fern' });
+        FERN[art].push({ art, geo: g, mat: material(0, true, false, false, art), mesh: null, n: 0, kap: 0, stufe: 'fern' });
       }
       toepfe.push(...FERN[art]);
     } else if (cfg.fern && palme) {
@@ -332,12 +338,12 @@ export function createNatur(scene, { istWeg = () => false, renderer = null, bode
         const geo = baueWildgrundPalme(v, 0).geometrie;
         geo.scale(skalierung[v], skalierung[v], skalierung[v]);
         waldPalette(geo);
-        return { art, geo, mat: material(0, false, false, true), mesh: null, n: 0, kap: 0, stufe: 'fern' };
+        return { art, geo, mat: material(0, false, false, true, art), mesh: null, n: 0, kap: 0, stufe: 'fern' };
       });
       toepfe.push(...FERN[art]);
     } else if (cfg.fern) {
       const farben = bwMat ? { krone: bwMat.avg.clone().multiplyScalar(0.62), stamm: new THREE.Color(BW_STAMM[waldBaumBasis(art)] ?? 0x5a4a3c) } : null;
-      FERN[art] = [{ art, geo: fernForm(art, erste, farben), mat: material(0), mesh: null, n: 0, kap: 0, stufe: 'fern' }]; toepfe.push(...FERN[art]);
+      FERN[art] = [{ art, geo: fernForm(art, erste, farben), mat: material(0, false, false, false, art, true), mesh: null, n: 0, kap: 0, stufe: 'fern' }]; toepfe.push(...FERN[art]);
     }
     // Kollisionsradius bei Skala 1 (Geh-Modus): Fundus von Hand, Engine aus dem Asset
     cfg.kolli = ({ granitblock: 0.85, schiefer: 0.8 }[art] ?? (FUNDUS.has(art) ? 0 : cfg.stamm || 0)) * cfg.s0;
@@ -355,6 +361,13 @@ export function createNatur(scene, { istWeg = () => false, renderer = null, bode
     ...(t.mat.karten ? { karten: t.mat.karten, mittelFarbe: t.mat.avg } : {}),
     ...(waldBaumSchnee(art) ? { schnee: waldBaumSchnee(art) } : {}),
   })));
+  // Jahreszeit der Fotos (Plan JAHRESZEITEN J2): Art je Eintrag (jzArt) + Farbe der kahlen Äste in der Krone
+  // (Zweige sind dunkler als der Stamm: auch die weiße Birke steht im Winter mit graubrauner Krone da)
+  const zweigFarbe = new THREE.Color(0x4a3f36);
+  const atlasJahreszeit = Object.fromEntries(atlasBaeume.map(({ art: schl }) => {
+    const art = schl.split('#')[0];
+    return [schl, { ...jzArt(art), rinde: new THREE.Color(BW_STAMM[waldBaumBasis(art)] ?? 0x5a4a3c).lerp(zweigFarbe, 0.65).toArray() }];
+  }));
   let impostor = null, atlasFehler = false, letzteBildzeit = 0;
   function setzeFernformen(art, neue) {
     if (FERN[art] === neue) return;
@@ -377,6 +390,7 @@ export function createNatur(scene, { istWeg = () => false, renderer = null, bode
         impostor = createBaumImpostor({
           renderer, baeume: atlasBaeume, spalten: 4, px: kleinerAtlas ? 80 : 112, richtungen: kleinerAtlas ? 6 : 8,
           zone: true, saum: 0.85, mipAlpha: 0.18, normalStaerke: 0.7, kantenfarbe: kronenfilter, streulicht: 0.32, schrittweise: true,
+          jahreszeit: { glsl: PHAENOLOGIE_GLSL, uJahr, arten: atlasJahreszeit },   // Laub, Herbst, Blüte, Schnee wie die 3D-Bäume
         });
         impostor.material.defines = { ...impostor.material.defines, FERN_EINFACH: '' };   // Bergschatten: 4 statt 16 Abfragen (fernschatten.js)
         impostor.material.roughness = 0.66;   // wie das 3D-Laub (0.62): gleiche Glanzlichter → kein Helligkeitssprung beim Wechsel
@@ -425,11 +439,16 @@ export function createNatur(scene, { istWeg = () => false, renderer = null, bode
       c.pixelGrenzen = c.grenzen.map((meter) => 18 * REFERENZ_PROJEKTION / meter);
     }
   }
+  const geoBesitzer = new WeakMap(); // Instanz-Attribute hängen an der Geometrie → jeder Topf braucht seine eigene
   const kapazitaet = (t, n) => {
     if (t.mesh && t.kap >= n) return;
     if (t.mesh) { gruppe.remove(t.mesh); t.mesh.dispose(); }
+    if ((geoBesitzer.get(t.geo) ?? t) !== t) t.geo = t.geo.clone();
+    geoBesitzer.set(t.geo, t);
     t.kap = Math.max(32, 1 << Math.ceil(Math.log2(n + 1)));
     if (STUFEN[t.art]) { t.ueber = new THREE.InstancedBufferAttribute(new Float32Array(t.kap * 3), 3); t.ueber.setUsage(THREE.DynamicDrawUsage); t.geo.setAttribute('ueberZone', t.ueber); }
+    // Klima je Instanz für die Jahreszeiten (jahreszeit.js): tMittel am Ort (°C), Feuchte, sin Breite
+    t.jz = new THREE.InstancedBufferAttribute(new Float32Array(t.kap * 3), 3); t.jz.setUsage(THREE.DynamicDrawUsage); t.geo.setAttribute('jzKlima', t.jz);
     t.mesh = new THREE.InstancedMesh(t.geo, t.mat, t.kap);
     t.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     t.mesh.setColorAt(0, new THREE.Color(1, 1, 1));
@@ -440,7 +459,7 @@ export function createNatur(scene, { istWeg = () => false, renderer = null, bode
     gruppe.add(t.mesh);
   };
 
-  const waldSpeicher = new WeakMap();
+  const waldSpeicher = new WeakMap(), datenWald = new WeakMap(); // Kachel → Wald-Daten; Datenfeld → dieselben (Klima beim Schreiben)
   const anker = new THREE.Vector3(), letzteKamera = new THREE.Vector3(1e12, 0, 0), letzterBlick = new THREE.Vector3(0, 0, 1);
   const teuer = new Map(); // Art → Dreiecke (fürs HUD: wo geht die Leistung hin?)
   let schmutzig = true, fische = [], hindernisse = [], nahe = [], dreiecke = 0, anzahl = 0, top = '';
@@ -523,9 +542,9 @@ export function createNatur(scene, { istWeg = () => false, renderer = null, bode
         if (!wald) {
           wald = {
             ...streuGrenzen(d), hash: strHash(String(k.key)), r: Math.hypot(mx, my, mz),
-            deckung: new Uint8Array(k.anzahl), stufen: new Uint8Array(k.anzahl),
+            deckung: new Uint8Array(k.anzahl), stufen: new Uint8Array(k.anzahl), klima: k.klima ?? null,
           };
-          waldSpeicher.set(k, wald);
+          waldSpeicher.set(k, wald); datenWald.set(d, wald);
         }
         const x = cam.x - mx, y = cam.y - my, z = cam.z - mz, { min, max } = wald;
         const bx = Math.max(0, min[0] - x, x - max[0]), by = Math.max(0, min[1] - y, y - max[1]), bz = Math.max(0, min[2] - z, z - max[2]);
@@ -647,13 +666,17 @@ export function createNatur(scene, { istWeg = () => false, renderer = null, bode
         const t = wahl[w], ax = wahl[w + 1], ay = wahl[w + 2], az = wahl[w + 3], o = wahl[w + 4], d = wahl[w + 5];
         const i = t.mesh.count++;
         if (t.ueber) t.ueber.array.set(wahl[w + 6], i * 3);
+        const wd = datenWald.get(d), r = Math.hypot(ax, ay, az), kl = wd?.klima;
+        t.jz.array[i * 3] = kl ? kl[0] - 0.0065 * Math.max(0, r - wd.r) : 12;
+        t.jz.array[i * 3 + 1] = kl ? kl[1] : 0.5;
+        t.jz.array[i * 3 + 2] = ay / r;
         t.mesh.setMatrixAt(i, lage(ax, ay, az, d[o + 5], d[o + 4]));
         t.mesh.setColorAt(i, farbe.setRGB(d[o + 6], d[o + 7], d[o + 8]));
         if (FISCH.has(t.art)) fische.push({ t, i, ax, ay, az, dreh: d[o + 5], s: d[o + 4] });
       }
       for (const t of toepfe) {
         if (!t.n) continue;
-        for (const a of [t.mesh.instanceMatrix, t.mesh.instanceColor, t.ueber]) {
+        for (const a of [t.mesh.instanceMatrix, t.mesh.instanceColor, t.ueber, t.jz]) {
           if (!a) continue;
           a.clearUpdateRanges();
           a.addUpdateRange(0, t.n * a.itemSize);

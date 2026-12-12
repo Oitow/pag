@@ -9,7 +9,7 @@ import { createPlanetEingabe } from './planet-eingabe.js';
 import { richteStartEin } from './planet-startorte.js?v=20261210-perf1';
 import { createPlanetGelaende } from './planet-gelaende.js?v=20261209-zauber';
 import { createPlanetMaterialien } from './planet-materialien.js';
-import { createPlanetKacheln } from './planet-kacheln.js?v=20261210-perf1';
+import { createPlanetKacheln } from './planet-kacheln.js?v=20261212-j1';
 import { createGehen } from './planet-gehen.js?v=20261209-ui';
 // Erde-Labor: erfundener Planet mit Detailstufen, nahtlos vom Orbit bis zum Boden – und zu Fuß begehbar.
 // Würfel-Kugel + Quadtree-Kacheln (planet-baum), Geologie/Klima/Gestein einmal beim Start (geologie),
@@ -18,13 +18,14 @@ import { createGehen } from './planet-gehen.js?v=20261209-ui';
 import * as THREE from 'three';
 import { createPlanetHoehe } from './planet-hoehe.js?v=20261211-k0';
 import { ladeGeologie, sucheGratMassiv, spieleStandNach } from './planet-welt.js?v=20261210-regionen4';
-import { createNatur } from './natur.js?v=20261211-k2';
-import { installiereDunst, aktualisiereDunst } from './dunst.js?v=20261210-dunst1';
+import { createNatur } from './natur.js?v=20261212-j1';
+import { installiereDunst, aktualisiereDunst } from './dunst.js?v=20261212-dunst2';
 import { DAEMMER_FERN, daemmerFaktor, findeDaemmerHain } from './daemmerwald-ort.js';
 import { createMond } from '../../../engine/render/mond.js';
 import { createEingriffe } from './eingriffe.js';
 import { verbindeGelaende } from './gelaende-arten.js';
 import { createZeitWetter } from './zeit-wetter.js';
+import { setzeJahr, startTag, JAHR_ZWANG } from './jahreszeit.js';
 import { createInventar } from '../../../engine/gameplay/inventar.js';
 import { maxStufeFuer } from './planet-baum.js';
 import { ZELLEN } from './kachel-bau.js';
@@ -45,7 +46,7 @@ import { wildgrundLicht } from './planet-lichtstil.js?v=20261209-g1b';
 import { KLIMAZONEN } from './klimazonen.js?v=20261211-k0';
 import { WALDRAND_METER } from './waldrand.js';
 import { kuestenDunst } from './kuestenlicht.js';
-import { BODEN_PER, SCHICHT_PER } from './planet-oberflaeche.js?v=20261208-pegel';
+import { BODEN_PER, SCHICHT_PER } from './planet-oberflaeche.js?v=20261212-j3';
 import { createPlanetMinikarte } from './planet-minikarte.js?v=20261210-perf1';
 import { createAutoAufloesung, ZIELE } from './leistung.js';
 import { createPlanetMesslauf } from './planet-messlauf.js';
@@ -168,7 +169,19 @@ const natur = createNatur(scene, {
 });
 
 // ---------- Zeit, Wetter, Inventar, Aktionen ----------
-const zw = createZeitWetter({ seed: SEED, zustand: stand?.zeit });
+const zw = createZeitWetter({ seed: SEED, zustand: stand?.zeit, startTag: startTag() });
+if (JAHR_ZWANG != null) zw.uhr.setze({ tag: startTag() });   // ?jahr= gewinnt auch gegen den Spielstand
+// Startwahl (J4): nur beim allerersten Öffnen (Standardstart, kein Spielstand, keine Probe/?test/?jahr/?neu). ?start=<jahreszeit> stellt nur den Starttag (ohne Spielstand).
+{
+  const sw = await import('./startwahl.js');
+  const frei = ERSTE_STUNDE && !stand && !PILOT && !GRIFFPROBE && !KUESTEN_LICHT && !LICHTPROBE && !WALDRAND.probe && !['test', 'jahr', 'neu', 'start'].some((k) => P.has(k));
+  if (!stand && P.get('start')) zw.uhr.setze({ tag: sw.startTagFuer(P.get('start')) });
+  else if (frei) await new Promise((fertig) => sw.zeigeStartwahl({ zonen: KLIMAZONEN, beiWahl: ({ jahreszeit, region }) => {
+    const tag = sw.startTagFuer(jahreszeit), ort = sw.ortFuer(region, Math.random, KLIMAZONEN);
+    if (ort) { const q = new URLSearchParams(location.search); q.set('ort', ort); q.set('start', jahreszeit === 'zufall' ? ['fruehling', 'sommer', 'herbst', 'winter'][Math.floor(Math.random() * 4)] : jahreszeit); location.replace('?' + q); }
+    else { zw.uhr.setze({ tag }); fertig(); }   // mit Region: Neuladen über den vorhandenen ?ort=zone-<key>-Weg
+  } }));
+}
 const inventar = createInventar({ plaetze: 30, stapel: 999 });
 if (stand?.inventar) inventar.lade(stand.inventar);
 else if (!WILDSTART) for (const w of ['axt', 'schaufel', 'spitzhacke']) inventar.gib(w, 1);
@@ -377,7 +390,7 @@ setTimeout(() => { const h = document.getElementById('hilfe'); if (h) h.style.tr
 // ---------- Grafik: Stufen + einzelne Regler (Handy: Mittel) → planet-grafik.js ----------
 // Bildrate-Ziel: Auflösung passt sich an (leistung.js); „Auflösung“ im Grafik-Fenster ist die schärfste erlaubte Stufe
 if (MENUE.fps == null) MENUE.fps = true;
-const aufl = createAutoAufloesung({ renderer, ziel: P.get('ziel') ? (isNaN(+P.get('ziel')) ? P.get('ziel') : +P.get('ziel')) : MENUE.ziel ?? 'max' });
+const aufl = createAutoAufloesung({ renderer, ziel: P.get('ziel') ? (isNaN(+P.get('ziel')) ? P.get('ziel') : +P.get('ziel')) : MENUE.ziel ?? 60 });   // Standard 60 fps: „max“ = Bildschirmtakt (165 Hz) ist auf Handys unerreichbar
 const grafikWahl = createPlanetGrafik({ P, storage: GRIFFPROBE ? null : undefined, M: MENUE, menueSichern, aufl, ziele: ZIELE, messfahrt: () => mess.starte(), anwenden(g) {
   aufl.setzeMax(g.pixel);
   natur.setzeWeite(g.natur);
@@ -464,6 +477,7 @@ const kamera = createPlanetKamera({
 });
 const grau = new THREE.Color(), abend = new THREE.Color(1, 0.55, 0.3);
 const blau = new THREE.Color(0x8fbfea), nacht = new THREE.Color(0x0a1020), schwarz = new THREE.Color(0x01030a), himmel = new THREE.Color();
+let cpuMs = 0;   // Hauptthread-Zeit je Bild (geglättet) – fürs Info-Feld: CPU- oder grafikgebunden?
 let alt = performance.now(), fpsT = 0, fpsN = 0, fps = 0, info = { angezeigt: 0, gebaut: 0, laufend: 0, offen: 0 };
 let geladen = false, tempoAnzeige = 0;
 const ladeEl = document.getElementById('load');
@@ -572,6 +586,7 @@ S.clutterTasche?.update(cam,naturAn,jetzt / 1000);
 
   // Zeit & Wetter (Klima vom Ort, alle 0,3 s erneuert)
   zw.update(dt, oben, klimaHier);
+  setzeJahr(zw.uhr.jahresAnteil);
   nachtAktualisieren();
   SONNE.copy(S.kuestenSonne ?? zw.sonne);
   schattenZiel(SONNE);
@@ -692,7 +707,8 @@ S.clutterTasche?.update(cam,naturAn,jetzt / 1000);
   if (!geladen && (info.angezeigt > 0 && info.offen < 8 || jetzt > 8000)) { geladen = true; ladeEl.remove(); if (!WALDRAND.gang) bildzeiten?.bereit(jetzt); }
   else if (!geladen) ladeEl.querySelector('i').textContent = `${info.angezeigt} Kacheln`;
 
-  hud.bild(jetzt, dt, { geladen, hoeheBoden, g2, ueberMeer, tempoAnzeige, info, fps });
+  hud.bild(jetzt, dt, { geladen, hoeheBoden, g2, ueberMeer, tempoAnzeige, info, fps, cpuMs });
+  cpuMs += (performance.now() - jetzt - cpuMs) * 0.05;
   requestAnimationFrame(bild);
 }
 

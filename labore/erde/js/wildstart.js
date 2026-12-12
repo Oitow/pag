@@ -1,5 +1,5 @@
 // Ein brauchbarer Ort in der echten Welt, keine platzierten Startgegenstände.
-import { streuKacheln, streueKachel, streuStufe, STREU_ARTEN, STRIDE } from './natur-streu.js?v=20261211-k0';
+import { streuKacheln, streueKachel, streuStufe, STREU_ARTEN, STRIDE } from './natur-streu.js?v=20261211-j0';
 import { ernte } from './ernte.js';
 
 const STICK = new Set(['busch', 'busch_unterholz', 'ginster']);

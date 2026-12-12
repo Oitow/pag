@@ -2,7 +2,7 @@
 // Rückfall im Hauptthread, Dispatch und Streu-Kacheln für die Natur (~80 m). Der veränderliche Zustand (Worker, Zähler,
 // Streu-Wunsch …) liegt in `z` und wird von planet.js über die Rückgabe gelesen; späte Bindungen kommen über `k` (Getter).
 import * as THREE from 'three';
-import { streuKacheln, streueKachel, streuStufe } from './natur-streu.js?v=20261211-k0';
+import { streuKacheln, streueKachel, streuStufe } from './natur-streu.js?v=20261211-j0';
 import { waehleKacheln, kachelMitte } from './planet-baum.js';
 import { bildPxProMeter } from '../../../engine/render/sichtgroessen-lod.js';
 import { P } from './planet-schalter.js';
@@ -13,7 +13,7 @@ import { createBodenNetz } from './boden-netz.js';
 import { createGehboden } from './planet-gehboden.js';
 import { GRAS_EBENE } from './gras-teppich.js';
 import { EBENE_FERN } from './fernschatten.js?v=20261210-perf1';
-import { baueFernmarken, createPlanetFernwald } from './planet-fernwald.js';
+import { baueFernmarken, createPlanetFernwald } from './planet-fernwald.js?v=20261212-j5';
 import { MARKEN_BLENDE, MARKEN_INDEX, STREU_FERN } from './waldmassstab.js';
 
 /**
@@ -74,6 +74,7 @@ function erzeuge(d) {
   geo.setAttribute('hohl', new THREE.BufferAttribute(d.hohl, 1, true));
   if (WALDERDE) geo.setAttribute('walderde', new THREE.BufferAttribute(d.walderde ?? new Uint8Array(d.hohl.length), 1, true));
   geo.setAttribute('gras', new THREE.BufferAttribute(d.gras, 2, true));   // Gras-Teppich: Menge, Trockenheit
+  if (d.jzKlima) geo.setAttribute('jzKlima', new THREE.BufferAttribute(d.jzKlima, 3));   // Jahreszeiten (jahreszeit.js)
   geo.setIndex(new THREE.BufferAttribute(d.idx, 1));
   if (d.kugel) geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(d.kugel[0], d.kugel[1], d.kugel[2]), d.kugel[3]); else geo.computeBoundingSphere();
   const m = new THREE.Mesh(geo, k.stufenFarben ? stufenMat[d.L] : bodenMat);
@@ -100,6 +101,7 @@ function erzeuge(d) {
     g.setAttribute('groesse', new THREE.InterleavedBufferAttribute(ga, 1, 0));
     g.setAttribute('art', new THREE.InterleavedBufferAttribute(ga, 1, 1));
     g.setAttribute('farbe', new THREE.BufferAttribute(d.baeume.farbe, 3, true));
+    if (d.baeume.klima) g.setAttribute('jzKlima', new THREE.BufferAttribute(d.baeume.klima, 3));   // Jahreszeiten
     g.computeBoundingSphere();
     const punkte = new THREE.Points(g, fernMat);
     m.add(punkte);
@@ -158,7 +160,7 @@ function workerVerloren(w) {
 function starteWorker() {
   const n = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 4) - 1));
   for (let i = 0; i < n; i++) try {
-    const w = new Worker(new URL('./kachel-worker.js?v=20261211-k0', import.meta.url), { type: 'module' });
+    const w = new Worker(new URL('./kachel-worker.js?v=20261211-j0', import.meta.url), { type: 'module' });
     w.offen = new Map();
     w.onmessage = ({ data: d }) => {
       if (!z.worker.includes(w)) return;
