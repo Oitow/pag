@@ -48,16 +48,26 @@ export function createPlanetAktionen(k) {
     let r;
     if (was === 'nehmen') r = z.art === 'natur' ? aktionen.nehmen(z.o) : { ok: false, text: 'Hier ist nichts zum Nehmen – graben?' };
     else if (was === 'graben') r = z.art === 'natur' ? aktionen.nehmen(z.o) : aktionen.graben(z.p, z.richtung);
+    else if (kammerAktiv()) r = z.art === 'boden' ? aktionen.graben(z.p, z.richtung, true) : { ok: false, text: 'Auf die Felswand zielen' };
     else r = aktionen.bauen(z.p, z.richtung ?? blick.clone());
     melde(r.text, r.ok);
     h.invText = inventarText();
   }
   const nehmenEl = document.getElementById('aNehmen');
-  let zielT = 0;
+  const zweit = document.getElementById('aBauen');
+  const kammerAktiv = () => !VOXEL_MODUS && stollen.innen() && !document.getElementById('kBauen')?.classList.contains('on');
+  let zielT = 0, taste = 'Schütten';
   function zielAnzeigen() {
     zielEl.style.display = spieler.gehen ? 'block' : 'none';
     if (!spieler.gehen || (zielT += 1) % 6) return; // nicht jedes Bild
     const z = zielSuchen();
+    const neu = document.getElementById('kBauen')?.classList.contains('on') ? 'Setzen' : kammerAktiv() ? 'Kammer' : 'Schütten';
+    if (taste !== neu) {
+      taste = neu;
+      zweit.querySelector('.l').textContent = taste;
+      zweit.querySelector('.s').textContent = taste === 'Kammer' ? '⚒' : taste === 'Setzen' ? '✔' : '⛰';
+      zweit.setAttribute('aria-label', taste === 'Kammer' ? 'Kammer aushöhlen' : taste === 'Setzen' ? 'Bauteil setzen' : 'Aufschütten');
+    }
     nehmenEl.classList.toggle('zielbar', z?.art === 'natur' || z?.art === 'fundtasche' || spieler.schwimmt);
     zielEl.classList.toggle('treffer', !!z);
     // Ziel-Text: zeigt vorab, ob ⛏ hier einen Stollen gräbt (waagerecht auf eine Wand mit Fels darüber) oder eine Grube

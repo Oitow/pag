@@ -3,11 +3,11 @@ import { createPlanetSpeicher } from './planet-speicher.js?v=20261212-s1';
 import { createKontextWache } from './planet-kontext.js';
 import { createPlanetHud } from './planet-hud-text.js';
 import { createPlanetMenue } from './planet-menue.js?v=20261209-ui';
-import { createErwWelt } from './planet-erwwelt.js';
+import { createErwWelt } from './planet-erwwelt.js?v=20261212-berg1';
 import { createPlanetGrafik } from './planet-grafik.js';
 import { createPlanetEingabe } from './planet-eingabe.js';
-import { richteStartEin } from './planet-startorte.js?v=20261210-perf1';
-import { createPlanetGelaende } from './planet-gelaende.js?v=20261209-zauber';
+import { richteStartEin } from './planet-startorte.js?v=20261212-berg1';
+import { createPlanetGelaende } from './planet-gelaende.js?v=20261212-berg1';
 import { createPlanetMaterialien } from './planet-materialien.js';
 import { createPlanetKacheln } from './planet-kacheln.js?v=20261212-j1';
 import { createGehen } from './planet-gehen.js?v=20261209-ui';
@@ -29,11 +29,11 @@ import { setzeJahr, startTag, JAHR_ZWANG } from './jahreszeit.js';
 import { createInventar } from '../../../engine/gameplay/inventar.js';
 import { maxStufeFuer } from './planet-baum.js';
 import { ZELLEN } from './kachel-bau.js';
-import { createErweiterungen } from './erweiterungen.js?v=20261212-s1';
+import { createErweiterungen } from './erweiterungen.js?v=20261212-berg1';
 import { createVulkanRauch } from './vulkan-rauch.js';
 import { createWolken } from './wolken.js';
-import { createPlanetNacht } from './planet-nacht.js';
-import { createPlanetAktionen } from './planet-aktionen.js';
+import { createPlanetNacht } from './planet-nacht.js?v=20261212-berg1';
+import { createPlanetAktionen } from './planet-aktionen.js?v=20261212-berg1';
 import { createErsteStunde } from './erste-stunde.js';
 import { createFernSchatten } from './fernschatten.js?v=20261210-perf1';
 import { createGrasTeppich } from './gras-teppich.js';
@@ -334,14 +334,14 @@ const rauch = createVulkanRauch(anker, { vulkane: geo.vulkane, planet, R });
 const wolkenDecke = P.get('wolken') === 'aus' ? null : createWolken(scene, { R });
 const { erwWelt, nahwelt, ui } = createErwWelt({
   scene, R, SEED, WILDSTART, anker, cam, oben, vorn, blick, inventar, zw, natur, eingriffe, spieler, boden, geo, GITTER, regionen, schatten, AUGE, melde, speichern,
-  verforme, verformeViele, ebne, aktionen, journal, fussHoehe, setzeGehen,
+  verforme, verformeViele, ebne, aktionen, journal, stollen: VOXEL_MODUS ? null : stollen, fussHoehe, setzeGehen,
   aufTurm: () => turmT.turmHeimat && sprungZumTurm(),   // Turm-Modul kommt weiter unten
   get planet() { return planet; }, get massiv() { return massiv; }, get heimat() { return heimat; }, get MENUE() { return MENUE; }, get daemmerwald() { return S.daemmerwald; },
 });
 let nahStand = '';
 // Erste Stunde / erste Nacht, gespeicherter Standort → planet-nacht.js
 const nachtModul = createPlanetNacht({
-  spieler, cam, oben, vorn, boden, R, zw, inventar, erwWelt, ersteStunde, ERSTE_STUNDE, ERSTNACHT, melde, speichern, sonneZu,
+  spieler, cam, oben, vorn, boden, R, stollen: VOXEL_MODUS ? null : stollen, zw, inventar, erwWelt, ersteStunde, ERSTE_STUNDE, ERSTNACHT, melde, speichern, sonneZu,
   setzeGehen: (an) => setzeGehen(an),   // kommt erst weiter unten (planet-gehen.js)
   get handfeuer() { return S.handfeuer; }, get heimat() { return heimat; }, get planet() { return planet; }, get AUGE() { return AUGE; }, get letzterOrt() { return letzterOrt; },
   get neigung() { return neigung; }, set neigung(v) { neigung = v; },

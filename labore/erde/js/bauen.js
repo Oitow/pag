@@ -10,7 +10,7 @@ import { createEinsturz } from './einsturz.js';
 import { bauteilGeometrie, disposeBauteile } from './bauteile.js';
 import { standardMaterial } from '../../../engine/render/mesh-builder.js';
 import { gegenstandName } from './aktionen.js';
-import { createBauLeiste } from './bauen-leiste.js';
+import { createBauLeiste } from './bauen-leiste.js?v=20261212-berg1';
 import { zwischenprodukte } from './herstellen-daten.js';
 
 const PLATZ_R = 60, AUGE = 1.7, VOR = 3.2, NAH = 14, MAX_LICHT = 3, FUNKEN = 18;
@@ -35,14 +35,17 @@ export function createBauen(welt) {
     pl.memo.clear();
     return pl;
   }
-  function neuerPlatz(C, U, N) {
-    const pl = { C: V(), U: V(), N: V(), E: V(), teile: [], meshes: [], feuer: [], memo: new Map(), gruppe: new THREE.Group() };
+  function neuerPlatz(C, U, N, innen = false) {
+    const pl = { innen, C: V(), U: V(), N: V(), E: V(), teile: [], meshes: [], feuer: [], memo: new Map(), gruppe: new THREE.Group() };
     pl.boden = (x, z) => {   // Geländehöhe im lokalen Rahmen (gemerkt, das Gelände ändert sich selten)
       const k = x.toFixed(1) + ',' + z.toFixed(1);
       let h = pl.memo.get(k);
       if (h === undefined) {
-        t1.copy(pl.C).addScaledVector(pl.E, x).addScaledVector(pl.N, z).normalize();
-        t1.multiplyScalar(welt.R + welt.bodenHoehe(t1));
+        t1.copy(pl.C).addScaledVector(pl.E, x).addScaledVector(pl.N, z);
+        // Mitten im Berg darf das Höhenfeld weder Halt geben noch den Bau auf den Gipfel setzen.
+        const grund = innen ? welt.stollen?.boden(t1, 0) : welt.bodenHoehe(t1.normalize());
+        if (grund == null) return -8;
+        t1.setLength(welt.R + grund);
         h = t1.sub(pl.C).dot(pl.U); pl.memo.set(k, h);
       }
       return h;
@@ -51,9 +54,17 @@ export function createBauen(welt) {
   }
   const lokal = (pl, p) => { t2.set(p.x - pl.C.x, p.y - pl.C.y, p.z - pl.C.z); return { x: t2.dot(pl.E), y: t2.dot(pl.U), z: t2.dot(pl.N) }; };
   const absolut = (pl, x, y, z, out = V()) => out.copy(pl.C).addScaledVector(pl.E, x).addScaledVector(pl.U, y).addScaledVector(pl.N, z);
-  const platzBei = (p, r = PLATZ_R) => {
-    let best = null, bd = r * r;
-    for (const pl of plaetze) { const d = pl.C.distanceToSquared(p); if (d < bd) { bd = d; best = pl; } }
+  const imStollen = (p) => !!welt.stollen && welt.stollen.abstand(p.x, p.y, p.z) < 0;
+  const platzBei = (p, innen) => {
+    if (!plaetze.length) return null;
+    innen ??= imStollen(p);
+    let best = null, bd = PLATZ_R * PLATZ_R;
+    for (const pl of plaetze) {
+      // Eigene Raster für die Oberfläche und für übereinanderliegende Galerien.
+      if (pl.innen !== innen || (innen && Math.abs(pl.C.length() - p.length() + AUGE) > 2.5)) continue;
+      const d = pl.C.distanceToSquared(p);
+      if (d < bd) { bd = d; best = pl; }
+    }
     return best;
   };
   const einst = createEinsturz(welt, { absolut });
@@ -156,21 +167,41 @@ export function createBauen(welt) {
   // ---------- Vorschau berechnen ----------
   let vorlaeufig = null;   // Rahmen für den ersten Teil eines neuen Bauplatzes (Raster folgt der Blickrichtung)
   function rahmenHier(ziel) {
-    const pl = platzBei(ziel);
+    const innen = imStollen(cam);
+    const pl = platzBei(ziel, innen);
     if (pl) return pl;
-    const p = welt.bodenPunkt(ziel, V());
-    if (!vorlaeufig) vorlaeufig = neuerPlatz(p, p.clone().normalize(), vorn);
+    const p = innen ? ziel.clone().setLength(cam.length() - AUGE) : welt.bodenPunkt(ziel, V());
+    if (innen) p.setLength(welt.R + (welt.stollen.boden(ziel, AUGE) ?? p.length() - welt.R));
+    if (!vorlaeufig || vorlaeufig.innen !== innen) vorlaeufig = neuerPlatz(p, p.clone().normalize(), vorn, innen);
     else if (vorlaeufig.C.distanceToSquared(p) > 0.01 || vorlaeufig.N.dot(vorn) < 0.9999) rahme(vorlaeufig, p, t2.copy(p).normalize(), vorn);
     return vorlaeufig;
   }
+  // Vom Spieler bis zum Ziel und an den Querschnitten der Hülle prüfen.
+  // Fundamente dürfen im Boden stecken, darüber muss Stehhöhe bleiben.
+  function passtInStollen(pl, teil) {
+    const h = huelle(teil), start = teil.art === 'fundament' ? teil.y : h[2] + 0.07;
+    const ende = teil.art === 'fundament' ? teil.y + AUGE + 0.1 : h[3];
+    absolut(pl, teil.x, teil.y + 0.2, teil.z, t1);
+    for (let i = 1; i < 10; i++) if (!imStollen(t2.lerpVectors(cam, t1, i / 10))) return false;
+    const n = Math.max(1, Math.ceil((ende - start) / 0.4));
+    for (let i = 0; i <= n; i++) {
+      const y = start + (ende - start) * i / n;
+      for (const x of [h[0], teil.x, h[1]]) for (const z of [h[4], teil.z, h[5]]) {
+        if (!imStollen(absolut(pl, x, y, z, t1))) return false;
+      }
+    }
+    return true;
+  }
   function vorschauRechnen() {
-    const zielW = V().copy(cam).addScaledVector(vorn, VOR), pl = rahmenHier(zielW);
+    const reichweite = imStollen(cam) ? 2 : VOR;
+    const zielW = V().copy(cam).addScaledVector(vorn, reichweite), pl = rahmenHier(zielW);
     const ziel = lokal(pl, zielW), auge = lokal(pl, cam);
     const rot = (ausrichtung(vorn.dot(pl.E), vorn.dot(pl.N)) + drehung) % 4;
     const neigung = Math.asin(THREE.MathUtils.clamp(blick.dot(oben), -1, 1));
     const teile = naheTeile(pl, ziel.x, ziel.z);
-    const teil = einrasten(wahl, ziel.x, ziel.z, rot, teile, { boden: pl.boden, wunschY: auge.y + Math.tan(neigung) * VOR - 0.8 });
+    const teil = einrasten(wahl, ziel.x, ziel.z, rot, teile, { boden: pl.boden, wunschY: auge.y + Math.tan(neigung) * reichweite - 0.8 });
     let r = pruefe(teil, teile, pl.boden);
+    if (r.ok && pl.innen && !passtInStollen(pl, teil)) r = { ok: false, grund: 'Mehr Platz im Fels nötig' };
     if (r.ok && baumImWeg(pl, teil)) r = { ok: false, grund: 'Baum/Fels im Weg' };
     const fehl = fehlt(wahl, (id) => inventar.zaehle(id));
     if (r.ok && fehl.length) r = { ok: false, grund: 'fehlt: ' + fehl.map((f) => `${f.fehlt} ${gegenstandName(f.id)}`).join(', ') };
@@ -200,7 +231,7 @@ export function createBauen(welt) {
   }
   // Fundament am Hang: Boden ringsum eben auf die Plattenunterkante (abtragen + aufschütten über das Gelände-Journal)
   function ebneFundament(pl, t) {
-    if (!welt.ebne || t.art !== 'fundament') return;
+    if (pl.innen || !welt.ebne || t.art !== 'fundament') return;
     absolut(pl, t.x, t.y - 0.14, t.z, t1);
     const l = t1.length();
     welt.ebne([t1.x / l, t1.y / l, t1.z / l], 2.6, l - welt.R);
@@ -247,6 +278,7 @@ export function createBauen(welt) {
   // Ort der Änderung: Richtung d (Feld, Mulde) bzw. Stollen-Punkt a; sonst gilt die Nähe zum Spieler
   let nachpruefen = null;
   const journalAb = welt.journal?.onAenderung?.(({ op }) => {
+    if (vorlaeufig && op?.typ === 'stollen') vorlaeufig.memo.clear();
     if (!plaetze.length || op?.typ === 'weg') return;   // Entfernte Pflanzen ändern die Statik nicht
     const d = op?.daten?.d, a = op?.daten?.a, wo = Array.isArray(d) ? V().fromArray(d).setLength(welt.R) : V().fromArray(Array.isArray(a) ? a : cam.toArray()).setLength(welt.R);
     (nachpruefen ??= []).push({ wo, r: (+op?.daten?.r || 10) + PLATZ_R + 20 });
@@ -404,7 +436,7 @@ export function createBauen(welt) {
       return `Bauen       ${TEILE[wahl].name} (${k}) · ${vor ? (vor.ok ? '✓ passt' : vor.grund) : ''}`;
     },
     zustand() {
-      return { id: naechsteId, plaetze: plaetze.map((pl) => ({ C: pl.C.toArray(), U: pl.U.toArray(), N: pl.N.toArray(),
+      return { id: naechsteId, plaetze: plaetze.map((pl) => ({ ...(pl.innen && { innen: true }), C: pl.C.toArray(), U: pl.U.toArray(), N: pl.N.toArray(),
         teile: pl.teile.map((t) => ({ ...t })),
         // Beim Speichern zwischen Eingriff und nächstem Bild zählt noch der Halt VOR dem Graben.
         ...(nachpruefen && { vorher: [...pl.ok] }) })) };
@@ -416,7 +448,7 @@ export function createBauen(welt) {
       naechsteId = z?.id || 1;
       for (const d of z?.plaetze || []) {
         if (!d.teile?.length) continue;
-        const pl = neuerPlatz(V().fromArray(d.C), V().fromArray(d.U), V().fromArray(d.N));
+        const pl = neuerPlatz(V().fromArray(d.C), V().fromArray(d.U), V().fromArray(d.N), d.innen === true);
         pl.teile = d.teile.filter((t) => ARTEN.includes(t?.art)).map((t) => ({ ...t }));
         if (!pl.teile.length) continue;
         for (const t of pl.teile) if (Number.isSafeInteger(t.id)) naechsteId = Math.max(naechsteId, t.id + 1);

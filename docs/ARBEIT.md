@@ -6,7 +6,6 @@
 
 | Bereich / Modul | KI | Branch | Seit | Ziel |
 |---|---|---|---|---|
-| Wildgrund Journal und Spielstand | Codex + Agents | `codex/wildgrund-journal` | 12.12. | Eingriffe dauerhaft und zuverlässig speichern |
 | Wildgrund Licht & Grafik G1–G4 (`labore/erde/js/planet-lichtstil.js`, Lichtteil `planet.js`, `planet-oberflaeche.js`, `tools/bildsatz-wildgrund.mjs`; Plan `docs/plaene/LICHT-GRAFIK.md`) | Claude | `ccr-a0958b94-kpnwzd` | 09.12. | Schatten farbig lesbar, Materialien je Geologie, Tiefe, Wasser/Nacht – je Runde Bildsatz vorher/nachher |
 | Wildgrund Geländeformen + Fantasy-Regionen (`labore/erde/js/planet-hoehe.js`, `gelaendeformen/`, `regionen/`, `wunder/`; Plan `docs/plaene/FANTASY-REGIONEN.md`) | Claude (+ Agents je Runde) | `ccr-a0958b94-kpnwzd` | 10.12. | Runde 1 fertig; Runde 2 nach Gois Feedback |
 | Wildgrund Leistung (`fernschatten.js`, `natur.js` Neuaufbau, `planet-minikarte.js`, Kachel-Stellvertreter in `planet-kacheln.js`, `engine/render/baum-impostor.js`) | Claude | `ccr-a0958b94-kpnwzd` | 10.12. | Goi: „es ruckelt“ – Messung + Fixes ohne Bildänderung |

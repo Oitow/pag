@@ -64,9 +64,10 @@ export function createAktionen({ planet, eingriffe, natur, inventar, seed = 1, v
     if (liste.length) beiEntfernen();
   }
 
-  function graben(p, blickR = null) {
+  function graben(p, blickR = null, kammer = false) {
     if (feld) {
-      const plan = stollen && blickR ? stollen.plane(p, blickR) : null;
+      const plan = stollen && blickR ? stollen.plane(p, blickR, kammer) : null;
+      if (plan?.fehler) return { ok: false, text: plan.fehler };
       return plan ? grabenStollen(p, plan) : grabenFeld(p, 'weg');
     }
     if (voxel && blickR) return grabenVoxel(p, blickR);
@@ -131,7 +132,7 @@ export function createAktionen({ planet, eingriffe, natur, inventar, seed = 1, v
     if (e.mund) raeumeKleines(p, 1.9);   // Gras/Blumen am Mundloch schweben sonst in der Luft
     beiStollen({ mund: e.mund, d: richtung(p), db: richtung({ x: e.b[0], y: e.b[1], z: e.b[2] }) });
     inventar.gib(g.stoff, g.menge);
-    let text = `+${g.menge} ${NAME(g.stoff)} · Stollen` + (tiefe > 1.5 ? ` ${tiefe.toFixed(1)} m tief` : '');
+    let text = `+${g.menge} ${NAME(g.stoff)} · ${plan.kammer ? "Kammer" : "Stollen"}` + (tiefe > 1.5 ? ` ${tiefe.toFixed(1)} m tief` : '');
     if (g.fund && (FUND_STUFE[g.fund] || 0) > hacke) text += ` · ${NAME(g.fund)} im Fels – ${hackeName(FUND_STUFE[g.fund])} nötig`;
     else if (g.fund) { inventar.gib(g.fund, 1); text += ` · Fund: ${NAME(g.fund)}!`; }
     return { ok: true, text };
