@@ -23,33 +23,51 @@ export function createPlanetSpeicher(opts = {}) {
   const slot = `${seed}-${radius}`;
   const ALT = `erde-${seed}-${radius}`;
 
+  // Auch ein alter Hintergrund-Tab bekommt beim Schließen ein Speicherereignis.
+  // Nur den zuletzt selbst gelesenen oder geschriebenen Stand ersetzen.
+  const key = 'wildgrund:' + slot;
+  let basis, gesperrt = false;
+  try { basis = storage?.getItem(key); } catch { gesperrt = true; }
   let stand = null;
   if (laden) {
     stand = sp.lade(slot);
-    if (!stand) { try { stand = JSON.parse(storage?.getItem(ALT) || 'null'); } catch { stand = null; } }
+    if (basis != null && stand == null) gesperrt = true; // beschädigt oder neuere Version
+    if (basis == null) {
+      try { stand = JSON.parse(storage?.getItem(ALT) || 'null'); } catch { gesperrt = true; }
+    }
   }
 
   let timer = null, offen = false, fehlerGemeldet = false;
+  function fehler(grund) {
+    if (!fehlerGemeldet) { fehlerGemeldet = true; beiFehler(grund); }
+    return false;
+  }
+  function aktuell() {
+    if (sp.fluechtig) return fehler();
+    if (gesperrt) return fehler('unlesbar');
+    try { return storage.getItem(key) === basis || fehler('konflikt'); }
+    catch { return fehler(); }
+  }
   function jetzt() {
     clearTimeout(timer); timer = null;
     if (aus) return true;
-    const daten = hole();                 // null = Welt noch nicht fertig → nichts sichern
-    if (daten == null) return false;
-    offen = false;
-    let ok = false;
-    try { ok = sp.speichere(slot, daten); } catch { ok = false; }
-    if (ok) {
+    try {
+      const daten = hole();
+      if (daten == null || !aktuell()) return false;
+      if (!sp.speichere(slot, daten)) return fehler();
+      basis = storage.getItem(key);
+      offen = false;
       fehlerGemeldet = false;
-      try { storage?.removeItem(ALT); } catch { /* egal */ }
-    } else if (!fehlerGemeldet) { fehlerGemeldet = true; beiFehler(); }
-    return ok;
+      try { storage.removeItem(ALT); } catch { /* alter Stand bleibt als Reserve */ }
+      return true;
+    } catch { return fehler(); }
   }
   /** Nach einer Änderung aufrufen: speichert gebündelt nach `verzoegerung` ms. */
   function merke() {
     if (aus) return;
     offen = true;
-    clearTimeout(timer);
-    timer = setTimeout(jetzt, verzoegerung);
+    // Dauergraben darf das Sichern nicht endlos verschieben.
+    timer ??= setTimeout(jetzt, verzoegerung);
   }
   // App-Wechsel / Tab zu: sofort sichern (Android beendet Hintergrund-Tabs ohne Vorwarnung)
   const beimVerlassen = () => { if (!aus && (offen || timer)) jetzt(); };
@@ -59,9 +77,24 @@ export function createPlanetSpeicher(opts = {}) {
 
   return {
     stand, merke, jetzt,
-    loesche() { clearTimeout(timer); timer = null; offen = false; sp.loesche(slot); try { storage?.removeItem(ALT); } catch { /* egal */ } },
+    loesche() {
+      if (aus || !aktuell()) return false;
+      clearTimeout(timer); timer = null; offen = false;
+      try {
+        storage.removeItem(ALT);
+        sp.loesche(slot);
+        if (storage.getItem(key) != null) return fehler();
+        basis = null;
+        return true;
+      } catch { return fehler(); }
+    },
     exportText: () => sp.exportText(slot),
-    importText: (text) => sp.importText(slot, text),
+    importText(text) {
+      if (aus || !aktuell() || !sp.importText(slot, text)) return false;
+      // Bis zum Neuladen darf die alte Szene den Import nicht überschreiben.
+      clearTimeout(timer); timer = null; offen = false;
+      return true;
+    },
     get fluechtig() { return sp.fluechtig; },
     dispose() {
       clearTimeout(timer);
