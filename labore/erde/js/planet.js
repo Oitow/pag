@@ -70,9 +70,11 @@ const MAX_STUFE = maxStufeFuer(R, ZELLEN, 1.0);    // feinste Kacheln: ~1 m Punk
 const { ladeText, GITTER, geo, geoMs, regionen } = await ladeGeologie({ SEED, R, regionenAn: new URLSearchParams(location.search).get('regionen') === '1' });
 // Spielstand (Graben, Gefälltes, Inventar, Uhr) je Seed im Browser – ?neu=1 fängt frisch an
 // Testflug und automatische Tests sind temporär (aus). Speichern: planet-speicher.js (engine/core/speicher, sofort beim App-Wechsel).
+const AUSBRUCH = P.get('ort') === 'ausbruch';
+if (AUSBRUCH && !P.has('sicht')) P.set('sicht','4');
 const spielstand = createPlanetSpeicher({
-  storage: GRAT || GRATBLICK ? null : undefined,
-  seed: SEED, radius: R, laden: !GRAT && !GRATBLICK && !GRIFFPROBE && !DAEMMERTEST && !HOFTEST && !KUESTEN_LICHT && !LICHTPROBE && !WALDRAND.probe && !PILOT && !TALDEMO && !P.has('neu') && !P.has('test'), aus: GRAT || GRATBLICK || GRIFFPROBE || DAEMMERTEST || HOFTEST || !!KUESTEN_LICHT || !!LICHTPROBE || WALDRAND.probe || PILOT || TALDEMO || P.has('test'),
+  storage: AUSBRUCH || GRAT || GRATBLICK ? null : undefined,
+  seed: SEED, radius: R, laden: !AUSBRUCH && !GRAT && !GRATBLICK && !GRIFFPROBE && !DAEMMERTEST && !HOFTEST && !KUESTEN_LICHT && !LICHTPROBE && !WALDRAND.probe && !PILOT && !TALDEMO && !P.has('neu') && !P.has('test'), aus: AUSBRUCH || GRAT || GRATBLICK || GRIFFPROBE || DAEMMERTEST || HOFTEST || !!KUESTEN_LICHT || !!LICHTPROBE || WALDRAND.probe || PILOT || TALDEMO || P.has('test'),
   hole: () => spielstandDaten(),
   beiFehler: (grund) => melde(grund === 'konflikt' ? 'Anderer Tab hat gespeichert – bitte neu laden' :
     grund === 'unlesbar' ? 'Spielstand nicht lesbar – Überschreiben gesperrt' : 'Spielstand nicht gesichert – Browser-Speicher voll oder gesperrt', false),
@@ -96,7 +98,7 @@ spieleStandNach({ stand, journal, planet, VOXEL_MODUS, R });
 const renderer = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: P.get('logtiefe') !== 'aus' });   // ?logtiefe=aus nur zum Messen (Tiefenfehler!)
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 // Kontextverlust (Android beim App-Wechsel): sofort sichern, Hinweis mit „Weiter“/„Neu laden“ statt schwarzem Bild
-createKontextWache({ canvas: renderer.domElement, sichern: () => spielstand.jetzt(), gesichert: !(GRIFFPROBE || DAEMMERTEST || HOFTEST || KUESTEN_LICHT || LICHTPROBE || WALDRAND.probe || PILOT || TALDEMO || P.get('test')) });
+createKontextWache({ canvas: renderer.domElement, sichern: () => spielstand.jetzt(), gesichert: !(AUSBRUCH || GRIFFPROBE || DAEMMERTEST || HOFTEST || KUESTEN_LICHT || LICHTPROBE || WALDRAND.probe || PILOT || TALDEMO || P.get('test')) });
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 // Filmische Tonwerte: helle Sonne ohne ausgebrannte Flächen, satte Schatten (Himmel-Hintergrund bleibt unberührt)
@@ -165,7 +167,7 @@ const kachel = createPlanetKacheln({
 const { z: kz, welt, fernU, fernMat, markenMat, markenMeshes, markenAktualisieren, bodenNetz, fussHoehe, dispatch, STREU_L, streuDa, betroffen } = kachel;
 const natur = createNatur(scene, {
   istWeg: eingriffe.istWeg, renderer, bodenNetz, waldboden: WALDRAND.neu, kronenfilter: P.get('kronenfilter') !== 'alt', kronenprobe: WALDSTIL && P.get('kronen') !== 'alt',
-  freihalten: HOFTEST || DAEMMER_AN || BERGAUF ? (x,y,z,art) => S.hofprobe?.frei(x,y,z) || S.daemmerwald?.frei(x,y,z,art) || S.bergFrei?.(x,y,z,art) : null,
+  freihalten: AUSBRUCH || HOFTEST || DAEMMER_AN || BERGAUF ? (x,y,z,art) => S.ausbruch?.frei(x,y,z) || S.hofprobe?.frei(x,y,z) || S.daemmerwald?.frei(x,y,z,art) || S.bergFrei?.(x,y,z,art) : null,
   kleinerAtlas: navigator.maxTouchPoints > 0 || innerWidth < 700 || P.get('grafik') === 'Niedrig',
 });
 
@@ -312,7 +314,8 @@ let heimat = orte.kueste.clone().normalize();   // Aufwach-Platz nach dem Tod (l
 const spieler = { gehen: false, fallV: 0, amBoden: false, schwimmt: false };
 const AUGE = 1.7, GEH_TEMPO = 4.2;
 const gehModul = createGehen({
-  spieler, cam, oben, vorn, rechts, tmp, boden, fussHoehe, natur, loch, stollen, VOXEL_MODUS, R, AUGE,
+  spieler, cam, oben, vorn, rechts, tmp, boden, natur, loch, stollen, VOXEL_MODUS, R, AUGE,
+  fussHoehe: AUSBRUCH ? (x,y,z,p) => S.ausbruch?.stand(x,y,z,p) ?? fussHoehe(x,y,z,p) : fussHoehe,
   get planet() { return planet; },
   get erw() { return erw; },
   get erwWelt() { return erwWelt; },
@@ -347,6 +350,7 @@ const nachtModul = createPlanetNacht({
   get neigung() { return neigung; }, set neigung(v) { neigung = v; },
 });
 const { n: ns, nachtLage, nachtAktualisieren, stelleGespeichertenOrt } = nachtModul;
+if (AUSBRUCH) erwWelt.ohneStartgeschenke = true;   // Kein Saatgut-Hinweis vor dem Schlot
 erw = createErweiterungen(erwWelt, stand?.erw);
 nachtModul.richteKnopfEin();
 
@@ -364,17 +368,17 @@ function melde(text, gut = true) {
 }
 const aktionenHud = createPlanetAktionen({
   erwWelt,
-  spieler, cam, blick, loch, natur, stollen, aktionen, inventar, zw, ns, spielstand, melde, speichern, nachtAktualisieren, VOXEL_MODUS, TALDEMO, PILOT,
+  spieler, cam, blick, loch, natur, stollen, aktionen, inventar, zw, ns, spielstand, melde, speichern, nachtAktualisieren, VOXEL_MODUS, TALDEMO, PILOT: PILOT || AUSBRUCH,
   get erw() { return erw; }, get clutterTasche() { return S.clutterTasche; }, get handfeuer() { return S.handfeuer; },
   set speicherBereit(v) { speicherBereit = v; },
 });
 const { h: ah, inventarText, zielAnzeigen } = aktionenHud;
 
 // ---------- Menü: auf/zu, Größe, Info-Box (alles gespeichert) ----------
-const { M: MENUE, zeigen: menueZeigen, sichern: menueSichern } = createPlanetMenue({ P, storage: GRIFFPROBE || WALDRAND.probe || PILOT ? null : undefined });
+const { M: MENUE, zeigen: menueZeigen, sichern: menueSichern } = createPlanetMenue({ P, storage: AUSBRUCH || GRIFFPROBE || WALDRAND.probe || PILOT ? null : undefined });
 const bildzeiten = P.get('messung') === '1' ? createPlanetMessung() : null;
 if (bildzeiten) document.addEventListener('visibilitychange', bildzeiten.pausieren);
-if (P.get('debug') || bildzeiten) window.__erde = { ui, gelaende, journal, natur, erweiterung: (n) => erw?.module.find((m) => m.name === n) ?? null, renderer, scene, grasTeppich, schatten, zw, camera, cam, blick, regionen, nahwelt, get loseDinge() { return erw?.module.find((m) => m.name === 'loseDinge') ?? null; }, get kacheln() { return info; }, get dispatch() { return { ...dispatch.bericht(), aktiv: kz.worker.reduce((n,w)=>n+w.offen.size,0), worker:kz.worker.length }; }, get hofprobe() { return S.hofprobe; }, get daemmerwald() { return S.daemmerwald?.info ?? null; },
+if (P.get('debug') || bildzeiten) window.__erde = { get ausbruch(){return S.ausbruch;}, ui, gelaende, journal, natur, erweiterung: (n) => erw?.module.find((m) => m.name === n) ?? null, renderer, scene, grasTeppich, schatten, zw, camera, cam, blick, regionen, nahwelt, get loseDinge() { return erw?.module.find((m) => m.name === 'loseDinge') ?? null; }, get kacheln() { return info; }, get dispatch() { return { ...dispatch.bericht(), aktiv: kz.worker.reduce((n,w)=>n+w.offen.size,0), worker:kz.worker.length }; }, get hofprobe() { return S.hofprobe; }, get daemmerwald() { return S.daemmerwald?.info ?? null; },
   hofBlick: wert => { if (Number.isFinite(wert)) { S.hoflauf = null; hofBlick(wert); } },
   get hangbild() { return wasserU.uHangBild?.value === 1; }, schalteHangbild(neu,bedeckt) {
     if (!HANGAUSSCHNITT) return;
@@ -687,6 +691,7 @@ S.clutterTasche?.update(cam,naturAn,jetzt / 1000);
   { const md = (a, p) => ((a % p) + p) % p;
     wasserU.bodenVers.value.set(md(cam.x, BODEN_PER), md(cam.y, BODEN_PER), md(cam.z, BODEN_PER), md(cam.length(), SCHICHT_PER)); }
   wasserU.wWind.value = W.wind;
+  S.ausbruch?.update(dt, fernU.uPixel.value, geladen);
   rauch.update(dt, zw.windWelt, fernU.uPixel.value, fernU.uLicht.value);
   wolkenDecke?.update(dt, { cam, wetter: W, windWelt: zw.windWelt, sonne: SONNE, tag, licht: fernU.uLicht.value, himmel, raum });
   renderer.info.reset();
@@ -709,7 +714,7 @@ S.clutterTasche?.update(cam,naturAn,jetzt / 1000);
   aktualisiereMinikarte(jetzt);
   zielAnzeigen();
 
-  if (!geladen && (info.angezeigt > 0 && info.offen < 8 || jetzt > 8000)) { geladen = true; ladeEl.remove(); if (!WALDRAND.gang) bildzeiten?.bereit(jetzt); }
+  if (!geladen && (info.angezeigt > 0 && info.offen < 8 || jetzt > (AUSBRUCH ? 18000 : 8000))) { geladen = true; ladeEl.remove(); if (!WALDRAND.gang) bildzeiten?.bereit(jetzt); }
   else if (!geladen) ladeEl.querySelector('i').textContent = `${info.angezeigt} Kacheln`;
 
   hud.bild(jetzt, dt, { geladen, hoeheBoden, g2, ueberMeer, tempoAnzeige, info, fps, cpuMs });
@@ -742,5 +747,11 @@ await richteStartEin(Object.defineProperties(S, Object.getOwnPropertyDescriptors
   get letzterOrt() { return letzterOrt; }, set letzterOrt(v) { letzterOrt = v; },
   get ortBereit() { return ortBereit; }, set ortBereit(v) { ortBereit = v; },
 })));
+const vulkanLink = document.getElementById('bAusbruch');
+if (vulkanLink) vulkanLink.href = '?ort=ausbruch&seed=' + SEED + '&r=' + R / 1000;
+if (AUSBRUCH) {
+  const { createAusbruch } = await import('./ausbruch.js');
+  S.ausbruch = createAusbruch({ R, cam, spieler, erwWelt, oben, vorn, planet, zw, SEED, anker, P, geo, orte, setzeOrt, melde, setzeGehen, MENUE, menueZeigen, verformeViele, set neigung(v) { neigung = v; }, set auto(v) { auto = v; } });
+}
 aktualisiereMinikarte(performance.now());
 requestAnimationFrame(bild);
