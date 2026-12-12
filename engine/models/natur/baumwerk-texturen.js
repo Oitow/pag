@@ -280,6 +280,21 @@ function drawSpray(ctx, T, sp, style, r, palette) {
     }
     ctx.lineWidth = T * 0.012; ctx.lineCap = 'round';
     for (let k = 0; k < 26; k++) { const [sx, sy] = stem(0.3 + 0.65 * r()), ox = (r() - 0.5) * T * 0.6, oy = (r() - 0.6) * T * 0.25; ctx.strokeStyle = hsl(-30, 10, 26); ctx.beginPath(); ctx.arc(sx + ox, sy + oy, T * 0.03, 3.6, 5.2); ctx.stroke(); }
+  } else if (sp.key === 'tanne') {
+    // Eine Karte trägt mehrere benadelte Seitentriebe. Lücken trennen ihre Silhouetten.
+    ctx.lineCap = 'round';
+    for (let k = 0; k < 10; k++) {
+      const t = 0.12 + k * 0.073, seite = k % 2 ? 1 : -1;
+      const [x, y] = stem(t), dx = seite * T * (0.32 - 0.19 * t), dy = -T * (0.15 + 0.07 * r());
+      ctx.strokeStyle = hsl(0, -8, 3); ctx.lineWidth = T * 0.014;
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + dx, y + dy); ctx.stroke();
+      for (let j = 0; j < 19; j++) {
+        const f = j / 19, a = x + dx * f, b = y + dy * f;
+        const quer = (j % 2 ? 1 : -1) * (1 - 0.55 * f) * (0.20 + 0.12 * r());
+        ctx.strokeStyle = hsl(0, 0, 4 + 8 * f + 4 * r()); ctx.lineWidth = T * 0.013;
+        ctx.beginPath(); ctx.moveTo(a, b); ctx.lineTo(a + dx * 0.18 - dy * quer, b + dy * 0.18 + dx * quer); ctx.stroke();
+      }
+    }
   } else if (nadel) {
     ctx.lineCap = 'round';
     const nN = bp.nadelN || 70;   // Schuppennadeln (Mammutbaum): mehr, kürzere Nadeln

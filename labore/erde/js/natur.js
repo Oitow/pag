@@ -542,7 +542,7 @@ export function createNatur(scene, { istWeg = () => false, renderer = null, bode
         if (!wald) {
           wald = {
             ...streuGrenzen(d), hash: strHash(String(k.key)), r: Math.hypot(mx, my, mz),
-            deckung: new Uint8Array(k.anzahl), stufen: new Uint8Array(k.anzahl), klima: k.klima ?? null,
+            baumwahl: new Uint8Array(k.anzahl), stufen: new Uint8Array(k.anzahl), klima: k.klima ?? null,
           };
           waldSpeicher.set(k, wald); datenWald.set(d, wald);
         }
@@ -559,16 +559,24 @@ export function createNatur(scene, { istWeg = () => false, renderer = null, bode
           if (dx * dx + dy * dy + dz * dz > grenze * grenze || istWeg(k.key, idIndex)) continue;
           const hash = Math.imul(wald.hash ^ Math.imul(i + 1, 0x9e3779b1), 0x85ebca6b);
           const zuf = (hash >>> 0) / 4294967296;
+          let v = Math.floor(zuf * 977) % cfg.varianten;
           if (st && !marke && (art !== 'weide' || k.waldKueste?.[i])) {
-            if (!wald.deckung[i]) {
+            if (!wald.baumwahl[i]) {
               const wurf = (Math.imul(hash ^ 0x7f4a7c15, 0x27d4eb2d) >>> 0) / 4294967296;
               const f = wald.r / Math.hypot(ax, ay, az);
               const kueste = 1 - (k.waldKueste?.[i] || 0) / 255;
               const deckung = art === 'weide' ? 1 : waldDeckung(ax * f, ay * f, az * f);
-              wald.deckung[i] = wurf < deckung * kueste ? 1 : 2;
+              if (art === 'eiche') {
+                // Variante einmal je Standort speichern; weiche Grenzen erhalten die Mischung.
+                const dichte = deckung + (zuf - 0.5) * 0.28;
+                v = dichte < 0.38 ? 0 : dichte > 0.65 ? 2 : 1;
+              }
+              // 0 = unbekannt, 255 = freie Stelle, sonst Variantenindex + 1.
+              wald.baumwahl[i] = wurf < deckung * kueste ? v + 1 : 255;
             }
             // Streudaten und damit gespeicherte IDs bleiben stabil. Freie Stellen sind auch für Kollision und Ernte frei.
-            if (wald.deckung[i] === 2) continue;
+            if (wald.baumwahl[i] === 255) continue;
+            v = wald.baumwahl[i] - 1;
           }
           if ((bodenNetz || bodenRadius) && !FISCH.has(art) && art !== 'seerose') {
             const r = Math.hypot(ax, ay, az);
@@ -579,7 +587,6 @@ export function createNatur(scene, { istWeg = () => false, renderer = null, bode
           }
           if (freihalten?.(ax, ay, az, art)) continue;
           const abW = Math.hypot(ax - cam.x, ay - cam.y, az - cam.z), ab = abW / weiteF;
-          const v = Math.floor(zuf * 977) % cfg.varianten;
           const kolli = cfg.radien?.[v] ?? cfg.kolli;
           if (ab < 60) {
             const id = k.key + '#' + idIndex;
