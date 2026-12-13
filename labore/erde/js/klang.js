@@ -84,13 +84,29 @@ export function createKlangKulisse(welt) {
   const knopf = welt.knopf?.('aTon', stumm ? '🔇' : '🔊', () => {
     stumm = !stumm;
     knopf.textContent = stumm ? '🔇' : '🔊';
+    tonStatus();
     try { localStorage.setItem(SPEICHER, stumm ? 'aus' : 'an'); } catch { /* privat */ }
     start();
     if (master) master.gain.setTargetAtTime(stumm ? 0 : 0.5, ctx.currentTime, 0.05);
   });
 
+  function tonStatus() {
+    knopf?.setAttribute('aria-pressed',String(!stumm));
+    knopf?.setAttribute('aria-label',stumm?'Ton einschalten':'Ton ausschalten');
+  }
+  tonStatus();
   return {
     name: 'klang',
+    // Einmalige Geräusche der Karrenprobe nutzen den laufenden Audiokontext.
+    fracht(art, kraft) {
+      if (!ctx || !master || stumm || ctx.state !== 'running') return;
+      if (art === 'wasser') rauschStoss(1060, .66, .32 * kraft, .28);
+      else if (art === 'apfel') ton(360, 165, .085, .11 * kraft);
+      else {
+        ton(147, 84, .09, .12 * kraft);
+        rauschStoss(480, 1.24, .26 * kraft, .072);
+      }
+    },
     update(dt) {
       if (!ctx || ctx.state !== 'running' || stumm || dt <= 0) { letzt = null; return; }
       probeT.t -= dt;

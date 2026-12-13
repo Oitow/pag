@@ -1,5 +1,13 @@
 # Engine-Changelog
 
+## 2026-12-13 – Wasserfahrt
+- `gameplay/zugwagen` 1.0.0 führt die Deichsel über die Griffposition, lässt Hindernisse prüfen und liefert vier vorzeichenbehaftete Radwege sowie Beschleunigungen im Wagenrahmen.
+- `gameplay/schwapptank` 1.1.0 ergänzt `aendereLiter(delta)`. Das Ergebnis ist die tatsächlich übertragene Menge. Nur übergeschwapptes Wasser zählt als Verlust. Siehe [Wasserfahrt](../docs/plaene/KARRENPROBE.md).
+
+## 2026-12-13 – Küstensteg
+- `gameplay/fahrwerk` 1.0.0 liefert Hub, Nicken, Wanken und effektive Beschleunigung der Ladefläche aus vier Höhenproben.
+- `gameplay/schwapptank` 1.0.0 simuliert offene Bottiche mit Überlauf, Auftrieb, gegenseitigen Kontakten und Ruhemodus. Beide Bausteine laufen mit 60 Hz ohne Three.js. Siehe [Karrenprobe](../docs/plaene/KARRENPROBE.md).
+
 ## 2026-12-12 – Gefährliche Nacht (Plan docs/plaene/NACHT-GEGNER.md)
 - **neu** `models/kreaturen/schemen` 1.0.0 (entwurf): originales Nachtwesen – gebeugt 1,6 m, lange Arme, Schleierfetzen, leuchtende Augen als eigene Geometrie; drei Bild-Geometrien (Gehen A/B, Ausholen) mit Vertexfarben für instanziertes Zeichnen, 568 Dreiecke.
 - **neu** `models/kreaturen/steinwaechter` 1.0.0 (entwurf): 11 m hoher Riese aus verwitterten Steinblöcken mit Moos und glühender Brustrune; Gelenk-Gruppen mit prozeduralen Posen (schlaf, stehen, gehen, ausholen, schlag, knien, aufstehen, werfen) und `zerfall()` für die Physik; 11 Draw-Calls, ~4 100 Dreiecke.

@@ -50,7 +50,7 @@ export function createHerstellen(welt) {
   document.head.appendChild(stil);
   const fenster = document.createElement('div');
   fenster.id = 'herstellen'; fenster.className = 'ui';
-  fenster.innerHTML = '<div class="kopf"><b>🧰 Herstellen</b><div class="b zu" title="Schließen">✕</div></div><div class="inhalt"></div>';
+  fenster.innerHTML = '<div class="kopf"><b>Herstellen</b><div class="b zu" title="Schließen">✕</div></div><div class="inhalt"></div>';
   document.body.appendChild(fenster);
   const inhalt = fenster.querySelector('.inhalt');
   // Nichts aus dem Fenster soll Kamera/Steuerung erreichen (Wischen scrollt nur die Liste)

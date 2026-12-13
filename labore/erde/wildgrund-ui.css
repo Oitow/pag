@@ -270,3 +270,187 @@ body.elemente-an #ziel::after{display:none}
 #elemente .b:nth-child(2){color:#e1fbff;background:#145972}
 #elemente .b:nth-last-child(-n+2){font-size:21px}
 #elemente output{display:inline-block;background:var(--glas-dicht);border-radius:12px;padding:5px 10px;margin-bottom:5px;font-size:12px}
+
+/* Frachtprobe. Die Lenkung bleibt auch im Hochformat mit beiden Daumen erreichbar. */
+body.karrenprobe > :is(#status,#rechts,#minikarte,#hochrunter,#unten,#ziel,#leiste,#tempo,#menue,#meldung,#zauberFach){display:none!important}
+#fracht{position:fixed;inset:0;pointer-events:none;z-index:9;user-select:none;-webkit-user-select:none;touch-action:none;font-variant-numeric:tabular-nums}
+#fracht :is(.b,.versuch,.hinweis){pointer-events:auto;touch-action:none}
+#fracht .b{background:rgba(14,32,31,.91);border-color:#f5d89455;min-width:44px}
+#fracht .frachtstand,#fracht .versuch,#fracht .hinweis{background:rgba(13,28,29,.91);border:1px solid #f5d89455;border-radius:12px;padding:9px 13px;font-size:12px}
+#fracht .frachtstand{position:absolute;top:var(--rand-o);left:var(--rand-l);display:grid;gap:4px;max-width:calc(100vw - 166px)}
+#fracht strong{color:#ffdc95;font:600 16px Georgia,serif}
+#fracht meter{height:6px;border:0;width:100%;appearance:none;background:#ffffff20;border-radius:4px}
+#fracht meter::-webkit-meter-bar{height:6px;background:transparent;border:0}
+#fracht meter::-webkit-meter-optimum-value{background:var(--bern)}
+#fracht .optionen{position:absolute;top:var(--rand-o);right:var(--rand-r);display:flex;gap:6px}
+#fracht .versuch{position:absolute;top:calc(var(--rand-o) + 52px);right:var(--rand-r);display:grid;gap:5px;width:210px;text-align:center;z-index:1}
+#fracht .versuch span:empty,#fracht .hinweis:empty{display:none}
+#fracht .fahrt{position:absolute;bottom:calc(var(--rand-u) + 6px);left:var(--rand-l);right:var(--rand-r)}
+#fracht .lenker{display:grid;grid-template-columns:repeat(2,min(16vw,76px)) 1fr repeat(2,min(19vw,90px));gap:5px}
+#fracht .lenker .b{min-height:56px;padding:2px;font-size:clamp(12px,3.7vw,16px)}
+#fracht .lenker .b:nth-child(-n+2){font:36px/1 Georgia}
+#fracht .lenker [data-aktion]{justify-self:center;align-self:center;border-radius:50%;min-height:44px;font-size:24px}
+#fracht [data-halt=zug]{background:#e8bc69;color:#302217}
+#fracht [data-halt=bremse]{background:#763829}
+#fracht .b.on,#fracht .b:active{background:#ffdf9a;color:#251407;transform:translateY(2px)}
+#fracht .hinweis{width:fit-content;margin:0 auto 9px;text-align:center}
+@media(max-height:460px){#fracht .lenker .b{min-height:44px}#fracht .hinweis{margin-bottom:3px;padding:5px 9px}#fracht .versuch{grid-template-columns:1fr 1fr;width:260px}#fracht .versuch span{grid-column:span 2}}
+@media(min-aspect-ratio:6/5){#fracht .hinweis{position:fixed;top:var(--rand-o);left:50%;transform:translateX(-50%);max-width:45vw}}
+
+/* Am Handkarren bleibt der Blick auf die Fracht frei. */
+.amWagen :is(#status,#minikarte,#hilfe,#leiste,#hochrunter,#aktionen,#ziel,.kampfKn){display:none!important}
+body.zuFuss.amWagen #joy{bottom:calc(18px + env(safe-area-inset-bottom))}
+#wasserfahrt{position:fixed;inset:0;pointer-events:none;z-index:16;font:600 14px/1.45 system-ui;color:#fff4d7}
+#wasserfahrt aside,#wasserfahrt button{background:#102329e6;border:1px solid #e6ca8c73;border-radius:12px;box-shadow:0 3px 14px #06151833}
+#wasserfahrt aside{position:absolute;left:var(--rand-l);top:calc(12px + env(safe-area-inset-top));padding:10px 14px;max-width:calc(100vw - 156px)}
+#wasserfahrt strong{color:#ffdc91;display:block;font:600 18px Georgia,serif}
+#wasserfahrt aside div{height:5px;border-radius:3px;overflow:hidden;background:#d9faff26;margin:8px 0 4px}
+#wasserfahrt i{display:block;height:100%;background:#79dcd8}
+#wasserfahrt small{display:block;color:#a7e7ec}
+#wasserfahrt nav{position:absolute;right:var(--rand-r);bottom:calc(18px + env(safe-area-inset-bottom));display:grid;gap:8px}
+#wasserfahrt button{font:inherit;pointer-events:auto;color:inherit;min-height:48px;min-width:132px;padding:8px 14px;touch-action:manipulation;cursor:pointer}
+#wasserfahrt button:last-child,#wasserfahrt button[data-wagen=pumpen]{background:#ffd287;color:#242017}
+#wasserfahrt button[data-wagen=pumpen]{background:#a2e8de}
+#wasserfahrt button:active{transform:scale(.96)}
+#wasserfahrt button[aria-pressed=true]{color:#ffb272}
+#wasserfahrt.fern aside{top:auto;bottom:calc(145px + env(safe-area-inset-bottom))}
+#wasserfahrt.fern :is(output,small,aside div){display:none}
+
+/* Wildgrund · gemeinsame Oberflächen für den Planeten und die Feldversuche */
+:root{
+ --tanne:#102322;--zinn:#aec9be;--messing:#d5b67e;--saum:#dbbe8547;--papier:#f6ebd0;
+ --glas:rgba(12,28,29,.84);--glas-dicht:rgba(12,27,28,.97);--rand:var(--saum);
+ --text:var(--papier);--bern:#edc885;--r:6px;--schrift:Georgia,'Times New Roman',serif;
+ --tafel:linear-gradient(122deg,#203b38f7,#0b191df2 86%);
+ --oberlicht:inset 0 1px #fff3,0 2px 6px #05101542;
+}
+#load{background:radial-gradient(ellipse at 50% 37%,#314f47 0%,#172f30 34%,#091718 80%);gap:10px;color:var(--zinn);font-weight:500;letter-spacing:.03em}
+#load strong,#menue header b{font:normal 22px/1.1 var(--schrift);color:var(--bern);letter-spacing:.17em;text-transform:uppercase}
+#load strong{font-size:clamp(25px,7vw,46px);margin:0 0 22px;padding-left:.17em}
+#load strong:after{content:'';display:block;margin:20px auto 0;height:1px;background:linear-gradient(90deg,transparent,var(--messing),transparent)}
+#load i{font-size:11px;font-variant-numeric:tabular-nums;min-height:18px}
+#load svg{width:min(270px,72vw);height:auto;color:var(--messing);margin-bottom:3px}
+#menue header b{display:flex;align-items:center;gap:12px}
+#menue header b svg{width:53px;height:40px}
+#menue,#rucksack,#grafikBox,#sichttest,body #tagebuch,body #herstellen,#zauberFach,#fracht .versuch{
+ background:linear-gradient(150deg,#1d3937fa,#0e2021fb 45%,#102020fc);border-color:var(--saum);
+}
+#menue{padding-inline:16px;box-shadow:-10px 0 30px #040e126b}
+#menue header{padding-bottom:8px}
+#menue summary{opacity:1;color:var(--messing);letter-spacing:.18em;font-size:11px}
+#menue summary:before{content:'';width:5px;height:5px;border:1px solid currentColor;transform:rotate(45deg);margin:0 11px 0 2px}
+#menue details[open] summary:before{background:currentColor}
+#menue .b,#rucksack button,#grafikBox button{border:1px solid #aac2b934;background:#bde0cf09;border-radius:5px;backdrop-filter:none;font-weight:550}
+#menue .b.gelb,#menue .b.on,#rucksack button[aria-pressed=true],#menue #bBildstil[aria-pressed=true]{color:var(--bern);background:#d2a96119;border-color:#cba66970}
+#menue .b:active,#rucksack button:active{background:#e3b97338}
+#rucksack,.minikarte-ausschnitt{border:1px solid #d5b67eab;box-shadow:0 0 0 3px #102221c9,0 4px 12px #06151866}
+#rucksack{border-radius:8px}
+#rucksack #taschenTitel,#tagebuch .kopf b{font:normal 25px var(--schrift);letter-spacing:.045em;color:var(--bern)}
+#rucksack .machen{background:var(--bern);color:var(--tanne)}
+#rucksack aside{border-radius:0 4px 4px 0;border-color:var(--messing);background:#07181988}
+#hud.kurz,#tbZeile,#fracht .frachtstand,#wasserfahrt aside,#meldung{
+  border-radius:var(--r);border:1px solid var(--saum);background:var(--tafel);box-shadow:var(--oberlicht);backdrop-filter:none;
+}
+#hud.kurz{padding:9px 12px}
+#hud.kurz #ortInfo{font-size:12px;color:var(--papier);letter-spacing:.018em}
+#tbZeile{padding:7px 10px;color:var(--papier);min-height:36px}
+#tbZeile .n{color:var(--bern);font-variant-numeric:tabular-nums}
+#vital .v{gap:5px}
+#vital .v i{color:var(--f)}
+#vital meter,#vital meter::-webkit-meter-bar{height:4px}
+#rechts .b,#hochrunter .b,body .kampfKn button,#aNehmen,#menueZu{
+  background:var(--glas);color:var(--papier);border:1px solid #ddbd87a6;box-shadow:var(--oberlicht);backdrop-filter:none
+}
+#aNehmen{color:var(--bern);box-shadow:inset 0 0 0 3px #112323,inset 0 0 0 4px var(--saum),0 2px 8px #08161952}
+#aNehmen.zielbar,.kampfKn button.druck,#rechts .b:active,#hochrunter .b:active,#aNehmen:active{color:var(--tanne);background:var(--bern)}
+#joy{background:radial-gradient(circle,#091f21a3,#0d25253b);border:1px solid #fff1ca70;box-shadow:inset 0 0 0 5px #11262318,inset 0 0 0 6px #fff0c736}
+#knob{background:#fbeac866;border:1px solid #fff1cb9c;box-sizing:border-box}
+#knob:after{content:'';display:block;width:10px;height:10px;border:1px solid #fff1ca;transform:rotate(45deg);margin:16px}
+#leiste{background:linear-gradient(#142727e6,#0b171bf7);border-color:#d4ad7277;gap:4px;backdrop-filter:none}
+#leiste .feld,#zauberFach .feld{border:1px solid transparent;background:transparent;border-radius:5px;gap:4px}
+#leiste .feld.on,#leiste .feld:active,#zauberFach .feld:active{background:#c9a26429;border-color:var(--messing)}
+#leiste .feld .l{color:var(--papier);opacity:1;font-size:10px;font-weight:500}
+#leiste .feld .s,#tbZeile>span:first-child:not(.t){color:var(--bern)}
+#leiste #aRucksack{border-color:var(--saum);background:#cfa65b0f}
+#leiste #aRucksack.voll{border-color:var(--schlecht)}
+#hilfe{background:var(--glas);border-radius:4px;opacity:.94;max-width:calc(100% - 340px);white-space:normal;text-align:center}
+#wasserfahrt aside,#fracht .frachtstand{border-left:2px solid var(--messing);font-size:13px;font-variant-numeric:tabular-nums}
+#wasserfahrt strong,#fracht strong{font:normal 18px var(--schrift);color:var(--bern)}
+#wasserfahrt i{background:#86c5bd}
+#wasserfahrt button,#fracht .b{border-radius:var(--r);background:var(--glas-dicht);border-color:#dfbf8199;color:var(--papier);box-shadow:var(--oberlicht)}
+#wasserfahrt button:last-child,#fracht [data-halt=zug]{background:linear-gradient(#f3d9a1,#d4ad6a);color:#242015;border-color:#e6c690}
+#wasserfahrt button[data-wagen=pumpen]{background:#a6d0bf;color:var(--tanne)}
+#fracht [data-halt=bremse]{background:#803e2c}
+#fracht .b.on{background:var(--bern);color:var(--tanne)}
+#menue button:focus-visible,#wasserfahrt button:focus-visible{outline:2px solid var(--bern);outline-offset:2px}
+@media (max-height:520px) {
+  body.zuFuss .kampfKn{flex-direction:row;bottom:calc(var(--leiste) + var(--unten) + 88px);gap:6px}
+  body.zuFuss .kampfKn button{width:44px;height:44px}
+  body.zuFuss #minikarte:not(.gross) .minikarte-ausschnitt{width:68px;height:68px}
+}
+/* Das ursprüngliche Symbol bleibt als Rückfall für ältere Browser im Knopf. */
+@supports (mask-image:url("")) {
+  #bGehen{--zeichen:var(--wg-schritt)}
+  body.zuFuss #bGehen{--zeichen:var(--wg-flug)}
+  #bMenue{--zeichen:var(--wg-menue)}
+  #hoch{--zeichen:var(--wg-sprung)}
+  #runter{--zeichen:var(--wg-sprung)}
+  #runter:before{transform:rotate(180deg)}
+  #aNehmen{--zeichen:var(--wg-hand);--mass:31px}
+  #tbZeile>span:first-child:not(.t){--zeichen:var(--wg-buch);--mass:17px}
+  #vital .v:nth-child(1) i{--zeichen:var(--wg-herz)}
+  #vital .v:nth-child(2) i{--zeichen:var(--wg-essen)}
+  #vital .v:nth-child(3) i{--zeichen:var(--wg-wasser)}
+  #vital .v i{--mass:14px}
+  #leiste #aTon[aria-pressed=false] .s{--zeichen:var(--wg-still)}
+  #leiste .feld:is(#aGraben,#aBauen,#aRucksack,#aWerfen,#bZauberFach,#kBauen,#aSaeen,#aHerstellen,#aEssen,#aGleiter,#kFackel,#aTon) .s,
+  #vital .v i,#tbZeile>span:first-child:not(.t),#bMenue,#bGehen,#hoch,#runter,#aNehmen,body .kampfKn button .s,#rucksack .inhalt button i{font-size:0;line-height:0}
+  :is(#leiste .feld:is(#aGraben,#aBauen,#aRucksack,#aWerfen,#bZauberFach,#kBauen,#aSaeen,#aHerstellen,#aEssen,#aGleiter,#kFackel,#aTon) .s,
+  #vital .v i,#tbZeile>span:first-child:not(.t),#bMenue,#bGehen,#hoch,#runter,#aNehmen,body .kampfKn button .s,#rucksack .inhalt button i)::before{content:'';display:block;width:var(--mass,23px);height:var(--mass,23px);mask:var(--zeichen) center/contain no-repeat;background-color:currentColor;pointer-events:none}
+  #leiste #aBauen[aria-label="Bauteil setzen"] .s{--zeichen:var(--wg-haken)}
+  #leiste #aBauen[aria-label="Kammer aushöhlen"] .s{--zeichen:var(--wg-hacke)}
+}
+
+/* Die Auswahl erscheint nur beim ersten Eintritt in eine neue Welt. */
+#startwahl{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;box-sizing:border-box;overflow:auto;overscroll-behavior:contain;
+  padding:max(10px,env(safe-area-inset-top)) 10px max(10px,env(safe-area-inset-bottom));background:radial-gradient(ellipse at 50% 12%,#31524f,#081618 87%);color:var(--papier)}
+#startwahl .karte{width:min(560px,100%);box-sizing:border-box;background:linear-gradient(155deg,#173331,#0b1c20);border:1px solid var(--saum);
+  padding:0 18px 18px;border-radius:8px;box-shadow:0 15px 65px #030c0dbb;overflow:hidden}
+#startwahl header{position:relative;margin:0 -18px;height:clamp(112px,20dvh,185px);border-bottom:1px solid var(--saum);background:#102324}
+#startwahl .weite{height:100%;width:100%;display:block}
+#startwahl h1{position:absolute;inset:0;display:grid;place-items:center;padding:0 0 .4em .15em;margin:0;background:linear-gradient(120deg,#10212744,transparent);
+ color:#fff1c6;text-shadow:0 2px 6px #051619,0 0 26px #031117;letter-spacing:.15em;font:normal clamp(25px,8.4vw,47px) var(--schrift);text-transform:uppercase}
+#startwahl h3{margin:15px 0 8px;display:flex;align-items:center;gap:12px;font-size:11px;text-transform:uppercase;letter-spacing:.2em;color:var(--messing)}
+#startwahl h3:after{content:'';height:1px;flex:1;background:linear-gradient(90deg,var(--saum),transparent)}
+#startwahl .reihe{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+#startwahl button{position:relative;min-width:0;min-height:44px;padding:4px 6px;font-size:clamp(12px,3.35vw,15px);font-weight:550;line-height:1.15;
+  color:inherit;background:#a5c5b408;border:1px solid #afcabe38;border-radius:4px;cursor:pointer;touch-action:manipulation}
+#startwahl button[aria-pressed=true]{color:var(--bern);border-color:#dbb87a;background:linear-gradient(110deg,#c59b5e38,#dfbd7c14)}
+#startwahl button[aria-pressed=true]:before{content:'';position:absolute;top:calc(50% - 3px);left:7px;transform:rotate(45deg);width:6px;height:6px;background:var(--bern)}
+#startwahl button:focus-visible{outline:2px solid var(--bern);outline-offset:1px}
+#startwahl button small{display:block;color:var(--zinn);font-size:10px;font-weight:450;margin-top:2px}
+#startwahl .jahreszeit button:last-child{grid-column:1/-1}
+#startwahl .jahreszeit button:last-child small{display:inline;margin-left:.65em}
+#startwahl .los{margin-top:16px;background:linear-gradient(#f3d7a0,#d6ad69);color:var(--tanne);border-color:#f6dfa9;min-height:50px;width:100%;font:600 19px var(--schrift);letter-spacing:.045em}
+#startwahl .los:active{filter:brightness(.91)}
+@media(min-width:555px){
+ #startwahl .region{grid-template-columns:repeat(3,minmax(0,1fr))}
+ #startwahl .jahreszeit{grid-template-columns:repeat(5,minmax(0,1fr))}
+ #startwahl .jahreszeit button:last-child{grid-column:auto}
+ #startwahl .jahreszeit button:last-child small{display:block;margin-left:0}
+ #startwahl .jahreszeit button{font-size:13px}
+ #startwahl .jahreszeit button[aria-pressed=true]:before{display:none}
+}
+@media(max-height:700px){#startwahl{place-items:start center}#startwahl header{height:97px}#startwahl h3{margin:9px 0 5px}}
+#meldung{width:max-content;max-width:min(86vw,440px);text-wrap:balance}
+body :is(#tagebuch,#herstellen) .kopf b{font:normal 22px var(--schrift);color:var(--bern);letter-spacing:.035em}
+body :is(#tagebuch,#herstellen) .titel{color:var(--messing);opacity:1}
+body :is(#tagebuch,#herstellen) :is(.ziel,.zeile){border-radius:4px}
+#leiste #aHerstellen{width:63px!important}
+@media(max-width:370px){
+ #menue header b{font-size:18px;gap:7px;letter-spacing:.11em}
+ #menue header b svg{width:38px}
+ #startwahl .karte{padding-inline:10px}
+ #startwahl header{margin-inline:-10px}
+ #startwahl button[aria-pressed=true]:before{left:4px;width:4px;height:4px}
+}

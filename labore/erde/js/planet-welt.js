@@ -10,7 +10,7 @@ import { createPraegung } from './regionen/praegung.js?v=20261210-regionen4';
 /** Geologie einmal beim Start, danach Feinheiten je Kachel. Meldet den Fortschritt im Ladetext. */
 export async function ladeGeologie({ SEED, R, regionenAn = false }) {
   const ladeText = document.querySelector('#load div');
-  ladeText.textContent = 'Berechne Geologie…';
+  ladeText.textContent = 'Kontinente entstehen …';
   await new Promise((r) => setTimeout(r, 30));
   const tGeo = performance.now();
   const GITTER = createGeoGitter(192);
@@ -18,7 +18,7 @@ export async function ladeGeologie({ SEED, R, regionenAn = false }) {
   const regionen = regionenAn ? createRegionen({ seed: SEED }) : null;
   const geo = berechneGeologie({ seed: SEED, radius: R, G: GITTER, praegung: regionen ? createPraegung(regionen, { seed: SEED, R }) : null });
   const geoMs = performance.now() - tGeo;
-  ladeText.textContent = 'Erschaffe Planet…';
+  ladeText.textContent = 'Die Welt entsteht …';
   return { ladeText, GITTER, geo, geoMs, regionen };
 }
 

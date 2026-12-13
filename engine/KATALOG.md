@@ -42,6 +42,7 @@
 | element-reaktionen | `engine/gameplay/element-reaktionen.js` | Element-Reaktionen ohne THREE: Elemente (Feuer, Wasser, Frost, Blitz, Erde, Wind) hinterlassen Zustände auf Zielen UND auf Boden-Flecken (nass, brennend, gefroren, kalt, geladen, schlamm); trifft ein Element auf einen passenden Zustand, gibt es eine Reaktion aus einer Daten-Tabelle (Schock, Einfrieren, Feuersturm, Dampf, Schlamm, Schmelzen …) mit Faktor, neuen Zuständen und Folge-Effekten – deterministisch | entwurf |
 | faehigkeiten-daten | `engine/gameplay/faehigkeiten-daten.js` | Beispiel-Fähigkeiten (Krieger, Magier, Heiler) für die MMO-Leiste; reine Daten | entwurf |
 | faehigkeiten | `engine/gameplay/faehigkeiten.js` | Klassische MMO-Fähigkeitsleiste ohne THREE: globale Abklingzeit (GCD), Ressourcen (Mana, Wut, Energie), Wirkzeit mit Abbruch bei Bewegung und Pushback, Kanalisieren mit Takten, Ladungen, Reichweite/Ziel-Prüfung, Sperren | entwurf |
+| fahrwerk | `engine/gameplay/fahrwerk.js` | Gefederte Ladefläche über vier Bodenproben. Liefert Neigung und effektive Beschleunigung für lose Fracht im Wagen. | entwurf |
 | gegenstaende-daten | `engine/gameplay/gegenstaende-daten.js` | Erlenwacht-Gegenstände als Daten: Waffen, Rüstung je Sockel, Tränke, Material, Gold (Symbol, Sockel, Gewicht, Stapel, Grundwerte), Seltenheiten, Affixe | entwurf |
 | gegner-lager | `engine/gameplay/gegner-lager.js` | Ein Gegnerlager ohne THREE: Horde (gameplay/horde) an einem Ort, je Tier eine Entität (core/entitaeten, Team 'feind'), Wache → Jagd auf nahe Spieler → Verlieren → Heimkehr + Heilung, Bisse als Befehle (gameplay/befehle), Tod → Entität weg, Respawn nach Spielzeit, Nacht = mehr und aggressiver | entwurf |
 | grosszauber-riss | `engine/gameplay/grosszauber-riss.js` | Großzauber Erdriss: ein gezackter Riss rast in Blickrichtung über den Boden, wirft Ziele hoch, speit Lava-Säulen, steht ~8 s als Graben und schließt sich abgekühlt wieder | entwurf |
@@ -64,11 +65,13 @@
 | progression | `engine/gameplay/progression.js` | Stufen 1–15 (XP-Kurve), Talentpunkte, Klassen-Attribute pro Stufe und Talentbaum (3 Zweige × 4 Talente je Klasse) als reine Logik; werte() summiert Grund + Stufe + Talente + Ausrüstung | entwurf |
 | rezepte | `engine/gameplay/rezepte.js` | Herstellen: Rezepte als Daten (Zutaten → Ergebnis, optional Werkzeug und Station), prüfen was mit einem Inventar möglich ist und sicher herstellen (alles oder nichts) | entwurf |
 | rohstoffe | `engine/gameplay/rohstoffe.js` | Abbaubare Quellen (Baum, Fels, Busch) ohne THREE: Beute per Seed, Werkzeug nötig oder nur schneller, Abnutzung, Nachwachsen nach Spielzeit, Speichern/Laden | entwurf |
+| schwapptank | `engine/gameplay/schwapptank.js` | Offener runder Behälter mit schwappendem Wasser, Überlauf und schwimmender Ladung in lokalen Metern | entwurf |
 | stationen | `engine/gameplay/stationen.js` | Stationen als Orte in der Welt (Werkbank, Feuerstelle, Amboss): wer steht an welcher Art Station, nächste Station, benutzen – das Ergebnis von beiWem() passt direkt in rezepte.pruefe(…, {stationen}) | entwurf |
 | tueren | `engine/gameplay/tueren.js` | Türen und Tore als reine Logik: auf/zu mit weicher Animation, Kollisions-Körper nur solange zu, Schlüssel/Sperre, Selbstschließen, Interaktions-Ziel | entwurf |
 | welt-dinge | `engine/gameplay/welt-dinge.js` | Gegenstände, die in der Welt liegen (ohne THREE): ablegen, werfen, aufheben ins Inventar, gleiche Stapel in der Nähe zusammenlegen, Lebensdauer, Speichern/Laden – verbindet Physik (koerper), Interaktion und Inventar | entwurf |
 | zauber-daten | `engine/gameplay/zauber-daten.js` | Die Zauber-Tabelle als reine Daten: 12 wuchtige Zauber (Geschoss, Strahl, Kegel, Ort, Nova, Selbst, Teleport) mit Wirkzeit, Gewicht, Überladen, Durchschlag und Feldern (Brandboden, Sog) – gemacht für Horden | entwurf |
 | zauber | `engine/gameplay/zauber.js` | Zauber-System ohne THREE: Zauberbuch mit Mana, Abklingzeiten und wuchtigem Aufladen (Wirkzeit, Halten = Überladen, Schlag), Geschosse (Bogen, Zielsuche, Durchschlag), Strahl, Kegel, Ort, Nova, Felder (Brandboden, Sog) und Treffer-Ereignisse | entwurf |
+| zugwagen | `engine/gameplay/zugwagen.js` | Handwagen mit starrer Deichsel auf einer lokalen x/z-Karte. Nimmt einen Gehschritt an oder stoppt ihn am Hindernis. Liefert signierte Radwege und Beschleunigung der Ladung. | entwurf |
 | zustaende | `engine/gameplay/zustaende.js` | Buffs und Debuffs: Stapel, Dauer, DoT/HoT-Takte, Faktoren (Tempo, Schaden, Rüstung), Sperren (Betäubung, Frost) | entwurf |
 | move-input | `engine/input/move-input.js` | Bewegungs-Eingabe für Figuren: Tastatur (WASD/Pfeile), Maus-Ziehen/Mausrad, Touch-Stick + Knöpfe, Gamepad → Stick, Kamera-Delta, Aktionen (Flanke/gehalten) | entwurf |
 | touch-stick | `engine/input/touch-stick.js` | Touch-Steuerung fürs Handy: dynamischer virtueller Joystick (linke Hälfte), Kamera-Wischen + Pinch-Zoom (rechte Hälfte), runde Aktionsknöpfe unten rechts | entwurf |
@@ -341,6 +344,7 @@
 | aufheben | interaktion, welt-dinge |
 | aufladen | zauber, zauber-leiste |
 | auflösung | qualitaet |
+| auftrieb | schwapptank |
 | augen | character-anim-blick, character-parts-gesicht |
 | augenklappe | character-parts-zubehoer |
 | ausdauer | ausdauer, klettern, modul-spieler |
@@ -393,7 +397,7 @@
 | bluete | phaenologie |
 | bluetenblaetter | pflanze-zonen |
 | blume | pflanze-blume, pflanze-boden, pflanze-formen |
-| boden | element-reaktionen, grosszauber-wand, zauber-anzeige, boden-anpassung, gras-feld, wege-lage, worldgen-adapter |
+| boden | element-reaktionen, fahrwerk, grosszauber-wand, zauber-anzeige, boden-anpassung, gras-feld, wege-lage, worldgen-adapter |
 | bodendecker | pflanze-blume, pflanze-boden, pflanze-unterwuchs, worldgen-vegetation |
 | bogen | character-ausruestung, modul-kampf, riesenwald-teile |
 | boids | character-gruppe |
@@ -423,6 +427,7 @@
 | dash | character-motor, character-anim-zustand |
 | daten | register, faehigkeiten-daten, gegenstaende-daten, klassen-daten, nahkampf-daten, zauber-daten, baum-arten, tutorial-daten, worldgen-vegetation |
 | debuff | kampf, zustaende, ziel-rahmen |
+| deichsel | zugwagen |
 | delta | entitaeten |
 | detailstufen | chunk-strom |
 | deterministisch | nahkampf, gelaende-journal, welt-streu |
@@ -465,12 +470,14 @@
 | fachwerk | bau-teile, haus, taverne |
 | fackel | bau-licht, character-ausruestung |
 | faellen | kippkoerper, rohstoffe |
+| fahrzeug | fahrwerk, zugwagen |
 | farbe | character-parts-basis |
 | farben | bau-basis, figur-editor, himmel-stand, terrain-farben |
 | farn | pflanze-boden, pflanze-unterwuchs |
 | fass | behaelter, bau-vorrat |
 | fbm | worldgen-height |
 | feder | character-sekundaer |
+| federung | fahrwerk |
 | felder | modul-dorf |
 | fels | grosszauber-wand, klettern, fels-basis, fels-form, fels, natur-assets, naturfundus, grosszauber-wand-ansicht |
 | felsen | scatter-mesh, welt-streu, worldgen-vegetation |
@@ -650,6 +657,7 @@
 | körper | character-parts, figur-form, figur-haut, figur-koerper |
 | l-system | baum-skelett |
 | labor | module-register |
+| ladung | fahrwerk, schwapptank |
 | ladungen | faehigkeiten |
 | lager | behaelter, gegner-lager, modul-gegner |
 | lagerfeuer | bau-licht, licht-pool |
@@ -759,7 +767,7 @@
 | pflanze | landschaftsgruppen, naturfundus, pflanze-bambus, pflanze-basis, pflanze-blume, pflanze-boden, pflanze-busch, pflanze-formen, pflanze-unterwuchs, pflanze-wueste, pflanze-zonen |
 | pflaster | kleinzeug |
 | phasen | boss |
-| physik | character-motor, kippkoerper, koerper, kollision, nahwelt |
+| physik | character-motor, fahrwerk, kippkoerper, koerper, schwapptank, zugwagen, kollision, nahwelt |
 | pilz | pflanze-blume, pflanze-boden |
 | pinch | touch-stick |
 | pinsel | welt-aenderung |
@@ -793,6 +801,7 @@
 | qualität | qualitaet |
 | quaternion | gauss-saat |
 | quest | aufgaben, modul-tutorial, tutorial-daten |
+| rad | zugwagen |
 | radix | gauss-sortierung |
 | raf | schleife |
 | ragdoll | character-reaktion |
@@ -972,6 +981,7 @@
 | trank | gegenstaende-daten |
 | transluzenz | laub-karten |
 | transparenz | gauss-sortierung, gauss-wolke |
+| transport | zugwagen |
 | treffer | character-reaktion, modul-entitaeten, treffer-zahlen |
 | treffpunkt | modul-dorf |
 | truemmer | kippkoerper |
@@ -984,6 +994,7 @@
 | turm | ruine, tempel |
 | tutorial | aufgaben, modul-tutorial, tutorial-daten, aufgaben-anzeige, welt-plan |
 | ueberblenden | ueberblenden |
+| ueberlauf | schwapptank |
 | ueberzeichnen | impostor-umriss |
 | ufer | landschaftsgruppen, wasser-ufer, terrain-farben, wasser-glanz |
 | uhr | zeit, modul-himmel |
@@ -1019,7 +1030,7 @@
 | waldläufer | klassen-daten |
 | wand | grosszauber-wand, grosszauber, klettern, grosszauber-mesh, grosszauber-wand-ansicht, zauber-gross |
 | wandern | character-steering |
-| wasser | grosszauber-welle, grosszauber-welle-ansicht, wasser-ufer, modul-welt, fluss-mesh, terrain-mesh, wasser-glanz, worldgen-adapter, worldgen-hydrology, worldgen-rivers |
+| wasser | grosszauber-welle, schwapptank, grosszauber-welle-ansicht, wasser-ufer, modul-welt, fluss-mesh, terrain-mesh, wasser-glanz, worldgen-adapter, worldgen-hydrology, worldgen-rivers |
 | webaudio | klang |
 | wedel | pflanze-formen |
 | weg | riesenwald-plan |
@@ -1700,6 +1711,19 @@ Kosten werden beim Start bezahlt und bei Unterbrechung erstattet. Ziel = { id, f
 sperren = { kannHandeln, kannZaubern } (false = gesperrt; wie zustaende.faktoren()). Zauber-Fähigkeiten: wirkung.typ 'zauber' oder ressource 'mana'.
 Wirkzeit/Kanal bricht bei Bewegung ab (außer beiBewegung:'erlaubt'). Treffer in der Wirkzeit: +0.2 s, höchstens 2x.
 
+### fahrwerk · `engine/gameplay/fahrwerk.js` · v1.0.0 · entwurf
+Gefederte Ladefläche über vier Bodenproben. Liefert Neigung und effektive Beschleunigung für lose Fracht im Wagen.
+
+- `createFahrwerk({boden,halbspur,halbstand}) -> {schritt(x,z,ax,az,masse),lage,reset(x,z),dispose()}`
+
+```js
+import { createFahrwerk } from '../../engine/gameplay/fahrwerk.js';
+const wagen = createFahrwerk({ boden: (x,z) => 0 });
+const lage = wagen.schritt(0, -1, 0, -2, 500); // 60 Hz, kg und m/s²
+```
+
+Genutzt von: erde · Tags: physik, fahrzeug, boden, federung, ladung · THREE: nein
+
 ### gegenstaende-daten · `engine/gameplay/gegenstaende-daten.js` · v1.0.0 · entwurf
 Erlenwacht-Gegenstände als Daten: Waffen, Rüstung je Sockel, Tränke, Material, Gold (Symbol, Sockel, Gewicht, Stapel, Grundwerte), Seltenheiten, Affixe
 
@@ -2127,6 +2151,25 @@ werkzeug = Register-Eintrag des Gegenstands in der Hand ({ id, tags, tempo }) od
 onDa(schluessel, art) darf false liefern („gerade steht jemand dort“) → neuer Versuch nach `warte` Zeit-Einheiten.
 Ereignisse: 'abgebaut' { schluessel, art, beute, wer }, 'nachgewachsen' { schluessel, art }.
 
+### schwapptank · `engine/gameplay/schwapptank.js` · v1.1.0 · entwurf
+Offener runder Behälter mit schwappendem Wasser, Überlauf und schwimmender Ladung in lokalen Metern
+
+- `createSchwapptank({radius,hoehe,fuellung,anzahl,seed,onWasser,onApfel}) -> {aendereLiter(delta),schritt(ax,ay,az),pegel(x,z),aepfel,liter,verlust,ruht,neustart(fuellgrad?),dispose()}`
+
+```js
+import { createSchwapptank } from '../../engine/gameplay/schwapptank.js';
+const tank = createSchwapptank({ fuellung: 0.9, anzahl: 6 });
+tank.schritt(0, -9.81, -6);  // genau 1/60 s, Vollbremsung bei Fahrt in Richtung -z
+const rand = tank.pegel(0, -0.45);
+```
+
+Genutzt von: erde · Tags: physik, wasser, ladung, auftrieb, ueberlauf · THREE: nein
+Ursprung mittig am Boden. Beschleunigung inkl. Schwerkraft im mitbewegten System.
+onWasser({x,y,z,vx,vy,vz,liter}) und onApfel({id,x,y,z,vx,vy,vz,radius}) übergeben
+Ausgetretenes an die Außenwelt. Die Geschwindigkeiten sind relativ zum Gefäß.
+Eine Grundschwingung pro Achse, kein Volumengitter. Die Literbilanz zählt nur Wasser.
+Die Äpfel verdrängen kein Wasser. Gedacht für aufrechte, handkarrengroße Behälter.
+
 ### stationen · `engine/gameplay/stationen.js` · v1.0.0 · entwurf
 Stationen als Orte in der Welt (Werkbank, Feuerstelle, Amboss): wer steht an welcher Art Station, nächste Station, benutzen – das Ergebnis von beiWem() passt direkt in rezepte.pruefe(…, {stationen})
 
@@ -2252,6 +2295,20 @@ Ereignisse von update() (Array wird wiederverwendet – nicht aufheben): alle ha
 'teleport'     von, nach (das Spiel versetzt die Figur)
 'gross'        Großzauber (art 'gross', seit 2.1.0): von (Füße), punkt (Ziel am Boden, auf Reichweite begrenzt), yaw → gameplay/grosszauber.wirke(def.gross.art, …)
 treffer: [{ id, ziel, schaden, stoss {x,y,z}, umwerfen, verlangsamt (s), zug {x,z} | null (Sog: Geschwindigkeit zur Mitte) }]
+
+### zugwagen · `engine/gameplay/zugwagen.js` · v1.0.0 · entwurf
+Handwagen mit starrer Deichsel auf einer lokalen x/z-Karte. Nimmt einen Gehschritt an oder stoppt ihn am Hindernis. Liefert signierte Radwege und Beschleunigung der Ladung.
+
+- `createZugwagen({x,z,winkel,laenge,halbspur,halbstand,frei}) -> {s,griff(),anpacken(x,z),abstellen(),schritt(x,z),versetzen(x,z,winkel),dispose()}`
+
+```js
+import { createZugwagen } from '../../engine/gameplay/zugwagen.js';
+const wagen = createZugwagen();
+wagen.anpacken(0,-2.45);
+wagen.schritt(0,-2.49); // Griff in Metern, einmal pro 1/60 s
+```
+
+Genutzt von: erde · Tags: physik, transport, fahrzeug, deichsel, rad · THREE: nein
 
 ### zustaende · `engine/gameplay/zustaende.js` · v1.0.0 · entwurf
 Buffs und Debuffs: Stapel, Dauer, DoT/HoT-Takte, Faktoren (Tempo, Schaden, Rüstung), Sperren (Betäubung, Frost)

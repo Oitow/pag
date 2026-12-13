@@ -114,7 +114,7 @@ export function createTagebuch(welt) {
   zeile.id = 'tbZeile'; zeile.title = 'Tagebuch öffnen';
   const fenster = document.createElement('div');
   fenster.id = 'tagebuch'; fenster.className = 'ui';
-  fenster.innerHTML = '<div class="kopf"><b>📖 Tagebuch</b><div class="b zu" title="Schließen">✕</div></div><div class="inhalt"></div>';
+  fenster.innerHTML = '<div class="kopf"><b>Tagebuch</b><div class="b zu" title="Schließen">✕</div></div><div class="inhalt"></div>';
   const inhalt = fenster.querySelector('.inhalt');
   if (aus) zeile.style.display = 'none';
   (document.getElementById('status') || document.body).append(zeile);   // Ziel-Zeile sitzt direkt unter dem Status (wildgrund-ui.css)

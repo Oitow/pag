@@ -1,3 +1,4 @@
+import { taschenZeichen } from './bildsprache-zeichen.js';
 // Ansicht auf das echte Inventar, ohne zweite Bestandsliste im Spielstand.
 // Zeichnet nur bei geöffneter Tasche. Mengen im HUD folgen dem Inventarereignis.
 import { gegenstandName } from './aktionen.js?v=bio1';
@@ -129,6 +130,7 @@ export function createRucksack(welt) {
       b.dataset.id = t.id;
       b.innerHTML = '<i aria-hidden="true"></i><span></span><b></b>';
       b.children[0].textContent = t.bild;
+      b.children[0].style.setProperty('--zeichen','var(--wg-'+taschenZeichen(t.bild,t.id)+')');
       b.children[1].textContent = t.name;
       b.children[2].textContent = '× ' + t.n;
       b.onclick = () => { wahl = t.id; meldung.textContent = ''; details(t); };
