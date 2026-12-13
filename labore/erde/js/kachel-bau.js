@@ -8,7 +8,7 @@ import { eignung } from './wachstum.js';
 import { kuestenBaumSkala, kuestenWaldFaktor } from './wald-kueste.js';
 import { rng, hashSeed } from '../../../engine/core/rng.js';
 import { waldmarken, waldSkala, ZIEL_HOEHE } from './waldmassstab.js';
-import { walderdeGewicht } from './walderde.js';
+import { walderdeGewicht, wiesenFarbe } from './walderde.js';
 import { KLIMAZONEN, zonenBaum } from './klimazonen.js?v=20261211-k0';
 const NF = FELDER.length, WI = FELDER.indexOf('wasser'), HI = FELDER.indexOf('h'), FI = FELDER.indexOf('fluss');
 
@@ -122,6 +122,7 @@ export function baueKachel(k, planet, N = ZELLEN, walderdeAn = false) {
     jzKlima[v * 3] = info.temp; jzKlima[v * 3 + 1] = info.feuchte; jzKlima[v * 3 + 2] = dy;
     gras[v * 2] = Math.round(gw[0] * 255); gras[v * 2 + 1] = Math.round(gw[1] * 255);
     planet.farbe(dx, dy, dz, info, flach, farbe);
+    wiesenFarbe(info, flach, dx * R, dy * R, dz * R, gw[0], farbe);
     col[v * 3] = Math.min(255, farbe[0] * 255); col[v * 3 + 1] = Math.min(255, farbe[1] * 255); col[v * 3 + 2] = Math.min(255, farbe[2] * 255);
     if (istNass) { // Boden am Wasserspiegel: Sand am Meer, Kies am Fluss
       const hw = info.h, ww = info.wasser;

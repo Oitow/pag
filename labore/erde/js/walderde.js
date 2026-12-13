@@ -12,6 +12,23 @@ export function walderdeGewicht(p, flach, x, y, z) {
     (0.50 + 0.48 * glatt(0.12, 0.70, waldDeckung(x,y,z)));
 }
 
+// Helle Grasflächen und schattige Baumgruppen gehen ineinander über.
+// Nur die vorhandenen Eckfarben beim Kachelbau ändern.
+// Meterkoordinaten und derselbe Bestand wie bei den Bäumen vermeiden Nähte.
+export function wiesenFarbe(p, flach, x, y, z, gras, farbe) {
+  if (gras < 0.06 || p.h <= Math.max(0, p.wasser)+0.4 || p.lava > 0.02 ||
+      Math.abs(p.eingriff || 0) > 0.05 || p.ufer >= 0.8 || p.temp < -1 ||
+      p.feuchte < 0.17 || Math.min(farbe[0],farbe[1],farbe[2]) > 0.64) return;
+  const anteil = glatt(0.7,0.96,flach) * (1-glatt(0.1,0.8,p.ufer)) * glatt(0.06,0.64,gras);
+  const deckung = waldDeckung(x,y,z);
+  const trocken = 1-glatt(0.17,0.52,p.feuchte);
+  const rinne = glatt(0.18,0.73,deckung);
+  const stroh = trocken * (1-rinne);
+  farbe[0] *= 1 + anteil * (0.18*stroh - 0.33*rinne);
+  farbe[1] *= 1 - anteil * (0.06*stroh + 0.13*rinne);
+  farbe[2] *= 1 - anteil * (0.24*stroh + 0.08*rinne);
+}
+
 // RGBA: Blattsilhouette, Erdkrümel, Nadel/Blattader, Moos. Format unabhängig von Three.
 export function walderdeKachel(seed=5209, size=128, stil=false) {
   const d = new Uint8Array(size*size*4), rand=rng(seed);

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { baueKachel } from '../labore/erde/js/kachel-bau.js';
-import { walderdeGewicht, walderdeKachel } from '../labore/erde/js/walderde.js';
+import { walderdeGewicht, walderdeKachel, wiesenFarbe } from '../labore/erde/js/walderde.js';
 
 test('aktive Walderde nur auf bewaldeter, trockener und nicht frisch umgegrabener Fläche',()=>{
   const p={h:11,wasser:-1,ufer:0,temp:12,feuchte:0.72,lava:0};
@@ -34,4 +34,21 @@ test('die optionale Kachelmaske lässt Mesh, Gras und Wasserdaten unverändert',
   assert.equal(b.walderde.length,a.hohl.length);
   assert.ok(b.walderde[0]>100 && b.walderde.at((8+1)**2)===b.walderde[0]);
   for(const f of ['pos','nor','idx','gras','nass','col','land','radien'])assert.deepEqual(a[f],b[f]);
+});
+
+test('Wiesen variieren ortsfest und sparen Strand, Eingriffe und Schnee aus', () => {
+  const basis = [0.31,0.34,0.16];
+  function farbe(x, daten={}, start=basis) {
+    const f = start.slice();
+    wiesenFarbe({h:15, wasser:0, ufer:0, temp:16, feuchte:0.29, lava:0, ...daten}, 1, x, 100000, 18, 0.72, f);
+    return f;
+  }
+  const wiese = farbe(24);
+  assert.notDeepEqual(wiese, basis);
+  assert.deepEqual(farbe(24), wiese);
+  assert.notDeepEqual(farbe(80), wiese);
+  for (const ort of [{wasser:16},{ufer:0.91},{eingriff:-1},{temp:-6},{lava:1},{feuchte:0.05}])
+    assert.deepEqual(farbe(24,ort),basis);
+  const schnee = [0.91,0.92,0.93];
+  assert.deepEqual(farbe(24,{},schnee),schnee);
 });

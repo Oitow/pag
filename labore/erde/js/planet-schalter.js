@@ -36,8 +36,11 @@ const HANGBILD = HANGAUSSCHNITT && P.get('hangbild') === 'neu';
 const KUESTEN_LICHT = kuestenLichtModus(P);
 const LICHTPROBE = lichtProbe(P);
 const WALDRAND = waldrandSchalter(P);
-const WALDSTIL = WALDRAND.probe && P.get('waldstil') === 'neu';
-const WALDERDE = WALDRAND.probe && (P.get('bodenbild') === 'wald' || WALDSTIL);
+// Die Waldrandprobe behält ihre Vergleichsvarianten. Im Spiel nur die
+// Bodenmaske übernehmen, ohne die teurere Kronenprobe einzuschalten.
+const WALDSTIL = WALDRAND.probe ? P.get('waldstil') === 'neu'
+  : WALDRAND.neu && P.get('waldstil') !== 'alt' && P.get('bodenbild') !== 'aus';
+const WALDERDE = WALDSTIL || (WALDRAND.probe && P.get('bodenbild') === 'wald');
 if ((WALDRAND.probe || PILOT) && !P.has('person')) P.set('person', '1');
 // Alte Küstenprobe behält ihre eigene Referenz. Für Wildgrund ist die gemeinsame Lichtkurve der Standard.
 const LICHTSTIL = P.get('lichtstil') !== 'alt' && !KUESTEN_LICHT;

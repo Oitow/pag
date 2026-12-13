@@ -14,3 +14,9 @@ Unter „Menü → Ansicht → Farben“ zwischen „Abendlicht“ und „Origin
 ## Sichtprüfung
 
 Startwahl bei 320, 412 und 1024 Pixel Breite, Wechsel zwischen Hoch- und Querformat, Wald, Ufer, Rucksack und Farbwechsel in Chromium. An der Flusskehre können Äste in der Egoansicht weiterhin die Sicht verdecken. Gelände und Baumformen bleiben in ihren eigenen Modulen. Bildrate auf einem Android-Gerät offen.
+
+## Landschaft
+
+Die Walderde aus der Waldrandprobe ist in der Hauptwelt aktiv. Sie verwendet eine zusätzliche Maske mit einem Byte je Kachelpunkt und eine gemeinsame 128 × 128 große Textur für Laub, Nadeln und Moos im Nahbereich. Mit `?bodenbild=aus` lässt sie sich dort abschalten. Die Waldrandprobe behält ihre eigene Auswahl über `waldstil=neu`. Die aufwendigere Kronenprobe bleibt auf diesen Testort beschränkt.
+
+Auf Wiesen bestimmt die Baumdeckung auch die Färbung zwischen den Halmen. Die Büschel teilen sich ein Muster für Dichte, Höhe und Farbe. Die Zahl der Grasringe und Halme je Zelle bleibt gleich. Der Felsatlas erzeugt unregelmäßige Bruchflächen beim Start. Die 8 KiB Basisdaten und die Anzahl der Texturzugriffe für Fels bleiben gleich.

@@ -180,7 +180,7 @@ const kachel = createPlanetKacheln({
 });
 const { z: kz, welt, fernU, fernMat, markenMat, markenMeshes, markenAktualisieren, bodenNetz, fussHoehe, dispatch, STREU_L, streuDa, betroffen } = kachel;
 const natur = createNatur(scene, {
-  istWeg: eingriffe.istWeg, renderer, bodenNetz, waldboden: WALDRAND.neu, kronenfilter: P.get('kronenfilter') !== 'alt', kronenprobe: WALDSTIL && P.get('kronen') !== 'alt',
+  istWeg: eingriffe.istWeg, renderer, bodenNetz, waldboden: WALDRAND.neu, kronenfilter: P.get('kronenfilter') !== 'alt', kronenprobe: WALDRAND.probe && WALDSTIL && P.get('kronen') !== 'alt',
   freihalten: WASSERFAHRT || AUSBRUCH || HOFTEST || DAEMMER_AN || BERGAUF ? (x,y,z,art) => S.zugwagen?.freiHalten(x,y,z,art) || S.ausbruch?.frei(x,y,z) || S.hofprobe?.frei(x,y,z) || S.daemmerwald?.frei(x,y,z,art) || S.bergFrei?.(x,y,z,art) : null,
   kleinerAtlas: navigator.maxTouchPoints > 0 || innerWidth < 700 || P.get('grafik') === 'Niedrig',
 });

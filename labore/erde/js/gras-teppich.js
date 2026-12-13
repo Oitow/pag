@@ -96,9 +96,12 @@ vT = halm.y;
   vec4 vGrob = viewMatrix * vec4(uRef + uT1 * refP.x + uT2 * refP.y, 1.0);
   sicht *= step(vGrob.z, 2.5 + uAbst * 2.0);
   vec4 A = vec4(0.0);
+  float horst = 0.0;
   if (sicht > 0.5) {
     A = textureLod(uKarteA, uv, 0.0);
-    float menge = A.b * (0.5 + 0.95 * grFleck(gP * 0.16));
+    // Zusammenhängende Horste mit niedrigen Säumen und höheren Halmen in der Mitte.
+    horst = grFleck(gP * 0.72);
+    float menge = A.b * (0.27 + 0.78 * grFleck(gP * 0.16) + 0.74 * horst);
     sicht = step(grBits(h1, 18u, 63u), menge);
   }
   float hRel = (A.r * 65280.0 + A.g * 255.0) / 65535.0 * ${(2 * H_BEREICH).toFixed(1)} - ${H_BEREICH.toFixed(1)};
@@ -112,9 +115,9 @@ vT = halm.y;
     vec3 vor = uT1 * aus2.x + uT2 * aus2.y;                                  // Büschel fächert nach außen: Halm neigt sich vom Büschelmittelpunkt weg
     vec3 seit = cross(uU, vor);                                              // Breitenrichtung quer dazu
     refP += aus2 * (grBits(h2, 8u, 255u) * uAbst * 0.32);
-    float rand = smoothstep(uBis, uBis - uBisBand * 2.0, d);                 // am äußersten Rand kleiner werden
+    float rand = 1.0 - smoothstep(uBis - uBisBand * 2.0, uBis, d);                 // am äußersten Rand kleiner werden
     float hoehe = uHoehe * (0.5 + 0.85 * grBits(h2, 16u, 255u)) * (0.55 + 0.6 * A.b) * (0.35 + 0.65 * rand) * (1.0 - uAus);   // uAus: beim Hochfliegen sanft einziehen
-    hoehe *= 1.0 - 0.6 * imSchnee;                                           // im Schnee schauen nur kurze Spitzen heraus
+    hoehe *= (0.69 + 0.85 * horst) * (1.0 - 0.6 * imSchnee);                                           // im Schnee schauen nur kurze Spitzen heraus
     float breite = uBreite * 1.6 * (0.7 + 0.6 * grBits(h3, 0u, 255u));
     // Neigung: Fächer nach außen + Wind (große Böen-Wellen übers Feld + Zittern)
     vec3 wd = uWindRicht - uU * dot(uWindRicht, uU);
@@ -128,7 +131,7 @@ vT = halm.y;
     float band = 1.0 - t * 0.7;
     if (uNahform > 0.0) {
       hoehe *= mix(0.60, 1.04, grBits(h3, 10u, 63u));
-      breite *= mix(0.61, 0.85, grBits(h2, 14u, 31u));
+      breite *= mix(0.54, 0.77, grBits(h2, 14u, 31u));
       bogenF = 1.18;
       band = 0.84 + 0.25 * t - 0.94 * t * t;
     }
@@ -139,13 +142,13 @@ vT = halm.y;
     grasNorm = normalize(uU + 0.45 * normalize(neig + vor * 0.3) + 0.35 * halm.z * seit);
     // Farbe: unten dunkel/satt, Spitze heller und gelblich; je Büschel blaugrün ↔ gelblich; ~3 % Büschel mit Samenrispen
     vec3 boden = bodenB.rgb;
-    float fl = grFleck(gP * 0.07 + 3.0), var = grFleck(gP * 0.9 + 11.0);
-    vec3 gras = mix(vec3(0.05, 0.17, 0.03), vec3(0.34, 0.28, 0.1), clamp(A.a + 0.3 * (fl - 0.5), 0.0, 1.0));
-    vec3 c = mix(boden, gras, 0.78) * mix(vec3(0.8, 1.0, 1.15), vec3(1.2, 1.08, 0.7), var) * (0.82 + 0.36 * grBits(h3, 24u, 255u));
-    vec3 spitze = c * vec3(1.45, 1.4, 0.95) + vec3(0.05, 0.05, 0.0);
+    float fl = grFleck(gP * 0.07 + 3.0);
+    vec3 gras = mix(vec3(0.072, 0.158, 0.055), vec3(0.37, 0.275, 0.108), clamp(A.a + 0.3 * (fl - 0.5), 0.0, 1.0));
+    vec3 c = mix(boden, gras, 0.66) * mix(vec3(1.17, 1.05, 0.83), vec3(0.81, 0.98, 1.12), horst) * (0.82 + 0.36 * grBits(h3, 24u, 255u));
+    vec3 spitze = c * vec3(1.42, 1.32, 1.06) + vec3(0.037, 0.033, 0.008);
     c *= mix(0.3, 1.0, smoothstep(0.0, 0.6, t));
     c = mix(c, spitze, smoothstep(0.45, 1.0, t));
-    if (t > 0.99 && grBits(h1, 24u, 255u) > 0.97) c = vec3(0.9, 0.8, 0.5);   // Samenrispe (nur oberste Vertexreihe)
+    if (t > 0.99 && grBits(h1, 24u, 255u) > 0.97) c = mix(spitze, vec3(0.76, 0.57, 0.27), 0.68);   // Samenrispe (nur oberste Vertexreihe)
     c = mix(c, vec3(0.86, 0.88, 0.92), imSchnee * smoothstep(0.35, 1.0, t));   // Schnee auf den Spitzen
     vColor = c;
   } else vColor = vec3(0.0);
