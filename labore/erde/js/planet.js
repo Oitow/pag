@@ -20,7 +20,7 @@ import { createGehen } from './planet-gehen.js?v=20261212-s2';
 import * as THREE from 'three';
 import { createPlanetHoehe } from './planet-hoehe.js?v=20261212-funde';
 import { ladeGeologie, sucheGratMassiv, spieleStandNach } from './planet-welt.js?v=20261210-regionen4';
-import { createNatur } from './natur.js?v=20261212-umriss';
+import { createNatur } from './natur.js?v=20261213-mess';
 import { installiereDunst, aktualisiereDunst } from './dunst.js?v=20261212-dunst2';
 import { DAEMMER_FERN, daemmerFaktor, findeDaemmerHain } from './daemmerwald-ort.js';
 import { createMond } from '../../../engine/render/mond.js';
@@ -51,7 +51,7 @@ import { kuestenDunst } from './kuestenlicht.js';
 import { BODEN_PER, SCHICHT_PER } from './planet-oberflaeche.js?v=20261212-ufer';
 import { createPlanetMinikarte } from './planet-minikarte.js?v=20261210-perf1';
 import { createAutoAufloesung, ZIELE } from './leistung.js?v=20261212-s2';
-import { createPlanetMesslauf } from './planet-messlauf.js';
+import { createPlanetMesslauf } from './planet-messlauf.js?v=mess1';
 import { createSchattenCache } from './schatten-cache.js';
 import { createPlanetTurm } from './planet-turm.js';
 import { createPlanetKamera } from './planet-kamera.js';
@@ -472,9 +472,10 @@ function aktualisiereMinikarte(jetzt) {
 // ---------- Messfahrt (Benchmark) → planet-messlauf.js ----------
 const messlauf = createPlanetMesslauf({
   renderer, cam, vorn, R, spieler, zw, tempoEl, aufl, grafikWahl, boden, landeAufPlanet,
+  bodenMat, fernMat, markenMat, natur, grasTeppich, wolken: wolkenDecke,   // Kostenprobe: diese Teile kurz ausblenden
   setzeGehen: (an) => setzeGehen(an),   // kommt erst weiter unten (planet-gehen.js)
   get heimat() { return heimat; }, get neigung() { return neigung; }, set neigung(v) { neigung = v; },
-  get auto() { return auto; }, set auto(v) { auto = v; },
+  get auto() { return auto; }, set auto(v) { auto = v; }, get kachelInfo() { return info; },
 });
 const { mess } = messlauf;
 
@@ -729,7 +730,9 @@ S.clutterTasche?.update(cam,naturAn,jetzt / 1000);
   else if (!geladen) ladeEl.querySelector('i').textContent = `${info.angezeigt} Kacheln`;
 
   hud.bild(jetzt, dt, { geladen, hoeheBoden, g2, ueberMeer, tempoAnzeige, info, fps, cpuMs });
-  cpuMs += (performance.now() - jetzt - cpuMs) * 0.05;
+  const cpuJetzt = performance.now() - jetzt;
+  cpuMs += (cpuJetzt - cpuMs) * 0.05;
+  mess.bildEnde(cpuJetzt);
   requestAnimationFrame(bild);
 }
 

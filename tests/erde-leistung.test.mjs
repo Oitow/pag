@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { erkenneTakt, aufloesungsStufen, aufloesungZwecklos, MIN_PIXEL } from '../labore/erde/js/leistung.js';
-import { auswerten } from '../labore/erde/js/messfahrt.js';
+import { auswerten, kostenAuswerten, createMessfahrt, PROBEN } from '../labore/erde/js/messfahrt.js';
 
 test('Takt: 120-Hz-Bildschirm trotz einzelner langsamer Bilder, 60 Hz bei 30 fps', () => {
   const t120 = Array.from({ length: 200 }, (_, i) => (i % 4 ? 8.33 : 16.7));
@@ -66,4 +66,44 @@ test('Auch die kleinste Stufe erkennt nutzlose Reduktion, feste Werte bleiben fe
   a.setzeZiel('aus');
   for(let i=0;i<200;i++) a.bild(40,true);
   assert.equal(a.pixel,0.75);
+});
+
+test('Kostenprobe: Teil-Kosten gegen die gemittelte Basis, Engpass Pixel / Hauptthread / Geometrie', () => {
+  const n = (ms, k = 40) => Array(k).fill(ms);
+  const proben = (pixel, cpu) => [
+    { name: 'Basis', zeiten: n(44), cpu: n(cpu) }, { name: '½ Auflösung', teil: 'pixel', zeiten: n(pixel), cpu: n(cpu) },
+    { name: 'Gras', teil: 'gras', zeiten: [...n(33), 300], cpu: n(cpu) },   // ein Hänger zählt nicht (langsamstes Zehntel weg)
+    { name: 'Basis', zeiten: n(40), cpu: n(cpu) },
+  ];
+  const k = kostenAuswerten(proben(22, 10));
+  assert.equal(k.bild, 42);
+  assert.deepEqual(k.teile.map((t) => [t.teil, Math.round(t.ms)]), [['pixel', 20], ['gras', 9]]);
+  assert.match(k.engpass, /Pixel/);
+  assert.match(kostenAuswerten(proben(40, 36)).engpass, /Hauptthread/);
+  assert.match(kostenAuswerten(proben(40, 12)).engpass, /Geometrie/);
+  assert.equal(kostenAuswerten([{ name: 'Gras', teil: 'gras', zeiten: n(1), cpu: n(1) }]), null);
+});
+
+test('Messfahrt-Ablauf: wartet aufs Laden, blendet je Probe genau einen Teil um jedes Bild aus, fehlende Teile fallen weg', () => {
+  const log = [];
+  let bereit = false;
+  const teil = (name) => ({ start: () => log.push('start ' + name), ende: () => log.push('ende ' + name), vor: () => log.push('vor ' + name), nach: () => log.push('nach ' + name) });
+  const welt = { renderer: { getContext: () => ({ getExtension: () => null }) }, start() {}, ende() {}, hoch() {}, abstieg() {},
+    bereit: () => bereit, teile: { pixel: teil('pixel'), gras: teil('gras') } };   // ohne Gelände/Natur/Wolken/Schatten
+  const m = createMessfahrt(welt);
+  m.starte();
+  for (let i = 0; i < 12; i++) m.eingabe(0.1);
+  assert.equal(m.phase, 'Laden');                         // Kacheln noch nicht ruhig
+  bereit = true; m.eingabe(0.1);
+  assert.equal(m.phase, 'Basis');
+  const bild = () => { m.eingabe(0.1); m.vorRender(); m.nachRender(40, { calls: 1, triangles: 1 }); m.bildEnde(5); };
+  const weiter = () => { const p = m.phase; for (let i = 0; i < 100 && m.phase === p; i++) bild(); return m.phase; };
+  assert.equal(weiter(), '½ Auflösung');
+  bild();
+  assert.deepEqual(log.slice(0, 3), ['start pixel', 'vor pixel', 'nach pixel']);
+  assert.equal(weiter(), 'Gras');                         // Gelände/Natur fehlen in teile → übersprungen
+  assert.ok(log.includes('ende pixel') && log.indexOf('ende pixel') < log.indexOf('start gras'));
+  assert.equal(weiter(), 'Basis');
+  assert.equal(weiter(), 'Gehen');
+  assert.equal(PROBEN.filter((p) => !p.teil).length, 2);
 });
