@@ -40,13 +40,14 @@ export function erstelleTalprofil(seed) {
     neu.onclick = e => { e.preventDefault(); location.reload(); };
     const zu = document.createElement('button');
     zu.textContent = 'Schließen';
+    zu.style.cssText = 'background:#efd397;color:#102320;border:0;border-radius:5px;padding:6px';
     zu.onclick = () => box.remove();
     box.append(neu, '   ', zu);
     return true;
   }
   function start(tal) {
     phase++;
-    if (phase === 4) return ende('Ø FPS   ·   P95 in ms   ·   Bilder über 50 ms\n' +
+    if (phase === 4) return ende((daten.some(d => d.bilder < 20) ? 'Zu wenige Bilder für stabiles P95.\n' : '') + 'Ø FPS   ·   P95 in ms   ·   Bilder über 50 ms\n' +
       daten.map(d => d.name + ' (' + d.anzahl + ')   ' + d.fps.toFixed(1) + '  /  ' + Math.round(d.p95) + '  /  ' + d.ruckler).join('\n'));
     if (!phase) {
       document.body.append(box);
