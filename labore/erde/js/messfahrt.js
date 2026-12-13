@@ -229,12 +229,13 @@ export function createMessfahrt(welt) {
     },
     /** Nach renderer.render(): echte Bildzeit (ms) + renderer.info.render. */
     nachRender(dtMs, render) {
-      if (query) { gl.endQuery(timer.TIME_ELAPSED_EXT); if (lauf) offen.push({ q: query, phase: lauf.phase }); else gl.deleteQuery(query); query = null; }
+      // erste Bilder nach einem Sprung und der Vorlauf (Nachladen) zählen nicht – auch nicht für die GPU-Zeit
+      const zaehlt = !!lauf && lauf.warm >= 3 && lauf.phaseT >= (PHASEN[lauf.phase].vorlauf || 0);
+      if (query) { gl.endQuery(timer.TIME_ELAPSED_EXT); if (zaehlt) offen.push({ q: query, phase: lauf.phase }); else gl.deleteQuery(query); query = null; }
       if (timer && offen.length) gpuAbholen();
       if (!lauf) return;
-      lauf.gewertet = false;
-      if (lauf.warm < 3 || lauf.phaseT < (PHASEN[lauf.phase].vorlauf || 0)) { lauf.warm++; return; }   // erste Bilder nach einem Sprung nicht werten
-      lauf.gewertet = true;
+      lauf.gewertet = zaehlt;
+      if (!zaehlt) { lauf.warm++; return; }
       lauf.zeiten[lauf.phase].push(dtMs);
       lauf.calls[lauf.phase].push(render.calls);
       if (!PHASEN[lauf.phase].extra) lauf.tris.push(render.triangles);
