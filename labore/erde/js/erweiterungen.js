@@ -30,9 +30,12 @@
 //   regionen     Fantasy-Regionen oder null (nur ?regionen=1): am(x,y,z) → { id, typ, w, kern }, weltbaeume, zellen
 
 import { createUeberleben } from './ueberleben.js?v=20261206-handfeuer';
-import { createBauen } from './bauen.js?v=20261209-einsturz';
+import { createBauen } from './bauen.js?v=20261212-fels1';
 import { createTiere } from './tiere.js';
-import { createHerstellen } from './herstellen.js';
+import { createHerstellen } from './herstellen.js?v=bio1';
+import { createBiomreise } from './biomreise.js';
+import { createRucksack } from './rucksack.js';
+import { createErzzeichen } from './erzzeichen.js';
 import { createGleiter } from './gleiter.js';
 import { createFelder } from './felder.js';
 import { createTagebuch } from './tagebuch.js?v=20261212-nacht';
@@ -42,10 +45,10 @@ import { createVoegel } from './voegel.js';
 import { createGluehen } from './gluehen.js';
 import { createFlussFurt } from './fluss-furt.js';
 import { createBaumfall } from './baumfall.js?v=20261209-baumfall';
-import { createLoseDinge } from './lose-dinge.js?v=20261209-einsturz';
+import { createLoseDinge } from './lose-dinge.js?v=elm1';
 import { createKleinzeug } from './kleinzeug.js?v=20261209-fundorte';
 import { createFundorteErw } from './fundorte.js?v=20261209-fundorte';
-import { createGrosszauberErw } from './grosszauber.js?v=20261209-zauber4';
+import { createGrosszauberErw } from './grosszauber.js?v=elm1';
 import { createWeltbaum } from './wunder/weltbaum.js?v=20261210-regionen4';
 import { createRegionAnzeige } from './regionen/regionen-anzeige.js?v=20261210-regionen5';
 // Gefährliche Nacht (docs/plaene/NACHT-GEGNER.md): je Paket eine Datei, Dienste welt.dienste.kampf / .licht / .figur
@@ -56,7 +59,7 @@ import { createSteinwaechter } from './steinwaechter.js?v=20261212-nacht';
 
 // Reihenfolge = Reihenfolge bei aktion(): wer zuerst kommt, darf zuerst übernehmen
 // flussFurt vor Überleben: wasserAmSpieler steht so schon im selben Bild bereit.
-const LISTE = [createWeltbaum, createRegionAnzeige, createKampfZuFuss, createFackel, createTiere, createNachtwesen, createSteinwaechter, createBaumfall, createLoseDinge, createKleinzeug, createFundorteErw, createGrosszauberErw, createBauen, createFelder, createHerstellen, createFlussFurt, createUeberleben, createGleiter, createTagebuch, createSpielerfigur, createKlangKulisse, createVoegel, createGluehen];
+const LISTE = [createWeltbaum, createRegionAnzeige, createKampfZuFuss, createFackel, createTiere, createNachtwesen, createSteinwaechter, createBaumfall, createLoseDinge, createKleinzeug, createFundorteErw, createGrosszauberErw, createBauen, createFelder, createHerstellen, createFlussFurt, createUeberleben, createGleiter, createTagebuch, createSpielerfigur, createKlangKulisse, createVoegel, createGluehen, createBiomreise, createRucksack, createErzzeichen];
 
 export function createErweiterungen(welt, stand = {}) {
   const module = [];

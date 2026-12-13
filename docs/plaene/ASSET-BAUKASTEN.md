@@ -53,13 +53,20 @@ Regeln: immer genau 1 Eingang zur Wegseite, Innenraum frei begehbar (Flutfüllun
 Treppe bei > 1 Geschoss, Fenster auf mindestens 2 Seiten. `stuetzGraph(bauplan)` liefert Trag-Kanten.
 **Abnahme:** Tests: Determinismus, Eingang erreichbar, keine schwebenden Teile, Stützgraph zusammenhängend.
 
-### P3 – Zusammenbau + Begehbarkeit `engine/render/bau-gebaeude.js`
-Bauplan → zusammengeführte Geometrie (ein Draw-Call je Gebäude, Instanzen für Wiederholung) + Kollisionskästen in
-`kollision.js` (Wände fest, Böden/Treppen `begehbar`). Innenraum: Dach blendet aus, wenn Spieler drin
-(Kamera-Ziel im Gebäude-AABB → Dach `visible=false` bzw. Ausblenden über `ueberblenden.js`).
-Bestehende `haus.js`, `taverne.js` usw. bekommen intern einen Bauplan (Außen-API gleich lassen → keine Brüche).
-**Abnahme:** Labor `labore/bauwerk/` (mit `spiel.json`, `?test=1`, `?ort=haus|turm|ruine`): Figur läuft rein, Treppe hoch,
-stößt nicht durch Wände. Bild mit `node tools/bild.mjs labore/bauwerk --query "?test=1&ort=haus"` gemacht **und angesehen**.
+### P3 – Zusammenbau + Begehbarkeit `engine/models/bau/bau-gebaeude.js` ✅ 13.12.
+(Liegt in `models/bau`, nicht `render`: die Schichtregel verbietet render → models.)
+Bauplan → je Geschoss eine Gruppe (Innenteile + je Außenseite n/o/s/w ein Mesh) + ein Dach-Mesh, Kollisionskästen in
+`kollision.js`. Drinnen (`update(spielerPos, kameraPos)`): Dach und Geschosse darüber aus, dazu die Außenwand(e) des
+eigenen Geschosses, hinter denen die Kamera steht (Schnitt-Ansicht). Dazu abgeleitete Zusatzteile: Eingangsstufe
+(Fundament 0.5 m > Motor-Stufe 0.45 m), Geländer am Treppenloch, Eckpfosten (`createEcke`), Dach als **eine** Dachreihe
+je Feld entlang des Firsts über die ganze Hausbreite (`createDach({ spann, giebel })` statt Zickzack aus Einzeldächern).
+Treppen, deren Fuß an Wand oder Loch stößt, laufen 0.5 m kürzer (`createTreppe({ lauf })`) → seitlich betretbar.
+Labor: `labore/bauwerk/?ort=huette|haus|taverne|turm|ruine&seed=7&blick=aussen|innen|oben&kamera=0.75` (Bauteile: `?ort=muster|wand|…`).
+**Geprüft:** Motor-Test (`bau-gebaeude.test.mjs`) + Durchlauf 160 Gebäude (4 Arten × 40 Seeds): alle Türen begehbar, alle 161 Treppen
+bis ins nächste Geschoss; echte Tastatur im Browser: rein, Treppe hoch. Bilder außen/innen/oben angesehen.
+**Offen (P3b):** bestehende `haus.js`, `taverne.js` usw. intern auf Bauplan umstellen – ändert das Aussehen von Erlenwacht/Dörfern,
+eigener Schritt mit Bildvergleich. **Budget:** Haus 4–8 k, Taverne 9–13 k Dreiecke (Ziel ≤ 3 k nicht erreicht; Hauptposten Steinwände
+mit Einzelquadern) → später Gebäude-LOD oder schlankere Fern-Variante.
 
 ### P4 – Grobe Zerstörung `engine/gameplay/zerstoerung.js` (Logik + Test) + `engine/render/truemmer.js`
 - Schaden: `trefferAn(gebaeude, punkt, radius, schaden)` verteilt Schaden auf Teile im Radius (Zauber, Explosion, Meteor,
@@ -88,7 +95,7 @@ Stufe im `module-register.js` hochsetzen, STAND.md aktualisieren.
 
 ## 4 · Reihenfolge & Parallelität
 P1 → P2 parallel möglich (Vertrag §2 steht). P3 braucht P1+P2. P4 und P5 parallel nach P3. P6 zuletzt.
-Jeder PR: „Was / Geprüft / Nicht geprüft“ + Pages-Link `https://oitow.github.io/pag/labore/bauwerk/?test=1`.
+Jeder PR: „Was / Geprüft / Nicht geprüft“ + Pages-Link `https://oitow.github.io/pag/labore/bauwerk/?ort=haus`.
 
 ## 5 · Bewusst später (nicht jetzt bauen)
 Voxel-feine Zerstörung, echte Bruchsimulation, Spieler-Bausystem (Teile frei setzen à la Valheim – das Datenmodell §2
@@ -100,3 +107,12 @@ ist aber schon dafür gedacht), Innenausstattung prozedural pro Raum, Gebäude-L
 - `dreh` 0–3 → Winkel `dreh·π/2`; Wand-Vorderseite zeigt nach außen. Dach je Zelle (`dreh` 1 = First entlang x).
 - Ruinen: `plan.kaputt` enthält vorab kaputte + nachgestürzte ids → diese Teile in P3 einfach nicht bauen.
 - `einsturz(plan, kaputt)` ist schon die Kaskaden-Logik für P4 (Wellen/Versatz macht P4 selbst).
+
+## 7 · Hinweise für P4/P5 (aus P3)
+- `geb.teilKoerper`: Teil-id → Kollisions-ids. Dachreihen hängen an **allen** Dachfeld-ids ihrer Reihe; Zusatzteile heißen
+  `stufe`, `gelaender:<n>` (`getragenVon` = Boden daneben), `ecke:<n>` (`getragenVon` = die beiden Wände). Körper-`daten`: `{ gebaeude, teilId, scheibe, seite }`.
+- Zerstören = Teil-ids in `kaputt` und Gebäude neu bauen (`createBauGebaeude({ plan, kaputt })`, ~10–20 ms) – oder P4 baut nur die
+  betroffene Scheibe (Geschoss+Seite) neu. Eine Dachreihe mit kaputtem Feld zerfällt automatisch in Einzelstücke.
+- `geb.treppen` (`{ id, g, lauf, vorneFrei, x, y, z, dreh }`): P5 darf keine Requisiten auf den Antritt stellen (Zelle vor dem Fuß bzw.
+  den 0.5-m-Streifen) – sonst ist die Treppe zu. Obere Treppen stehen auf dem 0.2-m-Boden (y + 0.2).
+- Requisiten aus dem Bauplan baut P3 noch nicht (keine Geometrie/Kollision) – das ist P5.

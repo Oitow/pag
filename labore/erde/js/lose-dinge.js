@@ -16,7 +16,12 @@ export function createLoseDinge(welt) {
   const modus = new URLSearchParams(globalThis.location?.search || '').get('physik');
   const handy = modus === 'handy' ? true : modus === 'pc' ? false : !!globalThis.matchMedia?.('(pointer: coarse)')?.matches;
   const schritt = handy ? 1 / 30 : 1 / 60, maxWach = handy ? 24 : 96;
-  const physik = createKoerperWelt({ welt: nah, schwerkraft: 9.81, onAufprall: null, schritt, maxWach });
+  const physik = createKoerperWelt({ welt: nah, schwerkraft: 9.81, schritt, maxWach,
+    onAufprall(k,tempo,art) {
+      if(art!=='wasser' || !welt.dienste.elemente) return;
+      const p=k.pos, h=nah.wasserHoehe(p.x,p.z);
+      if(Number.isFinite(h)) welt.dienste.elemente.spur(new THREE.Vector3(...nah.zuWelt(p.x,h,p.z)),'gischt',Math.min(1.3,tempo*.12));
+    } });
   const zufall = rng(hashSeed('lose-dinge', welt.seed));
   const geo = new THREE.DodecahedronGeometry(1, 0);
   const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95, flatShading: true });

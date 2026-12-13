@@ -40,7 +40,7 @@ export function createPlanetHud(k) {
       was = daemmerAnOrt(d, cam.length() - R - p.h) > 0.60 ? 'Dämmerwald' : zo && zo.w > 0.5 ? KLIMAZONEN[zo.i].name : BIOM_NAME[biom(p.temp, p.feuchte)];
     }
     const tiefe = p.wasser > p.h ? ` · ${Math.round(p.wasser - p.h)} m tief` : '';
-    return `${was} · ${GESTEIN_NAME[p.gestein]} · ${p.temp.toFixed(0)} °C · Feuchte ${Math.round(p.feuchte * 100)} %${tiefe}${spieler.gehen ? (spieler.schwimmt ? ' · spieler.schwimmt' : ' · zu Fuß') : ''}`;
+    return `${was} · ${GESTEIN_NAME[p.gestein]} · ${p.temp.toFixed(0)} °C · Feuchte ${Math.round(p.feuchte * 100)} %${tiefe}${spieler.gehen ? (spieler.schwimmt ? ' · schwimmend' : ' · zu Fuß') : ''}`;
   }
 
   function flussWegweiser() {
@@ -63,7 +63,7 @@ export function createPlanetHud(k) {
     const { geladen, hoeheBoden, g2, ueberMeer, tempoAnzeige, info, fps } = v;
     const r = renderer.info.render;
     s.ortT += dt;
-    if (s.ortT > 0.3) { s.ortT = 0; s.ortText = ortsInfo(oben); ah.invText = inventarText(); s.schattenQuote = Math.round(100 * schatten.quote()) + ' %'; if (FLUSSKEHRE) s.flussHinweis = flussWegweiser(); }
+    if (s.ortT > 0.3) { s.ortT = 0; s.ortText = ortsInfo(oben); if (MENUE.info === 'voll') ah.invText = inventarText(); s.schattenQuote = Math.round(100 * schatten.quote()) + ' %'; if (FLUSSKEHRE) s.flussHinweis = flussWegweiser(); }
     const kompakt = MENUE.info === 'kurz';
     const leben = erwWelt.dienste.ueberleben;
     vital.classList.toggle('aktiv', spieler.gehen && !!leben);
@@ -71,7 +71,11 @@ export function createPlanetHud(k) {
       const werte = [leben.leben, 100 * leben.satt, 100 * leben.wasser];
       for (let i = 0; i < werte.length; i++) {
         const wert = Math.round(werte[i]);
-        if (vitalMeter[i].value !== wert) vitalMeter[i].value = wert;
+        if (vitalMeter[i].value !== wert || !vitalMeter[i].hasAttribute('aria-valuetext')) {
+          vitalMeter[i].value = wert;
+          vitalMeter[i].setAttribute('aria-valuetext', wert + ' %');
+          vitalMeter[i].parentElement.classList.toggle('knapp', wert < 20);
+        }
       }
     }
     if (bildzeiten && geladen && jetzt - s.letzteMessanzeige >= 1000) {

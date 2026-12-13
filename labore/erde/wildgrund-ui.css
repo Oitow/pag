@@ -194,3 +194,79 @@ body.menueAuf #taldemo{visibility:hidden}
   #joy{width:96px;height:96px}
 }
 @media (prefers-reduced-motion:reduce){#menue,.minikarte-ausschnitt,#aNehmen{transition:none}}
+
+/* Rucksack bleibt in Griffweite. Die schmale Leiste zeigt nur relevante Änderungen. */
+#hud.kurz{background:linear-gradient(112deg,rgba(17,29,25,.89),rgba(22,31,26,.76));border-radius:11px}
+#hud.kurz #ortInfo{font-size:12px;font-variant-numeric:tabular-nums;letter-spacing:.01em}
+#vital .knapp{background:#622f29;border-radius:4px;box-shadow:0 0 0 2px #622f29}
+#vital .knapp meter{--f:#ff9f86}
+#hud.aus ~ #merkBestand,body:not(.zuFuss) #merkBestand{display:none}
+#merkBestand{pointer-events:auto;font-size:12px;max-width:100%;padding:7px 10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer;background:var(--glas);color:#ffd482;border-radius:11px;border:1px solid var(--rand)}
+#aRucksack.voll{border-color:var(--schlecht);color:var(--schlecht)}
+@media(max-width:600px){
+  #hud:not(.kurz) #ortInfo{max-height:28dvh;text-overflow:clip;touch-action:pan-x pan-y;overscroll-behavior:contain}
+  #vital{gap:5px}
+  #vital meter{min-width:12px}
+}
+#rucksack{color:var(--text);background:linear-gradient(145deg,#25382e,#141e1c 55%);width:min(440px,calc(100vw - 20px));height:min(640px,calc(100dvh - var(--rand-o) - var(--rand-u) - 12px));max-width:none;max-height:none;box-sizing:border-box;border:1px solid #d5cca245;border-radius:20px;padding:14px;box-shadow:0 18px 60px #0008;overscroll-behavior:contain}
+#rucksack[open]{display:flex;flex-direction:column;gap:10px}
+#rucksack::backdrop{background:#070e10a6}
+#rucksack button{cursor:pointer;border:1px solid #eaeed31a;background:#ede9d50b;border-radius:10px;min-height:42px;font-size:13px;touch-action:manipulation}
+#rucksack button:focus-visible,#merkBestand:focus-visible{outline:2px solid var(--bern);outline-offset:-2px}
+#rucksack button[aria-pressed=true],#rucksack button:active{border-color:var(--bern);background:#dca34e21;color:#ffdc92}
+#rucksack header,#rucksack nav,#rucksack .taten{display:flex;align-items:center;gap:5px}
+#rucksack h2{margin:0 auto 0 0;font:700 23px/1.1 Georgia,serif}
+#rucksack header button{width:42px;font-size:18px;border-radius:50%}
+#rucksack .belegt{font-variant-numeric:tabular-nums;color:#d0dcc9;margin-right:8px}
+#rucksack aside{padding:9px 12px;background:#08241b80;border-left:3px solid #a8c991;border-radius:0 10px 10px 0;font-size:12px}
+#rucksack aside b{display:block;color:#ceebb7;margin-bottom:3px}
+#rucksack aside span,#rucksack p{color:#c7cdbc;font-weight:450}
+#rucksack nav button{flex:1 1 auto;padding:0 4px;min-width:0;font-size:clamp(10px,3.35vw,13px)}
+#rucksack .inhalt{flex:1 0 75px;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;display:grid;align-content:start;grid-template-columns:repeat(auto-fit,minmax(min(126px,100%),1fr));gap:7px;scrollbar-width:thin}
+#rucksack .inhalt:has(>button){grid-template-columns:repeat(2,minmax(0,1fr))}
+#rucksack .inhalt button{display:grid;grid-template-columns:26px 1fr;align-items:center;gap:3px 7px;text-align:left;overflow-wrap:anywhere;padding:8px;min-height:62px;font-size:12px}
+#rucksack .inhalt i{grid-row:span 2;font:normal 21px/1 system-ui;text-align:center;color:#b1ccba}
+#rucksack .inhalt b{font-variant-numeric:tabular-nums;color:#ffda8d;font-size:13px}
+#rucksack footer{border-top:1px solid var(--rand);padding-top:10px}
+#rucksack p{margin:4px 0 10px;font-size:12px}
+#rucksack .taten button{flex:auto}
+#rucksack .machen{background:#c9dcab;color:#13271a;font-weight:700}
+#rucksack small:not(:empty){display:block;color:#ffd89a;padding-top:6px}
+@media(max-height:490px){
+  #rucksack[open]{gap:5px;padding:8px;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:auto auto 1fr}
+  #rucksack header,#rucksack nav{grid-column:1/-1}
+  #rucksack aside{grid-area:3/2;align-self:start;max-height:32%;overflow:auto}
+  #rucksack .inhalt{grid-area:3/1;min-height:0;grid-template-columns:1fr}
+  #rucksack footer{grid-area:3/2;align-self:end;max-height:54%;overflow:auto}
+}
+#rucksack [hidden]{display:none!important}
+#rucksack .reise{font-weight:600;color:#ffdc92;min-height:36px}
+#rucksack .inhalt.atlas{display:flex;flex-direction:column;min-height:0}
+#rucksack .atlas section{border-left:3px solid;padding:9px 10px;background:#ffffff08;border-radius:4px 10px 10px 4px;font-size:12px}
+#rucksack .atlas section span{float:right;color:#c9dcab;font-size:11px}
+#rucksack .atlas section div{margin-top:5px;color:#d5d9cb}
+@media(max-height:500px){#rucksack .reise{grid-column:1/-1}#rucksack[open]{grid-template-rows:auto auto auto 1fr}#rucksack .inhalt,#rucksack aside,#rucksack footer{grid-row:4}#rucksack .inhalt.atlas{grid-column:1/-1}#rucksack:has(.atlas) aside{display:none}}
+
+/* Die Versuchstasten nehmen im Flug den Platz des Temporeglers ein. */
+body.vulkanprobe:not(.zuFuss) #unten,body.vulkanprobe #status,body.vulkanprobe #minikarte,
+body.zuFuss #ausbruch,body.menueAuf #ausbruch{display:none}
+#ausbruch{position:fixed;z-index:6;left:50%;bottom:var(--rand-u);transform:translateX(-50%);width:min(346px,96vw);text-align:center}
+#ausbruch output{display:inline-block;background:var(--glas);color:var(--text);border-radius:12px;padding:5px 12px;font-size:12px;margin-bottom:5px}
+#ausbruch div{display:grid;grid-template-columns:1.2fr 1fr 1fr 44px;gap:5px}
+#ausbruch button{background:var(--glas-dicht);padding:4px}
+#ausbruch button:first-child{background:#a63713;border-color:#ffc47a;color:#fff4db}
+#ausbruch button:last-child{font-size:21px}
+
+/* Elemente am aktuellen Standort, im Flug oder zu Fuß. */
+body.elemente-an #status,body.elemente-an #unten,body.elemente-an #ausbruch,body.elemente-an #taldemo,
+body.elemente-an #talvisier,body.elemente-an #leiste,body.elemente-an #zauberFach,
+body.menueAuf #elemente{display:none}
+body.elemente-an #ziel{display:block!important;box-shadow:0 0 0 1px #142629;border-color:#fff;box-sizing:border-box}
+body.elemente-an #ziel::after{display:none}
+#elemente{position:fixed;z-index:7;bottom:var(--rand-u);left:50%;transform:translateX(-50%);width:min(360px,96vw);text-align:center}
+#elemente div{display:grid;grid-template-columns:repeat(3,1fr) 44px 44px;gap:4px}
+#elemente .b{background:var(--glas-dicht);padding:4px}
+#elemente .b:first-child{color:#ffd2af;background:#903812}
+#elemente .b:nth-child(2){color:#e1fbff;background:#145972}
+#elemente .b:nth-last-child(-n+2){font-size:21px}
+#elemente output{display:inline-block;background:var(--glas-dicht);border-radius:12px;padding:5px 10px;margin-bottom:5px;font-size:12px}

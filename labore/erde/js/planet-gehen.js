@@ -29,11 +29,19 @@ export function createGehen(k) {
     bGehen.classList.toggle('on', an);
     if (an) { k.auto = null; k.neigung = THREE.MathUtils.clamp(k.neigung, -0.6, 0.6); }
   }
+  function bauHoehe() {
+    const bau = k.erwWelt.dienste.bau?.bodenUnter?.(cam) ?? null;
+    const hof = k.hofprobe?.bodenUnter(cam, AUGE) ?? null;
+    return hof === null ? bau : Math.max(hof, bau ?? -Infinity);
+  }
   bGehen.onclick = () => {
     setzeGehen(!spieler.gehen);
     if (spieler.gehen) {
-      const d = cam.clone().normalize();
-      cam.setLength(R + (k.turm?.aufDeck(cam, AUGE) ?? boden(d)) + AUGE);
+      // Vor dem Absetzen die volle Position prüfen. Eine normierte Richtung
+      // unterscheidet den Kammerboden nicht vom Gipfel darüber.
+      const deck = k.turm?.aufDeck(cam, AUGE);
+      const landung = deck ?? Math.max(loch.boden(cam, AUGE) ?? boden(cam), bauHoehe() ?? -Infinity);
+      cam.setLength(R + landung + AUGE);
       spieler.amBoden = true;
     }
   };
@@ -77,18 +85,24 @@ export function createGehen(k) {
   // Nie unter den Boden (Augenhöhe 1,7 m), nie zu weit weg. Zu Fuß: im tiefen Wasser schwimmen (Kopf über Wasser).
   // Liefert { hoeheBoden, g2 } (Höhe über dem Boden, Höhe des Bodens über dem Meer) für den Rest von bild().
   function halteAmBoden(dt, { altPos, kleben, fallVAnfang, warAmBoden }) {
-    const { erwWelt } = k;
     oben.copy(cam).normalize();
+    // Beim Schweben unter Tage dieselben Wände und Decken wie zu Fuß.
+    // Sehr schnelle Schritte ganz durch die Wand zurücknehmen, bevor die
+    // Höhenfeld-Abfrage den Spieler auf die Bergoberfläche versetzt.
+    if (!spieler.gehen && !VOXEL_MODUS && stollen.abstand(altPos.x, altPos.y, altPos.z) < 0) {
+      stollen.schiebe(cam, oben, AUGE);
+      if (stollen.abstand(cam.x, cam.y, cam.z) > 0 && cam.length() - R < boden(cam)) cam.copy(altPos);
+      oben.copy(cam).normalize();
+    }
     const turmDeck = spieler.gehen ? k.turm?.aufDeck(cam, AUGE, altPos) ?? null : null;
     if (turmDeck !== null) oben.copy(cam).normalize();
     const pr = k.planet.probe(oben.x, oben.y, oben.z, 0.5);
-    const gebauteHoehe = spieler.gehen ? erwWelt.dienste.bau?.bodenUnter?.(cam) ?? null : null;
-    const hofHoehe = spieler.gehen ? k.hofprobe?.bodenUnter(cam, AUGE) ?? null : null;
-    const fertigBau = hofHoehe === null ? gebauteHoehe : Math.max(hofHoehe, gebauteHoehe ?? -Infinity);
+    const fertigBau = spieler.gehen ? bauHoehe() : null;
     const bau = turmDeck ?? fertigBau;   // Fundament, Boden, Treppe
     const vb = loch.boden(cam, AUGE);   // im Stollen (bzw. ?voxel=1 in einer Grabstelle): dessen Boden, sonst null
     const hG = vb ?? (spieler.gehen && !VOXEL_MODUS ? fussHoehe(oben.x, oben.y, oben.z, pr) : pr.h);
-    const wasserH = !VOXEL_MODUS && vb !== null && cam.length() - R < pr.h ? -Infinity : pr.wasser;   // im Stollen unter dem Meeresspiegel: trocken
+    const unterTage = !VOXEL_MODUS && vb !== null && cam.length() - R < pr.h;
+    const wasserH = unterTage ? -Infinity : pr.wasser;   // im Stollen unter dem Meeresspiegel: trocken
     const g2 = Math.max(vb === null ? 0 : -Infinity, hG, wasserH, fertigBau ?? -Infinity);
     spieler.schwimmt = spieler.gehen && bau === null && wasserH > hG + AUGE - 0.3 && cam.length() < R + wasserH + AUGE + 0.5;   // nicht hoch in der Luft über dem Meer
     const minR = R + (spieler.schwimmt ? wasserH + 0.3 : Math.max(hG, wasserH, bau ?? -Infinity) + AUGE), maxR = R + 3e7;
@@ -101,7 +115,7 @@ export function createGehen(k) {
     const hoeheBoden = cam.length() - R - g2;
     // Landestoß: Aufprallgeschwindigkeit merken (nur wenn man vorher in der Luft war)
     if (spieler.gehen && spieler.amBoden && !warAmBoden && !spieler.schwimmt && fallVAnfang < -3.5) { k.landeAmp = Math.min(0.28, -fallVAnfang * 0.014); k.landeT = 0; }
-    return { hoeheBoden, g2 };
+    return { hoeheBoden, g2, unterTage };
   }
 
   return { setzeGehen, zuFuss, halteAmBoden };

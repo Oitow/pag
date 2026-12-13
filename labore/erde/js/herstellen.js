@@ -3,8 +3,8 @@
 // Daten und Regeln (ohne DOM/THREE): herstellen-daten.js. Stationen: welt.dienste.bau?.naheStationen?.(welt.cam, 4).
 // Testschalter: ?herstellen=offen (Fenster beim Start offen), ?tasche=voll (nur mit ?test=1: je Rohstoff 20 in die Tasche).
 import { createRezepte } from '../../../engine/gameplay/rezepte.js';
-import { gegenstandName } from './aktionen.js';
-import { REZEPTE, NAMEN, STATIONEN, GRUPPEN, KLEIDUNG, rohstoffe, stationenAus, getragen, kleidungWaerme } from './herstellen-daten.js';
+import { gegenstandName } from './aktionen.js?v=bio1';
+import { REZEPTE, NAMEN, STATIONEN, GRUPPEN, KLEIDUNG, rohstoffe, stationenAus, getragen, kleidungWaerme } from './herstellen-daten.js?v=bio1';
 
 const STIL = `
 #herstellen{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(94vw,440px);max-height:min(82vh,720px);

@@ -73,6 +73,7 @@
 | move-input | `engine/input/move-input.js` | Bewegungs-Eingabe für Figuren: Tastatur (WASD/Pfeile), Maus-Ziehen/Mausrad, Touch-Stick + Knöpfe, Gamepad → Stick, Kamera-Delta, Aktionen (Flanke/gehalten) | entwurf |
 | touch-stick | `engine/input/touch-stick.js` | Touch-Steuerung fürs Handy: dynamischer virtueller Joystick (linke Hälfte), Kamera-Wischen + Pinch-Zoom (rechte Hälfte), runde Aktionsknöpfe unten rechts | entwurf |
 | bau-basis | `engine/models/bau/bau-basis.js` | Gemeinsame Farben und Helfer für Bau-Assets: lokale Kollisions-Körper, Asset-Ergebnis mit dispose | entwurf |
+| bau-gebaeude | `engine/models/bau/bau-gebaeude.js` | Bauplan (engine/world/bauplan) → begehbares Gebäude: je Geschoss ein zusammengeführtes Mesh + ein Dach-Mesh, Kollisionskästen in der Kollisions-Welt, Eingangsstufe, Geländer am Treppenloch; Innenraum-Erkennung blendet Dach und obere Geschosse aus | entwurf |
 | bau-pruefung | `engine/models/bau/bau-pruefung.mjs` | Testhelfer: gemeinsame Prüfung für Kleinkram-Assets (Attribute, Budget, Maße, Kollision, Determinismus) – nur in Tests | entwurf |
 | bau-teile | `engine/models/bau/bau-teile.js` | Bauteile für Gebäude-Assets: Satteldach/Pultdach mit Schindelreihen, Giebel, Fachwerk, Fenster mit Läden, Tür, Zinnen, Laterne, Flagge | entwurf |
 | bau-dorf-teile | `engine/models/bau/dorf-teile.js` | Dörfliche Kleinbauten als Low-Poly-Asset: begehbare Bogenbrücke, Holzstapel, Handkarren, Gemüsebeet, Anschlagbrett, Runen-Schrein, Palisade, Heuhaufen, Bootssteg | entwurf |
@@ -328,7 +329,7 @@
 | arbeit | character-clips-mehr |
 | art | baum-arten |
 | arten | baumwerk-arten-zonen, baumwerk-arten |
-| asset | bau-basis, bau-pruefung, bau-dorf-teile, gebaeude-pruefen, haus, bau-licht, bau-markt, mauer, menhir, modul-teile, ruine, schmiede, taverne, tempel, bau-uebung, bau-vorrat, wachturm, bau-wegbau, fundmodelle, landschaftsgruppen, naturfundus, riesenknochen |
+| asset | bau-basis, bau-gebaeude, bau-pruefung, bau-dorf-teile, gebaeude-pruefen, haus, bau-licht, bau-markt, mauer, menhir, modul-teile, ruine, schmiede, taverne, tempel, bau-uebung, bau-vorrat, wachturm, bau-wegbau, fundmodelle, landschaftsgruppen, naturfundus, riesenknochen |
 | ast | kleinzeug, totholz-form, totholz, riesenwald-teile |
 | astar | worldgen-path |
 | atlas | baumwerk-texturen, baum-impostor |
@@ -360,20 +361,20 @@
 | bank | bau-markt |
 | banner | bau-vorrat, aufgaben-anzeige |
 | bart | character-parts-haar, character-parts-kopf, figur-haar |
-| bau | bau-basis, bau-pruefung, bau-teile, bau-dorf-teile, gebaeude-pruefen, haus, bau-licht, bau-markt, mauer, menhir, modul-teile, ruine, schmiede, taverne, tempel, bau-uebung, bau-vorrat, wachturm, bau-wegbau, bau-instanzen, bauplan |
+| bau | bau-basis, bau-gebaeude, bau-pruefung, bau-teile, bau-dorf-teile, gebaeude-pruefen, haus, bau-licht, bau-markt, mauer, menhir, modul-teile, ruine, schmiede, taverne, tempel, bau-uebung, bau-vorrat, wachturm, bau-wegbau, bau-instanzen, bauplan |
 | bauen | welt-aenderung |
 | baukasten | modul-kern, spiel |
 | baum | kippkoerper, klettern, astbaum, baum-arten, baum-skelett, baum, baumwerk-arten-zonen, baumwerk-arten, baumwerk-skelett, baumwerk-texturen, baumwerk, laub-klumpen, nadelbaum, natur-assets, natur-basis, naturfundus, riesenbaum-form, riesenbaum-krone, riesenbaum-netz, riesenbaum, baum-impostor, baumwerk-material, natur-oberflaeche |
 | baumstumpf | totholz |
 | baumwerk | baumwerk-arten-zonen, baumwerk-arten, baumwerk-skelett, baumwerk-texturen, baumwerk, baumwerk-material |
-| bauplan | ruine, bauplan |
+| bauplan | bau-gebaeude, ruine, bauplan |
 | beben | grosszauber-riss, grosszauber-wand, grosszauber-welle, grosszauber, grosszauber-mesh |
 | bedrohung | bedrohung |
 | beeren | pflanze-busch |
 | beet | bau-dorf-teile |
 | befehl | befehle, modul-entitaeten |
 | befehle | chat |
-| begehbar | kollision |
+| begehbar | bau-gebaeude, kollision |
 | behaelter | behaelter |
 | betaeubt | character-anim-zustand |
 | beute | beute, rohstoffe, welt-dinge, modul-fortschritt |
@@ -416,7 +417,7 @@
 | controller | character-motor, character |
 | crafting | rezepte, stationen |
 | crossfade | ueberblenden |
-| dach | bau-teile |
+| dach | bau-gebaeude, bau-teile |
 | daemmerwald | laub-klumpen, riesenbaum-form, riesenbaum-krone, riesenbaum-netz, riesenbaum, modul-riesenwald, riesenwald-plan |
 | dampf | element-reaktionen, zauber-anzeige |
 | dash | character-motor, character-anim-zustand |
@@ -507,7 +508,7 @@
 | gauss | riesenbaum-krone, riesenbaum, gauss-saat, gauss-sortierung, gauss-wolke, splat-look |
 | gaussian | gauss-saat, gauss-sortierung, gauss-wolke, splat-look |
 | gcd | faehigkeiten, kampf-leiste |
-| gebaeude | bau-basis, bau-teile, haus, mauer, modul-teile, schmiede, taverne, tempel, wachturm, modul-dorf, bauplan |
+| gebaeude | bau-basis, bau-gebaeude, bau-teile, haus, mauer, modul-teile, schmiede, taverne, tempel, wachturm, modul-dorf, bauplan |
 | gebirge | worldgen-height |
 | gedaechtnis | character-sinne |
 | gefaelle | welt-plan-formen |
@@ -584,6 +585,7 @@
 | idle | character-anim-idle, character-clips-mehr |
 | ik | character-anim-hang, character-gang |
 | impostor | baum-impostor, impostor-umriss, riesenwald-teile, fern-wald |
+| innenraum | bau-gebaeude |
 | insel | worldgen-presets, worldgen-shape, worldgen |
 | instanced | character-lod, kleinzeug |
 | instancedmesh | bau-instanzen, horde-mesh |
@@ -631,7 +633,7 @@
 | knochen | kleinzeug, riesenknochen, fundorte |
 | knoepfe | touch-stick |
 | koerper | koerper, kollision |
-| kollision | follow-camera, raum-gitter, sdf-netz, grosszauber, tueren, bau-basis, modul-teile, bau-instanzen, modul-riesenwald, zauber-gross, kollision, nahwelt, worldgen-adapter |
+| kollision | follow-camera, raum-gitter, sdf-netz, grosszauber, tueren, bau-basis, bau-gebaeude, modul-teile, bau-instanzen, modul-riesenwald, zauber-gross, kollision, nahwelt, worldgen-adapter |
 | kombo | nahkampf-daten, nahkampf |
 | kommando | befehle |
 | koordinaten | kugel-region, nahwelt |
@@ -1107,7 +1109,7 @@ cam.setPreset('schulter'); cam.fahrt({ pos: { x: 5, y: 8, z: 5 }, blick: turm, d
 renderer.render(szene, cam.kamera);
 ```
 
-Genutzt von: daemmerwald, enklave, figuren, handwerk, riesenjagd · Tags: kamera, third-person, first-person, orbit, folgen, zoom, figur, lock-on, schuetteln, kollision, kamerafahrt, preset · THREE: ja
+Genutzt von: bauwerk, daemmerwald, enklave, figuren, handwerk, riesenjagd · Tags: kamera, third-person, first-person, orbit, folgen, zoom, figur, lock-on, schuetteln, kollision, kamerafahrt, preset · THREE: ja
 
 ### ziel-wahl · `engine/camera/ziel-wahl.js` · v1.0.0 · entwurf
 Lock-On-Ziel auswählen: bestes Ziel vor der Figur (Winkel + Abstand) oder nächstes Ziel links/rechts vom aktuellen (Ziel wechseln)
@@ -1636,7 +1638,7 @@ const bauer = createCharacter({ look, welt, name: 'Jupp', schilder });
 bauer.sage('Moin!', { geste: 'winken' }); bauer.blickZu(held); bauer.ausruesten('handR', mistgabel);
 ```
 
-Genutzt von: daemmerwald, enklave, figuren, handwerk · Tags: figur, charakter, spieler, npc, bewegung, animation, controller, avatar · THREE: nein
+Genutzt von: bauwerk, daemmerwald, enklave, figuren, handwerk · Tags: figur, charakter, spieler, npc, bewegung, animation, controller, avatar · THREE: nein
 
 ### element-reaktionen · `engine/gameplay/element-reaktionen.js` · v1.0.0 · entwurf
 Element-Reaktionen ohne THREE: Elemente (Feuer, Wasser, Frost, Blitz, Erde, Wind) hinterlassen Zustände auf Zielen UND auf Boden-Flecken (nass, brennend, gefroren, kalt, geladen, schlamm); trifft ein Element auf einen passenden Zustand, gibt es eine Reaktion aus einer Daten-Tabelle (Schock, Einfrieren, Feuersturm, Dampf, Schlamm, Schmelzen …) mit Faktor, neuen Zuständen und Folge-Effekten – deterministisch
@@ -2291,7 +2293,7 @@ const ein2 = createMoveInput({ aktionen: ['rollen', 'interagieren'], belegung: {
 figur.update(dt, zuAbsicht(ein2.lesen(), kamera.blickYaw()));   // alle Aktions-Flags (rollen …) gehen mit zum Motor
 ```
 
-Genutzt von: daemmerwald, enklave, figuren, handwerk, riesenjagd · Tags: eingabe, tastatur, maus, touch, gamepad, joystick, figur, steuerung · THREE: nein
+Genutzt von: bauwerk, daemmerwald, enklave, figuren, handwerk, riesenjagd · Tags: eingabe, tastatur, maus, touch, gamepad, joystick, figur, steuerung · THREE: nein
 
 ### touch-stick · `engine/input/touch-stick.js` · v1.1.1 · entwurf
 Touch-Steuerung fürs Handy: dynamischer virtueller Joystick (linke Hälfte), Kamera-Wischen + Pinch-Zoom (rechte Hälfte), runde Aktionsknöpfe unten rechts
@@ -2323,6 +2325,27 @@ const kiste = asset({ name: 'kiste', geometrie, kollision: [kasten(0, 0, 0.4, 0.
 ```
 
 Genutzt von: enklave · Tags: bau, gebaeude, asset, farben, kollision · THREE: nein
+
+### bau-gebaeude · `engine/models/bau/bau-gebaeude.js` · v1.0.0 · entwurf
+Bauplan (engine/world/bauplan) → begehbares Gebäude: je Geschoss ein zusammengeführtes Mesh + ein Dach-Mesh, Kollisionskästen in der Kollisions-Welt, Eingangsstufe, Geländer am Treppenloch; Innenraum-Erkennung blendet Dach und obere Geschosse aus
+
+- `createBauGebaeude({ plan, kollision?, material?, x, y, z, winkel, schatten, kaputt }) -> { gruppe, geschosse, dach, plan, treppen, koerperIds, teilKoerper, dreiecke, drawCalls, eingang, innen(x,y,z), update(punkt, kamera?), sichtbar(daten), dispose() }`
+- `zuGebaeude(geb, x, z) -> {x, z}`
+
+```js
+import { erzeugeBauplan } from '../../engine/world/bauplan.js';
+import { createBauGebaeude } from '../../engine/models/bau/bau-gebaeude.js';
+const haus = createBauGebaeude({ plan: erzeugeBauplan({ seed: 7, art: 'haus' }), kollision, x: 10, z: 4, winkel: 0.5 });
+szene.add(haus.gruppe);
+haus.update(figur.zustand.pos, kamera.position);   // im Haus: Dach, obere Geschosse und Wände zur Kamera aus; → Geschoss (−1 = draußen)
+```
+
+Genutzt von: bauwerk · Tags: bau, gebaeude, bauplan, begehbar, kollision, innenraum, dach, asset · THREE: ja
+Lage: Ursprung = Mitte unten des Gebäudes (wie Bauplan), lokal +z = Eingangsseite, winkel dreht um Y wie bau-instanzen.
+Teile mit id in `kaputt` (Standard plan.kaputt) werden nicht gebaut. Geschoss g ⇒ geschosse[g] (Gruppe: 'innen' + Außenwände je
+Seite als eigenes Mesh); Fundament gehört zu 0. Draw-Calls: je Geschoss ≤ 5, Dach 1.
+teilKoerper: Map(teilId → Kollisions-ids); Zusatzteile heißen 'stufe', 'gelaender:<n>', 'ecke:<n>' (P4 entfernt Teile darüber).
+Dach: je Feld entlang des Firsts EIN Stück über die ganze Hausbreite (spann); dessen Körper hängen an allen Dachfeld-ids der Reihe.
 
 ### bau-pruefung · `engine/models/bau/bau-pruefung.mjs` · v1.0.0 · entwurf
 Testhelfer: gemeinsame Prüfung für Kleinkram-Assets (Attribute, Budget, Maße, Kollision, Determinismus) – nur in Tests
@@ -2464,14 +2487,15 @@ const k = createSteinkreis({ seed: 2, durchmesser: 12, anzahl: 8 });
 
 Genutzt von: erde · Tags: bau, menhir, steinkreis, megalith, uralt, asset, lowpoly, verwittert · THREE: ja
 
-### modul-teile · `engine/models/bau/modul-teile.js` · v1.0.0 · entwurf
+### modul-teile · `engine/models/bau/modul-teile.js` · v1.1.0 · entwurf
 Raster-Bauteile für begehbare Gebäude: Geometrie, lokale Kollision, Öffnungsanker und Teilgeometrien
 
 - `RASTER`
 - `createWand(opts)`
 - `createBoden(opts)`
-- `createDach(opts)`
-- `createTreppe(opts)`
+- `createDach({ …, form, spann, giebel })`
+- `createTreppe({ …, lauf })`
+- `createEcke(opts)`
 - `createStuetze(opts)`
 - `createGelaender(opts)`
 - `createFundament(opts)`
@@ -2792,7 +2816,7 @@ const held = createLook({ ...VORLAGEN.wanderer, haar: { farbe: '#c8a040' }, bril
 const npc = randomLook(hashSeed('dorf', 7));   // gleicher Seed → gleicher Look
 ```
 
-Genutzt von: daemmerwald, enklave, erde, erlenwacht, figuren, handwerk, riesenjagd · Tags: figur, charakter, aussehen, look, spieler, npc, avatar, editor, speichern, accessoires, mimik · THREE: nein
+Genutzt von: bauwerk, daemmerwald, enklave, erde, erlenwacht, figuren, handwerk, riesenjagd · Tags: figur, charakter, aussehen, look, spieler, npc, avatar, editor, speichern, accessoires, mimik · THREE: nein
 1.1: neue Stile (Haar, Bart, Oberteil, Hose, Schuhe, Kopfbedeckung, Umhang), neue Teile brille/schal/schmuck,
    Körper schultern/muskeln, Feld ausdruck (Grund-Mimik), neue Vorlagen. Alte Spielstände bleiben gültig
    (fehlende Felder → Standard; erste Einträge in STILE und Körper-Standards unverändert).
@@ -4925,7 +4949,7 @@ ziel.zeige(null);  // verstecken
 
 Genutzt von: figuren · Tags: ui, overlay, kampf, mmo, ziel, lebensbalken, buff, debuff, haltung, schild · THREE: nein
 
-### bauplan · `engine/world/bauplan.js` · v1.0.0 · entwurf
+### bauplan · `engine/world/bauplan.js` · v1.1.0 · entwurf
 Gebäude-Baupläne aus Rasterteilen (3 m) per Seed: Wände, Böden, Treppen, Stützen, Dach, Requisiten + Stützgraph
 
 - `SOCKEL`
@@ -4941,7 +4965,7 @@ const plan = erzeugeBauplan({ seed: 7, art: 'haus' });
 const faellt = einsturz(plan, [3, 4]);   // ids der Teile, die ohne Halt mit einstürzen
 ```
 
-Genutzt von: erde · Tags: bau, gebaeude, bauplan, zerstoerung, logik · THREE: nein
+Genutzt von: bauwerk, erde · Tags: bau, gebaeude, bauplan, zerstoerung, logik · THREE: nein
 
 ### boden-anpassung · `engine/world/boden-anpassung.js` · v1.0.0 · entwurf
 Gelände schmiegt sich an große Objekte (Wurzeln, Felsen, Ruinen): weicher Erdwulst aus lokalen Höhenkarten, Verdeckung (AO) am Fuß
@@ -5136,7 +5160,7 @@ const motor = createMotor({ welt });                             // läuft gegen
 const t = welt.strahl({ x: 0, y: 1.5, z: 0 }, { x: 0, y: 0, z: 1 }, 30);   // → { distanz, x, y, z, id, art }
 ```
 
-Genutzt von: daemmerwald, enklave, handwerk · Tags: kollision, physik, welt, hindernis, koerper, strahl, raycast, begehbar, adapter · THREE: nein
+Genutzt von: bauwerk, daemmerwald, enklave, handwerk · Tags: kollision, physik, welt, hindernis, koerper, strahl, raycast, begehbar, adapter · THREE: nein
 Körper: { form: 'kreis' (Standard) | 'kasten', x, z, radius | bx, bz (halbe Breite/Tiefe) + winkel (Drehung um Y),
 y0 (Unterkante; Standard = Boden an der Stelle), hoehe (Standard unendlich), begehbar (Oberseite trägt Figuren),
 weich (0…1 Anteil des Ausschiebens; 0.5 = Figuren drängeln sich aneinander vorbei), fest (false = kein Ausschieben, nur Strahl),

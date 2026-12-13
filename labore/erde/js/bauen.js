@@ -10,7 +10,7 @@ import { createEinsturz } from './einsturz.js';
 import { bauteilGeometrie, disposeBauteile } from './bauteile.js';
 import { standardMaterial } from '../../../engine/render/mesh-builder.js';
 import { gegenstandName } from './aktionen.js';
-import { createBauLeiste } from './bauen-leiste.js';
+import { createBauLeiste } from './bauen-leiste.js?v=20261212-berg1';
 import { zwischenprodukte } from './herstellen-daten.js';
 
 const PLATZ_R = 60, AUGE = 1.7, VOR = 3.2, NAH = 14, MAX_LICHT = 3, FUNKEN = 18;
@@ -35,14 +35,17 @@ export function createBauen(welt) {
     pl.memo.clear();
     return pl;
   }
-  function neuerPlatz(C, U, N) {
-    const pl = { C: V(), U: V(), N: V(), E: V(), teile: [], meshes: [], feuer: [], memo: new Map(), gruppe: new THREE.Group() };
+  function neuerPlatz(C, U, N, innen = false) {
+    const pl = { innen, C: V(), U: V(), N: V(), E: V(), teile: [], meshes: [], feuer: [], memo: new Map(), gruppe: new THREE.Group() };
     pl.boden = (x, z) => {   // Geländehöhe im lokalen Rahmen (gemerkt, das Gelände ändert sich selten)
       const k = x.toFixed(1) + ',' + z.toFixed(1);
       let h = pl.memo.get(k);
       if (h === undefined) {
-        t1.copy(pl.C).addScaledVector(pl.E, x).addScaledVector(pl.N, z).normalize();
-        t1.multiplyScalar(welt.R + welt.bodenHoehe(t1));
+        t1.copy(pl.C).addScaledVector(pl.E, x).addScaledVector(pl.N, z);
+        // Mitten im Berg darf das Höhenfeld weder Halt geben noch den Bau auf den Gipfel setzen.
+        const grund = innen ? welt.stollen?.boden(t1, 0) : welt.bodenHoehe(t1.normalize());
+        if (grund == null) return -8;
+        t1.setLength(welt.R + grund);
         h = t1.sub(pl.C).dot(pl.U); pl.memo.set(k, h);
       }
       return h;
@@ -51,9 +54,24 @@ export function createBauen(welt) {
   }
   const lokal = (pl, p) => { t2.set(p.x - pl.C.x, p.y - pl.C.y, p.z - pl.C.z); return { x: t2.dot(pl.E), y: t2.dot(pl.U), z: t2.dot(pl.N) }; };
   const absolut = (pl, x, y, z, out = V()) => out.copy(pl.C).addScaledVector(pl.E, x).addScaledVector(pl.U, y).addScaledVector(pl.N, z);
-  const platzBei = (p, r = PLATZ_R) => {
-    let best = null, bd = r * r;
-    for (const pl of plaetze) { const d = pl.C.distanceToSquared(p); if (d < bd) { bd = d; best = pl; } }
+  const inKapsel = (p) => !!welt.stollen && welt.stollen.abstand(p.x, p.y, p.z) < 0;
+  // Am Mundloch ragt die Kapsel ins Freie. Dort gilt weiter das Außenraster.
+  function imStollen(p) {
+    if (!inKapsel(p)) return false;
+    const l = p.length();
+    return l - welt.R < (welt.planet?.probe(p.x / l, p.y / l, p.z / l, 0.5).h ?? Infinity);
+  }
+  const platzBei = (p, innen) => {
+    if (!plaetze.length) return null;
+    let best = null, bd = PLATZ_R * PLATZ_R;
+    for (const pl of plaetze) {
+      const d = pl.C.distanceToSquared(p);
+      if (d >= bd) continue;
+      innen ??= imStollen(p);
+      // Eigene Raster für die Oberfläche und für übereinanderliegende Galerien.
+      if (pl.innen !== innen || (innen && Math.abs(pl.C.length() - p.length() + AUGE) > 2.5)) continue;
+      bd = d; best = pl;
+    }
     return best;
   };
   const einst = createEinsturz(welt, { absolut });
@@ -91,7 +109,15 @@ export function createBauen(welt) {
     if (pl.teile.length && !pl.gruppe.parent) anker.add(pl.gruppe);
     if (!pl.teile.length) { anker.remove(pl.gruppe); if (plaetze.includes(pl)) plaetze.splice(plaetze.indexOf(pl), 1); }
   }
-  const alleFeuer = () => plaetze.flatMap((pl) => pl.feuer.map((f) => ({ ...f, pl })));
+  // Nur bei Bauänderungen neu sammeln. Gleichstände bleiben in Bauplatz-Reihenfolge.
+  let feuerStand = -1, feuerListe = [];
+  function alleFeuer() {
+    if (feuerStand !== zeichenNr) {
+      feuerListe = plaetze.flatMap((pl) => pl.feuer.map((f) => ({ ...f, pl })));
+      feuerStand = zeichenNr;
+    }
+    return feuerListe;
+  }
 
   // Vorschau (halbdurchsichtig grün/rot)
   const vorMat = new THREE.MeshBasicMaterial({ color: 0x55ff77, transparent: true, opacity: 0.42, depthWrite: false });
@@ -109,12 +135,20 @@ export function createBauen(welt) {
       const pk = new THREE.Points(geo, funkenMat); pk.frustumCulled = false; anker.add(pk); funken.push(pk);
     }
   }
-  function feuerBild(dt) {
-    const fs = alleFeuer();
+  const fs = [];
+  function feuerBild() {
+    // Nur die drei nächsten Lichtquellen brauchen einen Platz, auch in großen Siedlungen.
+    fs.length = 0;
+    for (const f of alleFeuer()) {
+      f.d = f.w.distanceToSquared(cam);
+      let i = fs.length;
+      while (i && f.d < fs[i - 1].d) i--;
+      if (i >= MAX_LICHT) continue;
+      for (let j = Math.min(fs.length, MAX_LICHT - 1); j > i; j--) fs[j] = fs[j - 1];
+      fs[i] = f;
+    }
     if (fs.length) feuerSlots(MAX_LICHT);   // alle Lichter auf einmal anlegen: nur EIN Shader-Neuübersetzen statt eines je Feuer
-    for (const f of fs) f.d = f.w.distanceToSquared(cam);
-    fs.sort((a, b) => a.d - b.d);
-    for (const pl of plaetze) for (const f of pl.feuer) if (f.k.flackern) {   // Flammen flackern (Höhe je Feuer eigene Phase)
+    for (const f of alleFeuer()) if (f.k.flackern) {   // Flammen flackern (Höhe je Feuer eigene Phase)
       const ph = f.i * 2.3 + f.t.x;
       f.fl.setMatrixAt(f.i, matrix(f.t, 0.85 + 0.2 * Math.sin(zeit * 11 + ph) + 0.1 * Math.sin(zeit * 23.7 + ph * 1.7)));
       f.fl.instanceMatrix.needsUpdate = true;
@@ -139,22 +173,42 @@ export function createBauen(welt) {
 
   // ---------- Vorschau berechnen ----------
   let vorlaeufig = null;   // Rahmen für den ersten Teil eines neuen Bauplatzes (Raster folgt der Blickrichtung)
-  function rahmenHier(ziel) {
-    const pl = platzBei(ziel);
+  function rahmenHier(ziel, innen) {
+    const pl = platzBei(ziel, innen);
     if (pl) return pl;
-    const p = welt.bodenPunkt(ziel, V());
-    if (!vorlaeufig) vorlaeufig = neuerPlatz(p, p.clone().normalize(), vorn);
+    const p = innen ? ziel.clone().setLength(cam.length() - AUGE) : welt.bodenPunkt(ziel, V());
+    if (innen) p.setLength(welt.R + (welt.stollen.boden(ziel, AUGE) ?? p.length() - welt.R));
+    if (!vorlaeufig || vorlaeufig.innen !== innen) vorlaeufig = neuerPlatz(p, p.clone().normalize(), vorn, innen);
     else if (vorlaeufig.C.distanceToSquared(p) > 0.01 || vorlaeufig.N.dot(vorn) < 0.9999) rahme(vorlaeufig, p, t2.copy(p).normalize(), vorn);
     return vorlaeufig;
   }
+  // Vom Spieler bis zum Ziel und an den Querschnitten der Hülle prüfen.
+  // Fundamente dürfen im Boden stecken, darüber muss Stehhöhe bleiben.
+  function passtInStollen(pl, teil) {
+    const h = huelle(teil), start = teil.art === 'fundament' ? teil.y : h[2] + 0.07;
+    const ende = teil.art === 'fundament' ? teil.y + AUGE + 0.1 : h[3];
+    absolut(pl, teil.x, teil.y + 0.2, teil.z, t1);
+    for (let i = 1; i < 10; i++) if (!inKapsel(t2.lerpVectors(cam, t1, i / 10))) return false;
+    const n = Math.max(1, Math.ceil((ende - start) / 0.4));
+    for (let i = 0; i <= n; i++) {
+      const y = start + (ende - start) * i / n;
+      for (const x of [h[0], teil.x, h[1]]) for (const z of [h[4], teil.z, h[5]]) {
+        if (!inKapsel(absolut(pl, x, y, z, t1))) return false;
+      }
+    }
+    return true;
+  }
   function vorschauRechnen() {
-    const zielW = V().copy(cam).addScaledVector(vorn, VOR), pl = rahmenHier(zielW);
+    const innen = imStollen(cam), reichweite = innen ? 2 : VOR;
+    const zielW = V().copy(cam).addScaledVector(vorn, reichweite), pl = rahmenHier(zielW, innen);
     const ziel = lokal(pl, zielW), auge = lokal(pl, cam);
     const rot = (ausrichtung(vorn.dot(pl.E), vorn.dot(pl.N)) + drehung) % 4;
     const neigung = Math.asin(THREE.MathUtils.clamp(blick.dot(oben), -1, 1));
     const teile = naheTeile(pl, ziel.x, ziel.z);
-    const teil = einrasten(wahl, ziel.x, ziel.z, rot, teile, { boden: pl.boden, wunschY: auge.y + Math.tan(neigung) * VOR - 0.8 });
+    const teil = einrasten(wahl, ziel.x, ziel.z, rot, teile, { boden: pl.boden, wunschY: auge.y + Math.tan(neigung) * reichweite - 0.8 });
     let r = pruefe(teil, teile, pl.boden);
+    if (r.ok && !pl.innen && imStollen(zielW)) r = { ok: false, grund: 'Zum Innenbau in den Stollen gehen' };
+    if (r.ok && pl.innen && !passtInStollen(pl, teil)) r = { ok: false, grund: 'Mehr Platz im Fels nötig' };
     if (r.ok && baumImWeg(pl, teil)) r = { ok: false, grund: 'Baum/Fels im Weg' };
     const fehl = fehlt(wahl, (id) => inventar.zaehle(id));
     if (r.ok && fehl.length) r = { ok: false, grund: 'fehlt: ' + fehl.map((f) => `${f.fehlt} ${gegenstandName(f.id)}`).join(', ') };
@@ -184,7 +238,7 @@ export function createBauen(welt) {
   }
   // Fundament am Hang: Boden ringsum eben auf die Plattenunterkante (abtragen + aufschütten über das Gelände-Journal)
   function ebneFundament(pl, t) {
-    if (!welt.ebne || t.art !== 'fundament') return;
+    if (pl.innen || !welt.ebne || t.art !== 'fundament') return;
     absolut(pl, t.x, t.y - 0.14, t.z, t1);
     const l = t1.length();
     welt.ebne([t1.x / l, t1.y / l, t1.z / l], 2.6, l - welt.R);
@@ -201,6 +255,8 @@ export function createBauen(welt) {
   function anvisiert() {   // erstes Teil auf dem Blickstrahl (bis 6 m)
     for (let s = 0.3; s <= 6; s += 0.1) {
       t1.copy(zielO).addScaledVector(zielD, s);
+      // Ein Wechsel des Bauplatzes darf den Blickstrahl nicht durch Fels führen.
+      if (welt.stollen?.fest(t1.x, t1.y, t1.z)) return null;
       const pl = platzBei(t1);
       if (!pl) continue;
       const p = lokal(pl, t1);
@@ -231,6 +287,8 @@ export function createBauen(welt) {
   // Ort der Änderung: Richtung d (Feld, Mulde) bzw. Stollen-Punkt a; sonst gilt die Nähe zum Spieler
   let nachpruefen = null;
   const journalAb = welt.journal?.onAenderung?.(({ op }) => {
+    if (vorlaeufig && op?.typ === 'stollen') vorlaeufig.memo.clear();
+    if (!plaetze.length || op?.typ === 'weg') return;   // Entfernte Pflanzen ändern die Statik nicht
     const d = op?.daten?.d, a = op?.daten?.a, wo = Array.isArray(d) ? V().fromArray(d).setLength(welt.R) : V().fromArray(Array.isArray(a) ? a : cam.toArray()).setLength(welt.R);
     (nachpruefen ??= []).push({ wo, r: (+op?.daten?.r || 10) + PLATZ_R + 20 });
   });
@@ -240,7 +298,11 @@ export function createBauen(welt) {
       if (!orte.some((o) => o.wo.distanceTo(t1) < o.r)) continue;
       pl.memo.clear();
       const s = statik(pl.teile, pl.boden), fallen = pl.teile.filter((t) => pl.ok?.has(t.id) && !s.get(t.id).ok);
-      if (!fallen.length) continue;
+      if (!fallen.length) {
+        // Auch ein früher haltloser Altbau kann durch Aufschütten wieder Halt erlangen.
+        pl.ok = new Set(pl.teile.filter((t) => s.get(t.id).ok).map((t) => t.id));
+        continue;
+      }
       const rest = pl.teile.filter((t) => !fallen.includes(t));
       pl.teile = rest; neuZeichnen(pl); stand(pl);
       einst.starte(pl, fallen, rest);
@@ -266,6 +328,26 @@ export function createBauen(welt) {
   // ---------- Dienste ----------
   const dienste = {
     get version() { return zeichenNr; },
+    // Nur statisch gehaltene Pfosten im Messquerschnitt mit Felskontakt am Kopf.
+    felsStuetzen(auge, quer) {
+      const xs = [];
+      if (!welt.stollen) return xs;
+      const vor = quer.clone().cross(auge).normalize();
+      for (const pl of plaetze) {
+        if (!pl.innen || pl.C.distanceTo(auge) > PLATZ_R + 12) continue;
+        for (const t of pl.teile) {
+          if (t.art !== 'pfosten' || !pl.ok?.has(t.id)) continue;
+          const kopf = absolut(pl,t.x,huelle(t)[3],t.z);
+          const lokalKopf = kopf.clone().sub(auge);
+          if (Math.abs(lokalKopf.dot(vor)) > 0.35 || lokalKopf.dot(pl.U) <= 0) continue;
+          const x = lokalKopf.dot(quer);
+          if (Math.abs(x) > 12) continue;
+          kopf.addScaledVector(pl.U, 0.12);
+          if (welt.stollen.fest(kopf.x,kopf.y,kopf.z)) xs.push(x);
+        }
+      }
+      return xs;
+    },
     /** Lagerfeuer (absolute Punkte, Kopien) im Umkreis r um p – für Zierrat wie glühen.js. */
     feuerPunkte(p, r = 40) { return alleFeuer().filter((f) => f.w.distanceTo(p) <= r).map((f) => f.w.clone()); },
     waermeBei(p) {
@@ -303,9 +385,18 @@ export function createBauen(welt) {
     },
     /** Höhe über R der begehbaren Oberseite unter p (p = Augenpunkt; Stufen bis 0,55 m werden erstiegen) oder null. */
     bodenUnter(p) {
-      const pl = platzBei(p); if (!pl) return null;
-      const l = lokal(pl, p), y = oberflaeche(naheTeile(pl, l.x, l.z, 3), l.x, l.z, l.y - AUGE + 0.55);
-      return y === null ? null : absolut(pl, l.x, y, l.z, t1).length() - welt.R;
+      // Auch die Nahwelt fragt häufig ab. Erst bei einer tatsächlich begehbaren
+      // Fläche im Umkreis brauchen wir die teurere Stollen- und Geländeprobe.
+      let innen, hoehe = null;
+      for (const pl of plaetze) {
+        if (pl.C.distanceToSquared(p) > PLATZ_R * PLATZ_R) continue;
+        const l = lokal(pl, p), y = oberflaeche(naheTeile(pl, l.x, l.z, 3), l.x, l.z, l.y - AUGE + 0.55);
+        if (y === null) continue;
+        innen ??= imStollen(p);
+        if (pl.innen !== innen || (innen && Math.abs(l.y - AUGE) > 2.5)) continue;
+        hoehe = Math.max(hoehe ?? -Infinity, absolut(pl, l.x, y, l.z, t1).length() - welt.R);
+      }
+      return hoehe;
     },
   };
   welt.dienste.bau = dienste;
@@ -363,8 +454,8 @@ export function createBauen(welt) {
       const gehen = welt.spieler().gehen;
       leiste.zeige(modus && gehen);
       if (modus && gehen) vorschauRechnen(); else vorschau.visible = false;
-      if (plaetze.length) feuerBild(dt);
       if (nachpruefen) { const o = nachpruefen; nachpruefen = null; pruefePlaetze(o); }
+      if (plaetze.length || fs.length || feuerListe.length) feuerBild();
       einst.update(dt);
     },
     /** Für Prüfungen: Plätze und fallende Teile; reisseAb(id) wie „Abreißen“ ohne Zielen. */
@@ -383,15 +474,27 @@ export function createBauen(welt) {
       return `Bauen       ${TEILE[wahl].name} (${k}) · ${vor ? (vor.ok ? '✓ passt' : vor.grund) : ''}`;
     },
     zustand() {
-      return { id: naechsteId, plaetze: plaetze.map((pl) => ({ C: pl.C.toArray(), U: pl.U.toArray(), N: pl.N.toArray(), teile: pl.teile })) };
+      return { id: naechsteId, plaetze: plaetze.map((pl) => ({ ...(pl.innen && { innen: true }), C: pl.C.toArray(), U: pl.U.toArray(), N: pl.N.toArray(),
+        teile: pl.teile.map((t) => ({ ...t })),
+        // Beim Speichern zwischen Eingriff und nächstem Bild zählt noch der Halt VOR dem Graben.
+        ...(nachpruefen && { vorher: [...pl.ok] }) })) };
     },
     lade(z) {
+      nachpruefen = null;
+      einst.dispose();
+      for (const pl of [...plaetze]) { pl.teile = []; neuZeichnen(pl); }
       naechsteId = z?.id || 1;
       for (const d of z?.plaetze || []) {
         if (!d.teile?.length) continue;
-        const pl = neuerPlatz(V().fromArray(d.C), V().fromArray(d.U), V().fromArray(d.N));
-        pl.teile = d.teile.filter((t) => TEILE[t.art]);
-        plaetze.push(pl); neuZeichnen(pl); stand(pl);
+        const pl = neuerPlatz(V().fromArray(d.C), V().fromArray(d.U), V().fromArray(d.N), d.innen === true);
+        pl.teile = d.teile.filter((t) => ARTEN.includes(t?.art)).map((t) => ({ ...t }));
+        if (!pl.teile.length) continue;
+        for (const t of pl.teile) if (Number.isSafeInteger(t.id)) naechsteId = Math.max(naechsteId, t.id + 1);
+        plaetze.push(pl); neuZeichnen(pl);
+        if (Array.isArray(d.vorher)) {
+          pl.ok = new Set(d.vorher);
+          (nachpruefen ??= []).push({ wo: pl.C.clone().setLength(welt.R), r: PLATZ_R });
+        } else stand(pl);
       }
     },
     dispose() {

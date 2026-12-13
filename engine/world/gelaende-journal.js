@@ -68,38 +68,46 @@ export function createGelaendeJournal({ arten = {}, jetzt = () => 0, max = 200_0
   function entferne(id) {
     const i = ops.findIndex((o) => o.id === id);
     if (i < 0) return false;
-    const [op] = ops.splice(i, 1);
+    aufheben(ops.splice(i, 1)[0]);
+    return true;
+  }
+
+  function aufheben(op) {
     if (!op.offen) typen.get(op.typ)?.aufheben?.(op.daten);
     melde('weg', op);
-    return true;
   }
 
   /** Abgelaufene Eingriffe (mit Dauer) aufheben. Billig je Bild: läuft nur über die Liste, wenn etwas fällig ist. → Zahl */
   function update() {
     const t = jetzt();
     if (t < frist) return 0;
-    let n = 0;
+    // In einem Durchlauf verdichten, statt für jeden Ablauf erneut zu suchen und zu verschieben.
+    // Erst danach melden, damit ein Hörer gefahrlos neue Eingriffe anhängen kann.
+    const faellig = [];
+    let behalten = 0;
     frist = Infinity;
-    for (let i = ops.length - 1; i >= 0; i--) {
-      const bis = ops[i].bis;
-      if (bis === undefined) continue;
-      if (bis <= t) { entferne(ops[i].id); n++; } else frist = Math.min(frist, bis);
+    for (const op of ops) {
+      if (op.bis !== undefined && op.bis <= t) { faellig.push(op); continue; }
+      if (op.bis !== undefined) frist = Math.min(frist, op.bis);
+      ops[behalten++] = op;
     }
-    return n;
+    ops.length = behalten;
+    for (let i = faellig.length - 1; i >= 0; i--) aufheben(faellig[i]);
+    return faellig.length;
   }
 
   /** Art nachträglich anmelden: wartende Ops dieser Art in Reihenfolge nachspielen (laden: true). */
   function registriere(typ, art) {
     typen.set(typ, art);
-    for (const op of [...ops]) {
-      if (!op.offen || op.typ !== typ) continue;
+    // Nur wartende Einträge dieser Art kopieren, auch wenn schon viele Gruben da sind.
+    for (const op of ops.filter((o) => o.offen && o.typ === typ)) {
       try { op.daten = entpacke(op); anwenden(op, true); }
       catch (err) { ops.splice(ops.indexOf(op), 1); console.warn('gelaende-journal: Eingriff übersprungen', typ, err?.message); }
     }
   }
 
   function entpacke(op) {
-    if (!op.roh) return op.daten;
+    if (op.roh === undefined) return op.daten;
     const t = typen.get(op.typ), roh = op.roh;
     delete op.roh;
     return t?.entpacke ? t.entpacke(roh) : roh;

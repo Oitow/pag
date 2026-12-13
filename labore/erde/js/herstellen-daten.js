@@ -5,10 +5,11 @@
 // Fortschritt (Valheim-artig): Stein → Kupfer → Eisen. Werkzeug-Stufen (HACKE, AXT, FUND_STUFE) stehen unten, aktionen.js nutzt sie.
 
 /** Anzeigenamen der Gegenstände, die das Herstellen neu einführt oder braucht (Rest: gegenstandName aus aktionen.js). */
+import { GEBIETE, FUNDNAMEN } from './biomfunde.js';
 import { FELD_NAMEN } from './felder-regeln.js';
 
 export const NAMEN = {
-  ...FELD_NAMEN,
+  ...FELD_NAMEN, ...FUNDNAMEN,
   brot: 'Brot', gebackeneKartoffel: 'Gebackene Kartoffel', geroesteterMais: 'Gerösteter Mais', reisbrei: 'Reisbrei', hirsebrei: 'Hirsebrei',
   fleisch: 'Fleisch', fell: 'Fell', knochen: 'Knochen', scherbe: 'Tonscherbe', muenze: 'Alte Münze',
   seil: 'Seil', speer: 'Speer', fackel: 'Fackel', bogen: 'Bogen', pfeil: 'Pfeil',
@@ -32,6 +33,7 @@ export const STATIONEN = { lagerfeuer: 'Lagerfeuer', werkbank: 'Werkbank', schme
 /** Gruppen für die Liste im Fenster (Reihenfolge = Anzeige). */
 export const GRUPPEN = [
   ['werkzeug', '🪓 Werkzeug & Waffen'],
+  ['region', '💎 Regionale Funde'],
   ['metall', '🔥 Schmelzen & Schmieden'],
   ['kleidung', '🧥 Kleidung'],
   ['essen', '🍖 Essen'],
@@ -39,6 +41,10 @@ export const GRUPPEN = [
 
 // gruppe ist eigene Angabe fürs Fenster; rezepte.js übernimmt nur zutaten/ergebnis/station/name.
 export const REZEPTE = {
+  ...Object.fromEntries(GEBIETE.map(g => ['verarbeite_' + g.stoff, {
+    gruppe: 'region', name: g.rohstoff + ' aufbereiten', zutaten: { [g.stoff]: 1 },
+    ergebnis: g.ertrag,
+  }])),
   axt:           { gruppe: 'werkzeug', zutaten: { stoecke: 2, steine: 2 }, ergebnis: 'axt' },
   seil:          { gruppe: 'werkzeug', zutaten: { fasern: 3 }, ergebnis: 'seil' },
   speer:         { gruppe: 'werkzeug', zutaten: { stoecke: 2, feuerstein: 1 }, ergebnis: 'speer' },

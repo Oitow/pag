@@ -2,8 +2,9 @@
 // Verbindet die Regeln (boden.js, ernte.js) mit Welt-Zustand (eingriffe.js) und Inventar (engine/gameplay/inventar).
 // Ziele kommen als Weltpunkte {x,y,z} (m, Planetenmitte = 0). Alles liefert { ok, text } für die Meldung.
 import { schichten, stoffInTiefe, grabung, STOFFE } from './boden.js';
-import { NAMEN, HACKE, AXT, FUND_STUFE, hackeName, stufe } from './herstellen-daten.js';
+import { NAMEN, HACKE, AXT, FUND_STUFE, hackeName, stufe } from './herstellen-daten.js?v=bio1';
 import { ernte } from './ernte.js';
+import { beimengung } from './biomfunde.js';
 import { biom } from './klima.js';
 
 export const GRAB_RADIUS = 1.1, GRAB_TIEFE = 0.5;
@@ -29,6 +30,27 @@ export function createAktionen({ planet, eingriffe, natur, inventar, seed = 1, v
   // axt = Stufe 0…3 (0 = keine), hacke = Stufe 0…4 (Stein 2, Kupfer 3, Eisen 4) – Tabellen in herstellen-daten.js
   const hat = (id) => inventar.hat(id, 1);
   const werkzeug = () => ({ axt: stufe(AXT, hat), schaufel: hat('schaufel'), hacke: stufe(HACKE, hat) });
+
+  // Gleiche Fundregeln für Feld, Stollen und die beiden älteren Grabverfahren.
+  function beute(g, pr, tiefe, hacke, art = '') {
+    const teile = [];
+    let voll = false;
+    function nehmen(id, n) {
+      const rest = inventar.gib(id, n) ?? 0;
+      if (rest) voll = true;
+      if (n > rest) teile.push('+' + (n-rest) + ' ' + NAME(id));
+      return n > rest;
+    }
+    const fund = beimengung(pr, tiefe);
+    const regional = !!fund && nehmen(fund.stoff, 1);
+    nehmen(g.stoff, g.menge);
+    if (g.fund && (FUND_STUFE[g.fund] || 0) > hacke) teile.push(NAME(g.fund) + ' – ' + hackeName(FUND_STUFE[g.fund]) + ' nötig');
+    else if (g.fund) nehmen(g.fund, 1);
+    if (art) teile.push(art);
+    if (tiefe > 0) teile.push(tiefe.toFixed(1).replace('.', ',') + ' m tief');
+    if (voll) teile.unshift('Rucksack voll');
+    return { ok: true, text: teile.join(' · '), regional };
+  }
 
   function richtung(p) { const l = Math.hypot(p.x, p.y, p.z); return [p.x / l, p.y / l, p.z / l]; }
 
@@ -64,9 +86,10 @@ export function createAktionen({ planet, eingriffe, natur, inventar, seed = 1, v
     if (liste.length) beiEntfernen();
   }
 
-  function graben(p, blickR = null) {
+  function graben(p, blickR = null, kammer = false) {
     if (feld) {
-      const plan = stollen && blickR ? stollen.plane(p, blickR) : null;
+      const plan = stollen && blickR ? stollen.plane(p, blickR, kammer) : null;
+      if (plan?.fehler) return { ok: false, text: plan.fehler };
       return plan ? grabenStollen(p, plan) : grabenFeld(p, 'weg');
     }
     if (voxel && blickR) return grabenVoxel(p, blickR);
@@ -80,11 +103,7 @@ export function createAktionen({ planet, eingriffe, natur, inventar, seed = 1, v
     raeumeKleines(p, GRAB_RADIUS * 0.8);
     const e = eingriffe.setze(u.d, GRAB_RADIUS, -GRAB_TIEFE);
     beiEingriff(e);
-    inventar.gib(g.stoff, g.menge);
-    let text = `+${g.menge} ${NAME(g.stoff)}`;
-    if (g.fund && (FUND_STUFE[g.fund] || 0) > hacke) text += ` · ${NAME(g.fund)} im Fels – ${hackeName(FUND_STUFE[g.fund])} nötig`;
-    else if (g.fund) { inventar.gib(g.fund, 1); text += ` · Fund: ${NAME(g.fund)}!`; }
-    return { ok: true, text };
+    return beute(g, u.pr, u.tiefe, hacke);
   }
 
   /** Feines Höhenfeld: Grube mit flachem Boden (je Schlag ~0,45 m tiefer) bzw. Hügel. Stoff = Schicht in dieser Tiefe. */
@@ -103,11 +122,7 @@ export function createAktionen({ planet, eingriffe, natur, inventar, seed = 1, v
       // Ziel: unter dem Treffer UND unter der Mitte – an einer Grubenwand gräbt man so seitlich weiter
       const hp = Math.hypot(p.x, p.y, p.z) - R;
       beiFeld(feld.setze({ typ, d, r: FELD_R, ziel: Math.min(hp, jetzt) - FELD_TIEFE }));
-      inventar.gib(g.stoff, g.menge);
-      let text = `+${g.menge} ${NAME(g.stoff)}` + (u.tiefe > 1.5 ? ` · ${u.tiefe.toFixed(1)} m tief` : '');
-      if (g.fund && (FUND_STUFE[g.fund] || 0) > hacke) text += ` · ${NAME(g.fund)} im Fels – ${hackeName(FUND_STUFE[g.fund])} nötig`;
-      else if (g.fund) { inventar.gib(g.fund, 1); text += ` · Fund: ${NAME(g.fund)}!`; }
-      return { ok: true, text };
+      return beute(g, u.pr, u.tiefe, hacke);
     }
     const o = natur.finde(p, FELD_R * 0.6);
     if (o && o.r <= 0.5) { eingriffe.entferne(o.id); beiEntfernen(); }
@@ -130,11 +145,7 @@ export function createAktionen({ planet, eingriffe, natur, inventar, seed = 1, v
     const e = stollen.eingriff(plan);
     if (e.mund) raeumeKleines(p, 1.9);   // Gras/Blumen am Mundloch schweben sonst in der Luft
     beiStollen({ mund: e.mund, d: richtung(p), db: richtung({ x: e.b[0], y: e.b[1], z: e.b[2] }) });
-    inventar.gib(g.stoff, g.menge);
-    let text = `+${g.menge} ${NAME(g.stoff)} · Stollen` + (tiefe > 1.5 ? ` ${tiefe.toFixed(1)} m tief` : '');
-    if (g.fund && (FUND_STUFE[g.fund] || 0) > hacke) text += ` · ${NAME(g.fund)} im Fels – ${hackeName(FUND_STUFE[g.fund])} nötig`;
-    else if (g.fund) { inventar.gib(g.fund, 1); text += ` · Fund: ${NAME(g.fund)}!`; }
-    return { ok: true, text };
+    return beute(g, u.pr, tiefe, hacke, plan.kammer ? "Kammer" : "Stollen");
   }
 
   /** Graben in Blickrichtung: Kugel aus dem Voxel-Boden, Stoff = was dort wirklich liegt (Schichten, Gestein). */
@@ -150,11 +161,7 @@ export function createAktionen({ planet, eingriffe, natur, inventar, seed = 1, v
     raeumeKleines(p, VOXEL_GRAB_R + 0.3);   // Gras/Blumen in der Grube schweben sonst in der Luft
     voxel.eingriff('weg', { x: p.x + richtung.x * 0.35, y: p.y + richtung.y * 0.35, z: p.z + richtung.z * 0.35 }, VOXEL_GRAB_R);
     beiVoxel();
-    inventar.gib(g.stoff, g.menge);
-    let text = `+${g.menge} ${NAME(g.stoff)}` + (tiefe > 1.5 ? ` · ${tiefe.toFixed(1)} m tief` : '');
-    if (g.fund && (FUND_STUFE[g.fund] || 0) > hacke) text += ` · ${NAME(g.fund)} im Fels – ${hackeName(FUND_STUFE[g.fund])} nötig`;
-    else if (g.fund) { inventar.gib(g.fund, 1); text += ` · Fund: ${NAME(g.fund)}!`; }
-    return { ok: true, text };
+    return beute(g, u.pr, tiefe, hacke);
   }
 
   function bauen(p, blickR = null) {

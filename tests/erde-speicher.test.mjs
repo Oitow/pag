@@ -55,3 +55,35 @@ test('voller Speicher meldet genau einmal, Testmodus speichert nie', () => {
   test.merke(); test.jetzt();
   assert.equal([...st.m.keys()].filter((k) => !k.includes('#')).length, 0);
 });
+
+test('RAM-Ersatz löscht bei gesperrtem Speicher keinen alten Spielstand', () => {
+  const storage = ram();
+  storage.setItem('erde-7-100000', '{"holz":9}');
+  storage.setItem = () => { throw Error('gesperrt'); };
+  const sp = createPlanetSpeicher({ storage, fenster: fenster() });
+  assert.equal(sp.jetzt(), false);
+  assert.equal(storage.getItem('erde-7-100000'), '{"holz":9}');
+});
+
+test('älterer Tab überschreibt oder löscht keine neueren Eingriffe', () => {
+  const storage = ram(), f = fenster(), fehler = [];
+  const alt = createPlanetSpeicher({ storage, fenster: f, beiFehler: g => fehler.push(g) });
+  const neu = createPlanetSpeicher({ storage, fenster: fenster(), hole: () => ({ holz: 5 }) });
+  assert.ok(neu.jetzt());
+  assert.ok(neu.jetzt());
+  alt.merke();
+  f.feuere('pagehide');
+  assert.equal(alt.loesche(), false);
+  assert.deepEqual(fehler, ['konflikt']);
+  assert.equal(createPlanetSpeicher({ storage, fenster: fenster() }).stand.holz, 5);
+});
+
+test('defekte und zukünftige Stände bleiben unverändert', () => {
+  for (const roh of ['{', '{"v":99,"d":{}}']) {
+    const storage = ram();
+    storage.setItem('wildgrund:7-100000', roh);
+    const sp = createPlanetSpeicher({ storage, fenster: fenster() });
+    assert.equal(sp.jetzt(), false);
+    assert.equal(storage.getItem('wildgrund:7-100000'), roh);
+  }
+});

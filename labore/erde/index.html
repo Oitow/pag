@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Wildgrund</title>
-<link rel="stylesheet" href="wildgrund-ui.css?v=20261209-ui">
+<link rel="stylesheet" href="wildgrund-ui.css?v=elm1">
 </head>
 <body>
 <div id="load"><div><b style="font-size:22px;letter-spacing:.12em">WILDGRUND</b><br>Erschaffe Planet…</div><i></i></div>
@@ -41,6 +41,7 @@
     <div class="raster">
       <button type="button" class="b" id="bZeit">⏩ Zeit 1×</button><button type="button" class="b" id="bSeed">Neuer Seed</button>
       <button type="button" class="b" id="bReset">↺ Spielstand</button><button type="button" class="b" id="bZauber">Zauberwerkstatt</button>
+      <button type="button" class="b gelb breit" id="bElemente">Elemente · Lava und Wasser</button>
     </div>
   </details>
   <details class="abschnitt" open>
@@ -69,6 +70,7 @@
       <button type="button" class="b" id="bBoden">Boden</button><button type="button" class="b" id="bFluss">Fluss</button>
       <button type="button" class="b" id="bBerg">Berg</button><button type="button" class="b" id="bKueste">Küste</button>
       <button type="button" class="b" id="bSee">See</button><button type="button" class="b" id="bVulkan">Vulkan</button>
+      <a class="b gelb breit" id="bAusbruch" href="?ort=ausbruch">Vulkanausbruch testen</a>
       <button type="button" class="b breit" id="bFjord">Küstenpanorama</button>
       <button type="button" class="b gelb" id="bOrbit">▶ Orbit-Test</button><button type="button" class="b" id="bAll">Weltall</button>
       <button type="button" class="b breit" id="bSichttest" aria-controls="sichttest" aria-expanded="false">Sichtweite testen</button>
@@ -142,6 +144,6 @@
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}
 </script>
-<script type="module" src="js/planet.js?v=20261212-j5"></script>
+<script type="module" src="js/planet.js?v=elm1"></script>
 </body>
 </html>
