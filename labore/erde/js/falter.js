@@ -73,7 +73,7 @@ export function createFalter(welt) {
   const aus = new URLSearchParams(globalThis.location?.search || '').get('falter') === 'aus';
   if (aus) return { name: 'falter', update() {}, dispose() {} };
 
-  // Ein Falter: zwei Flügel-Dreiecke (links/rechts), Körperachse z, Größe 1 = 0,16 m Spannweite
+  // Ein Falter: zwei Flügel-Dreiecke (links/rechts), Körperachse z, Größe 1 = 1 m Spannweite (Maßstab gr unten)
   const geo = new THREE.InstancedBufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array([
     0, 0, 0.5, 1, 0, 0.55, 0.85, 0, -0.5,      // rechts
@@ -141,7 +141,7 @@ export function createFalter(welt) {
       t1.normalize().multiplyScalar(welt.R + hoch);
       a.p.copy(t1).sub(C);
       const rand = 1 - glatt(t1.distanceTo(cam), FALTER_RADIUS - 8, FALTER_RADIUS);
-      const gr = 0.14 * rand * Math.min(1, staerke * 6);   // Größe (Spannweite ≈ 0,14 m)
+      const gr = 0.55 * rand * Math.min(1, staerke * 6);   // Größe (Spannweite ≈ 0,55 m, gut sichtbar)
       // Matrix: Spalten rechts (quer), oben, vorn
       const rx = -s, rz = c;                                // quer zur Flugrichtung in der Ortsebene: ost*(-s)+sued*c
       const o = i * 16;
