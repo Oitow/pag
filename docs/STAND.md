@@ -1,6 +1,7 @@
 # Stand
 > Wird von `/ende` überschrieben und von `/start` gelesen. Höchstens 35 Zeilen. Dauerhafte Festlegungen: `docs/ENTSCHEIDUNGEN.md`.
 ## Zuletzt gemacht
+- **13.12. Talprobe** · `?ort=talflug&seed=1337&test=1&last=horde` vergleicht Landschaft, 48 und bis zu 192 Gegner sowie Hurrikan. Chromium im Hochformat geprüft, Gerätetest offen.
 - **13.12. [Abendlicht](plaene/BILDSPRACHE.md)** · Startpanorama, Spielfigur, Schulterkamera, Menü und Handkarren. „Ansicht → Farben“ vergleicht Abendlicht und Original. Walderde, Felsplatten, Gras und Fernwald in der Hauptwelt. Hoch- und Querformat in Chromium geprüft. Android-Leistung und einzelne Äste im Sichtfeld der Ego-Kamera bleiben offen.
 - **13.12. [Wasserfahrt](plaene/KARRENPROBE.md)** · `labore/erde/?ort=wasserfahrt&seed=7`. Handkarren zu Fuß mit Stick oder WASD ziehen, vier Radwege, bewegte Griffe, Wasser aus zwei Bottichen in ein 1.200-l-Becken füllen. Im freien Spiel über „Spiel → Handkarren hier aufstellen“. Wagen und Becken sind temporär. Frei gegrabene Mulden und Gerätetest offen.
 - **13.12. [Küstensteg](plaene/KARRENPROBE.md)** · `labore/erde/?ort=karren&seed=1337`. Vier Radkontakte, zwei Bottiche und 16 schwimmende Äpfel, Überlauf und nasse Bohlen. Vergleichsfahrten, Zeitlupe und Lastwechsel. Testort ohne Spielstand. Browser im Hoch- und Querformat, zwei Seeds und 15/60-Bilder-Vergleich geprüft. Android-Leistung und Ton auf dem Gerät offen.

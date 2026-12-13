@@ -12,6 +12,8 @@ Die **Zauberwerkstatt** im Weltmenü öffnet sich am aktuellen Standort. Krater 
 
 Der Talflug folgt einem prozedural gewählten Flusstal und hält an einer Feuerprobe. Spawn bis zu 192 Gegner, wirke Tornado, Flutwelle oder Erdwall und teste Explosion und Meteor mit echten Kratern. Das Fadenkreuz zielt bis 220 m weit auf die Welt. Zauber per Antippen oder mit **1–6**. Die Feuerprobe läuft mit separatem temporären Zustand und lässt sich durch Neuladen zurücksetzen.
 
+**[Talprobe starten](https://oitow.github.io/pag/labore/erde/?ort=talflug&seed=1337&test=1&last=horde)** · Rund 32 Sekunden im Vordergrund laufen lassen, ohne die Kamera zu bewegen. Vier Messfenster von je sechs Sekunden. P95 ist die Bildzeit, die 95 % der Bilder einhalten. Der JSON-Export enthält auch die Auflösungsspanne, Draw Calls und Dreiecke der Hauptszene. Bei abweichender Auflösung sind FPS nur eingeschränkt vergleichbar.
+
 ## Projektaufbau
 
 | Pfad | Aufgabe |

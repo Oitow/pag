@@ -1,3 +1,4 @@
+import { erstelleTalprofil } from "./talprofil.js";
 import { bildstil } from './bildsprache.js';
 import { zeichenEinrichten } from './bildsprache-zeichen.js';
 import { createWeltElemente } from './elemente-welt.js';
@@ -10,7 +11,7 @@ import { createPlanetMenue } from './planet-menue.js?v=20261209-ui';
 import { createErwWelt } from './planet-erwwelt.js?v=20261212-berg1';
 import { createPlanetGrafik } from './planet-grafik.js';
 import { createPlanetEingabe } from './planet-eingabe.js';
-import { richteStartEin } from './planet-startorte.js?v=elm1';
+import { richteStartEin } from './planet-startorte.js?v=profil1';
 import { createPlanetGelaende } from './planet-gelaende.js?v=bio1';
 import { createPlanetMaterialien } from './planet-materialien.js';
 import { createPlanetKacheln } from './planet-kacheln.js?v=20261212-j1';
@@ -488,6 +489,7 @@ const messlauf = createPlanetMesslauf({
   get auto() { return auto; }, set auto(v) { auto = v; },
 });
 const { mess } = messlauf;
+let profil = TALDEMO && P.get("last") === "horde" && !P.has("mess") ? erstelleTalprofil(SEED) : null;
 
 // ---------- Schleife ----------
 const hud = createPlanetHud({
@@ -741,6 +743,7 @@ S.clutterTasche?.update(cam,naturAn,jetzt / 1000);
   renderer.render(scene, camera);
   const rendert = renderer.info.render;
   mess.nachRender(dtMs, rendert);
+  if (profil && geladen && S.taldemo && profil(S.taldemo, dtMs, rendert, aufl.pixel)) profil = null;
   if (!sichtPanel.hidden && MENUE.auf === false && jetzt - sv.sichtMesszeit >= 300) {
     sv.sichtMesszeit = jetzt;
     const bereit = kz.kachelSicht === sichtSignatur && info.laufend + info.offen === 0;

@@ -416,7 +416,7 @@ export async function richteStartEin(k) {
     menueZeigen();
     if (k.taldemo) { k.taldemo.oeffne(); return; }
     document.body.classList.add('taldemo-aktiv');
-    const { createTaldemo } = await import('./taldemo.js?v=elm1');
+    const { createTaldemo } = await import('./taldemo.js?v=profil1');
     if (k.taldemo) return;
     const normalSuche = new URLSearchParams(demoSuche);
     normalSuche.delete('ort');
