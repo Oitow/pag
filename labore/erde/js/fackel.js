@@ -12,6 +12,7 @@ import { createMeshBuilder } from '../../../engine/render/mesh-builder.js';
 
 const LAENGE = 0.62, FLAMME_Y = 0.70, R_FACKEL = 9, R_LAGER = 12, R_FLAMME = 12, R_GLUT = 6;
 const RINGE = 5, SEG = 14, HEBUNG = 0.12;
+const kurz = (f) => (f.rest < 10 ? 0.4 + 0.06 * f.rest : 1);   // kurz vor dem Ausbrennen schwächer
 
 export function createFackel(welt) {
   const { THREE, scene, anker, cam, oben, blick, inventar: inv } = welt;
@@ -98,8 +99,8 @@ export function createFackel(welt) {
   // ---------- Zustand ----------
   let t = 0, tick = 0, flare = 0, stossAb = 0, stoss = null, dach = false, dachT = 0, nass = false;
   let schwimmt = false;
-  let quellenAlt = 0, quellenListe = [];
-  const flammeAbs = new THREE.Vector3();
+  let quellenAlt = 0, quellenListe = [], ruhig = false;   // ruhig: keine Fackel, Lichter und Schein schon aus
+  const flammeAbs = new THREE.Vector3(), lc = [0, 0, 0];   // lc: Kamera als Feld (je Bild neu befüllt statt cam.toArray())
   let spielMinVorher = null, testStart = schalter === '1' || schalter === 'an', anAmStart = schalter === 'an';
 
   const knopf = welt.knopf('kFackel', '🔥 Fackel', () => umschalten());
@@ -188,7 +189,15 @@ export function createFackel(welt) {
     spielMinVorher = jetzt;
     flare = Math.max(0, flare - dt * 2);
 
-    if (liste.liste.length) {
+    // Keine Fackel (fast immer am Tag): nur der Knopf alle 6 Bilder – Lichter, Schein und Sortieren entfallen
+    if (!liste.liste.length) {
+      if (!ruhig) { ruhig = true; for (const S of scheine) { S.m.visible = false; S.fuer = null; } for (const l of lichter) l.intensity = 0; }
+      if (tick % 6 === 0 || tick < 3) knopfZeigen();
+      if (stoss && performance.now() - stossAb > 500) stoss = null;
+      return;
+    }
+    ruhig = false;
+    {
       if ((dachT -= dt) <= 0) { dachT = 0.5; dach = !!welt.dienste.bau?.unterDach?.(cam); schwimmt = !!welt.spieler().schwimmt; }
       const regen = regenJetzt();
       for (const f of liste.liste.slice()) {
@@ -199,11 +208,10 @@ export function createFackel(welt) {
         }
       }
     }
-    const lc = cam.toArray();
+    lc[0] = cam.x; lc[1] = cam.y; lc[2] = cam.z;
     const mit = liste.mitLicht(lc, MAX_LICHT);
     for (const f of liste.liste) platziere(f, dt);
     // Lichter und Boden-Schein
-    const kurz = (f) => (f.rest < 10 ? 0.4 + 0.06 * f.rest : 1);
     for (let i = 0; i < MAX_LICHT; i++) {
       const f = mit[i];
       if (!f) { scheine[i].m.visible = false; scheine[i].fuer = null; continue; }
@@ -213,20 +221,20 @@ export function createFackel(welt) {
       schein(i, f, f.inst.abs, staerke);
     }
     // PointLight 0: Handfackel (oder nächste gesteckte), PointLight 1: nächste gesteckte
-    const wahl = [mit[0], mit[1]];
-    lichter.forEach((l, i) => {
-      const f = wahl[i];
+    for (let i = 0; i < lichter.length; i++) {
+      const l = lichter[i], f = mit[i];
       if (f?.inst && cam.distanceToSquared(f.inst.abs) < 90 * 90) {
         l.position.copy(f.inst.abs);
         l.intensity = 9 * kurz(f) * flackern(t, f.inst.phase) * (1 + (f === liste.hand ? flare : 0));
       } else l.intensity = 0;
-    });
-    // Knopf
-    if (tick % 6 === 0 || tick < 3) {
-      const sicht = darf() && (zahlTasche() > 0 || !!liste.hand || liste.naechste(lc, 3) >= 0);
-      knopf.hidden = !sicht; knopf.classList.toggle('on', !!liste.hand);
     }
+    if (tick % 6 === 0 || tick < 3) knopfZeigen();
     if (stoss && performance.now() - stossAb > 500) stoss = null;
+  }
+  function knopfZeigen() {
+    lc[0] = cam.x; lc[1] = cam.y; lc[2] = cam.z;
+    const sicht = darf() && (zahlTasche() > 0 || !!liste.hand || liste.naechste(lc, 3) >= 0);
+    knopf.hidden = !sicht; knopf.classList.toggle('on', !!liste.hand);
   }
 
   // ---------- Dienst ----------
