@@ -46,6 +46,7 @@ export function createTaldemo(optionen) {
     });
     meldung.textContent = zauber.wirke(art);
     beschrifte();
+    return meldung.textContent;
   }
   function zeige(an) {
     const inhalt = $('talpanel');
@@ -87,6 +88,9 @@ export function createTaldemo(optionen) {
     oeffne() { zeige(true); },
     flug(dt) { route?.update(dt); },
     feuerprobe,
+    wirke,
+    einklappen() { zeige(false); },
+    get gegner() { return zauber?.lebend ?? 0; },
     pause() { route?.pause(); },
     update(dt, hoehePx) {
       zauber?.update(dt, hoehePx);
