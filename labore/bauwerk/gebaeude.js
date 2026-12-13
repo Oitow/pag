@@ -83,6 +83,7 @@ export function starteGebaeude({ ansicht, info, q }) {
     },
   };
   const module = [starteInteraktion(ctx), starteZerstoerung(ctx)];
+  ctx.treffer = (punkt, radius) => { for (const m of module) m.treffer?.(punkt, radius); };   // Einschlag an alle Module
 
   let geschoss = -2, aussen = { pitch: cam.pitch, distanz: cam.distanz };
   const uhr = new THREE.Clock();

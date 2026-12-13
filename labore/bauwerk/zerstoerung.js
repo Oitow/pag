@@ -4,8 +4,9 @@ import { createZerstoerung } from '../../engine/gameplay/zerstoerung.js';
 import { createTruemmer } from '../../engine/render/truemmer.js';
 import { standardMaterial } from '../../engine/render/mesh-builder.js';
 import { createKlang } from '../../engine/audio/klang.js';
+import { createZauberFx } from '../../engine/render/zauber-fx.js';   // Meteor-Fall + Einschlag (Runde 13.12.)
 
-const WELLE_ABSTAND = 0.2, RADIUS = 4.2, SCHADEN = 300, FLUG = 0.55;
+const WELLE_ABSTAND = 0.2, RADIUS = 4.2, SCHADEN = 300, FLUG = 0.9;   // FLUG = Fallzeit des Meteor-Effekts (zauber-fx)
 
 export function starteZerstoerung(ctx) {
   const { THREE, szene, kamera, renderer, plan, geb, q } = ctx;
@@ -16,11 +17,11 @@ export function starteZerstoerung(ctx) {
   const ton = (name, staerke = 1) => { try { (klang ??= createKlang({ lautstaerke: 0.5 })).spiele(name, { staerke }); } catch { /* ohne Audio */ } };
 
   const wellen = [];      // { t, ids, von }
-  const fluege = [];      // { mesh, von, nach, t }
+  const fluege = [];      // { nach, t } – Meteor im Flug (Bild macht zauber-fx)
   const puffs = [];       // { mesh, t, dauer, v }
   const kugelGeo = new THREE.IcosahedronGeometry(1, 1);
-  const meteorMat = new THREE.MeshBasicMaterial({ color: '#ff9a3c' });
   let zaehler = 0;
+  const fx = createZauberFx({ szene, seed: plan.seed });
 
   // Einschlagpunkte: zuerst Hausmitte auf Dachhöhe, danach rundherum (deterministisch)
   const hoehe = plan.sockel + plan.geschosse * 3 - 0.5, mx = 0, mz = 0;
@@ -41,6 +42,7 @@ export function starteZerstoerung(ctx) {
 
   function einschlag(punkt, sofort = false) {
     const r = logik.trefferAn(punkt, RADIUS, SCHADEN, { art: 'meteor', mitte: id => geb.teilMitte(id) });
+    ctx.treffer?.(punkt, RADIUS);                                    // andere Labor-Module (Requisiten) mitreagieren lassen
     puff(punkt, 7, 1.3, '#d8cdb8'); puff(punkt, 3, 0.9, '#ff9a3c');
     ton('explosion', 1.2);
     if (!r.wellen.length) return;
@@ -62,11 +64,9 @@ export function starteZerstoerung(ctx) {
   }
 
   function meteor(punkt, sofort = false) {
-    if (sofort) return einschlag(punkt, true);
-    const m = new THREE.Mesh(kugelGeo, meteorMat); m.scale.setScalar(0.6);
-    const von = punkt.clone().add(new THREE.Vector3(-10, 38, -5));
-    m.position.copy(von); szene.add(m);
-    fluege.push({ mesh: m, von, nach: punkt, t: 0 });
+    if (sofort) { fx.starte('einschlag', { nach: punkt, staerke: 1.3 }); return einschlag(punkt, true); }
+    fx.starte('meteor', { nach: punkt, staerke: 1.3 });            // Effekt fällt FLUG s und schlägt selbst ein
+    fluege.push({ nach: punkt, t: 0 });
     ton('zisch', 1);
   }
 
@@ -95,8 +95,7 @@ export function starteZerstoerung(ctx) {
       if (start && --wartebilder <= 0) { for (; start > 0; start--) meteor(naechsterPunkt(), true); }
       for (let i = fluege.length - 1; i >= 0; i--) {
         const f = fluege[i]; f.t += dt;
-        const k = Math.min(1, f.t / FLUG); f.mesh.position.lerpVectors(f.von, f.nach, k * k);
-        if (k >= 1) { f.mesh.removeFromParent(); fluege.splice(i, 1); einschlag(f.nach); }
+        if (f.t >= FLUG) { fluege.splice(i, 1); einschlag(f.nach); }
       }
       for (let i = wellen.length - 1; i >= 0; i--) {
         const w = wellen[i]; w.t -= dt;
@@ -110,14 +109,15 @@ export function starteZerstoerung(ctx) {
         p.mesh.scale.setScalar(p.g * (0.4 + k * 0.9)); p.mesh.material.opacity = 0.55 * (1 - k);
       }
       truemmer.update(dt);
+      fx.update(dt, { hoehePx: renderer.domElement.height });
       ctx.hud('zerstoerung', `${logik.kaputt.length} Teile kaputt · ${truemmer.aktiv}/${truemmer.anzahl} Trümmer`);
     },
     dispose() {
       el.removeEventListener('pointerdown', onDown); el.removeEventListener('pointerup', onUp);
       knopf?.remove(); truemmer.dispose(); klang?.dispose?.();
       for (const p of puffs) { p.mesh.removeFromParent(); p.mesh.material.dispose(); }
-      for (const f of fluege) f.mesh.removeFromParent();
-      kugelGeo.dispose(); meteorMat.dispose(); material.dispose?.(); logik.dispose();
+      fx.dispose();
+      kugelGeo.dispose(); material.dispose?.(); logik.dispose();
     },
   };
 }

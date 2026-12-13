@@ -1,13 +1,13 @@
 /**
  * @modul    requisiten
  * @zweck    Einrichtung für begehbare Gebäude (Truhe, Bett, Tisch, Kamin, Theke, Fass, Kiste, Laterne, Bank, Waffenständer) + Türblatt mit Angel, je ≤ 400 Dreiecke
- * @api      REQUISIT_ARTEN ; createRequisit({ art, seed, stil, variante }) -> asset { …, anker.interaktion, anker.licht, deckel?, bruchstuecke } ; createTuerBlatt({ seed, stil, variante }) -> asset
+ * @api      REQUISIT_ARTEN ; createRequisit({ art, seed, stil, variante }) -> asset { …, anker.interaktion, anker.licht, deckel?, bruchstuecke } ; createTuerBlatt({ seed, stil, variante }) -> asset ; stelleRequisiten(geb, { kollision?, material? }) -> { anzahl, dispose() }
  * @beispiel
  *   import { createRequisit } from '../../engine/models/bau/requisiten.js';
  *   const truhe = createRequisit({ art: 'truhe', seed: 3, stil: 'holz' });   // Ursprung = Mitte am Boden, Vorderseite +z
  *   truhe.anker.interaktion;   // { aktion: 'oeffnen', text: 'Truhe öffnen', x, y, z, radius }
  * @tags     bau, requisiten, moebel, truhe, kamin, tuer, interaktion, asset, lowpoly
- * @version  1.0.0
+ * @version  1.1.0
  * @status   entwurf
  * @three    ja
  *
@@ -162,4 +162,36 @@ export function createTuerBlatt({ seed = 1, stil = 'fachwerk', variante = 0 } = 
   b.box(0.04, 0.2, 0.1, F.eisen, { x: 1.0, y: 1.0 }).torus(0.05, 0.012, F.metall, { x: 0.95, y: 0.93, z: 0.06 }, 4, 8);
   for (const y of [0.4, 1.7]) b.cyl(0.03, 0.03, 0.14, F.eisen, { x: 0.01, y }, 5);
   return fertig('tuerblatt', k, { anker: { angel: 'links', breite: 1.1, hoehe: 2.2 } });
+}
+
+/**
+ * Stellt alle Requisiten eines Gebäudes (bau-gebaeude: geb.anker typ 'requisit') fest auf: Mesh als Kind von geb.geschosse[g],
+ * Kollision in `kollision` (Weltlage des Ankers), Leuchtteile mit eigenem Material. Ohne Interaktion – die macht das Spiel/Labor.
+ * Liefert { anzahl, dispose() }.
+ */
+export function stelleRequisiten(geb, { kollision = null, material = null } = {}) {
+  const plan = geb.plan, mat = material ?? new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.9 });
+  const leuchtMat = new THREE.MeshBasicMaterial({ vertexColors: true }), assets = [], gruppen = [], koerper = [];
+  for (const a of geb.anker.filter(x => x.typ === 'requisit')) {
+    const r = createRequisit({ art: a.art, seed: plan.seed * 131 + a.teilId, stil: plan.stil, variante: a.teilId % 3 });
+    const g = new THREE.Group(); g.position.set(a.lokal.x, a.lokal.y, a.lokal.z); g.rotation.y = a.lokal.winkel;
+    const m = new THREE.Mesh(r.geometrie, mat); m.castShadow = m.receiveShadow = true; g.add(m);
+    if (r.deckel) { const d = new THREE.Mesh(r.deckel.geometrie, mat); d.position.set(r.deckel.pivot.x, r.deckel.pivot.y, r.deckel.pivot.z); g.add(d); }
+    if (r.leucht) g.add(new THREE.Mesh(r.leucht, leuchtMat));
+    geb.geschosse[a.g].add(g); gruppen.push(g); assets.push(r);
+    if (kollision) for (const k of r.kollision) {
+      const c = Math.cos(a.welt.winkel), s = Math.sin(a.welt.winkel), kx = k.x ?? 0, kz = k.z ?? 0;
+      koerper.push(kollision.fuege({ ...k, x: a.welt.x + kx * c + kz * s, z: a.welt.z - kx * s + kz * c, winkel: (k.winkel ?? 0) + a.welt.winkel,
+        y0: a.welt.y + (k.y0 ?? 0), daten: { gebaeude: plan.art, scheibe: a.g, seite: 'innen', requisit: a.teilId } }));
+    }
+  }
+  return {
+    anzahl: gruppen.length,
+    dispose() {
+      for (const g of gruppen) g.removeFromParent();
+      for (const r of assets) r.dispose();
+      if (kollision) for (const id of koerper) kollision.entferne(id);
+      leuchtMat.dispose(); if (!material) mat.dispose();
+    },
+  };
 }

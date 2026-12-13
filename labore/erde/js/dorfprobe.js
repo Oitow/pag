@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { standardMaterial } from '../../../engine/render/mesh-builder.js';
 import { createBauGebaeude } from '../../../engine/models/bau/bau-gebaeude.js';
+import { stelleRequisiten } from '../../../engine/models/bau/requisiten.js';
 import { createKollisionsWelt } from '../../../engine/world/kollision.js';
 import { GRAS_EBENE } from './gras-teppich.js';
 import { PLATZ_R, RASTER, dorfStreckenpunkt, findeDorfplatz, legeDorf } from './dorfprobe-plan.js';
@@ -31,8 +32,9 @@ export function createDorfprobe(scene, planet, anker, { seed = 7 } = {}) {
     // Boden der Kollisionswelt: nur die begehbaren Oberseiten der Gebäude zählen, das Gelände regelt der Spieler selbst.
     const kollision = createKollisionsWelt({ welt: { bodenHoehe: () => -1e3 } });
     const geb = createBauGebaeude({ plan: g.bauplan, kollision, material: mat, x: 0, y: 0, z: 0, winkel: 0, sockel: g.sockel });
+    const req = stelleRequisiten(geb, { kollision, material: mat });   // Möbel fest (ohne Benutzen)
     const ort = new THREE.Group(); ort.quaternion.copy(q); ort.add(geb.gruppe); gruppe.add(ort);
-    bauten.push({ g, geb, kollision, ort, mitte, q, qi: q.clone().invert(), nah: Math.hypot(g.B, g.T) * RASTER / 2 + NAH });
+    bauten.push({ g, geb, req, kollision, ort, mitte, q, qi: q.clone().invert(), nah: Math.hypot(g.B, g.T) * RASTER / 2 + NAH });
   }
 
   // Dorfplatz (Scheibe aus Ringen) und Wege zu den Türen als Streifen, die dem Gelände folgen.
@@ -118,6 +120,6 @@ export function createDorfprobe(scene, planet, anker, { seed = 7 } = {}) {
   return { frame, aktualisieren, frei, schiebe, bodenUnter, dorf, bauten,
     get signatur() { return sig; },
     get info() { return { gebaeude: bauten.length, sichtbar: bauten.filter(b => b.ort.visible).length, dreiecke: bauten.reduce((n, b) => n + b.geb.dreiecke, 0) }; },
-    dispose() { scene.remove(gruppe); wg.dispose(); for (const b of bauten) b.geb.dispose(); },
+    dispose() { scene.remove(gruppe); wg.dispose(); for (const b of bauten) { b.req.dispose(); b.geb.dispose(); } },
   };
 }

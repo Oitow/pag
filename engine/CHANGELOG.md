@@ -1,5 +1,13 @@
 # Engine-Changelog
 
+## 2026-12-13 – Asset-Baukasten P3–P5 + Zauber-Effekte (Pläne docs/plaene/ASSET-BAUKASTEN.md, RUNDE-1312.md)
+- **neu** `models/bau/bau-gebaeude` 1.1.0: Bauplan → begehbares Gebäude (je Geschoss innen + Außenseiten, Dach, Kollision, Eingangsstufe, Geländer am Treppenloch, Eckpfosten, Dachreihen). Drinnen blenden Dach, obere Geschosse und die Wand zur Kamera aus. Für P4/P5: `anker`, `teilMitte`, `bruchstuecke`, `setzeKaputt`, Option `sockel`.
+- models/bau/modul-teile 1.1.0 (additiv): `createDach({ spann, giebel })` + Traufbalken, `createTreppe({ lauf })`, `createEcke`; Steintreppe massiv.
+- world/bauplan 1.2.0 (additiv): `plan.sockel`; Requisiten je Art neu (Wandstücke an Außenwänden, Treppen-Antritt und Türgasse frei).
+- **neu** `models/bau/requisiten` 1.1.0: 10 Requisiten (truhe, bett, tisch, bank, kamin, theke, fass, kiste, laterne, waffenstaender), `createTuerBlatt`, `stelleRequisiten(geb)`.
+- **neu** `gameplay/zerstoerung` 1.0.0: `trefferAn` mit LP je Stil, Abstandsabfall, Einsturz in ≤ 3 Wellen, `zustand/laden`. **neu** `render/truemmer` 1.0.0: einfache Starrkörper-Trümmer mit Obergrenze und Einfrieren.
+- **neu** `render/zauber-fx` 1.0.0 (+ `zauber-fx-pool`, `zauber-fx-effekte`): 6 Effekte (feuerball, einschlag, eisnova, kettenblitz, heilung, meteor), je Art ein Draw-Call, gemeinsame Partikel-Obergrenze. Frei nachgebaut nach Ideen aus ultra-elements (MIT, siehe docs/FREMDCODE.md).
+
 ## 2026-12-12 – Funde aus der Community (Plan docs/plaene/FUNDE-DEZ.md)
 - **neu** `render/impostor-umriss` 1.0.0: enger, konservativer Umriss (konvexes 8-Eck) um die Punkte einer Impostor-Aufnahme, dazu Gehrung zum Versetzen nach außen. Idee nach omid3098/tangram-impostors (MIT).
 - render/baum-impostor 1.9.0 (additiv): Option `umriss = 8` – je Aufnahme ein eigenes Polygon statt eines Rechtecks für alle Aufnahmen (Fläche im Mittel ~60 %); fern wächst der Rand per Gehrung um 2 Bildpunkte (Mip-Saum der Krone bleibt sichtbar). `umriss: 0` = Verhalten wie 1.8. Neues Attribut `impUmr`, Textur `atlas.umriss`, `material.onBeforeRender` setzt die Bildpunktgröße.

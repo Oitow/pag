@@ -1,13 +1,13 @@
 // Vögel & Schmetterlinge: reine Stimmung, sehr billig (2 Zeichenaufrufe, < 1 k Dreiecke, keine Schatten, keine Allokation je Bild).
 // - Schwärme (2–4 × 6–15 Vögel) kreisen 30–120 m über dem Boden um den Spieler; Möwen (weiß) am Meer, sonst dunkle Vögel.
 //   Wenig/keine bei Nacht, Regen, Schnee, Sturm. Ein Vogel = 2 Dreiecke (Flügel), Schlag mit sin().
-// - Schmetterlinge (8) flattern am Tag über Wiesen/Lichtungen 0.3–2 m über dem Boden.
+// - Schmetterlinge: seit 13.12. in falter.js (bis 150, nach Zone/Wetter) – hier abgeschaltet (FALTER = 0), damit es keine doppelten gibt.
 // Die Netze hängen in der Szene (nicht im Anker): Eckpunkte werden relativ zur Kamera in Doppelgenauigkeit gerechnet.
 // Abschalten: ?voegel=aus
 import { rng, hashSeed, range } from '../../../engine/core/rng.js';
 import { biom, BIOM } from './klima.js';
 
-const SCHWAERME = 4, MAX_VOGEL = 15, FALTER = 8;
+const SCHWAERME = 4, MAX_VOGEL = 15, FALTER = 0;
 const WIESE = new Set([BIOM.GRASLAND, BIOM.STEPPE, BIOM.SAVANNE, BIOM.LAUBWALD, BIOM.MISCHWALD]);
 const FALTER_FARBEN = [[1, 0.75, 0.15], [0.95, 0.35, 0.2], [0.4, 0.7, 1], [0.95, 0.95, 0.5], [0.9, 0.5, 0.9]];
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
@@ -178,7 +178,7 @@ export function createVoegel(welt) {
       erst = false;
       const faAkt = clamp((sonne - 0.15) * 4, 0, 1) * (1 - clamp(schlecht * 2, 0, 1));
       for (let i = 0; i < FALTER; i++) updateFalter(fa[i], i, dt, zeit, faAkt);
-      fIdx = (fIdx + 1) % FALTER;
+      fIdx = FALTER ? (fIdx + 1) % FALTER : 0;
       vN.attr.needsUpdate = true; fN.attr.needsUpdate = true;
     },
     dispose() {

@@ -69,6 +69,7 @@
 | welt-dinge | `engine/gameplay/welt-dinge.js` | Gegenstände, die in der Welt liegen (ohne THREE): ablegen, werfen, aufheben ins Inventar, gleiche Stapel in der Nähe zusammenlegen, Lebensdauer, Speichern/Laden – verbindet Physik (koerper), Interaktion und Inventar | entwurf |
 | zauber-daten | `engine/gameplay/zauber-daten.js` | Die Zauber-Tabelle als reine Daten: 12 wuchtige Zauber (Geschoss, Strahl, Kegel, Ort, Nova, Selbst, Teleport) mit Wirkzeit, Gewicht, Überladen, Durchschlag und Feldern (Brandboden, Sog) – gemacht für Horden | entwurf |
 | zauber | `engine/gameplay/zauber.js` | Zauber-System ohne THREE: Zauberbuch mit Mana, Abklingzeiten und wuchtigem Aufladen (Wirkzeit, Halten = Überladen, Schlag), Geschosse (Bogen, Zielsuche, Durchschlag), Strahl, Kegel, Ort, Nova, Felder (Brandboden, Sog) und Treffer-Ereignisse | entwurf |
+| zerstoerung | `engine/gameplay/zerstoerung.js` | Grobe Zerstörung von Bauplan-Gebäuden: Lebenspunkte je Teil nach Stil, Treffer mit Abstandsabfall, Einsturz-Kaskade in höchstens 3 Wellen (reine Logik) | entwurf |
 | zustaende | `engine/gameplay/zustaende.js` | Buffs und Debuffs: Stapel, Dauer, DoT/HoT-Takte, Faktoren (Tempo, Schaden, Rüstung), Sperren (Betäubung, Frost) | entwurf |
 | move-input | `engine/input/move-input.js` | Bewegungs-Eingabe für Figuren: Tastatur (WASD/Pfeile), Maus-Ziehen/Mausrad, Touch-Stick + Knöpfe, Gamepad → Stick, Kamera-Delta, Aktionen (Flanke/gehalten) | entwurf |
 | touch-stick | `engine/input/touch-stick.js` | Touch-Steuerung fürs Handy: dynamischer virtueller Joystick (linke Hälfte), Kamera-Wischen + Pinch-Zoom (rechte Hälfte), runde Aktionsknöpfe unten rechts | entwurf |
@@ -84,6 +85,7 @@
 | mauer | `engine/models/bau/mauer.js` | Stadtmauer als Low-Poly-Assets: Segment (in x streckbar), achteckiger Mauerturm, Torhaus mit freiem Durchgang, Torflügel (zentriert, für gameplay/tueren) | entwurf |
 | menhir | `engine/models/bau/menhir.js` | Uralte Standsteine als Low-Poly-Asset: schiefer, unregelmäßiger Menhir mit Flechten und Spiralritzung; Steinkreis mit umgestürzten Steinen und Altarstein | entwurf |
 | modul-teile | `engine/models/bau/modul-teile.js` | Raster-Bauteile für begehbare Gebäude: Geometrie, lokale Kollision, Öffnungsanker und Teilgeometrien | entwurf |
+| requisiten | `engine/models/bau/requisiten.js` | Einrichtung für begehbare Gebäude (Truhe, Bett, Tisch, Kamin, Theke, Fass, Kiste, Laterne, Bank, Waffenständer) + Türblatt mit Angel, je ≤ 400 Dreiecke | entwurf |
 | ruine | `engine/models/bau/ruine.js` | Verfallene Steinbauten (Ruine, Turmstumpf) als Low-Poly-Asset aus dem Bauplan: Abbruchkanten, Trümmerhaufen, Moos am Fuß | entwurf |
 | schmiede | `engine/models/bau/schmiede.js` | Schmiede als Low-Poly-Asset: Steinhaus mit Satteldach, offener Pultdach-Anbau mit Esse (leuchtende Glut), Wasserbottich und Amboss-Station | entwurf |
 | taverne | `engine/models/bau/taverne.js` | Taverne als Low-Poly-Asset: 2 Geschosse mit Fachwerk, Erker, Vordach mit Bänken, Ausleger-Schild (Krug) | entwurf |
@@ -199,9 +201,13 @@
 | qualitaet | `engine/render/qualitaet.js` | Automatische Qualitätsstufe nach Bildzeit (Handy-Schutz): wird es langsam, sinken Pixelverhältnis, Schattenkarte, Partikel und Schadens-Zahlen; wird es lange schnell, steigen sie wieder – mit Hysterese, reine Logik (das Spiel wendet die Werte an) | entwurf |
 | sichtgroessen-lod | `engine/render/sichtgroessen-lod.js` | Wählt die Modellstufe nach projizierter Größe auf dem Bildschirm. Hysterese bremst Wechsel bei kleinen Kamerabewegungen. | entwurf |
 | splat-look | `engine/render/splat-look.js` | Gaussian-Splat-Look für eine fertige Szene: das Bild wird klein gerendert und als zehntausende weiche, längliche Gauß-Flecken neu gemalt (entlang der Kanten ausgerichtet, nah größer als fern) – Stil-Experiment, keine echten 3D-Splats | entwurf |
+| truemmer | `engine/render/truemmer.js` | Einfache Starrkörper-Trümmer aus Geometrien (Schwerkraft, Boden, Drehung), frieren bei Ruhe/nach 30 s/über der Obergrenze ein | entwurf |
 | ueberblenden | `engine/render/ueberblenden.js` | Weiches Überblenden zwischen Detailstufen (LOD) per Bildschirm-Raster: zwei Stufen zeichnen sich mit Gegen-Vergleich auf dasselbe 4×4-Raster → keine Lücke, kein Doppel, kein Ploppen; je Instanz ein Wert `ueber` | entwurf |
 | wasser-ufer | `engine/render/wasser-ufer.js` | Lebendige Küste nur mit Pixelrechnung (kein Extra-Durchlauf, keine Render-Targets): Sonnenglitzern aus endlich vielen Facetten, Spülsaum mit nassem Sand, sandig-grünes Flachwasser und alternder Schaum. Techniken nach IanCadle/Ultra-Water (MIT, © 2026 Humpalumps) | entwurf |
 | zauber-effekte | `engine/render/zauber-effekte.js` | Leichte Zauber-Effekte fürs Handy: ein Partikel-Points-Objekt (Funken, Schweife), leuchtende Geschoss-Kugeln, Schockwellen-Ringe, Blitze, Erdstacheln, Schutz-Aura, Meteor-Sturz – alles aus Pools | entwurf |
+| zauber-fx-effekte | `engine/render/zauber-fx-effekte.js` | Reine Drehbücher der 6 Zauber-Effekte (Feuerball, Einschlag, Eis-Nova, Kettenblitz, Heilung, Meteor) + Blitzbahn – erzeugen nur Partikel-Beschreibungen | entwurf |
+| zauber-fx-pool | `engine/render/zauber-fx-pool.js` | Fester Partikel-Pool für Zauber-Effekte (reine Logik, ohne THREE): Bewegung, Schwerkraft, Dämpfung, Farbverlauf, Ausblenden | entwurf |
+| zauber-fx | `engine/render/zauber-fx.js` | 6 Handy-taugliche Zauber-Effekte (Feuerball, Einschlag, Eis-Nova, Kettenblitz, Heilung, Meteor): je Effektart ein Points-Objekt = ein Draw-Call, additiv/deckend gemischt, ohne Nachbearbeitung | entwurf |
 | modul-bewohner | `engine/spiel/modul-bewohner.js` | Spiel-Modul 'bewohner': 6–10 Siedler an welt.ort('siedlung') mit Tagesablauf (character-brain, Stunde aus himmel.uhr), Namensschildern, Entität je Bewohner (Team freund), Treffer/Tod-Reaktion, LOD (ferne NPCs seltener, ganz ferne eingefroren) | entwurf |
 | modul-dorf | `engine/spiel/modul-dorf.js` | Spiel-Modul 'dorf': Startdorf Erlenwacht am Ort 'siedlung' – Plan (world/dorf-plan) + Gebäude/Kleinkram (models/bau) als Instanzen mit Kollision (render/bau-instanzen), Licht in der Nacht (render/licht-pool), Platz + Gassen als Boden, Felder voller Beete, Brücke über den Erlbach, Treffpunkt-Stationen (Brunnen, Schrein, Anschlagbrett, Amboss, Lagerfeuer) für Tutorial und Spieler | entwurf |
 | modul-entitaeten | `engine/spiel/modul-entitaeten.js` | Spiel-Modul 'entitaeten': stabile IDs, Leben/Schaden über die Befehls-Schicht (gameplay/befehle), Ereignisse ent:* auf dem Spiel-Bus, schwebende Schadenszahlen + Lebensbalken über getroffenen Zielen (mit 'render') | entwurf |
@@ -327,7 +333,7 @@
 | arbeit | character-clips-mehr |
 | art | baum-arten |
 | arten | baumwerk-arten-zonen, baumwerk-arten |
-| asset | bau-basis, bau-gebaeude, bau-pruefung, bau-dorf-teile, gebaeude-pruefen, haus, bau-licht, bau-markt, mauer, menhir, modul-teile, ruine, schmiede, taverne, tempel, bau-uebung, bau-vorrat, wachturm, bau-wegbau, fundmodelle, landschaftsgruppen, naturfundus, riesenknochen |
+| asset | bau-basis, bau-gebaeude, bau-pruefung, bau-dorf-teile, gebaeude-pruefen, haus, bau-licht, bau-markt, mauer, menhir, modul-teile, requisiten, ruine, schmiede, taverne, tempel, bau-uebung, bau-vorrat, wachturm, bau-wegbau, fundmodelle, landschaftsgruppen, naturfundus, riesenknochen |
 | ast | kleinzeug, totholz-form, totholz, riesenwald-teile |
 | astar | worldgen-path |
 | atlas | baumwerk-texturen, baum-impostor |
@@ -359,13 +365,13 @@
 | bank | bau-markt |
 | banner | bau-vorrat, aufgaben-anzeige |
 | bart | character-parts-haar, character-parts-kopf, figur-haar |
-| bau | bau-basis, bau-gebaeude, bau-pruefung, bau-teile, bau-dorf-teile, gebaeude-pruefen, haus, bau-licht, bau-markt, mauer, menhir, modul-teile, ruine, schmiede, taverne, tempel, bau-uebung, bau-vorrat, wachturm, bau-wegbau, bau-instanzen, bauplan |
+| bau | bau-basis, bau-gebaeude, bau-pruefung, bau-teile, bau-dorf-teile, gebaeude-pruefen, haus, bau-licht, bau-markt, mauer, menhir, modul-teile, requisiten, ruine, schmiede, taverne, tempel, bau-uebung, bau-vorrat, wachturm, bau-wegbau, bau-instanzen, bauplan |
 | bauen | welt-aenderung |
 | baukasten | modul-kern, spiel |
 | baum | kippkoerper, klettern, astbaum, baum-arten, baum-skelett, baum, baumwerk-arten-zonen, baumwerk-arten, baumwerk-skelett, baumwerk-texturen, baumwerk, laub-klumpen, nadelbaum, natur-assets, natur-basis, naturfundus, riesenbaum-form, riesenbaum-krone, riesenbaum-netz, riesenbaum, baum-impostor, baumwerk-material, natur-oberflaeche |
 | baumstumpf | totholz |
 | baumwerk | baumwerk-arten-zonen, baumwerk-arten, baumwerk-skelett, baumwerk-texturen, baumwerk, baumwerk-material |
-| bauplan | bau-gebaeude, ruine, bauplan |
+| bauplan | zerstoerung, bau-gebaeude, ruine, bauplan |
 | beben | grosszauber-riss, grosszauber-wand, grosszauber-welle, grosszauber, grosszauber-mesh |
 | bedrohung | bedrohung |
 | beeren | pflanze-busch |
@@ -385,7 +391,7 @@
 | blatt | laub-klumpen, laub-karten |
 | blick | character-anim-blick, character-parts-gesicht |
 | blinzeln | character-anim-blick, character-parts-gesicht |
-| blitz | grosszauber-sturm, grosszauber-sturm-ansicht, zauber-effekte |
+| blitz | grosszauber-sturm, grosszauber-sturm-ansicht, zauber-effekte, zauber-fx-effekte, zauber-fx |
 | block | nahkampf |
 | blue-noise | worldgen-scatter |
 | bluete | phaenologie |
@@ -399,6 +405,7 @@
 | brennend | element-reaktionen |
 | brille | character-parts-kopf, character-parts-zubehoer |
 | bromelie | pflanze-zonen |
+| bruchstuecke | truemmer |
 | bruecke | bau-dorf-teile, modul-dorf, wege-lage, wege-mesh, welt-plan, worldgen-wege |
 | brunnen | bau-markt |
 | budget | lod-budget |
@@ -437,11 +444,11 @@
 | dunst | gauss-wolke |
 | dämmerung | himmel-stand |
 | editor | character-look, character-model, figur-editor, welt-aenderung |
-| effekt | grosszauber-mesh, zauber-effekte, zauber-anzeige |
+| effekt | grosszauber-mesh, zauber-effekte, zauber-fx-effekte, zauber-fx-pool, zauber-fx, zauber-anzeige |
 | eingabe | move-input, touch-stick |
 | eingriffe | gelaende-journal |
-| einsturz | kippkoerper |
-| eis | zauber-anzeige |
+| einsturz | kippkoerper, zerstoerung |
+| eis | zauber-fx-effekte, zauber-fx, zauber-anzeige |
 | element | element-reaktionen, modul-zauber, zauber-anzeige, zauber-gross |
 | emote | character-clips-mehr, character-clips |
 | emotion | character-parts-gesicht |
@@ -476,7 +483,7 @@
 | fern | character-lod, baum-impostor, fern-wald |
 | festung | grosszauber-wand |
 | feuchte | worldgen-climate |
-| feuer | grosszauber-riss, grosszauber-riss-ansicht |
+| feuer | grosszauber-riss, grosszauber-riss-ansicht, zauber-fx-effekte, zauber-fx |
 | feuerstelle | stationen |
 | figur | follow-camera, character-motor-tuning, character-motor, character, move-input, character-anim-blick, character-anim-hang, character-anim-idle, character-anim-zustand, character-animator, character-ausruestung, character-clips-mehr, character-clips-zauber, character-clips, character-gang, character-lod, character-look, character-model, character-parts-basis, character-parts-becken, character-parts-gesicht, character-parts-haar, character-parts-hut, character-parts-kopf, character-parts-ruecken, character-parts-torso, character-parts-zubehoer, character-parts, character-pose, character-reaktion, character-rig, character-sekundaer, figur-form, figur-haar, figur-haut, figur-kleidung-basis, figur-kleidung-oben, figur-kleidung-unten, figur-kleidung, figur-koerper-kopf, figur-koerper, figur-material, modul-spieler, figur-editor, figur-schild, wege-lage, worldgen-adapter |
 | first-person | follow-camera |
@@ -501,12 +508,12 @@
 | fuss | figur-koerper |
 | fähigkeit | faehigkeiten-daten, faehigkeiten, klassen-daten, zauber, modul-kampf |
 | gamepad | move-input |
-| gameplay | entitaeten, ereignisse, aufgaben, ausdauer, befehle, behaelter, boss, character-brain, character-gruppe, character-motor-tuning, character-motor, character-sinne, character-steering-extra, character-steering, gegner-lager, hand, horde, interaktion, inventar, kippkoerper, klettern, koerper, rezepte, rohstoffe, stationen, tueren, welt-dinge |
+| gameplay | entitaeten, ereignisse, aufgaben, ausdauer, befehle, behaelter, boss, character-brain, character-gruppe, character-motor-tuning, character-motor, character-sinne, character-steering-extra, character-steering, gegner-lager, hand, horde, interaktion, inventar, kippkoerper, klettern, koerper, rezepte, rohstoffe, stationen, tueren, welt-dinge, zerstoerung |
 | gang | character-animator, character-gang |
 | gauss | riesenbaum-krone, riesenbaum, gauss-saat, gauss-sortierung, gauss-wolke, splat-look |
 | gaussian | gauss-saat, gauss-sortierung, gauss-wolke, splat-look |
 | gcd | faehigkeiten, kampf-leiste |
-| gebaeude | bau-basis, bau-gebaeude, bau-teile, haus, mauer, modul-teile, schmiede, taverne, tempel, wachturm, modul-dorf, bauplan |
+| gebaeude | zerstoerung, bau-basis, bau-gebaeude, bau-teile, haus, mauer, modul-teile, schmiede, taverne, tempel, wachturm, modul-dorf, bauplan |
 | gebirge | worldgen-height |
 | gedaechtnis | character-sinne |
 | gefaelle | welt-plan-formen |
@@ -546,7 +553,7 @@
 | halten | zauber-leiste |
 | haltung | kampf-werte, ziel-rahmen |
 | hand | hand, figur-koerper |
-| handy | touch-stick, baum-impostor, grosszauber-sturm-ansicht, grosszauber-wand-ansicht, impostor-umriss, qualitaet, modul-kampf, modul-oberflaeche, modul-zauber, chat, figur-editor, menue, minikarte, zauber-leiste |
+| handy | touch-stick, baum-impostor, grosszauber-sturm-ansicht, grosszauber-wand-ansicht, impostor-umriss, qualitaet, zauber-fx-pool, zauber-fx, modul-kampf, modul-oberflaeche, modul-zauber, chat, figur-editor, menue, minikarte, zauber-leiste |
 | hang | klettern, character-anim-hang |
 | hase | hase |
 | hash | rng |
@@ -554,6 +561,7 @@
 | haut | figur-haut |
 | heap | worldgen-grid |
 | heide | pflanze-busch, pflanze-zonen |
+| heilung | zauber-fx-effekte, zauber-fx |
 | helm | character-parts-hut, character-parts-kopf |
 | herbst | phaenologie |
 | herde | character-gruppe |
@@ -590,7 +598,7 @@
 | instancing | hase, keiler, ratte, reh, wolf, grosszauber-wand-ansicht, horde-mesh, fern-wald |
 | instanzen | laub-klumpen, bau-instanzen, lod-budget, natur-material, ueberblenden, gras-feld, scatter-mesh |
 | instanziert | gauss-wolke, laub-karten |
-| interaktion | interaktion, tueren |
+| interaktion | interaktion, tueren, requisiten |
 | interest | modul-gegner |
 | interpolation | math, schnappschuss-puffer |
 | inventar | behaelter, hand, inventar, rezepte, welt-dinge, modul-fortschritt, modul-oberflaeche, oberflaeche-fenster, inventar-ansicht |
@@ -605,6 +613,7 @@
 | kalender | zeit |
 | kamera | follow-camera, ziel-wahl, math, modul-spieler |
 | kamerafahrt | follow-camera |
+| kamin | requisiten |
 | kampf | klang, ziel-wahl, bedrohung, befehle, boss, character-steering-extra, character-steering, element-reaktionen, faehigkeiten-daten, faehigkeiten, grosszauber-riss, grosszauber-sturm, grosszauber-wand, grosszauber-welle, grosszauber, horde, kampf-werte, kampf, klassen-daten, nahkampf-daten, nahkampf, zauber-daten, zauber, zustaende, character-clips-mehr, character-reaktion, modul-kampf, modul-zauber, kampf-leiste, ziel-rahmen |
 | kanaele | chat |
 | kanal | faehigkeiten |
@@ -674,7 +683,7 @@
 | look | character-look, figur-material, psx, splat-look, figur-editor |
 | loop | schleife |
 | loot | beute |
-| lowpoly | bau-teile, bau-dorf-teile, haus, bau-licht, bau-markt, mauer, menhir, ruine, schmiede, taverne, tempel, bau-uebung, bau-vorrat, wachturm, bau-wegbau, character-parts, hase, irrlicht, keiler, ratte, reh, wolf, baum, fels-form, fels, kleinzeug, natur-basis, pflanze-bambus, pflanze-basis, pflanze-blume, pflanze-boden, pflanze-busch, pflanze-unterwuchs, pflanze-wueste, pflanze-zonen, riesenknochen, totholz-form, totholz, mesh-builder |
+| lowpoly | bau-teile, bau-dorf-teile, haus, bau-licht, bau-markt, mauer, menhir, requisiten, ruine, schmiede, taverne, tempel, bau-uebung, bau-vorrat, wachturm, bau-wegbau, character-parts, hase, irrlicht, keiler, ratte, reh, wolf, baum, fels-form, fels, kleinzeug, natur-basis, pflanze-bambus, pflanze-basis, pflanze-blume, pflanze-boden, pflanze-busch, pflanze-unterwuchs, pflanze-wueste, pflanze-zonen, riesenknochen, totholz-form, totholz, mesh-builder |
 | magie | element-reaktionen, grosszauber-riss, grosszauber-sturm, grosszauber-welle, grosszauber, zauber-daten, zauber, character-clips-zauber, zauber-effekte, modul-zauber |
 | magier | klassen-daten |
 | maler | splat-look |
@@ -696,6 +705,7 @@
 | menue | modul-oberflaeche, oberflaeche-fenster, menue |
 | merge | natur-basis, mesh-builder |
 | mesh | sdf-netz, character-model, character-parts-basis, character-parts, figur-haut, mesh-builder, scatter-mesh, terrain-mesh, wege-mesh |
+| meteor | zauber-fx-effekte, zauber-fx |
 | migration | speicher |
 | mimik | character-anim-blick, character-look, character-model, character-parts-gesicht |
 | minikarte | modul-oberflaeche, minikarte |
@@ -707,6 +717,7 @@
 | modell | sdf-netz, sdf, character-model, hase, irrlicht, keiler, ratte, reh, wolf, mesh-builder |
 | modul | modul-kern, modul-bewohner, modul-dorf, modul-entitaeten, modul-fortschritt, modul-gegner, modul-himmel, modul-kampf, modul-oberflaeche, modul-riesenwald, modul-spieler, modul-tutorial, modul-welt, modul-zauber, module-register, module, spiel |
 | modular | modul-teile |
+| moebel | requisiten |
 | mond | mond, modul-himmel, himmel-stand, himmel |
 | monokel | character-parts-zubehoer |
 | monster | horde, horde-mesh |
@@ -746,7 +757,7 @@
 | palisade | bau-dorf-teile |
 | parade | nahkampf |
 | parameter | baum-arten |
-| partikel | niederschlag, zauber-effekte |
+| partikel | niederschlag, zauber-effekte, zauber-fx-pool, zauber-fx |
 | patrouille | character-steering-extra, character-steering |
 | pause | menue |
 | performance | character-lod, baum-impostor, impostor-umriss, lod-budget, qualitaet, sichtgroessen-lod |
@@ -756,7 +767,7 @@
 | pflanze | landschaftsgruppen, naturfundus, pflanze-bambus, pflanze-basis, pflanze-blume, pflanze-boden, pflanze-busch, pflanze-formen, pflanze-unterwuchs, pflanze-wueste, pflanze-zonen |
 | pflaster | kleinzeug |
 | phasen | boss |
-| physik | character-motor, kippkoerper, koerper, kollision, nahwelt |
+| physik | character-motor, kippkoerper, koerper, truemmer, kollision, nahwelt |
 | pilz | pflanze-blume, pflanze-boden |
 | pinch | touch-stick |
 | pinsel | welt-aenderung |
@@ -770,7 +781,7 @@
 | pointlight | licht-pool |
 | poisson | worldgen-scatter |
 | polygon | impostor-umriss |
-| pool | licht-pool |
+| pool | licht-pool, zauber-fx-pool |
 | pose | character-pose |
 | postprocessing | splat-look |
 | preset | follow-camera |
@@ -811,6 +822,7 @@
 | renderer | spiel |
 | rendern | horde-mesh |
 | replay | befehle |
+| requisiten | requisiten |
 | respawn | gegner-lager, modul-gegner |
 | ressource | faehigkeiten, kampf-leiste |
 | retro | psx |
@@ -841,7 +853,7 @@
 | saeule | kippkoerper |
 | salto | character-anim-zustand |
 | saum | figur-kleidung-basis |
-| schaden | kampf-werte, kampf, modul-entitaeten, treffer-zahlen |
+| schaden | kampf-werte, kampf, zerstoerung, modul-entitaeten, treffer-zahlen |
 | schaedel | kleinzeug |
 | schal | character-parts-zubehoer |
 | schatten | kronen-lichtkarte, mond, qualitaet, modul-himmel, riesenwald-teile, himmel |
@@ -905,6 +917,7 @@
 | stamina | ausdauer |
 | stamm | kippkoerper, totholz-form, totholz |
 | stapel | inventar |
+| starrkoerper | truemmer |
 | start | worldgen-sites |
 | station | stationen |
 | status | zustaende |
@@ -968,10 +981,10 @@
 | transparenz | gauss-sortierung, gauss-wolke |
 | treffer | character-reaktion, modul-entitaeten, treffer-zahlen |
 | treffpunkt | modul-dorf |
-| truemmer | kippkoerper |
-| truhe | behaelter, inventar-ansicht |
+| truemmer | kippkoerper, truemmer |
+| truhe | behaelter, requisiten, inventar-ansicht |
 | trümmer | ruine |
-| tuer | interaktion, tueren |
+| tuer | interaktion, tueren, requisiten |
 | tuning | character-motor-tuning |
 | tunnel | voxel-kugel |
 | turban | character-parts-hut |
@@ -1045,14 +1058,14 @@
 | xp | progression, modul-fortschritt |
 | zaehlsortierung | gauss-sortierung |
 | zahlen | treffer-zahlen |
-| zauber | klang, element-reaktionen, grosszauber-riss, grosszauber-sturm, grosszauber-wand, grosszauber-welle, grosszauber, zauber-daten, zauber, character-clips-zauber, grosszauber-mesh, grosszauber-riss-ansicht, grosszauber-sturm-ansicht, grosszauber-wand-ansicht, grosszauber-welle-ansicht, zauber-effekte, modul-zauber, zauber-anzeige, zauber-gross, zauber-leiste, gelaende-journal |
+| zauber | klang, element-reaktionen, grosszauber-riss, grosszauber-sturm, grosszauber-wand, grosszauber-welle, grosszauber, zauber-daten, zauber, character-clips-zauber, grosszauber-mesh, grosszauber-riss-ansicht, grosszauber-sturm-ansicht, grosszauber-wand-ansicht, grosszauber-welle-ansicht, zauber-effekte, zauber-fx-effekte, zauber-fx-pool, zauber-fx, modul-zauber, zauber-anzeige, zauber-gross, zauber-leiste, gelaende-journal |
 | zauberhut | character-parts-hut |
 | zaun | bau-wegbau |
 | zeit | schnappschuss-puffer, zeit |
 | zeitschritt | schleife |
 | zellen | kugelraster |
 | zelt | bau-uebung |
-| zerstoerung | bauplan |
+| zerstoerung | zerstoerung, truemmer, bauplan |
 | ziel | ziel-wahl, aufgaben-anzeige, ziel-rahmen |
 | zielen | ziel-wahl |
 | zielscheibe | bau-uebung |
@@ -1084,7 +1097,7 @@ klang.spiele('wumms', { staerke: 1.5, tonhoehe: 0.8 });
 klang.dauerton('laden', { staerke: 0.4, tonhoehe: 1.3 }); // jedes Bild; null = aus
 ```
 
-Genutzt von: enklave, erde, figuren, riesenjagd · Tags: audio, klang, sound, zauber, kampf, synth, webaudio · THREE: nein
+Genutzt von: bauwerk, enklave, erde, figuren, riesenjagd · Tags: audio, klang, sound, zauber, kampf, synth, webaudio · THREE: nein
 
 ### follow-camera · `engine/camera/follow-camera.js` · v1.1.0 · entwurf
 Third-Person-Orbitkamera: weiches Folgen (vertikal träger), Kollision entlang des Sichtstrahls (Boden + Hindernisse, sanftes Zurückfahren), Auto-Ausrichtung, Sprint-FOV, Zoom, Schütteln, weiches Lock-On mit Zielwechsel, Erste-Person beim Reinzoomen, Presets (nah/weit/Schulter), Kamerafahrten
@@ -1466,7 +1479,7 @@ const drops = wuerfle('wolf', { seed: 42, stufe: 4 });   // [{ id:'wolfszahn', a
 beschreibe('schwert', drops.find((d) => d.daten)?.daten);
 ```
 
-Genutzt von: – · Tags: beute, drop, loot, seltenheit, affix, gegenstand, seed, mmo · THREE: nein
+Genutzt von: bauwerk · Tags: beute, drop, loot, seltenheit, affix, gegenstand, seed, mmo · THREE: nein
 Gleicher Seed + Tabelle + Stufe = gleiche Beute. Boss: immer mindestens 1 Teil Episch+ (Legendär 25 %).
 daten = { stufe, seltenheit, werte:{…}, affixe:[{id,wert,betrag}], stamm? }. Werte wachsen mit Stufe (+18 %/Stufe) und Seltenheit.
 
@@ -2152,7 +2165,7 @@ const t = tueren.neu('haus', { x: 4, z: 2, winkel: 0, breite: 1.2, angel: 'links
 // je Bild: tueren.update(dt);  Mesh: pivot.position.set(t.angelPos.x, t.y, t.angelPos.z); pivot.rotation.y = t.winkel + t.drehung;
 ```
 
-Genutzt von: enklave, handwerk · Tags: tuer, tor, oeffnen, schluessel, kollision, interaktion, gameplay · THREE: nein
+Genutzt von: bauwerk, enklave, handwerk · Tags: tuer, tor, oeffnen, schluessel, kollision, interaktion, gameplay · THREE: nein
 Winkel wie beim Kasten in world/kollision: Blatt liegt lokal entlang x (Breite), Dicke entlang z; rotation.y = winkel.
 Blatt-Achse in der Welt = (cos w, -sin w) in (x, z), Normale = (sin w, cos w). angel 'links' = Angel bei Mitte - halbe Breite
 entlang der Achse, 'rechts' = bei Mitte + halbe Breite. Mesh: Pivot an angelPos, rotation.y = winkel + drehung, das Blatt
@@ -2247,6 +2260,21 @@ Ereignisse von update() (Array wird wiederverwendet – nicht aufheben): alle ha
 'gross'        Großzauber (art 'gross', seit 2.1.0): von (Füße), punkt (Ziel am Boden, auf Reichweite begrenzt), yaw → gameplay/grosszauber.wirke(def.gross.art, …)
 treffer: [{ id, ziel, schaden, stoss {x,y,z}, umwerfen, verlangsamt (s), zug {x,z} | null (Sog: Geschwindigkeit zur Mitte) }]
 
+### zerstoerung · `engine/gameplay/zerstoerung.js` · v1.0.0 · entwurf
+Grobe Zerstörung von Bauplan-Gebäuden: Lebenspunkte je Teil nach Stil, Treffer mit Abstandsabfall, Einsturz-Kaskade in höchstens 3 Wellen (reine Logik)
+
+- `createZerstoerung({ plan, lp? }) -> { trefferAn(punkt, radius, schaden, { art, mitte(id) }) -> { kaputt, wellen }, zustand() -> { kaputt, lp }, laden(z), kaputt, dispose() }`
+- `LP_STIL`
+
+```js
+import { createZerstoerung } from '../../engine/gameplay/zerstoerung.js';
+const z = createZerstoerung({ plan });
+const r = z.trefferAn({ x: 0, y: 2, z: 0 }, 4, 400, { art: 'meteor', mitte: id => geb.teilMitte(id) });
+for (const welle of r.wellen) { ... geb.bruchstuecke(id) ...; geb.setzeKaputt(welle); }
+```
+
+Genutzt von: bauwerk · Tags: zerstoerung, schaden, einsturz, gebaeude, bauplan, gameplay · THREE: nein
+
 ### zustaende · `engine/gameplay/zustaende.js` · v1.0.0 · entwurf
 Buffs und Debuffs: Stapel, Dauer, DoT/HoT-Takte, Faktoren (Tempo, Schaden, Rüstung), Sperren (Betäubung, Frost)
 
@@ -2334,7 +2362,7 @@ szene.add(haus.gruppe);
 haus.update(figur.zustand.pos, kamera.position);   // im Haus: Dach, obere Geschosse und Wände zur Kamera aus; → Geschoss (−1 = draußen)
 ```
 
-Genutzt von: bauwerk · Tags: bau, gebaeude, bauplan, begehbar, kollision, innenraum, dach, asset · THREE: ja
+Genutzt von: bauwerk, erde · Tags: bau, gebaeude, bauplan, begehbar, kollision, innenraum, dach, asset · THREE: ja
 Lage: Ursprung = Mitte unten des Gebäudes (wie Bauplan), lokal +z = Eingangsseite, winkel dreht um Y wie bau-instanzen.
 Teile mit id in `kaputt` (Standard plan.kaputt) werden nicht gebaut. Geschoss g ⇒ geschosse[g] (Gruppe: 'innen' + Außenwände je
 Seite als eigenes Mesh); Fundament gehört zu 0. Draw-Calls: je Geschoss ≤ 5, Dach 1.
@@ -2500,6 +2528,25 @@ const wand = createWand({ seed: 7, stil: 'fachwerk', oeffnung: 'tuer' });
 ```
 
 Genutzt von: bauwerk, erde · Tags: bau, gebaeude, asset, modular, kollision · THREE: ja
+
+### requisiten · `engine/models/bau/requisiten.js` · v1.1.0 · entwurf
+Einrichtung für begehbare Gebäude (Truhe, Bett, Tisch, Kamin, Theke, Fass, Kiste, Laterne, Bank, Waffenständer) + Türblatt mit Angel, je ≤ 400 Dreiecke
+
+- `REQUISIT_ARTEN`
+- `createRequisit({ art, seed, stil, variante }) -> asset { …, anker.interaktion, anker.licht, deckel?, bruchstuecke }`
+- `createTuerBlatt({ seed, stil, variante }) -> asset`
+- `stelleRequisiten(geb, { kollision?, material? }) -> { anzahl, dispose() }`
+
+```js
+import { createRequisit } from '../../engine/models/bau/requisiten.js';
+const truhe = createRequisit({ art: 'truhe', seed: 3, stil: 'holz' });   // Ursprung = Mitte am Boden, Vorderseite +z
+truhe.anker.interaktion;   // { aktion: 'oeffnen', text: 'Truhe öffnen', x, y, z, radius }
+```
+
+Genutzt von: bauwerk, erde · Tags: bau, requisiten, moebel, truhe, kamin, tuer, interaktion, asset, lowpoly · THREE: ja
+Aktionen in anker.interaktion: oeffnen (Truhe, Deckel = asset.deckel { geometrie, pivot }), licht (Kamin, Laterne; asset.leucht + anker.licht),
+zerschlagen (Fass, Kiste; bruchstuecke), schlafen (Bett), text (Theke, Waffenständer). Tisch und Bank: interaktion = null.
+Türblatt: Angel im Ursprung, Blatt reicht nach +x (1.06 m), 2.1 m hoch; passt zu createTueren({ angel: 'links', breite: 1.1 }).
 
 ### ruine · `engine/models/bau/ruine.js` · v1.0.0 · entwurf
 Verfallene Steinbauten (Ruine, Turmstumpf) als Low-Poly-Asset aus dem Bauplan: Abbruchkanten, Trümmerhaufen, Moos am Fuß
@@ -3907,7 +3954,7 @@ fabriken: { haus: ({ seed, variante }) => createHaus({ seed, variante }) }, koll
 szene.add(bau.gruppe); bau.setzeNacht(1 - himmel.stand().tag);
 ```
 
-Genutzt von: – · Tags: bau, instanzen, instancedmesh, kollision, anker, leucht, dorf · THREE: ja
+Genutzt von: bauwerk · Tags: bau, instanzen, instancedmesh, kollision, anker, leucht, dorf · THREE: ja
 Teil: { id, typ, variante = 0, x, z, winkel (Drehung um Y; lokal +z zeigt nach (sin w, cos w)), y = 0 }.
 Welt = (x + lx·cos w + lz·sin w, z − lx·sin w + lz·cos w). Kasten-bx/bz der Assets sind HALBE Maße (wie in world/kollision).
 Anker-Eintrag: { teilId, typ, art (Anker-Name, bei station deren art), x, y, z, winkel, daten (Original-Anker) }.
@@ -4319,6 +4366,19 @@ splat.aufloesung(innerWidth, innerHeight);                       // auch bei 're
 
 Genutzt von: enklave · Tags: splat, gaussian, gauss, look, stil, nachbearbeitung, postprocessing, maler, shader · THREE: ja
 
+### truemmer · `engine/render/truemmer.js` · v1.0.0 · entwurf
+Einfache Starrkörper-Trümmer aus Geometrien (Schwerkraft, Boden, Drehung), frieren bei Ruhe/nach 30 s/über der Obergrenze ein
+
+- `createTruemmer({ szene, material, max = 40, bodenHoehe = (x,z)=>0 }) -> { fuege(geometrien, { von, kraft }) -> Mesh[], update(dt), anzahl, aktiv, dispose() }`
+
+```js
+import { createTruemmer } from '../../engine/render/truemmer.js';
+const t = createTruemmer({ szene, material: standardMaterial(), max: 40 });
+t.fuege(geb.bruchstuecke(id), { von: einschlag, kraft: 6 });   // je Bild: t.update(dt)
+```
+
+Genutzt von: bauwerk · Tags: truemmer, physik, starrkoerper, zerstoerung, bruchstuecke · THREE: ja
+
 ### ueberblenden · `engine/render/ueberblenden.js` · v1.1.0 · entwurf
 Weiches Überblenden zwischen Detailstufen (LOD) per Bildschirm-Raster: zwei Stufen zeichnen sich mit Gegen-Vergleich auf dasselbe 4×4-Raster → keine Lücke, kein Doppel, kein Ploppen; je Instanz ein Wert `ueber`
 
@@ -4375,6 +4435,50 @@ fx.update(dt, { hoehePx: renderer.domElement.height });
 ```
 
 Genutzt von: enklave, erde, figuren · Tags: zauber, magie, effekt, partikel, funken, blitz, schockwelle, shader, vfx · THREE: ja
+
+### zauber-fx-effekte · `engine/render/zauber-fx-effekte.js` · v1.0.0 · entwurf
+Reine Drehbücher der 6 Zauber-Effekte (Feuerball, Einschlag, Eis-Nova, Kettenblitz, Heilung, Meteor) + Blitzbahn – erzeugen nur Partikel-Beschreibungen
+
+- `EFFEKTE[name] = { pool, dauer(e) -> s, schritt(e, dt, ctx) }`
+- `blitzBahn(a, b, r, { tiefe = 4, versatz = 0.16 }) -> [[x,y,z],…]`
+- `farbeVonHex(hex, dunkel = 0.25) -> { f0, f1 }`
+
+```js
+const e = { t: 0, acc: {}, von: [0,1,0], nach: [8,1,0], staerke: 1, farbe: null };
+EFFEKTE.feuerball.schritt(e, 1 / 60, { emit: (pool, o) => true, r: rng(1), starte() {} });
+```
+
+Genutzt von: – · Tags: effekt, zauber, feuer, eis, blitz, meteor, heilung · THREE: nein
+Frei nachgebaut, angeregt von IanCadle/ultra-elements (MIT) – kein Code übernommen (docs/FREMDCODE.md).
+
+### zauber-fx-pool · `engine/render/zauber-fx-pool.js` · v1.0.0 · entwurf
+Fester Partikel-Pool für Zauber-Effekte (reine Logik, ohne THREE): Bewegung, Schwerkraft, Dämpfung, Farbverlauf, Ausblenden
+
+- `createPartikelPool(max) -> { max, anzahl, emit({pos,vel,leben,gr0,gr1,farbe0,farbe1,deck,grav,daempf}) -> bool, update(dt), schreibe(position, farbe, groesse) -> anzahl, leere() }`
+
+```js
+const pool = createPartikelPool(500);
+pool.emit({ pos: [0, 1, 0], vel: [0, 3, 0], leben: 0.8, gr0: 0.3, gr1: 0.05, farbe0: [1, .6, .2], farbe1: [.3, .05, 0] });
+pool.update(1 / 60); pool.schreibe(posArray, farbeArray, groesseArray);
+```
+
+Genutzt von: – · Tags: partikel, effekt, zauber, pool, handy · THREE: nein
+
+### zauber-fx · `engine/render/zauber-fx.js` · v1.0.0 · entwurf
+6 Handy-taugliche Zauber-Effekte (Feuerball, Einschlag, Eis-Nova, Kettenblitz, Heilung, Meteor): je Effektart ein Points-Objekt = ein Draw-Call, additiv/deckend gemischt, ohne Nachbearbeitung
+
+- `createZauberFx({ szene, max = 2000, seed = 1 }) -> { starte(name, { von, nach, farbe?, staerke?, einschlag? }) -> bool, update(dt, { hoehePx }?), aktiv, namen, dispose() }`
+
+```js
+import { createZauberFx } from '../../engine/render/zauber-fx.js';
+const fx = createZauberFx({ szene });
+fx.starte('meteor', { nach: { x: 5, y: 0, z: 0 } });      // von optional (sonst schräg von oben)
+fx.starte('feuerball', { von: hand, nach: ziel, einschlag: true });
+// je Bild: fx.update(dt, { hoehePx: renderer.domElement.height });
+```
+
+Genutzt von: bauwerk, zauberfx · Tags: partikel, effekt, zauber, feuer, eis, blitz, meteor, heilung, handy · THREE: ja
+Frei nachgebaut, angeregt von IanCadle/ultra-elements (MIT) – kein Code übernommen.
 
 ### modul-bewohner · `engine/spiel/modul-bewohner.js` · v1.0.0 · entwurf
 Spiel-Modul 'bewohner': 6–10 Siedler an welt.ort('siedlung') mit Tagesablauf (character-brain, Stunde aus himmel.uhr), Namensschildern, Entität je Bewohner (Team freund), Treffer/Tod-Reaktion, LOD (ferne NPCs seltener, ganz ferne eingefroren)
@@ -4910,7 +5014,7 @@ ziel.zeige(null);  // verstecken
 
 Genutzt von: figuren · Tags: ui, overlay, kampf, mmo, ziel, lebensbalken, buff, debuff, haltung, schild · THREE: nein
 
-### bauplan · `engine/world/bauplan.js` · v1.1.0 · entwurf
+### bauplan · `engine/world/bauplan.js` · v1.2.0 · entwurf
 Gebäude-Baupläne aus Rasterteilen (3 m) per Seed: Wände, Böden, Treppen, Stützen, Dach, Requisiten + Stützgraph
 
 - `SOCKEL`
@@ -5121,7 +5225,7 @@ const motor = createMotor({ welt });                             // läuft gegen
 const t = welt.strahl({ x: 0, y: 1.5, z: 0 }, { x: 0, y: 0, z: 1 }, 30);   // → { distanz, x, y, z, id, art }
 ```
 
-Genutzt von: bauwerk, daemmerwald, enklave, handwerk · Tags: kollision, physik, welt, hindernis, koerper, strahl, raycast, begehbar, adapter · THREE: nein
+Genutzt von: bauwerk, daemmerwald, enklave, erde, handwerk · Tags: kollision, physik, welt, hindernis, koerper, strahl, raycast, begehbar, adapter · THREE: nein
 Körper: { form: 'kreis' (Standard) | 'kasten', x, z, radius | bx, bz (halbe Breite/Tiefe) + winkel (Drehung um Y),
 y0 (Unterkante; Standard = Boden an der Stelle), hoehe (Standard unendlich), begehbar (Oberseite trägt Figuren),
 weich (0…1 Anteil des Ausschiebens; 0.5 = Figuren drängeln sich aneinander vorbei), fest (false = kein Ausschieben, nur Strahl),

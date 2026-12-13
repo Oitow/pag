@@ -154,6 +154,10 @@ export function starteInteraktion(ctx) {
 
   return {
     ziele, tueren, get nacht() { return nacht; }, setzeNacht, benutze, get naechstes() { return naechstes; },
+    /** Einschlag (P4): Fässer und Kisten im Radius zerplatzen mit Beute. */
+    treffer(punkt, radius) {
+      for (const z of ziele.filter(z => (z.art === 'fass' || z.art === 'kiste') && Math.hypot(z.x - punkt.x, z.y - punkt.y, z.z - punkt.z) < radius)) z.benutze();
+    },
     update(dt) {
       zeit += dt;
       tueren.update(dt);
