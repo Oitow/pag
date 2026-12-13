@@ -31,7 +31,7 @@ import { setzeJahr, startTag, JAHR_ZWANG } from './jahreszeit.js';
 import { createInventar } from '../../../engine/gameplay/inventar.js';
 import { maxStufeFuer } from './planet-baum.js';
 import { ZELLEN } from './kachel-bau.js';
-import { createErweiterungen } from './erweiterungen.js?v=elm1';
+import { createErweiterungen } from './erweiterungen.js?v=20261213-nacht-elm';
 import { createVulkanRauch } from './vulkan-rauch.js';
 import { createWolken } from './wolken.js';
 import { createPlanetNacht } from './planet-nacht.js?v=20261212-berg1';

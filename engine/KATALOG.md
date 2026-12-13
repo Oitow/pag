@@ -133,6 +133,8 @@
 | keiler | `engine/models/kreaturen/keiler.js` | Low-Poly-Keiler (Wildschwein) als Horden-Gegner: massig, Borstenkamm, Hauer; zwei Lauf-Bild-Geometrien (Vertexfarben) | entwurf |
 | ratte | `engine/models/kreaturen/ratte.js` | Low-Poly-Riesenratte als Horden-Gegner: liefert zwei Lauf-Bild-Geometrien (Vertexfarben) für InstancedMesh | entwurf |
 | reh | `engine/models/kreaturen/reh.js` | Low-Poly-Reh (Wild, scheu): schlanker Rumpf, langer Hals, große Ohren, weißer Spiegel, Bock mit kleinem Gehörn; zwei Lauf-Bild-Geometrien (Vertexfarben) für InstancedMesh | entwurf |
+| schemen | `engine/models/kreaturen/schemen.js` | Low-Poly-Schemen (Nachtwesen): ausgezehrt, gebeugt, überlange Arme, zerfetzte Schleier; drei Körper-Bilder (Gehen A/B, Ausholen) plus getrennte Leucht-Augen für ein unbeleuchtetes Material | entwurf |
+| steinwaechter | `engine/models/kreaturen/steinwaechter.js` | 11 m hoher Steinriese aus verwitterten Menhir-Blöcken (Moos, Gras auf dem Rücken, glimmende Runen, Runen-Brust) mit Gelenk-Gruppen und prozeduralen Posen | entwurf |
 | wolf | `engine/models/kreaturen/wolf.js` | Low-Poly-Wolf als Horden-Gegner (und Boss-Wolf per Skala): zwei Lauf-Bild-Geometrien (Vertexfarben) für InstancedMesh | entwurf |
 | astbaum | `engine/models/natur/astbaum.js` | Baum mit sichtbaren Ästen, feinen Zweigen und echten Blättern (Blatt-Büschel statt Kugel-Kronen) als EINE Geometrie mit weichen Normalen, Vertexfarben + Wind | entwurf |
 | baum-arten | `engine/models/natur/baum-arten.js` | Reine Parameter-Daten der Baumarten (Wuchs, Verzweigung, Laubform, Farben, Jahreszeiten) für baum-skelett/baum | entwurf |
@@ -395,7 +397,7 @@
 | bodendecker | pflanze-blume, pflanze-boden, pflanze-unterwuchs, worldgen-vegetation |
 | bogen | character-ausruestung, modul-kampf, riesenwald-teile |
 | boids | character-gruppe |
-| boss | boss, wolf |
+| boss | boss, steinwaechter, wolf |
 | brennend | element-reaktionen |
 | brille | character-parts-kopf, character-parts-zubehoer |
 | bromelie | pflanze-zonen |
@@ -512,8 +514,8 @@
 | gefaelle | welt-plan-formen |
 | gefroren | element-reaktionen |
 | gegenstand | register, beute, gegenstaende-daten, inventar, koerper, welt-dinge |
-| gegner | boss, gegner-lager, horde, irrlicht, keiler, ratte, wolf, horde-mesh, modul-gegner, minikarte |
-| geist | irrlicht |
+| gegner | boss, gegner-lager, horde, irrlicht, keiler, ratte, schemen, steinwaechter, wolf, horde-mesh, modul-gegner, minikarte |
+| geist | irrlicht, schemen |
 | gelaende | character-anim-hang, modul-welt, boden-anpassung, chunk-strom, gelaende-journal, terrain-farben, terrain-mesh, welt-aenderung |
 | gelenke | character-rig |
 | generator | worldgen |
@@ -587,7 +589,7 @@
 | insel | worldgen-presets, worldgen-shape, worldgen |
 | instanced | character-lod, kleinzeug |
 | instancedmesh | bau-instanzen, horde-mesh |
-| instancing | hase, keiler, ratte, reh, wolf, grosszauber-wand-ansicht, horde-mesh, fern-wald |
+| instancing | hase, keiler, ratte, reh, schemen, wolf, grosszauber-wand-ansicht, horde-mesh, fern-wald |
 | instanzen | laub-klumpen, bau-instanzen, lod-budget, natur-material, ueberblenden, gras-feld, scatter-mesh |
 | instanziert | gauss-wolke, laub-karten |
 | interaktion | interaktion, tueren |
@@ -637,7 +639,7 @@
 | koordinaten | kugel-region, nahwelt |
 | kopf | character-anim-blick, character-parts-haar, character-parts-hut, character-parts-kopf, figur-koerper-kopf |
 | korb | character-ausruestung |
-| kreatur | hase, irrlicht, keiler, ratte, reh, wolf |
+| kreatur | hase, irrlicht, keiler, ratte, reh, schemen, steinwaechter, wolf |
 | krieger | klassen-daten |
 | kristall | tempel, fundmodelle |
 | krit | kampf-werte |
@@ -662,7 +664,7 @@
 | leiste | faehigkeiten, modul-kampf, modul-zauber, hud, kampf-leiste, zauber-leiste |
 | leistung | qualitaet |
 | leucht | bau-licht, bau-instanzen |
-| leuchten | irrlicht |
+| leuchten | irrlicht, schemen |
 | licht | bau-licht, kronen-lichtkarte, licht-pool, mond, modul-dorf, himmel-stand, himmel |
 | lichtstrahlen | kronen-lichtkarte |
 | localStorage | speicher |
@@ -674,7 +676,7 @@
 | look | character-look, figur-material, psx, splat-look, figur-editor |
 | loop | schleife |
 | loot | beute |
-| lowpoly | bau-teile, bau-dorf-teile, haus, bau-licht, bau-markt, mauer, menhir, ruine, schmiede, taverne, tempel, bau-uebung, bau-vorrat, wachturm, bau-wegbau, character-parts, hase, irrlicht, keiler, ratte, reh, wolf, baum, fels-form, fels, kleinzeug, natur-basis, pflanze-bambus, pflanze-basis, pflanze-blume, pflanze-boden, pflanze-busch, pflanze-unterwuchs, pflanze-wueste, pflanze-zonen, riesenknochen, totholz-form, totholz, mesh-builder |
+| lowpoly | bau-teile, bau-dorf-teile, haus, bau-licht, bau-markt, mauer, menhir, ruine, schmiede, taverne, tempel, bau-uebung, bau-vorrat, wachturm, bau-wegbau, character-parts, hase, irrlicht, keiler, ratte, reh, schemen, steinwaechter, wolf, baum, fels-form, fels, kleinzeug, natur-basis, pflanze-bambus, pflanze-basis, pflanze-blume, pflanze-boden, pflanze-busch, pflanze-unterwuchs, pflanze-wueste, pflanze-zonen, riesenknochen, totholz-form, totholz, mesh-builder |
 | magie | element-reaktionen, grosszauber-riss, grosszauber-sturm, grosszauber-welle, grosszauber, zauber-daten, zauber, character-clips-zauber, zauber-effekte, modul-zauber |
 | magier | klassen-daten |
 | maler | splat-look |
@@ -692,7 +694,7 @@
 | mehrspieler | entitaeten, raum-gitter, schnappschuss-puffer, befehle, gelaende-journal |
 | meldung | hud |
 | menge | character-lod |
-| menhir | menhir, fundorte |
+| menhir | menhir, steinwaechter, fundorte |
 | menue | modul-oberflaeche, oberflaeche-fenster, menue |
 | merge | natur-basis, mesh-builder |
 | mesh | sdf-netz, character-model, character-parts-basis, character-parts, figur-haut, mesh-builder, scatter-mesh, terrain-mesh, wege-mesh |
@@ -704,7 +706,7 @@
 | mittelalter | bau-dorf-teile, bau-markt, bau-vorrat, bau-wegbau |
 | mmo | entitaeten, bedrohung, befehle, beute, boss, faehigkeiten-daten, faehigkeiten, gegenstaende-daten, gegner-lager, grosszauber-wand, grosszauber-welle, grosszauber, kampf-werte, kampf, klassen-daten, nahkampf-daten, nahkampf, progression, zustaende, character-lod, modul-dorf, modul-entitaeten, modul-fortschritt, modul-gegner, modul-oberflaeche, modul-welt, oberflaeche-fenster, spiel, chat, kampf-leiste, minikarte, ziel-rahmen, welt-regionen |
 | mobil | grosszauber-riss-ansicht, grosszauber-welle-ansicht |
-| modell | sdf-netz, sdf, character-model, hase, irrlicht, keiler, ratte, reh, wolf, mesh-builder |
+| modell | sdf-netz, sdf, character-model, hase, irrlicht, keiler, ratte, reh, schemen, steinwaechter, wolf, mesh-builder |
 | modul | modul-kern, modul-bewohner, modul-dorf, modul-entitaeten, modul-fortschritt, modul-gegner, modul-himmel, modul-kampf, modul-oberflaeche, modul-riesenwald, modul-spieler, modul-tutorial, modul-welt, modul-zauber, module-register, module, spiel |
 | modular | modul-teile |
 | mond | mond, modul-himmel, himmel-stand, himmel |
@@ -718,7 +720,8 @@
 | nachbearbeitung | splat-look |
 | nachricht | ereignisse |
 | nachschwingen | character-sekundaer |
-| nacht | kronen-lichtkarte, licht-pool, mond, modul-dorf, modul-himmel, himmel-stand, himmel |
+| nacht | schemen, kronen-lichtkarte, licht-pool, mond, modul-dorf, modul-himmel, himmel-stand, himmel |
+| nachtwesen | schemen |
 | nachwachsen | rohstoffe |
 | nadeln | astbaum, nadelbaum, natur-oberflaeche |
 | nahkampf | nahkampf-daten, nahkampf, modul-kampf |
@@ -815,7 +818,7 @@
 | ressource | faehigkeiten, kampf-leiste |
 | retro | psx |
 | rezept | register, rezepte |
-| riese | riesenknochen |
+| riese | steinwaechter, riesenknochen |
 | riesenbaum | laub-klumpen, riesenbaum-form, riesenbaum-krone, riesenbaum-netz, riesenbaum, modul-riesenwald, boden-anpassung, riesenwald-plan |
 | riesenwald | riesenwald-teile |
 | rig | character-pose, character-rig |
@@ -835,6 +838,7 @@
 | ruestung | gegenstaende-daten, kampf-werte |
 | ruhe | character-anim-idle |
 | ruine | ruine, fundorte |
+| rune | steinwaechter |
 | rückstoß | horde |
 | rüstung | character-parts-torso, figur-kleidung-oben |
 | saat | gauss-saat |
@@ -846,6 +850,7 @@
 | schal | character-parts-zubehoer |
 | schatten | kronen-lichtkarte, mond, qualitaet, modul-himmel, riesenwald-teile, himmel |
 | schaum | wasser-ufer, fluss-mesh, wasser-glanz |
+| schemen | schemen |
 | scherbe | kleinzeug |
 | schild | character-ausruestung, ziel-rahmen |
 | schilf | pflanze-boden |
@@ -911,8 +916,9 @@
 | staub | grosszauber-wand-ansicht |
 | steering | character-gruppe, character-steering-extra, character-steering |
 | steg | bau-dorf-teile |
-| stein | fels-form, fels |
+| stein | steinwaechter, fels-form, fels |
 | steinkreis | menhir, bau-wegbau, fundorte |
+| steinwaechter | steinwaechter |
 | sterne | himmel-stand, himmel |
 | steuerung | move-input |
 | stiefel | figur-kleidung-unten |
@@ -1389,7 +1395,7 @@ if (gedrueckt('rollen') && !ausdauer.zahle('rollen')) absicht.rollen = false;
 ausdauer.update(dt);              // Erholung (nach Verzögerung seit dem letzten Verbrauch)
 ```
 
-Genutzt von: – · Tags: ausdauer, stamina, sprint, klettern, schwimmen, rolle, erschoepft, gameplay · THREE: nein
+Genutzt von: erde · Tags: ausdauer, stamina, sprint, klettern, schwimmen, rolle, erschoepft, gameplay · THREE: nein
 
 ### bedrohung · `engine/gameplay/bedrohung.js` · v1.0.0 · entwurf
 Klassische Aggro-Tabelle: Bedrohung je Gegner und Quelle, Zielwechsel erst bei 110 %, Spott, Heilungs-Bedrohung
@@ -2040,7 +2046,7 @@ import { WAFFEN } from '../../engine/gameplay/nahkampf-daten.js';
 const s = WAFFEN.schwert.leicht[0]; // { clip:'schlagen', vorlauf, aktiv, nachlauf, schaden, reichweite, winkel, wucht, stoss, schritt }
 ```
 
-Genutzt von: – · Tags: kampf, nahkampf, waffe, kombo, daten, mmo · THREE: nein
+Genutzt von: erde · Tags: kampf, nahkampf, waffe, kombo, daten, mmo · THREE: nein
 
 ### nahkampf · `engine/gameplay/nahkampf.js` · v1.0.0 · entwurf
 Deterministischer Action-Nahkampf als reine Logik: Kombo-Kette, schwerer Schlag, Block/Parade, Ausweichen, Taumeln, Kegel-Treffer
@@ -2056,7 +2062,7 @@ nk.angriff('leicht');
 for (const e of nk.update(dt, { x, y, z, yaw }, [{ id:'wolf', x:1, y:0, z:2, radius:0.5 }])) if (e.typ === 'treffer') kampf.schade(...);
 ```
 
-Genutzt von: enklave, figuren · Tags: kampf, nahkampf, kombo, waffe, parade, ausweichen, block, mmo, deterministisch · THREE: nein
+Genutzt von: enklave, erde, figuren · Tags: kampf, nahkampf, kombo, waffe, parade, ausweichen, block, mmo, deterministisch · THREE: nein
 
 ### progression · `engine/gameplay/progression.js` · v1.0.0 · entwurf
 Stufen 1–15 (XP-Kurve), Talentpunkte, Klassen-Attribute pro Stufe und Talentbaum (3 Zweige × 4 Talente je Klasse) als reine Logik; werte() summiert Grund + Stufe + Talente + Ausrüstung
@@ -3320,6 +3326,39 @@ const hm = createHordeMesh({ modelle: { reh: reh.frames }, max: 30 });
 ```
 
 Genutzt von: erde · Tags: reh, wild, kreatur, jagd, tier, lowpoly, instancing, modell · THREE: ja
+
+### schemen · `engine/models/kreaturen/schemen.js` · v1.0.0 · entwurf
+Low-Poly-Schemen (Nachtwesen): ausgezehrt, gebeugt, überlange Arme, zerfetzte Schleier; drei Körper-Bilder (Gehen A/B, Ausholen) plus getrennte Leucht-Augen für ein unbeleuchtetes Material
+
+- `createSchemen({ seed, haut, schleier, augen, hoehe }) -> { frames:[geoGehenA, geoGehenB, geoAusholen], augen:geoAugen, hoehe, aufgerichtet, breite, dispose() }`
+
+```js
+import { createSchemen } from '../../engine/models/kreaturen/schemen.js';
+const s = createSchemen({ seed: 7 });
+const koerper = s.frames.map((g) => new THREE.InstancedMesh(g, standardMaterial(), 6));
+const augen = new THREE.InstancedMesh(s.augen, new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }), 6);
+// Blick nach +Z, Füße auf y = 0, gebeugt ≈ 1.6 m (aufgerichtet = Skala 1.31 → 2.1 m); der Kopf sitzt in allen Bildern gleich, Augen-Instanzen nutzen dieselbe Matrix
+```
+
+Genutzt von: erde · Tags: schemen, nachtwesen, kreatur, gegner, geist, nacht, lowpoly, instancing, leuchten, modell · THREE: ja
+
+### steinwaechter · `engine/models/kreaturen/steinwaechter.js` · v1.0.0 · entwurf
+11 m hoher Steinriese aus verwitterten Menhir-Blöcken (Moos, Gras auf dem Rücken, glimmende Runen, Runen-Brust) mit Gelenk-Gruppen und prozeduralen Posen
+
+- `createSteinwaechter({ seed, farbe }) -> { gruppe, gelenke, faust, brust, hoehe, dreiecke, drawCalls, pose, poseWerte, mische, setzeWerte, runeGlut, zerfall, dispose }`
+- `POSEN`
+- `REICH`
+
+```js
+import { createSteinwaechter } from '../../engine/models/kreaturen/steinwaechter.js';
+const r = createSteinwaechter({ seed: 3 });
+szene.add(r.gruppe);               // Füße auf y = 0, Blick nach +Z, 11 m hoch
+r.pose('gehen', zeit * 2);         // 'schlaf' | 'stehen' | 'gehen'(Phase) | 'ausholen'(0…1) | 'schlag'(0…1) | 'knien'(0…1) | 'aufstehen'(0…1) | 'stampfen'(0…1) | 'werfen'(0…1)
+r.runeGlut(1.4);                   // Helligkeit der Brust-Rune (unbeleuchtet sichtbar)
+for (const b of r.zerfall()) { }   // Blöcke { x, y, z, r, gross } im Modellrahmen für die Physik
+```
+
+Genutzt von: erde · Tags: steinwaechter, riese, kreatur, gegner, boss, stein, menhir, rune, lowpoly, modell · THREE: ja
 
 ### wolf · `engine/models/kreaturen/wolf.js` · v1.0.0 · entwurf
 Low-Poly-Wolf als Horden-Gegner (und Boss-Wolf per Skala): zwei Lauf-Bild-Geometrien (Vertexfarben) für InstancedMesh

@@ -14,6 +14,7 @@ export const EREIGNISSE = {
   unterDach: 'Spieler steht unter einem gebauten Dach (dienste.bau.unterDach)',
   feld: 'mindestens ein Beet (dienste.felder.beete)',
   fliegt: 'Gleiter-Flug (dienste.gleiter.fliegt; ohne Dienst reicht der Gleiter in der Tasche)',
+  fackelBrennt: 'Fackel brennt in der Hand (dienste.licht.fackel.brennt)',
 };
 
 /** Gegenstände, die parallel entstehende Module einführen (noch nicht in herstellen-daten NAMEN). Ziel bleibt bis dahin „kommt noch“. */
@@ -35,11 +36,18 @@ export const ZIELE = [
   { id: 'feuer', name: 'Erstes Feuer', schritte: [
     { id: 'feuer', art: 'ereignis', was: 'lagerfeuer', text: 'Baue ein Lagerfeuer', hinweis: '🔨 Bauen → Lagerfeuer (5 Steine, 3 Holz)' },
   ] },
+  { id: 'fackel', name: 'Licht in der Nacht', dienst: 'licht', schritte: [
+    { id: 'fackel', art: 'sammle', ding: 'fackel', text: 'Stelle Fackeln her', hinweis: '🧰 Herstellen → Fackel (1 Stock, 2 Fasern)' },
+    { id: 'anzuenden', art: 'ereignis', was: 'fackelBrennt', text: 'Zünde eine Fackel an', hinweis: '🔥 Fackel – Licht hält die Schemen der Nacht fern' },
+  ] },
   { id: 'speer', name: 'Erste Waffe', schritte: [
     { id: 'speer', art: 'sammle', ding: 'speer', text: 'Stelle einen Speer her', hinweis: '🧰 Herstellen: Seil aus 3 Fasern, dann Speer aus Stöcken, Stein und Seil' },
   ] },
   { id: 'jagd', name: 'Erste Jagd', schritte: [
     { id: 'fleisch', art: 'sammle', ding: 'fleisch', text: 'Erlege ein Tier', hinweis: 'Hasen und Rehe fliehen – anschleichen, „Nehmen“ schlägt zu' },
+  ] },
+  { id: 'schemen', name: 'Schatten vertreiben', dienst: 'kampf', schritte: [
+    { id: 'staub', art: 'sammle', ding: 'schattenstaub', text: 'Besiege einen Schemen', hinweis: 'Nachts im Dunkeln: ⚔ Schlagen, 🛡 Blocken, ↯ Ausweichen' },
   ] },
   { id: 'braten', name: 'Warme Mahlzeit', schritte: [
     { id: 'braten', art: 'sammle', ding: 'gebratenesFleisch', text: 'Brate Fleisch', hinweis: 'Am Lagerfeuer: 🧰 Herstellen → Gebratenes Fleisch' },
@@ -57,6 +65,9 @@ export const ZIELE = [
   { id: 'gleiter', name: 'Abheben', dienst: 'gleiter', schritte: [
     { id: 'bauen', art: 'sammle', ding: 'gleiter', text: 'Stelle einen Gleiter her', hinweis: 'An der Werkbank' },
     { id: 'flug', art: 'ereignis', was: 'fliegt', text: 'Fliege mit dem Gleiter', hinweis: 'Von einem Hügel springen' },
+  ] },
+  { id: 'waechter', name: 'Der Steinwächter', dienst: 'kampf', schritte: [
+    { id: 'rune', art: 'sammle', ding: 'runenstein', text: 'Besiege einen Steinwächter', hinweis: 'Schläft in alten Steinkreisen und erwacht nachts. Nach dem Faustschlag kniet er – dann die Brustrune treffen' },
   ] },
   { id: 'eisen', name: 'Eisenzeit', schritte: [
     { id: 'barren', art: 'sammle', ding: 'eisenbarren', text: 'Schmelze Eisen', hinweis: 'Eisenerz und Kohle in den Schmelzofen' },
