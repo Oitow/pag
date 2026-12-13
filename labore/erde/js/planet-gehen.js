@@ -32,7 +32,9 @@ export function createGehen(k) {
   function bauHoehe() {
     const bau = k.erwWelt.dienste.bau?.bodenUnter?.(cam) ?? null;
     const hof = k.hofprobe?.bodenUnter(cam, AUGE) ?? null;
-    return hof === null ? bau : Math.max(hof, bau ?? -Infinity);
+    const dorf = k.dorfprobe?.bodenUnter(cam, AUGE) ?? null;
+    const haus = dorf === null ? hof : Math.max(dorf, hof ?? -Infinity);
+    return haus === null ? bau : Math.max(haus, bau ?? -Infinity);
   }
   bGehen.onclick = () => {
     setzeGehen(!spieler.gehen);
@@ -77,6 +79,7 @@ export function createGehen(k) {
       if (d < r && d > 1e-4) cam.addScaledVector(tmp, (r - d) / d);
     }
     k.hofprobe?.schiebe(cam, AUGE);
+    k.dorfprobe?.schiebe(cam, AUGE);
     // Grabstellen: Tunnelwände schieben, Decke stoppt den Sprung
     if (loch.schiebe(cam, oben, AUGE).decke && spieler.fallV > 0) spieler.fallV = 0;
     return kleben;
