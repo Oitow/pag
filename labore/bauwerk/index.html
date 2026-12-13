@@ -9,20 +9,31 @@
 header,footer{padding:10px clamp(12px,4vw,36px);background:#18231e}h1{font-size:clamp(20px,4vw,30px);margin:0 0 7px}form{display:flex;flex-wrap:wrap;gap:7px 12px;align-items:end}label{display:grid;gap:2px;color:#ccd5c3;font-size:12px}
 select,button{background:#324338;padding:7px 10px;color:#fff;border:1px solid #728271;border-radius:6px;min-height:36px;font:inherit}button{cursor:pointer}select:focus-visible,button:focus-visible{outline:2px solid #e6b96f}
 main{position:relative;min-height:0}canvas{display:block;width:100%;height:100%;touch-action:none}footer{min-height:36px;color:#d1d9cb;font-size:13px}
+.teile,.gebaeude{display:contents}body[data-modus=gebaeude] .teile,body[data-modus=teile] .gebaeude{display:none}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 </head>
-<body>
+<body data-modus="gebaeude">
 <header><h1>Wildgrund · Asset-Baukasten</h1>
 <form aria-label="Bauteile" onsubmit="return false">
-<label>Ansicht<select id="objekt"><option value="haus">Musterhütte</option><option value="wand">Wand mit Tür</option><option value="fenster">Wand mit Fenster</option><option value="dach">Dach</option><option value="treppe">Treppe</option><option value="boden">Boden</option><option value="stuetze">Stütze</option><option value="gelaender">Geländer</option><option value="fundament">Fundament</option></select></label>
+<label>Ansicht<select id="objekt">
+<optgroup label="Gebäude (begehbar)"><option value="huette">Hütte</option><option value="haus">Haus</option><option value="taverne">Taverne</option><option value="turm">Turm</option><option value="ruine">Ruine</option></optgroup>
+<optgroup label="Bauteile"><option value="muster">Musterhütte</option><option value="wand">Wand mit Tür</option><option value="fenster">Wand mit Fenster</option><option value="dach">Dach</option><option value="treppe">Treppe</option><option value="boden">Boden</option><option value="stuetze">Stütze</option><option value="gelaender">Geländer</option><option value="fundament">Fundament</option></optgroup>
+</select></label>
+<span class="gebaeude">
+<label>Baustil<select id="gstil"><option value="">passend</option><option value="holz">Holz</option><option value="fachwerk">Fachwerk</option><option value="stein">Stein</option></select></label>
+<button id="seed" type="button">🎲 Anderes</button>
+<button id="tuer" type="button">Zur Tür</button>
+</span>
+<span class="teile">
 <label>Baustil<select id="stil"><option value="fachwerk">Fachwerk</option><option value="holz">Holz</option><option value="stein">Stein</option></select></label>
 <label>Dachform<select id="form"><option value="sattel">Satteldach</option><option value="pult">Pultdach</option><option value="zelt">Zeltdach</option></select></label>
 <button id="variante" type="button">Variante 1/5</button>
 <label style="display:flex;align-items:center;min-height:36px"><input type="checkbox" id="deko" checked> Hofdetails</label>
+</span>
 </form>
 </header>
-<main id="ansicht" aria-label="Drehbare 3D-Ansicht"></main>
+<main id="ansicht" aria-label="3D-Ansicht"></main>
 <footer id="info" aria-live="polite"></footer>
-<script type="module" src="./bauwerk.js"></script>
+<script type="module" src="./main.js"></script>
 </body></html>

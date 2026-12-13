@@ -7,7 +7,7 @@
  *   const plan = erzeugeBauplan({ seed: 7, art: 'haus' });
  *   const faellt = einsturz(plan, [3, 4]);   // ids der Teile, die ohne Halt mit einstürzen
  * @tags     bau, gebaeude, bauplan, zerstoerung, logik
- * @version  1.0.0
+ * @version  1.1.0
  * @status   entwurf
  * @three    nein
  */
@@ -112,7 +112,7 @@ export function erzeugeBauplan(opts = {}) {
   for (let i = 0; i < B; i++) for (let j = 0; j < T; j++)
     neu('dach', { x: cx(i), y: cy(G), z: cz(j), dreh: B > T ? 1 : 0, i, j, g: G, form: 'sattel' });
 
-  const plan = { seed, art, stil, breite: B, tiefe: T, geschosse: G, teile, eingang: { i: tuerI, j: tuerJ, x: cx(tuerI), z: cz(tuerJ) + RASTER / 2 } };
+  const plan = { seed, art, stil, breite: B, tiefe: T, geschosse: G, sockel: SOCKEL, teile, eingang: { i: tuerI, j: tuerJ, x: cx(tuerI), z: cz(tuerJ) + RASTER / 2 } };
   plan.kaputt = [];
   if (art === 'ruine') {
     // Dach weg, oben viele Wände weg, unten wenige; Rest stürzt per Stützgraph nach.
