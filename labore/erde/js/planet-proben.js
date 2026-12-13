@@ -9,6 +9,7 @@ export function createPlanetProben(k) {
   const { S, cam, vorn, oben, R, AUGE, spieler, fussHoehe, stollen, bildzeiten, melde, streuDa, WALDRAND_METER } = k;
   function hofBlick(t) {
     S.hofprobe?.frame(t, cam, vorn, n => { k.neigung = n; });
+    S.dorfprobe?.frame(t, cam, vorn, n => { k.neigung = n; });
   }
   function waldrandBlick(meter) {
     const d = oben.fromArray(S.waldrandRoute(meter));

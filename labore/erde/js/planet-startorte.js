@@ -12,7 +12,7 @@ import { MARKEN_INDEX, waldmarken } from './waldmassstab.js';
 
 export async function richteStartEin(k) {
   const {
-    AUGE, BERGAUF, BERGHOEHLE, CLUTTER, DAEMMERTEST, ERSTE_STUNDE, ERSTNACHT, FEUERHAND, FLUSSKEHRE, FLUSSRAST, GEBIRGSPILOT, GITTER, GRATBLICK, GRIFFPROBE, HANGAUSSCHNITT, HOFFLUG, HOFTEST, KUESTEN_LICHT, LICHTPROBE, MENUE, P, R, SEED, STREU_L, TALDEMO, VOXEL_MODUS, WALDRAND, WILDSTART, anker, betroffen, blick, boden, cam, daemmerOrt, eingriffe, erwWelt, feld, fussHoehe, geo, grasTeppich, inventar, ladeDaemmerwald, ladeText, landeAufPlanet, loch, melde, menueZeigen, natur, oben, orte, scene, setzeGehen, setzeOrt, sonneZu, speichern, sprungZumTurm, stand, stelleGespeichertenOrt, stollen, streuDa, strom, voxel, vorn, zw, hofBlick, waldrandBlick,
+    AUGE, BERGAUF, BERGHOEHLE, CLUTTER, DAEMMERTEST, ERSTE_STUNDE, ERSTNACHT, FEUERHAND, FLUSSKEHRE, FLUSSRAST, GEBIRGSPILOT, GITTER, GRATBLICK, GRIFFPROBE, HANGAUSSCHNITT, HOFFLUG, HOFTEST, DORFTEST, KUESTEN_LICHT, LICHTPROBE, MENUE, P, R, SEED, STREU_L, TALDEMO, VOXEL_MODUS, WALDRAND, WILDSTART, anker, betroffen, blick, boden, cam, daemmerOrt, eingriffe, erwWelt, feld, fussHoehe, geo, grasTeppich, inventar, ladeDaemmerwald, ladeText, landeAufPlanet, loch, melde, menueZeigen, natur, oben, orte, scene, setzeGehen, setzeOrt, sonneZu, speichern, sprungZumTurm, stand, stelleGespeichertenOrt, stollen, streuDa, strom, voxel, vorn, zw, hofBlick, waldrandBlick,
   } = k;
   const startOrt = P.get('ort');
   const landepunkt = leseLandepunkt(P.get('landung'));
@@ -242,6 +242,21 @@ export async function richteStartEin(k) {
     } else {
       setzeOrt('kueste');
       melde('Kein geeigneter Hofplatz in diesem Seed', false);
+    }
+  } else if (DORFTEST) {   // ?ort=dorf[&dorfblick=0…1][&gehen=1]: Dorf mit Bauplan-Gebäuden am Startort
+    const { createDorfprobe } = await import('./dorfprobe.js');
+    k.dorfprobe = createDorfprobe(scene, k.planet, [orte.kueste, orte.fluss, orte.wald], { seed: SEED });
+    if (k.dorfprobe) {
+      hofBlick(Number(P.get('dorfblick')) || 0);
+      setzeGehen(P.get('gehen') === '1');
+      zw.stelleOrtszeit(cam.clone().normalize().toArray(), 10.5);
+      zw.wetter.setze('klar', true);
+      zw.tempo = 0;
+      MENUE.auf = false;
+      menueZeigen();
+    } else {
+      setzeOrt('kueste');
+      melde('Kein geeigneter Dorfplatz in diesem Seed', false);
     }
   } else if (gespeicherterSpawn || !startOrt || startOrt === 'start' || startOrt === 'turm') {
     if (gespeicherterSpawn) landeAufPlanet(gespeicherterSpawn);

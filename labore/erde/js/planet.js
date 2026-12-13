@@ -59,12 +59,12 @@ import { createPlanetProben } from './planet-proben.js';
 import { createPlanetSteuerung } from './planet-steuerung.js';
 
 import { P, SCHALTER } from './planet-schalter.js';
-const { TALDEMO, HOFTEST, GEBIRGSPILOT, GRAT, GRATBLICK, BERGAUF, BERGHOEHLE, FLUSSKEHRE, FLUSSRAST, SZENEN_SCHALTER, ERSTE_STUNDE, WILDSTART, ERSTNACHT, FEUERHAND, GRIFFPROBE, CLUTTER, PILOT, DAEMMERTEST, DAEMMER_AN, HOFFLUG, HANGAUSSCHNITT, HANGBILD, KUESTEN_LICHT, LICHTPROBE, WALDRAND, WALDSTIL, WALDERDE, LICHTSTIL, SEED, R, ATMO } = SCHALTER;
+const { TALDEMO, HOFTEST, DORFTEST, GEBIRGSPILOT, GRAT, GRATBLICK, BERGAUF, BERGHOEHLE, FLUSSKEHRE, FLUSSRAST, SZENEN_SCHALTER, ERSTE_STUNDE, WILDSTART, ERSTNACHT, FEUERHAND, GRIFFPROBE, CLUTTER, PILOT, DAEMMERTEST, DAEMMER_AN, HOFFLUG, HANGAUSSCHNITT, HANGBILD, KUESTEN_LICHT, LICHTPROBE, WALDRAND, WALDSTIL, WALDERDE, LICHTSTIL, SEED, R, ATMO } = SCHALTER;
 const ersteStunde = ERSTE_STUNDE ? createErsteStunde() : null;
 const lichtWerte = {};
 // Zustand der Proben/Startorte (planet-startorte.js liest und setzt ihn über dasselbe Objekt)
 const S = { griffprobe: null, handfeuer: null, wildgrundClutter: null, clutterTasche: null, berghoehle: null, hoehlenpfad: null, hoehleBetreten: false, bergauf: null, bergpfad: null, bergFrei: null,
-  gebirgspilot: null, flusskehre: null, flussZiel: 0, wildstartFunde: null, daemmerwald: null, daemmerLaden: false, hofprobe: null, hoflauf: null, hofFliegt: false,
+  gebirgspilot: null, flusskehre: null, flussZiel: 0, wildstartFunde: null, daemmerwald: null, daemmerLaden: false, hofprobe: null, dorfprobe: null, hoflauf: null, hofFliegt: false,
   waldrandRoute: null, waldrandMeter: null, waldrandLaeuft: false, kuestenSonne: null, taldemo: undefined };
 const SONNE = new THREE.Vector3(0.75, 0.45, 0.48).normalize();
 const MAX_STUFE = maxStufeFuer(R, ZELLEN, 1.0);    // feinste Kacheln: ~1 m Punktabstand
@@ -77,7 +77,7 @@ const ELEMENTTEST = AUSBRUCH || ELEMENTE;
 if (ELEMENTTEST && !P.has('sicht')) P.set('sicht','4');
 const spielstand = createPlanetSpeicher({
   storage: ELEMENTTEST || GRAT || GRATBLICK ? null : undefined,
-  seed: SEED, radius: R, laden: !ELEMENTTEST && !GRAT && !GRATBLICK && !GRIFFPROBE && !DAEMMERTEST && !HOFTEST && !KUESTEN_LICHT && !LICHTPROBE && !WALDRAND.probe && !PILOT && !TALDEMO && !P.has('neu') && !P.has('test'), aus: ELEMENTTEST || GRAT || GRATBLICK || GRIFFPROBE || DAEMMERTEST || HOFTEST || !!KUESTEN_LICHT || !!LICHTPROBE || WALDRAND.probe || PILOT || TALDEMO || P.has('test'),
+  seed: SEED, radius: R, laden: !ELEMENTTEST && !GRAT && !GRATBLICK && !GRIFFPROBE && !DAEMMERTEST && !HOFTEST && !DORFTEST && !KUESTEN_LICHT && !LICHTPROBE && !WALDRAND.probe && !PILOT && !TALDEMO && !P.has('neu') && !P.has('test'), aus: ELEMENTTEST || GRAT || GRATBLICK || GRIFFPROBE || DAEMMERTEST || HOFTEST || DORFTEST || !!KUESTEN_LICHT || !!LICHTPROBE || WALDRAND.probe || PILOT || TALDEMO || P.has('test'),
   hole: () => spielstandDaten(),
   beiFehler: (grund) => melde(grund === 'konflikt' ? 'Anderer Tab hat gespeichert – bitte neu laden' :
     grund === 'unlesbar' ? 'Spielstand nicht lesbar – Überschreiben gesperrt' : 'Spielstand nicht gesichert – Browser-Speicher voll oder gesperrt', false),
@@ -101,7 +101,7 @@ spieleStandNach({ stand, journal, planet, VOXEL_MODUS, R });
 const renderer = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: P.get('logtiefe') !== 'aus' });   // ?logtiefe=aus nur zum Messen (Tiefenfehler!)
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 // Kontextverlust (Android beim App-Wechsel): sofort sichern, Hinweis mit „Weiter“/„Neu laden“ statt schwarzem Bild
-createKontextWache({ canvas: renderer.domElement, sichern: () => spielstand.jetzt(), gesichert: !(ELEMENTTEST || GRIFFPROBE || DAEMMERTEST || HOFTEST || KUESTEN_LICHT || LICHTPROBE || WALDRAND.probe || PILOT || TALDEMO || P.get('test')) });
+createKontextWache({ canvas: renderer.domElement, sichern: () => spielstand.jetzt(), gesichert: !(ELEMENTTEST || GRIFFPROBE || DAEMMERTEST || HOFTEST || DORFTEST || KUESTEN_LICHT || LICHTPROBE || WALDRAND.probe || PILOT || TALDEMO || P.get('test')) });
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 // Filmische Tonwerte: helle Sonne ohne ausgebrannte Flächen, satte Schatten (Himmel-Hintergrund bleibt unberührt)
@@ -170,7 +170,7 @@ const kachel = createPlanetKacheln({
 const { z: kz, welt, fernU, fernMat, markenMat, markenMeshes, markenAktualisieren, bodenNetz, fussHoehe, dispatch, STREU_L, streuDa, betroffen } = kachel;
 const natur = createNatur(scene, {
   istWeg: eingriffe.istWeg, renderer, bodenNetz, waldboden: WALDRAND.neu, kronenfilter: P.get('kronenfilter') !== 'alt', kronenprobe: WALDSTIL && P.get('kronen') !== 'alt',
-  freihalten: AUSBRUCH || HOFTEST || DAEMMER_AN || BERGAUF ? (x,y,z,art) => S.ausbruch?.frei(x,y,z) || S.hofprobe?.frei(x,y,z) || S.daemmerwald?.frei(x,y,z,art) || S.bergFrei?.(x,y,z,art) : null,
+  freihalten: AUSBRUCH || HOFTEST || DORFTEST || DAEMMER_AN || BERGAUF ? (x,y,z,art) => S.ausbruch?.frei(x,y,z) || S.hofprobe?.frei(x,y,z) || S.dorfprobe?.frei(x,y,z) || S.daemmerwald?.frei(x,y,z,art) || S.bergFrei?.(x,y,z,art) : null,
   kleinerAtlas: navigator.maxTouchPoints > 0 || innerWidth < 700 || P.get('grafik') === 'Niedrig',
 });
 
@@ -329,6 +329,7 @@ const gehModul = createGehen({
   get erwWelt() { return erwWelt; },
   get turm() { return turmT.turm; },
   get hofprobe() { return S.hofprobe; },
+  get dorfprobe() { return S.dorfprobe; },
   get daemmerwald() { return S.daemmerwald; },
   get taldemo() { return S.taldemo; }, set taldemo(v) { S.taldemo = v; },
   get hoflauf() { return S.hoflauf; }, set hoflauf(v) { S.hoflauf = v; },
@@ -387,7 +388,7 @@ const { h: ah, inventarText, zielAnzeigen } = aktionenHud;
 const { M: MENUE, zeigen: menueZeigen, sichern: menueSichern } = createPlanetMenue({ P, storage: ELEMENTTEST || GRIFFPROBE || WALDRAND.probe || PILOT ? null : undefined });
 const bildzeiten = P.get('messung') === '1' ? createPlanetMessung() : null;
 if (bildzeiten) document.addEventListener('visibilitychange', bildzeiten.pausieren);
-if (P.get('debug') || bildzeiten) window.__erde = { get elemente(){return S.elemente;}, get ausbruch(){return S.ausbruch;}, ui, gelaende, journal, natur, erweiterung: (n) => erw?.module.find((m) => m.name === n) ?? null, renderer, scene, grasTeppich, schatten, zw, camera, cam, blick, regionen, nahwelt, get loseDinge() { return erw?.module.find((m) => m.name === 'loseDinge') ?? null; }, get kacheln() { return info; }, get dispatch() { return { ...dispatch.bericht(), aktiv: kz.worker.reduce((n,w)=>n+w.offen.size,0), worker:kz.worker.length }; }, get hofprobe() { return S.hofprobe; }, get daemmerwald() { return S.daemmerwald?.info ?? null; },
+if (P.get('debug') || bildzeiten) window.__erde = { get elemente(){return S.elemente;}, get ausbruch(){return S.ausbruch;}, ui, gelaende, journal, natur, erweiterung: (n) => erw?.module.find((m) => m.name === n) ?? null, renderer, scene, grasTeppich, schatten, zw, camera, cam, blick, regionen, nahwelt, get loseDinge() { return erw?.module.find((m) => m.name === 'loseDinge') ?? null; }, get kacheln() { return info; }, get dispatch() { return { ...dispatch.bericht(), aktiv: kz.worker.reduce((n,w)=>n+w.offen.size,0), worker:kz.worker.length }; }, get hofprobe() { return S.hofprobe; }, get dorfprobe() { return S.dorfprobe; }, get daemmerwald() { return S.daemmerwald?.info ?? null; },
   hofBlick: wert => { if (Number.isFinite(wert)) { S.hoflauf = null; hofBlick(wert); } },
   get hangbild() { return wasserU.uHangBild?.value === 1; }, schalteHangbild(neu,bedeckt) {
     if (!HANGAUSSCHNITT) return;
@@ -588,6 +589,7 @@ S.clutterTasche?.update(cam,naturAn,jetzt / 1000);
   atmo.position.set(-cam.x, -cam.y, -cam.z);
   anker.position.set(-cam.x, -cam.y, -cam.z);
   S.hofprobe?.aktualisieren(cam);
+  S.dorfprobe?.aktualisieren(cam);
   if (!S.daemmerLaden && daemmerZentrum && cam.distanceToSquared(daemmerZentrum) < (DAEMMER_FERN+235)**2) ladeDaemmerwald();
   S.daemmerwald?.update(cam);
   probenBerg(dt, geladen);
@@ -670,7 +672,7 @@ S.clutterTasche?.update(cam,naturAn,jetzt / 1000);
   // Schatten nur nah am Boden und wenn die Sonne scheint; Wolken machen sie weich/blass
   const schattenStaerke = licht?.schatten ?? (0.85 * (1 - 0.75 * wolken));
   const schattenAn = G_OPT.schatten > 0 && hoeheBoden < 300 && hs > -0.03 && (!licht || schattenStaerke > 0.001) && !stufenFarben;
-  schatten.update(cam, SONNE, schattenAn, `${feld.version}/${eingriffe.version}/${nahZeichen}:${nahN}/${natur.info.anzahl}/${natur.info.dreiecke}/${erwWelt.dienste.bau?.version ?? 0}/${S.hofprobe?.signatur ?? 0}/${S.daemmerwald?.signatur ?? 0}`,
+  schatten.update(cam, SONNE, schattenAn, `${feld.version}/${eingriffe.version}/${nahZeichen}:${nahN}/${natur.info.anzahl}/${natur.info.dreiecke}/${erwWelt.dienste.bau?.version ?? 0}/${S.hofprobe?.signatur ?? 0}/${S.dorfprobe?.signatur ?? 0}/${S.daemmerwald?.signatur ?? 0}`,
     schattenStaerke);
   // Bergschatten (bis 1,6 km): solange die Sonne über dem Horizont steht und man nicht hoch im Himmel ist
   const fernSchatten = licht?.fernSchatten ?? (0.8 * (1 - 0.75 * wolken) * THREE.MathUtils.smoothstep(hs, 0, 0.06));
@@ -743,7 +745,7 @@ const { hofBlick, waldrandBlick, lauf: probenLauf, berg: probenBerg } = createPl
 });
 // Startorte, Testszenen und Zauberwerkstatt: ausgelagert nach planet-startorte.js (veränderliche let-Variablen gehen als Zugriffsfunktionen hinein)
 await richteStartEin(Object.defineProperties(S, Object.getOwnPropertyDescriptors({
-  AUGE, BERGAUF, BERGHOEHLE, CLUTTER, DAEMMERTEST, ERSTE_STUNDE, ERSTNACHT, FEUERHAND, FLUSSKEHRE, FLUSSRAST, GEBIRGSPILOT, GITTER, GRATBLICK, GRIFFPROBE, HANGAUSSCHNITT, HOFFLUG, HOFTEST, KUESTEN_LICHT, LICHTPROBE, MENUE, P, R, SEED, STREU_L, TALDEMO, VOXEL_MODUS, WALDRAND, WILDSTART, anker, betroffen, blick, boden, cam, daemmerOrt, eingriffe, erwWelt, feld, fussHoehe, geo, grasTeppich, inventar, ladeDaemmerwald, ladeText, landeAufPlanet, loch, melde, menueZeigen, natur, oben, orte, scene, setzeGehen, setzeOrt, sonneZu, speichern, sprungZumTurm, stand, stelleGespeichertenOrt, stollen, streuDa, strom, voxel, vorn, zw, hofBlick, waldrandBlick,
+  AUGE, BERGAUF, BERGHOEHLE, CLUTTER, DAEMMERTEST, ERSTE_STUNDE, ERSTNACHT, FEUERHAND, FLUSSKEHRE, FLUSSRAST, GEBIRGSPILOT, GITTER, GRATBLICK, GRIFFPROBE, HANGAUSSCHNITT, HOFFLUG, HOFTEST, DORFTEST, KUESTEN_LICHT, LICHTPROBE, MENUE, P, R, SEED, STREU_L, TALDEMO, VOXEL_MODUS, WALDRAND, WILDSTART, anker, betroffen, blick, boden, cam, daemmerOrt, eingriffe, erwWelt, feld, fussHoehe, geo, grasTeppich, inventar, ladeDaemmerwald, ladeText, landeAufPlanet, loch, melde, menueZeigen, natur, oben, orte, scene, setzeGehen, setzeOrt, sonneZu, speichern, sprungZumTurm, stand, stelleGespeichertenOrt, stollen, streuDa, strom, voxel, vorn, zw, hofBlick, waldrandBlick,
   verforme,
   get planet() { return planet; }, set planet(v) { planet = v; },
   get massiv() { return massiv; }, set massiv(v) { massiv = v; },

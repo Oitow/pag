@@ -8,6 +8,7 @@ import { waldrandSchalter } from './waldrand.js';
 export const P = new URLSearchParams(location.search);
 const TALDEMO = P.get('ort') === 'talflug';
 const HOFTEST = P.get('ort') === 'hofprobe';
+const DORFTEST = P.get('ort') === 'dorf';
 const GEBIRGSPILOT = P.get('ort') === 'gebirgspilot';
 const GRAT = GEBIRGSPILOT && P.get('grat') === 'schulter';
 const GRATBLICK = GEBIRGSPILOT && P.get('panorama') === '1' && P.get('gratblick') === '1';
@@ -45,4 +46,4 @@ const SEED = +(P.get('seed') || 7);
 const R = (+(P.get('r') || 100)) * 1000;          // Radius in m (Standard 100 km)
 const ATMO = R * 0.25;                             // Dicke der Lufthülle (Himmel wird ab ~6 km dunkler)
 
-export const SCHALTER = Object.freeze({ TALDEMO, HOFTEST, GEBIRGSPILOT, GRAT, GRATBLICK, BERGAUF, BERGHOEHLE, FLUSSKEHRE, FLUSSRAST, SZENEN_SCHALTER, ERSTE_STUNDE, WILDSTART, ERSTNACHT, FEUERHAND, GRIFFPROBE, CLUTTER, PILOT, DAEMMERTEST, DAEMMER_AN, HOFFLUG, HANGAUSSCHNITT, HANGBILD, KUESTEN_LICHT, LICHTPROBE, WALDRAND, WALDSTIL, WALDERDE, LICHTSTIL, SEED, R, ATMO });
+export const SCHALTER = Object.freeze({ TALDEMO, HOFTEST, DORFTEST, GEBIRGSPILOT, GRAT, GRATBLICK, BERGAUF, BERGHOEHLE, FLUSSKEHRE, FLUSSRAST, SZENEN_SCHALTER, ERSTE_STUNDE, WILDSTART, ERSTNACHT, FEUERHAND, GRIFFPROBE, CLUTTER, PILOT, DAEMMERTEST, DAEMMER_AN, HOFFLUG, HANGAUSSCHNITT, HANGBILD, KUESTEN_LICHT, LICHTPROBE, WALDRAND, WALDSTIL, WALDERDE, LICHTSTIL, SEED, R, ATMO });
