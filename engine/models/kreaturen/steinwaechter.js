@@ -1,68 +1,28 @@
 /**
  * @modul    steinwaechter
  * @zweck    11 m hoher Steinriese aus verwitterten Menhir-Blöcken (Moos, Gras auf dem Rücken, glimmende Runen, Runen-Brust) mit Gelenk-Gruppen und prozeduralen Posen
- * @api      createSteinwaechter({ seed, farbe }) -> { gruppe, gelenke, faust, brust, hoehe, dreiecke, drawCalls, pose, poseWerte, mische, setzeWerte, runeGlut, zerfall, dispose } ; POSEN ; REICH
+ * @api      createSteinwaechter({ seed, farbe }) -> { gruppe, gelenke, faust, brust, hoehe, dreiecke, drawCalls, pose, poseWerte, mische, setzeWerte(w, boden?), runeGlut, zerfall, dispose } ; POSEN ; REICH
  * @beispiel
  *   import { createSteinwaechter } from '../../engine/models/kreaturen/steinwaechter.js';
  *   const r = createSteinwaechter({ seed: 3 });
  *   szene.add(r.gruppe);               // Füße auf y = 0, Blick nach +Z, 11 m hoch
  *   r.pose('gehen', zeit * 2);         // 'schlaf' | 'stehen' | 'gehen'(Phase) | 'ausholen'(0…1) | 'schlag'(0…1) | 'knien'(0…1) | 'aufstehen'(0…1) | 'stampfen'(0…1) | 'werfen'(0…1)
+ *   r.setzeWerte(r.poseWerte('knien', 1), { l: 0.3, r: 0 });   // Fäuste nie unter den Boden (Höhe unter jeder Faust)
  *   r.runeGlut(1.4);                   // Helligkeit der Brust-Rune (unbeleuchtet sichtbar)
  *   for (const b of r.zerfall()) { }   // Blöcke { x, y, z, r, gross } im Modellrahmen für die Physik
  * @tags     steinwaechter, riese, kreatur, gegner, boss, stein, menhir, rune, lowpoly, modell
- * @version  1.0.0
+ * @version  1.1.0
  * @status   entwurf
  * @three    ja
  */
 import * as THREE from 'three';
 import { createMeshBuilder, standardMaterial } from '../../render/mesh-builder.js';
 import { rng } from '../../core/rng.js';
+import { GROESSE, poseWerte, mische, hueftHoehe, faustUeberBoden } from './steinwaechter-posen.js';
 
-/** Länge der Beine (Hüfte über dem Boden im Stehen = 5 m) und Reichweite der Faust beim Schlag (m vor dem Fuß) */
-export const BEIN = 5.0;
-export const GROESSE = 0.87;   // Baumaß → Meter: gebaut mit 12,6 m Gesamthöhe inkl. Gras, sichtbar 11 m
-export const REICH = 4.9;      // Faust-Aufprall beim Schlag: m vor der Hüfte (Wert nach Messung im Test)
+// Posen, Mischen und die Gelenkkette als reine Zahlen: steinwaechter-posen.js (ohne THREE, eigener Test)
+export { BEIN, GROESSE, REICH, STEHEN, POSEN, mische, poseWerte } from './steinwaechter-posen.js';
 const C = { stein: '#7b786f', dunkel: '#55534d', hell: '#9b978a', moos: '#506d30', moos2: '#6f8c3d', flechte: '#b4b784', gras: '#7da345', gras2: '#a0b852', glut: '#ffb347', glut2: '#ff7a1a' };
-
-// ---- Posen: Zahlenwerte je Gelenk (Radiant, hy in m). Links = −x, rechts = +x. olz/orz = Arm nach außen.
-export const STEHEN = { hy: 5, rx: 0.05, ry: 0, rz: 0, kx: 0, ky: 0, olx: 0, olz: 0.12, ulx: -0.15, orx: 0, orz: 0.12, urx: -0.15, blx: 0, brx: 0 };
-const mit = (o) => ({ ...STEHEN, ...o });
-export const POSEN = {
-  schlaf: mit({ hy: 1.35, rx: 1.2, kx: 0.55, olx: -1.7, ulx: -0.9, orx: -1.7, urx: -0.9, blx: -1.3, brx: -1.3, olz: 0.3, orz: 0.3 }),
-  ausholen: mit({ rx: -0.3, kx: -0.25, olx: -0.5, ulx: -0.5, orx: -2.4, urx: -0.5, olz: 0.2, orz: 0.1 }),
-  schlag: mit({ hy: 3.9, rx: 0.85, kx: 0.3, olx: -0.8, ulx: -0.3, orx: -1.28, urx: -0.1, blx: -0.68, brx: 0.68 }),
-  knien: mit({ hy: 0.85, rx: 0.55, kx: 0.35, olx: -1.1, ulx: -0.6, orx: -1.1, urx: -0.6, blx: -1.4, brx: 1.4 }),
-  grab: mit({ hy: 3.3, rx: 0.9, kx: 0.4, olx: -0.35, ulx: -0.1, orx: -0.35, urx: -0.1, blx: -0.85, brx: 0.85 }),
-  hoch: mit({ hy: 4.6, rx: -0.3, kx: -0.2, olx: -2.4, ulx: -0.6, orx: -2.4, urx: -0.6, blx: -0.4, brx: 0.4 }),
-  wurf: mit({ hy: 4.6, rx: 0.5, kx: 0.2, olx: -1.2, ulx: -0.2, orx: -1.2, urx: -0.2, blx: -0.4, brx: 0.4 }),
-  stampf: mit({ hy: 4.6, rx: -0.15, olx: 0.3, orx: -0.3, blx: 0.1, brx: -0.9 }),
-};
-const glatt = (k) => { k = Math.min(1, Math.max(0, k)); return k * k * (3 - 2 * k); };
-/** Mischt zwei Posenwerte (k 0…1) → neue Werte */
-export function mische(a, b, k) { const o = {}; for (const n in STEHEN) o[n] = a[n] + (b[n] - a[n]) * k; return o; }
-/** Werte einer benannten Pose; t je nach Pose (siehe @beispiel) */
-export function poseWerte(name, t = 0) {
-  switch (name) {
-    case 'stehen': return { ...STEHEN };
-    case 'schlaf': return { ...POSEN.schlaf };
-    case 'gehen': {
-      const s = Math.sin(t), o = { ...STEHEN };
-      o.blx = 0.45 * s; o.brx = -0.45 * s; o.hy = BEIN * Math.cos(0.45 * Math.abs(s)) + 0.02;
-      o.olx = -0.3 * s; o.orx = 0.3 * s; o.ry = 0.12 * s; o.rz = 0.03 * Math.cos(t); o.rx = 0.1; o.ky = -0.1 * s;
-      return o;
-    }
-    case 'ausholen': return mische(STEHEN, POSEN.ausholen, glatt(t));
-    case 'schlag': return mische(POSEN.ausholen, POSEN.schlag, Math.min(1, Math.max(0, t)) ** 2);
-    case 'knien': return mische(POSEN.schlag, POSEN.knien, glatt(t));
-    case 'aufstehen': return mische(POSEN.knien, STEHEN, glatt(t));
-    case 'stampfen': return t < 0.6 ? mische(STEHEN, POSEN.stampf, glatt(t / 0.6)) : mische(POSEN.stampf, STEHEN, glatt((t - 0.6) / 0.4));
-    case 'werfen':
-      if (t < 0.45) return mische(STEHEN, POSEN.grab, glatt(t / 0.45));
-      if (t < 0.75) return mische(POSEN.grab, POSEN.hoch, glatt((t - 0.45) / 0.3));
-      return mische(POSEN.hoch, POSEN.wurf, glatt((t - 0.75) / 0.25));
-    default: return { ...STEHEN };
-  }
-}
 
 // ---- Bau
 /** Säule aus Blöcken von a nach c (y-Richtung, x/z fest) */
@@ -195,9 +155,11 @@ export function createSteinwaechter({ seed = 1 } = {}) {
   const gelenke = { hueft, rumpf, kopf, armL: oL, armR: oR, unterL: uL, unterR: uR, beinL: bL, beinR: bR };
   const farbe0 = basis.color.clone();
 
-  function setzeWerte(w) {
+  /** boden (optional) = { l, r }: Bodenhöhe unter den Fäusten in m relativ zum Boden an den Füßen → Fäuste bleiben darüber */
+  function setzeWerte(w, boden = null) {
+    if (boden) w = faustUeberBoden(w, boden);
     // Füße nie unter den Boden
-    hueft.position.y = Math.max(w.hy, BEIN * Math.cos(w.blx), BEIN * Math.cos(w.brx));
+    hueft.position.y = hueftHoehe(w);
     rumpf.rotation.set(w.rx, w.ry, w.rz); kopf.rotation.set(w.kx, w.ky, 0);
     oL.rotation.set(w.olx, 0, -w.olz); oR.rotation.set(w.orx, 0, w.orz);
     uL.rotation.x = w.ulx; uR.rotation.x = w.urx; bL.rotation.x = w.blx; bR.rotation.x = w.brx;

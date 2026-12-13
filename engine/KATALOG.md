@@ -134,6 +134,7 @@
 | ratte | `engine/models/kreaturen/ratte.js` | Low-Poly-Riesenratte als Horden-Gegner: liefert zwei Lauf-Bild-Geometrien (Vertexfarben) für InstancedMesh | entwurf |
 | reh | `engine/models/kreaturen/reh.js` | Low-Poly-Reh (Wild, scheu): schlanker Rumpf, langer Hals, große Ohren, weißer Spiegel, Bock mit kleinem Gehörn; zwei Lauf-Bild-Geometrien (Vertexfarben) für InstancedMesh | entwurf |
 | schemen | `engine/models/kreaturen/schemen.js` | Low-Poly-Schemen (Nachtwesen): ausgezehrt, gebeugt, überlange Arme, zerfetzte Schleier; drei Körper-Bilder (Gehen A/B, Ausholen) plus getrennte Leucht-Augen für ein unbeleuchtetes Material | entwurf |
+| steinwaechter-posen | `engine/models/kreaturen/steinwaechter-posen.js` | Posen des Steinwächters als reine Zahlen (ohne THREE): Werte je Gelenk, Mischen, Faust-Lage per Vorwärtskinematik und Faust über dem Boden halten | entwurf |
 | steinwaechter | `engine/models/kreaturen/steinwaechter.js` | 11 m hoher Steinriese aus verwitterten Menhir-Blöcken (Moos, Gras auf dem Rücken, glimmende Runen, Runen-Brust) mit Gelenk-Gruppen und prozeduralen Posen | entwurf |
 | wolf | `engine/models/kreaturen/wolf.js` | Low-Poly-Wolf als Horden-Gegner (und Boss-Wolf per Skala): zwei Lauf-Bild-Geometrien (Vertexfarben) für InstancedMesh | entwurf |
 | astbaum | `engine/models/natur/astbaum.js` | Baum mit sichtbaren Ästen, feinen Zweigen und echten Blättern (Blatt-Büschel statt Kugel-Kronen) als EINE Geometrie mit weichen Normalen, Vertexfarben + Wind | entwurf |
@@ -393,7 +394,7 @@
 | bluete | phaenologie |
 | bluetenblaetter | pflanze-zonen |
 | blume | pflanze-blume, pflanze-boden, pflanze-formen |
-| boden | element-reaktionen, grosszauber-wand, zauber-anzeige, boden-anpassung, gras-feld, wege-lage, worldgen-adapter |
+| boden | element-reaktionen, grosszauber-wand, steinwaechter-posen, zauber-anzeige, boden-anpassung, gras-feld, wege-lage, worldgen-adapter |
 | bodendecker | pflanze-blume, pflanze-boden, pflanze-unterwuchs, worldgen-vegetation |
 | bogen | character-ausruestung, modul-kampf, riesenwald-teile |
 | boids | character-gruppe |
@@ -469,6 +470,7 @@
 | farben | bau-basis, figur-editor, himmel-stand, terrain-farben |
 | farn | pflanze-boden, pflanze-unterwuchs |
 | fass | behaelter, bau-vorrat |
+| faust | steinwaechter-posen |
 | fbm | worldgen-height |
 | feder | character-sekundaer |
 | felder | modul-dorf |
@@ -620,6 +622,7 @@
 | kette | character-parts-zubehoer |
 | keyframe | character-clips-mehr, character-clips-zauber, character-clips |
 | ki | bedrohung, character-brain, character-gruppe, character-sinne, character-steering-extra, character-steering, horde |
+| kinematik | steinwaechter-posen |
 | kippen | kippkoerper |
 | kiste | bau-vorrat |
 | klang | klang |
@@ -774,7 +777,7 @@
 | poisson | worldgen-scatter |
 | polygon | impostor-umriss |
 | pool | licht-pool |
-| pose | character-pose |
+| pose | character-pose, steinwaechter-posen |
 | postprocessing | splat-look |
 | preset | follow-camera |
 | presets | worldgen-presets |
@@ -809,6 +812,7 @@
 | registry | natur-assets |
 | reh | reh |
 | reichweite | faehigkeiten, interaktion |
+| rein | steinwaechter-posen |
 | render | baum-impostor, grosszauber-mesh, grosszauber-riss-ansicht, grosszauber-sturm-ansicht, grosszauber-wand-ansicht, grosszauber-welle-ansicht, impostor-umriss, kronen-lichtkarte, laub-karten, lod-budget, natur-material, natur-oberflaeche, sichtgroessen-lod, ueberblenden, gras-feld |
 | render-target | kronen-lichtkarte |
 | renderer | spiel |
@@ -818,7 +822,7 @@
 | ressource | faehigkeiten, kampf-leiste |
 | retro | psx |
 | rezept | register, rezepte |
-| riese | steinwaechter, riesenknochen |
+| riese | steinwaechter-posen, steinwaechter, riesenknochen |
 | riesenbaum | laub-klumpen, riesenbaum-form, riesenbaum-krone, riesenbaum-netz, riesenbaum, modul-riesenwald, boden-anpassung, riesenwald-plan |
 | riesenwald | riesenwald-teile |
 | rig | character-pose, character-rig |
@@ -918,7 +922,7 @@
 | steg | bau-dorf-teile |
 | stein | steinwaechter, fels-form, fels |
 | steinkreis | menhir, bau-wegbau, fundorte |
-| steinwaechter | steinwaechter |
+| steinwaechter | steinwaechter-posen, steinwaechter |
 | sterne | himmel-stand, himmel |
 | steuerung | move-input |
 | stiefel | figur-kleidung-unten |
@@ -3342,10 +3346,33 @@ const augen = new THREE.InstancedMesh(s.augen, new THREE.MeshBasicMaterial({ ver
 
 Genutzt von: erde · Tags: schemen, nachtwesen, kreatur, gegner, geist, nacht, lowpoly, instancing, leuchten, modell · THREE: ja
 
-### steinwaechter · `engine/models/kreaturen/steinwaechter.js` · v1.0.0 · entwurf
+### steinwaechter-posen · `engine/models/kreaturen/steinwaechter-posen.js` · v1.0.0 · entwurf
+Posen des Steinwächters als reine Zahlen (ohne THREE): Werte je Gelenk, Mischen, Faust-Lage per Vorwärtskinematik und Faust über dem Boden halten
+
+- `poseWerte(name, t) -> werte`
+- `mische(a, b, k) -> werte`
+- `hueftHoehe(w) -> m`
+- `faustLage(w, seite) -> { x, y, z, unten }`
+- `faustUeberBoden(w, boden, rand) -> werte`
+- `STEHEN`
+- `POSEN`
+- `BEIN`
+- `GROESSE`
+- `REICH`
+
+```js
+import { poseWerte, faustUeberBoden, faustLage } from '../../engine/models/kreaturen/steinwaechter-posen.js';
+const w = poseWerte('knien', 1);
+const f = faustLage(w, 1);                                   // rechte Faust: Mitte und Unterkante im Modellrahmen (Meter)
+const fest = faustUeberBoden(w, { l: 0.4, r: 0 });           // Boden unter den Fäusten (m über dem Boden an den Füßen)
+```
+
+Genutzt von: erde · Tags: steinwaechter, riese, pose, kinematik, boden, faust, rein · THREE: nein
+
+### steinwaechter · `engine/models/kreaturen/steinwaechter.js` · v1.1.0 · entwurf
 11 m hoher Steinriese aus verwitterten Menhir-Blöcken (Moos, Gras auf dem Rücken, glimmende Runen, Runen-Brust) mit Gelenk-Gruppen und prozeduralen Posen
 
-- `createSteinwaechter({ seed, farbe }) -> { gruppe, gelenke, faust, brust, hoehe, dreiecke, drawCalls, pose, poseWerte, mische, setzeWerte, runeGlut, zerfall, dispose }`
+- `createSteinwaechter({ seed, farbe }) -> { gruppe, gelenke, faust, brust, hoehe, dreiecke, drawCalls, pose, poseWerte, mische, setzeWerte(w, boden?), runeGlut, zerfall, dispose }`
 - `POSEN`
 - `REICH`
 
@@ -3354,6 +3381,7 @@ import { createSteinwaechter } from '../../engine/models/kreaturen/steinwaechter
 const r = createSteinwaechter({ seed: 3 });
 szene.add(r.gruppe);               // Füße auf y = 0, Blick nach +Z, 11 m hoch
 r.pose('gehen', zeit * 2);         // 'schlaf' | 'stehen' | 'gehen'(Phase) | 'ausholen'(0…1) | 'schlag'(0…1) | 'knien'(0…1) | 'aufstehen'(0…1) | 'stampfen'(0…1) | 'werfen'(0…1)
+r.setzeWerte(r.poseWerte('knien', 1), { l: 0.3, r: 0 });   // Fäuste nie unter den Boden (Höhe unter jeder Faust)
 r.runeGlut(1.4);                   // Helligkeit der Brust-Rune (unbeleuchtet sichtbar)
 for (const b of r.zerfall()) { }   // Blöcke { x, y, z, r, gross } im Modellrahmen für die Physik
 ```
