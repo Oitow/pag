@@ -68,7 +68,7 @@ bis ins nächste Geschoss; echte Tastatur im Browser: rein, Treppe hoch. Bilder 
 eigener Schritt mit Bildvergleich. **Budget:** Haus 4–8 k, Taverne 9–13 k Dreiecke (Ziel ≤ 3 k nicht erreicht; Hauptposten Steinwände
 mit Einzelquadern) → später Gebäude-LOD oder schlankere Fern-Variante.
 
-### P4 – Grobe Zerstörung `engine/gameplay/zerstoerung.js` (Logik + Test) + `engine/render/truemmer.js`
+### P4 – Grobe Zerstörung `engine/gameplay/zerstoerung.js` (Logik + Test) + `engine/render/truemmer.js` ✅ 13.12. (Runde 13.12., Labor-Knopf „☄ Meteor“; offen: Staub als gauss-wolke, Trümmer zu einem Mesh einfrieren, Handy-FPS)
 - Schaden: `trefferAn(gebaeude, punkt, radius, schaden)` verteilt Schaden auf Teile im Radius (Zauber, Explosion, Meteor,
   Nahkampf an Tür/Palisade). LP je Stil: Holz 60, Fachwerk 100, Stein 200; Feuer macht Holz +50 % Schaden.
 - Teil bei LP ≤ 0 → `kaputt`, ersetzt durch seine `bruchstuecke` als `welt-dinge` (Physik, fallen, liegen 30 s, dann
@@ -81,14 +81,14 @@ mit Einzelquadern) → später Gebäude-LOD oder schlankere Fern-Variante.
 **Abnahme:** Tests: gleicher Treffer = gleiches Ergebnis (Seed), Dach fällt wenn alle Wände weg, Fundament nie kaputt,
 Trümmer-Obergrenze hält. Labor `?ort=zerstoeren`: Knopf „Meteor“ → Haus bricht teilweise ein, FPS am Handy ≥ 30 (Wert in STAND notieren).
 
-### P5 – Interaktion & Requisiten `engine/models/bau/requisiten.js` + Anbindung
+### P5 – Interaktion & Requisiten `engine/models/bau/requisiten.js` + Anbindung ✅ 13.12. (10 Arten, Labor „Benutzen“/E; `stelleRequisiten` für Spiele; offen: behaelter.js-Anbindung, Leiter, Werkbank/Esse)
 Truhe (→ `behaelter.js`), Tür (→ `tueren.js`, auch einschlagbar: LP 40), Leiter (→ `klettern.js`), Bett (Speicherpunkt),
 Werkbank/Esse (→ `stationen.js`), Laterne/Kamin (→ `licht.js`, Licht geht aus wenn zerstört), Fass/Kiste (zerbrechlich,
 lässt Beute über `beute.js` fallen). Jedes Requisit: `anker.interaktion`, optional `lp`.
 Bauplan-Generator setzt pro Art passende Requisiten (Taverne: Theke, Fässer; Schmiede: Esse, Amboss).
 **Abnahme:** Im Labor jede Interaktion einmal ausgelöst; Bild innen bei Laternenlicht angesehen.
 
-### P6 – Integration (Zusammenführ-Schritt, nur Hauptmodell)
+### P6 – Integration (Zusammenführ-Schritt, nur Hauptmodell) – begonnen 13.12.: Wildgrund `?ort=dorf` (`labore/erde/js/dorfprobe.js`)
 `modul-dorf.js` nutzt Bauplan-Gebäude; Wildgrund-Siedlungen/Ruinen per `welt-plan` platzieren (Ruinen = Bauplan mit
 vorab kaputten Teilen + Moos-Splats). Zauber (`modul-zauber.js`) rufen `trefferAn` auf. `npm run katalog`, CHANGELOG,
 Stufe im `module-register.js` hochsetzen, STAND.md aktualisieren.
