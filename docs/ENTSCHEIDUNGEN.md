@@ -29,6 +29,7 @@
 - Werkzeug ist in der Testwelt nie Pflicht (nur schneller); Ausnahme Schaufel
 - Mehrspieler: noch kein Netzwerk; Regeln dafür in `docs/plaene/ENGINE-FAHRPLAN.md` („Fundament für Mehrspieler“)
 - UI-Module: alle Stile inline, keine Timer – alles über `update(dt)`
+- Wildgrund: Nachtwesen (Schemen) vorerst standardmäßig aus, einschalten mit `?nachtwesen=an` (`test`/`still` für Prüfungen) (Fackel, Kampf und Steinwächter unverändert). Was beim Tod passiert, ist weiter offen (Goi 13.12.2026)
 
 ## Arbeitsweise
 - Claude darf eigene PRs direkt mergen, wenn Tests grün sind und der Bericht „Was / Geprüft / Nicht geprüft“ im PR steht – Goi testet danach selbst am Handy und gibt Feedback (09.12.2026)

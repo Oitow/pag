@@ -1,8 +1,10 @@
 // Nachtwesen: Schemen lauern nachts im Dunkeln, kommen näher, wenn der Spieler kein Licht hat, und fliehen vor Feuer und Fackel.
 // Regeln ohne THREE: nachtwesen-regeln.js (Test tests/erde-nachtwesen.test.mjs). Plan und Verträge: docs/plaene/NACHT-GEGNER.md
 // Alle Aufrufe anderer Module sind optional (welt.dienste.licht / .kampf / .handfeuer / .ueberleben / .fundorte).
-// Testschalter: ?nachtwesen=aus (nichts) · ?nachtwesen=test (2 Schemen 14 m vor dem Spieler, auch am Tag, vergehen nicht, greifen nach 3 s an)
-//               ?nachtwesen=still (wie test, greifen aber nie an – für Bilder). Test-Haken: modul.info.
+// Standard AUS (Goi 13.12., docs/ENTSCHEIDUNGEN.md): ohne Schalter ist das Modul leer und kostet nichts.
+// Schalter: ?nachtwesen=an (wie gedacht: nachts im Dunkeln) · ?nachtwesen=test (2 Schemen 14 m vor dem Spieler, auch am Tag,
+//           vergehen nicht, greifen nach 3 s an) · ?nachtwesen=still (wie test, greifen aber nie an – für Bilder). Test-Haken: modul.info.
+// Eingeschaltet meldet es welt.dienste.nachtwesen (das Tagebuch-Ziel „Schatten vertreiben“ hängt daran).
 import * as THREE from 'three';
 import { createSchemen } from '../../../engine/models/kreaturen/schemen.js';
 import { rng, hashSeed } from '../../../engine/core/rng.js';
@@ -17,7 +19,7 @@ const AUFRICHTEN = 2.1 / 1.6;
 
 export function createNachtwesen(welt) {
   const schalter = new URLSearchParams(globalThis.location?.search || '').get('nachtwesen');
-  if (schalter === 'aus') return { name: 'nachtwesen', update() {}, dispose() {} };
+  if (!['an', '1', 'test', 'still'].includes(schalter)) return { name: 'nachtwesen', update() {}, dispose() {} };   // Standard: aus
   const testModus = schalter === 'test' || schalter === 'still', still = schalter === 'still';
   const { R, cam, planet } = welt;
   const grob = !!globalThis.matchMedia?.('(pointer: coarse)')?.matches;
@@ -32,7 +34,7 @@ export function createNachtwesen(welt) {
   const info = { anzahl: 0, zustaende: {}, ms: 0, draws: 0, dreiecke: 0 };
 
   // ---------- Darstellung: erst beim ersten Schemen aufbauen (am Tag kostet das Modul nichts) ----------
-  let gruppe = null, modell = null, koerper = null, augenMesh = null, matK = null, matA = null;
+  let gruppe = null, modell = null, koerper = null, augenMesh = null, matK = null, matA = null, meshes = [];
   function baue() {
     modell = createSchemen({ seed: hashSeed(welt.seed, 'schemen') & 0xffff });
     gruppe = new THREE.Group(); gruppe.name = 'schemen';
@@ -47,6 +49,7 @@ export function createNachtwesen(welt) {
     };
     koerper = modell.frames.map((g) => neu(g, matK));
     augenMesh = neu(modell.augen, matA);
+    meshes = [...koerper, augenMesh];
     welt.anker.add(gruppe);
     modell.augen.boundingBox.getCenter(augenMitte);
     info.draws = koerper.length + 1;
@@ -260,9 +263,10 @@ export function createNachtwesen(welt) {
     if (liste.length && !gruppe) baue();
     if (!liste.length) { info.anzahl = 0; return; }
     gruppe.position.copy(cam);
-    for (const mesh of [...koerper, augenMesh]) mesh.count = 0;
+    for (const mesh of meshes) mesh.count = 0;
     const hindernisse = welt.natur?.naheHindernisse?.() || null;
-    let lauernde = 0; const zs = {};
+    let lauernde = 0; const zs = info.zustaende;
+    for (const k in zs) zs[k] = 0;
     for (let i = liste.length - 1; i >= 0; i--) {
       const s = liste[i];
       if (s.zustand === 'vergehen') {
@@ -274,13 +278,15 @@ export function createNachtwesen(welt) {
       if ((s.zustand === 'lauern' || s.zustand === 'naehern') && cam.distanceTo(s.pos) < 60) lauernde++;
       if (!gesehen && s.zustand === 'lauern' && cam.distanceTo(s.pos) < 45) { gesehen = true; welt.melde('Zwei blasse Augen im Dunkeln …', false); }
     }
-    for (const mesh of [...koerper, augenMesh]) { mesh.visible = mesh.count > 0; if (mesh.visible) { mesh.instanceMatrix.needsUpdate = true; mesh.instanceColor.needsUpdate = true; } }
+    for (const mesh of meshes) { mesh.visible = mesh.count > 0; if (mesh.visible) { mesh.instanceMatrix.needsUpdate = true; mesh.instanceColor.needsUpdate = true; } }
     const st = welt.dienste.licht?.stoss; if (st) letzterStoss = st.t;
-    zaehlerHud = lauernde; hudText = hudZeile(zaehlerHud);
-    info.anzahl = liste.length; info.zustaende = zs;
+    if (lauernde !== zaehlerHud || !hudText) { zaehlerHud = lauernde; hudText = hudZeile(zaehlerHud); }
+    info.anzahl = liste.length;
     info.ms += (performance.now() - t0 - info.ms) * 0.05;
   }
 
+  const dienst = { get anzahl() { return info.anzahl; } };
+  welt.dienste.nachtwesen = dienst;
   const mod = {
     name: 'nachtwesen',
     info,
@@ -290,8 +296,9 @@ export function createNachtwesen(welt) {
     lade(z) { naechte = Array.isArray(z?.naechte) ? z.naechte.slice() : []; getoetet = z?.getoetet | 0; gesehen = !!z?.gesehen; },
     dispose() {
       abmeldeKampf?.(); abmeldeKampf = null;
-      if (gruppe) { welt.anker.remove(gruppe); for (const mesh of [...koerper, augenMesh]) mesh.dispose(); matK.dispose(); matA.dispose(); modell.dispose(); }
+      if (gruppe) { welt.anker.remove(gruppe); for (const mesh of meshes) mesh.dispose(); matK.dispose(); matA.dispose(); modell.dispose(); }
       liste.length = 0;
+      if (welt.dienste.nachtwesen === dienst) delete welt.dienste.nachtwesen;
     },
   };
   if (testModus) globalThis.erdeNachtwesen = { mod, liste, welt };
