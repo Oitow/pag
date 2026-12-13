@@ -7,7 +7,7 @@
  *   const plan = erzeugeBauplan({ seed: 7, art: 'haus' });
  *   const faellt = einsturz(plan, [3, 4]);   // ids der Teile, die ohne Halt mit einstürzen
  * @tags     bau, gebaeude, bauplan, zerstoerung, logik
- * @version  1.1.0
+ * @version  1.2.0
  * @status   entwurf
  * @three    nein
  */
@@ -17,14 +17,18 @@ const RASTER = 3, H = 3;
 /** Höhe der Fundament-Oberkante; Wände des Erdgeschosses beginnen hier. */
 export const SOCKEL = 0.5;
 const ARTEN = {
-  'hütte':   { b: [1, 1], t: [2, 2], g: [1, 1], stil: ['holz'], req: ['truhe', 'bett'] },
-  haus:      { b: [2, 3], t: [2, 3], g: [1, 2], stil: ['holz', 'fachwerk', 'stein'], req: ['truhe', 'bett', 'tisch', 'kamin'] },
-  taverne:   { b: [3, 4], t: [3, 3], g: [2, 2], stil: ['fachwerk', 'stein'], req: ['theke', 'fass', 'fass', 'tisch', 'tisch', 'kamin', 'bett'] },
-  turm:      { b: [2, 2], t: [2, 2], g: [3, 4], stil: ['stein'], req: ['truhe', 'laterne'] },
+  'hütte':   { b: [1, 1], t: [2, 2], g: [1, 1], stil: ['holz'], req: ['bett', 'truhe'] },
+  haus:      { b: [2, 3], t: [2, 3], g: [1, 2], stil: ['holz', 'fachwerk', 'stein'], req: ['kamin', 'bett', 'truhe', 'tisch', 'laterne'] },
+  taverne:   { b: [3, 4], t: [3, 3], g: [2, 2], stil: ['fachwerk', 'stein'], req: ['theke', 'kamin', 'fass', 'fass', 'tisch', 'tisch', 'bank', 'bank', 'bett'] },
+  turm:      { b: [2, 2], t: [2, 2], g: [3, 4], stil: ['stein'], req: ['truhe', 'laterne', 'waffenstaender'] },
   ruine:     { b: [2, 3], t: [2, 3], g: [1, 2], stil: ['stein'], req: ['kiste', 'fass'] },
 };
 // Seiten: Vorderseite +z (Wegseite). dreh in 90°-Schritten, Vorderseite des Teils zeigt nach (sin w, cos w).
 const SEITEN = { s: { di: 0, dj: 1, dreh: 0 }, o: { di: 1, dj: 0, dreh: 1 }, n: { di: 0, dj: -1, dreh: 2 }, w: { di: -1, dj: 0, dreh: 3 } };
+// Grundfläche der Requisiten [Breite x, Tiefe z] in m (Vorderseite +z). Wandstücke stehen mit dem Rücken an einer Außenwand.
+const MASS = { kamin: [1.6, 0.8], bett: [2.1, 1.1], truhe: [1.0, 0.6], theke: [2.4, 0.7], bank: [1.6, 0.45], waffenstaender: [1.0, 0.45],
+  tisch: [1.4, 0.9], fass: [0.8, 0.8], kiste: [0.8, 0.8], laterne: [0.5, 0.5] };
+const AN_WAND = new Set(['kamin', 'bett', 'truhe', 'theke', 'bank', 'waffenstaender']);
 const RICHTUNG = [[0, 1], [1, 0], [0, -1], [-1, 0]];   // dreh → (di, dj) der Teil-Vorderseite
 
 export function erzeugeBauplan(opts = {}) {
@@ -95,18 +99,30 @@ export function erzeugeBauplan(opts = {}) {
     const tr = treppen[g];
     if (tr && g < G - 1) neu('treppe', { x: cx(tr.c[0]), y: cy(g), z: cz(tr.c[1]), dreh: tr.dreh, i: tr.c[0], j: tr.c[1], g,
       austritt: { i: tr.n[0], j: tr.n[1], g: g + 1 } });
-    // Requisiten auf freien Zellen (nicht Tür, Treppe, Loch, Austritt).
+    // Requisiten auf freien Zellen (nicht Tür, Treppe, Loch, Austritt, Zelle vor dem Treppenfuß, Zelle hinter der Tür nur klein am Rand).
     const belegt = new Set();
     if (g === 0) belegt.add(`${tuerI},${tuerJ}`);
-    if (tr) belegt.add(tr.c.join(','));
+    if (tr) { belegt.add(tr.c.join(',')); belegt.add(`${tr.c[0] + RICHTUNG[tr.dreh][0]},${tr.c[1] + RICHTUNG[tr.dreh][1]}`); }
     if (treppen[g - 1]) { belegt.add(treppen[g - 1].c.join(',')); belegt.add(treppen[g - 1].n.join(',')); }
-    const zellen = shuffle(r, Array.from({ length: B * T }, (_, n) => [n % B, Math.floor(n / B)]).filter(z => !belegt.has(z.join(','))));
+    let zellen = shuffle(r, Array.from({ length: B * T }, (_, n) => [n % B, Math.floor(n / B)]).filter(z => !belegt.has(z.join(','))));
     const liste = g === 0 ? a.req : a.req.filter(() => chance(r, 0.35));
-    liste.slice(0, zellen.length).forEach((art2, n) => {
-      const [i, j] = zellen[n];
-      neu('requisit', { art: art2, x: cx(i) + (r() - 0.5) * 1.2, y: g === 0 ? SOCKEL : cy(g) + 0.2, z: cz(j) + (r() - 0.5) * 1.2,
-        dreh: int(r, 0, 3), i, j, g });
-    });
+    for (const art2 of liste) {
+      const [mb, mt] = MASS[art2] ?? [0.8, 0.8], wand = AN_WAND.has(art2), gross = Math.max(mb, mt) > 1.2;
+      const seiten = ([i, j]) => RICHTUNG.map(([di, dj], d) => ({ di, dj, d })).filter(s => !drinnen(i + s.di, j + s.dj));
+      const vorTuer = ([i, j]) => g === 0 && i === tuerVor[0] && j === tuerVor[1];
+      const n = zellen.findIndex(z => !(gross && vorTuer(z)) && (!wand || seiten(z).length));
+      if (n < 0) continue;
+      const [i, j] = zellen.splice(n, 1)[0];
+      const y = g === 0 ? SOCKEL : cy(g) + 0.2;
+      if (wand) {
+        const s = pick(r, seiten([i, j])), lat = Math.min(0.6, Math.max(0, 1.3 - mb / 2)), t = (r() * 2 - 1) * lat, ab = 1.35 - mt / 2 - 0.03;
+        neu('requisit', { art: art2, x: cx(i) + s.di * ab + s.dj * t, y, z: cz(j) + s.dj * ab + s.di * t, dreh: (s.d + 2) % 4, i, j, g });
+      } else if (vorTuer([i, j])) {
+        neu('requisit', { art: art2, x: cx(i) + (r() < 0.5 ? -1 : 1) * 0.95, y, z: cz(j) + (r() - 0.5) * 0.8, dreh: int(r, 0, 3), i, j, g });
+      } else {
+        neu('requisit', { art: art2, x: cx(i) + (r() - 0.5) * 0.7, y, z: cz(j) + (r() - 0.5) * 0.7, dreh: int(r, 0, 3), i, j, g });
+      }
+    }
   }
   // Dach je Zelle des obersten Geschosses, First entlang der langen Seite.
   for (let i = 0; i < B; i++) for (let j = 0; j < T; j++)
