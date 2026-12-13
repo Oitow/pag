@@ -14,16 +14,37 @@ export function felsKluft(u, v) {
     - 0.26 * quer * (0.34 + 0.66 * lage) + 0.10 * Math.sin(2 * u + v)));
 }
 
+// Unregelmäßige Steinplatten. Die Nachbarzellen am Rand teilen sich
+// dieselben Keime wie auf der Gegenseite. Nur beim Texturaufbau berechnen.
+function platten(zufall) {
+  const xZellen = 5, yZellen = 8;
+  const keime = Array.from({length: xZellen*yZellen}, () =>
+    [0.14 + 0.72*zufall(), 0.14 + 0.72*zufall(), zufall() - 0.5]);
+  return (u,v) => {
+    const x = xZellen*u, y = yZellen*v + u;
+    let a = Infinity, b = Infinity, ton = 0;
+    for (let j = Math.floor(y)-1; j <= Math.floor(y)+1; j++) {
+      for (let i = Math.floor(x)-1; i <= Math.floor(x)+1; i++) {
+        const k = keime[((j+yZellen)%yZellen)*xZellen + (i+xZellen)%xZellen];
+        const d = (x-i-k[0])**2 + (y-j-k[1])**2;
+        if (d < a) { b=a; a=d; ton=k[2]; }
+        else if (d < b) b=d;
+      }
+    }
+    const rand = Math.max(0, 1 - (b-a)*6);
+    return 0.518 + ton*0.272 - 0.142*rand*rand + 0.045*(0.25-a);
+  };
+}
+
 export function createFelsdetail() {
   const n = 64, tau = Math.PI * 2;
   const data = new Uint8Array(n * n * 2);
   const zufall = rng(hashSeed(277, 'felsdetail'));
+  const platte = platten(zufall);
   for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
     const u = (x + 0.5) * tau / n, v = (y + 0.5) * tau / n;
-    const kante = Math.sin(3 * u + 4 * v + 1.4 * Math.cos(u - 2 * v));
-    const spalt = (1 - Math.abs(Math.sin(5 * u - 2 * v + 1.1 * Math.sin(2 * v)))) ** 6;
-    const korn = 0.07 * (zufall() * 2 - 1) + 0.09 * Math.sin(7 * u - 9 * v);
-    const wert = 0.53 + 0.21 * kante + 0.12 * Math.cos(u + 3 * v) - 0.18 * spalt + korn;
+    const wert = platte(u/tau + 0.017*Math.sin(2*v+u), v/tau + 0.012*Math.cos(3*u-v))
+      + 0.055*(zufall()-0.5);
     const i = (y * n + x) * 2;
     data[i] = Math.round(255 * Math.max(0, Math.min(1, wert)));
     data[i + 1] = Math.round(255 * felsKluft(u, v));

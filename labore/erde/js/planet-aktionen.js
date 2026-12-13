@@ -98,7 +98,7 @@ export function createPlanetAktionen(k) {
   document.getElementById('bZeit').onclick = (e) => {
     if (ns.nachtProbe?.wartet) { ns.nachtProbe.stop(); nachtAktualisieren(); }
     zw.tempo = ZEITRAFFER[(ZEITRAFFER.indexOf(zw.tempo) + 1) % ZEITRAFFER.length];
-    e.currentTarget.textContent = `⏩ Zeit ${zw.tempo}×`;
+    e.currentTarget.textContent = `Zeit ${zw.tempo}×`;
   };
   document.getElementById('bReset').onclick = () => {
     if (TALDEMO || PILOT) { location.reload(); return; }

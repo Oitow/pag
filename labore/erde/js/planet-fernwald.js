@@ -161,7 +161,10 @@ void main() {
   #include <logdepthbuf_fragment>
 
   float sonnenSeite = dot(uSonneV.xy, rechts);
-  float licht = 0.73 + 0.23 * y + relief + 0.35 * x * sonnenSeite;
+  // Kühler Kronenfuß, helle Wipfel. Auch kleine Silhouetten behalten
+  // die Lichtseite bei einem Kamerawechsel und werden nicht tiefschwarz.
+  float gipfel = smoothstep(0.28, 0.94, y);
+  float licht = 0.76 + 0.24 * gipfel + relief + 0.43 * x * sonnenSeite;
   vec3 nadeln = vFarbe * vec3(0.89, 0.98, 1.05);
   vec3 blaetter = vFarbe * mix(vec3(0.85, 0.95, 1.06), vec3(1.08, 0.93, 0.82), variante);
   // Herbst: Ton je Baum zwischen Gelb und Rot (wie die Fotos, hier im Ausgaberaum), Helligkeit bleibt; kahl: graubraune Zweige
@@ -169,6 +172,7 @@ void main() {
   blaetter = mix(blaetter, herbstTon * (dot(blaetter, vec3(0.2126, 0.7152, 0.0722)) / dot(herbstTon, vec3(0.2126, 0.7152, 0.0722))), vJz.y * smoothstep(0.0, 0.06, blaetter.g - blaetter.r));   // nur grünes Laub
   blaetter = mix(vec3(0.27, 0.245, 0.215), blaetter, vJz.x);
   vec3 farbe = laub > 0.5 ? mix(nadeln, blaetter, min(1.0, vProfil.y)) * licht : vec3(0.17, 0.153, 0.126);
+  farbe *= mix(vec3(0.87, 0.96, 1.09), vec3(1.11, 1.035, 0.93), gipfel);
   if (laub > 0.5) farbe = mix(farbe, vec3(0.78, 0.84, 0.92) * (0.85 + 0.25 * y), vJz.w * schneeMuster);   // Winter: weißlich
   // gleiche Kurve wie das Gelände, MIT Höhenabnahme: sonst leuchten ferne Bäume vom Berg aus weiß über dem Boden (Regen)
   float nebel = dunstAnteil(dunstHoehe(uNebelDichte, uDunstU, vRicht), -vRicht.z);

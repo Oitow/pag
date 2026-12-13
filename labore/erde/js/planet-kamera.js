@@ -1,6 +1,7 @@
 // Planet-Kamera (Erde-Labor): Darstellung der Kamera je Bild – 3. Person (hinter der Figur, nie im Boden, auch in Gruben und Stollen),
 // 1. Person (Kopfwippen, Landestoß) und das Blickfeld (Gleitflug/Sprint weitet leicht). Die Physik-Position `cam` bleibt unberührt.
 // `ka` hält die geglätteten Werte (Wackeln, FOV, Landestoß – den setzt planet-gehen.js über planet.js).
+import { sichtAnteil } from './bildsprache-sicht.js';
 import * as THREE from 'three';
 import { P } from './planet-schalter.js';
 import { zielO, zielD } from './planet-ziel.js?v=20261210-zielen1';
@@ -14,6 +15,8 @@ export function createPlanetKamera(k) {
   // Kamera-Lebendigkeit (nur Darstellung, die Physik-Position `cam` bleibt unberührt)
   const WACKELN = P.get('wackeln') !== 'aus';
   const FOV_BASIS = 65;
+  const letzterBlickort = new THREE.Vector3(Infinity,0,0);
+  let letzteListe, nah=[], abstand=1;
   const ka = { landeAmp: 0, landeT: 1, wackelPhase: 0, wackelAmp: 0, fovExtra: 0, kamGlatt: null };   // Landestoß: planet-gehen.js setzt ihn über k
   const daempf = (rate, dt) => 1 - Math.exp(-rate * dt);   // bildratenunabhängige Glättung
   /** Je Bild nach Bewegung und Physik. */
@@ -23,7 +26,9 @@ export function createPlanetKamera(k) {
     if (spieler.gehen && MENUE.person !== 1) {
       // 3. Person: Kamera hinter und etwas über der Figur (über die rechte Schulter), nie im Boden
       const fliegt = !!erwWelt.dienste.gleiter?.fliegt?.();   // im Gleiter weiter weg, damit Schirm + Figur ins Bild passen
-      kamOff.copy(blick).multiplyScalar(fliegt ? -9 : -4.6).addScaledVector(oben, fliegt ? 2.2 : 1.0).addScaledVector(rechts, fliegt ? 0 : 0.6);
+      const wagen = erwWelt.dienste.zugwagen?.nah;
+      if (wagen) kamOff.copy(blick).multiplyScalar(camera.aspect < .85 ? -8.0 : -7.2).addScaledVector(oben, 1.65).addScaledVector(rechts, camera.aspect < .85 ? .74 : 1.75);
+      else kamOff.copy(blick).multiplyScalar(fliegt ? -9 : -4.6).addScaledVector(oben, fliegt ? 2.2 : 1.0).addScaledVector(rechts, fliegt ? 0 : 0.6);
       // weich nachziehen (Wunschversatz → geglätteter Versatz); bei Sprüngen (Ortswechsel, Modus) sofort
       if (!ka.kamGlatt || ka.kamGlatt.distanceTo(kamOff) > 6) ka.kamGlatt = (ka.kamGlatt ?? new THREE.Vector3()).copy(kamOff);
       else ka.kamGlatt.lerp(kamOff, daempf(9, dt));
@@ -48,8 +53,20 @@ export function createPlanetKamera(k) {
         }
         kamOff.multiplyScalar(Math.max(0.04, frei));
       } else if (unter > 0) kamOff.addScaledVector(oben, unter);
+      // Nahe Objekte nur bei einem Schritt oder einem neuen Naturbestand einsammeln.
+      const liste=erwWelt.natur?.naheHindernisse();
+      if(liste && !fliegt) {
+        if(letzteListe!==liste || letzterBlickort.distanceToSquared(cam)>1) {
+          nah=erwWelt.natur.alleIm(cam,11);
+          letzteListe=liste;
+          letzterBlickort.copy(cam);
+        }
+        const frei=sichtAnteil(cam,oben,kamOff,nah);
+        abstand=Math.min(frei,abstand+(frei-abstand)*daempf(7,dt));
+        kamOff.multiplyScalar(abstand);
+      } else abstand=1;
       camera.position.copy(kamOff);
-      camera.lookAt(kamZiel.copy(blick).multiplyScalar(12).addScaledVector(oben, fliegt ? 1.2 : -0.6));
+      camera.lookAt(kamZiel.copy(blick).multiplyScalar(wagen ? 1 : 12).addScaledVector(oben, fliegt ? 1.2 : -0.6));
       // Zielstrahl = Bildmitte: Richtung Kamera→Blickpunkt, Start am Strahlpunkt nächst dem Spieler (cam = Ursprung der Szene)
       zielD.copy(kamZiel).sub(camera.position).normalize();
       zielO.copy(camera.position).addScaledVector(zielD, Math.max(0, -camera.position.dot(zielD))).add(cam);

@@ -1,3 +1,5 @@
+import { bildstil } from './bildsprache.js';
+import { zeichenEinrichten } from './bildsprache-zeichen.js';
 import { createWeltElemente } from './elemente-welt.js';
 import { elementLeiste, kuestenBlick } from './elemente-leiste.js';
 import { createPlanetMessung } from './planet-messung.js';
@@ -19,7 +21,7 @@ import { createGehen } from './planet-gehen.js?v=20261212-s2';
 // Kachelbau + Streuung im Worker (kachel-worker, Rückfall: Hauptthread), Kamera bleibt im Ursprung (Floating Origin).
 import * as THREE from 'three';
 import { createPlanetHoehe } from './planet-hoehe.js?v=20261212-funde';
-import { ladeGeologie, sucheGratMassiv, spieleStandNach } from './planet-welt.js?v=20261210-regionen4';
+import { ladeGeologie, sucheGratMassiv, spieleStandNach } from './planet-welt.js?v=abend1';
 import { createNatur } from './natur.js?v=20261212-umriss';
 import { installiereDunst, aktualisiereDunst } from './dunst.js?v=20261212-dunst2';
 import { DAEMMER_FERN, daemmerFaktor, findeDaemmerHain } from './daemmerwald-ort.js';
@@ -31,11 +33,11 @@ import { setzeJahr, startTag, JAHR_ZWANG } from './jahreszeit.js';
 import { createInventar } from '../../../engine/gameplay/inventar.js';
 import { maxStufeFuer } from './planet-baum.js';
 import { ZELLEN } from './kachel-bau.js';
-import { createErweiterungen } from './erweiterungen.js?v=20261213-nacht-elm';
+import { createErweiterungen } from './erweiterungen.js?v=abend1';
 import { createVulkanRauch } from './vulkan-rauch.js';
 import { createWolken } from './wolken.js';
 import { createPlanetNacht } from './planet-nacht.js?v=20261212-berg1';
-import { createPlanetAktionen } from './planet-aktionen.js?v=bio1';
+import { createPlanetAktionen } from './planet-aktionen.js?v=abend1';
 import { createErsteStunde } from './erste-stunde.js';
 import { createFernSchatten } from './fernschatten.js?v=20261210-perf1';
 import { createGrasTeppich } from './gras-teppich.js';
@@ -54,7 +56,7 @@ import { createAutoAufloesung, ZIELE } from './leistung.js?v=20261212-s2';
 import { createPlanetMesslauf } from './planet-messlauf.js';
 import { createSchattenCache } from './schatten-cache.js';
 import { createPlanetTurm } from './planet-turm.js';
-import { createPlanetKamera } from './planet-kamera.js';
+import { createPlanetKamera } from './planet-kamera.js?v=abend1';
 import { createPlanetProben } from './planet-proben.js';
 import { createPlanetSteuerung } from './planet-steuerung.js';
 
@@ -73,7 +75,9 @@ const { ladeText, GITTER, geo, geoMs, regionen } = await ladeGeologie({ SEED, R,
 // Spielstand (Graben, Gefälltes, Inventar, Uhr) je Seed im Browser – ?neu=1 fängt frisch an
 // Testflug und automatische Tests sind temporär (aus). Speichern: planet-speicher.js (engine/core/speicher, sofort beim App-Wechsel).
 const AUSBRUCH = P.get('ort') === 'ausbruch', ELEMENTE = P.get('ort') === 'elemente';
-const ELEMENTTEST = AUSBRUCH || ELEMENTE;
+const KARREN = P.get('ort') === 'karren';
+const WASSERFAHRT = P.get('ort') === 'wasserfahrt';
+const ELEMENTTEST = AUSBRUCH || ELEMENTE || KARREN || WASSERFAHRT;
 if (ELEMENTTEST && !P.has('sicht')) P.set('sicht','4');
 const spielstand = createPlanetSpeicher({
   storage: ELEMENTTEST || GRAT || GRATBLICK ? null : undefined,
@@ -107,12 +111,19 @@ renderer.shadowMap.type = THREE.PCFShadowMap;
 // Filmische Tonwerte: helle Sonne ohne ausgebrannte Flächen, satte Schatten (Himmel-Hintergrund bleibt unberührt)
 renderer.toneMapping = P.get('ton') === 'aus' ? THREE.NoToneMapping : THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = +(P.get('belichtung') || 1.15);   // 1,3 wirkte am Handy blass/ausgewaschen
+bildstil(renderer, P, document.getElementById('bBildstil'));
+zeichenEinrichten(document);
 renderer.info.autoReset = false; // Zählung über Hauptszene + Niederschlag (Reset je Bild in der Schleife)
 renderer.setSize(innerWidth, innerHeight);
 document.body.prepend(renderer.domElement);
 const scene = new THREE.Scene();
 const STANDARD_FERNE = 5e8;
 const camera = new THREE.PerspectiveCamera(65, innerWidth / innerHeight, 0.2, STANDARD_FERNE);
+// Vor der Startwahl registrieren, damit die Welt auch nach dem Drehen im Menü den Bildschirm füllt.
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
 const sonne = new THREE.DirectionalLight(0xfff1dc, 2.4);
 sonne.position.copy(SONNE);
 // Schatten der Sonne: Kasten ±SCHATTEN m um den Spieler, folgt der Kamera in Texel-Schritten (kein Flimmern)
@@ -169,8 +180,8 @@ const kachel = createPlanetKacheln({
 });
 const { z: kz, welt, fernU, fernMat, markenMat, markenMeshes, markenAktualisieren, bodenNetz, fussHoehe, dispatch, STREU_L, streuDa, betroffen } = kachel;
 const natur = createNatur(scene, {
-  istWeg: eingriffe.istWeg, renderer, bodenNetz, waldboden: WALDRAND.neu, kronenfilter: P.get('kronenfilter') !== 'alt', kronenprobe: WALDSTIL && P.get('kronen') !== 'alt',
-  freihalten: AUSBRUCH || HOFTEST || DAEMMER_AN || BERGAUF ? (x,y,z,art) => S.ausbruch?.frei(x,y,z) || S.hofprobe?.frei(x,y,z) || S.daemmerwald?.frei(x,y,z,art) || S.bergFrei?.(x,y,z,art) : null,
+  istWeg: eingriffe.istWeg, renderer, bodenNetz, waldboden: WALDRAND.neu, kronenfilter: P.get('kronenfilter') !== 'alt', kronenprobe: WALDRAND.probe && WALDSTIL && P.get('kronen') !== 'alt',
+  freihalten: WASSERFAHRT || AUSBRUCH || HOFTEST || DAEMMER_AN || BERGAUF ? (x,y,z,art) => S.zugwagen?.freiHalten(x,y,z,art) || S.ausbruch?.frei(x,y,z) || S.hofprobe?.frei(x,y,z) || S.daemmerwald?.frei(x,y,z,art) || S.bergFrei?.(x,y,z,art) : null,
   kleinerAtlas: navigator.maxTouchPoints > 0 || innerWidth < 700 || P.get('grafik') === 'Niedrig',
 });
 
@@ -179,12 +190,12 @@ const zw = createZeitWetter({ seed: SEED, zustand: stand?.zeit, startTag: startT
 if (JAHR_ZWANG != null) zw.uhr.setze({ tag: startTag() });   // ?jahr= gewinnt auch gegen den Spielstand
 // Startwahl (J4): nur beim allerersten Öffnen (Standardstart, kein Spielstand, keine Probe/?test/?jahr/?neu). ?start=<jahreszeit> stellt nur den Starttag (ohne Spielstand).
 {
-  const sw = await import('./startwahl.js');
+  const sw = await import('./startwahl.js?v=abend1');
   const frei = ERSTE_STUNDE && !stand && !PILOT && !GRIFFPROBE && !KUESTEN_LICHT && !LICHTPROBE && !WALDRAND.probe && !['test', 'jahr', 'neu', 'start'].some((k) => P.has(k));
   if (!stand && P.get('start')) zw.uhr.setze({ tag: sw.startTagFuer(P.get('start')) });
   else if (frei) await new Promise((fertig) => sw.zeigeStartwahl({ zonen: KLIMAZONEN, beiWahl: ({ jahreszeit, region }) => {
     const tag = sw.startTagFuer(jahreszeit), ort = sw.ortFuer(region, Math.random, KLIMAZONEN);
-    if (ort) { const q = new URLSearchParams(location.search); q.set('ort', ort); q.set('start', jahreszeit === 'zufall' ? ['fruehling', 'sommer', 'herbst', 'winter'][Math.floor(Math.random() * 4)] : jahreszeit); location.replace('?' + q); }
+    if (ort) { const q = new URLSearchParams(location.search); q.set('ort', ort); q.set('seed', String(SEED)); q.set('start', jahreszeit === 'zufall' ? ['fruehling', 'sommer', 'herbst', 'winter'][Math.floor(Math.random() * 4)] : jahreszeit); location.replace('?' + q); }
     else { zw.uhr.setze({ tag }); fertig(); }   // mit Region: Neuladen über den vorhandenen ?ort=zone-<key>-Weg
   } }));
 }
@@ -387,7 +398,7 @@ const { h: ah, inventarText, zielAnzeigen } = aktionenHud;
 const { M: MENUE, zeigen: menueZeigen, sichern: menueSichern } = createPlanetMenue({ P, storage: ELEMENTTEST || GRIFFPROBE || WALDRAND.probe || PILOT ? null : undefined });
 const bildzeiten = P.get('messung') === '1' ? createPlanetMessung() : null;
 if (bildzeiten) document.addEventListener('visibilitychange', bildzeiten.pausieren);
-if (P.get('debug') || bildzeiten) window.__erde = { get elemente(){return S.elemente;}, get ausbruch(){return S.ausbruch;}, ui, gelaende, journal, natur, erweiterung: (n) => erw?.module.find((m) => m.name === n) ?? null, renderer, scene, grasTeppich, schatten, zw, camera, cam, blick, regionen, nahwelt, get loseDinge() { return erw?.module.find((m) => m.name === 'loseDinge') ?? null; }, get kacheln() { return info; }, get dispatch() { return { ...dispatch.bericht(), aktiv: kz.worker.reduce((n,w)=>n+w.offen.size,0), worker:kz.worker.length }; }, get hofprobe() { return S.hofprobe; }, get daemmerwald() { return S.daemmerwald?.info ?? null; },
+if (P.get('debug') || bildzeiten) window.__erde = { get zugwagen(){return S.zugwagen;}, get karren(){return S.karren;}, get elemente(){return S.elemente;}, get ausbruch(){return S.ausbruch;}, ui, gelaende, journal, natur, erweiterung: (n) => erw?.module.find((m) => m.name === n) ?? null, renderer, scene, grasTeppich, schatten, zw, camera, cam, blick, regionen, nahwelt, get loseDinge() { return erw?.module.find((m) => m.name === 'loseDinge') ?? null; }, get kacheln() { return info; }, get dispatch() { return { ...dispatch.bericht(), aktiv: kz.worker.reduce((n,w)=>n+w.offen.size,0), worker:kz.worker.length }; }, get hofprobe() { return S.hofprobe; }, get daemmerwald() { return S.daemmerwald?.info ?? null; },
   hofBlick: wert => { if (Number.isFinite(wert)) { S.hoflauf = null; hofBlick(wert); } },
   get hangbild() { return wasserU.uHangBild?.value === 1; }, schalteHangbild(neu,bedeckt) {
     if (!HANGAUSSCHNITT) return;
@@ -498,6 +509,7 @@ let alt = performance.now(), fpsT = 0, fpsN = 0, fps = 0, info = { angezeigt: 0,
 let unterTageZuletzt = false;
 let geladen = false, tempoAnzeige = 0;
 const ladeEl = document.getElementById('load');
+let ladeBeginn;
 
 function bild() {
   const jetzt = performance.now(), dtMs = jetzt - alt, dt = Math.min(0.1, dtMs / 1000);
@@ -506,6 +518,7 @@ function bild() {
   aufl.bild(geladen ? dtMs : 0, unterTageZuletzt);   // Bildrate-Ziel: Auflösung anpassen (erst, wenn die Welt steht)
   fpsT += dtMs / 1000; fpsN++; if (fpsT > 0.5) { fps = fpsN / fpsT; fpsT = 0; fpsN = 0; }
 
+  S.karren?.update(dt,geladen,dtMs);
   oben.copy(cam).normalize();
   const grund = boden(cam);
   let hoeheBoden = cam.length() - R - grund;
@@ -527,12 +540,15 @@ function bild() {
   if (tasten.has('ShiftLeft') || tasten.has('KeyQ')) hoch -= 1;
   const me = mess.eingabe(dt);   // Messfahrt fährt eine feste Strecke (Eingaben vom Spieler zählen dann nicht)
   if (me) { vor = me.vor; seit = me.seit; hoch = me.hoch; if (me.dreh) drehe(me.dreh * dt, 0); }
+  if (S.karren) vor = seit = hoch = 0;
   if (vor || seit || hoch) { auto = null; S.taldemo?.pause(); S.hoflauf = null; S.waldrandMeter = null; }
   const altPos = cam.clone();
   const fallVAnfang = spieler.fallV, warAmBoden = spieler.amBoden;
   let kleben = 0;   // Bergab-Klebedistanz (m): >0 nur, wenn man zu Fuß am Boden lief und nicht springt
   if (spieler.gehen) {
-    kleben = gehModul.zuFuss(dt, { vor, seit, hoch, tempo, imWasser, tempoFaktor: 2 ** (+tempoEl.value) });
+    const gang = { vor, seit, hoch, tempo, imWasser, tempoFaktor: 2 ** (+tempoEl.value) };
+    S.zugwagen?.bewegung(dt, gang);
+    kleben = gehModul.zuFuss(dt, gang);
   } else {
     const schritt = tmp.set(0, 0, 0).addScaledVector(blick, vor).addScaledVector(rechts, seit).addScaledVector(oben, hoch);
     cam.addScaledVector(schritt, tempo * dt);
@@ -548,6 +564,7 @@ function bild() {
   // Nie unter den Boden (Augenhöhe 1,7 m), nie zu weit weg. Zu Fuß: im tiefen Wasser schwimmen (Kopf über Wasser).
   if (geladen) S.taldemo?.flug(dt);
   probenLauf(dt, jetzt, geladen, info);
+  S.zugwagen?.folge(dt);
   const { hoeheBoden: hoeheNeu, g2, unterTage } = gehModul.halteAmBoden(dt, { altPos, kleben, fallVAnfang, warAmBoden });
   unterTageZuletzt = unterTage;
   hoeheBoden = hoeheNeu;
@@ -566,6 +583,19 @@ function bild() {
   const wk = kachel.waehle({ dt, dtMs, jetzt, hoeheBoden, g2, effektiveWeite, fernEbene, sichtSignatur, geladen, info, cam, oben, tmp, camera, naturBlick, G_OPT, natur, stufenFarben });
   info = wk.info;
   const naturAn = wk.naturAn;
+  // Die Startzeit der Kacheln beginnt nach Geologie und Aufbau. Solange
+  // die Ladetafel deckt, entfällt das Zeichnen des lückenhaften Geländes.
+  if (!geladen) {
+    ladeBeginn ??= jetzt;
+    const bereit = info.angezeigt > 0 && info.offen + info.laufend + (info.eingang || 0) < 8;
+    if (!bereit && jetzt - ladeBeginn < (ELEMENTTEST ? 18000 : 8000)) {
+      ladeEl.querySelector('i').textContent = info.angezeigt ? 'Landschaft · ' + info.angezeigt : 'Gelände entsteht …';
+      camera.up.copy(oben);
+      camera.lookAt(blick);
+      requestAnimationFrame(bild);
+      return;
+    }
+  }
 // Bei gemischtem Browser-Cache darf ein fehlender Atlas-Schritt die Bewegungsschleife nicht beenden.
 if (geladen && info.angezeigt > 0 && naturAn) natur.fernAtlasSchritt?.();
 natur.update(cam, naturAn ? streuDa : [], jetzt / 1000, naturAn, hoeheBoden, naturBlick);
@@ -599,6 +629,7 @@ S.clutterTasche?.update(cam,naturAn,jetzt / 1000);
   const nahJetzt = `${bodenNetz.stand}/${feld.version}/${eingriffe.version}`;   // Gelände anders → Höhen-Zwischenspeicher der Nahwelt leeren
   if (nahJetzt !== nahStand) { nahStand = nahJetzt; nahwelt.invalidiere(); }
   erw.update(dt);
+  S.zugwagen?.bild(dt);
   S.taldemo?.update(dt, renderer.domElement.height);
   kamera.update(dt, tempoAnzeige);
 
@@ -725,18 +756,13 @@ S.clutterTasche?.update(cam,naturAn,jetzt / 1000);
   aktualisiereMinikarte(jetzt);
   zielAnzeigen();
 
-  if (!geladen && (info.angezeigt > 0 && info.offen < 8 || jetzt > (ELEMENTTEST ? 18000 : 8000))) { geladen = true; ladeEl.remove(); if (!WALDRAND.gang) bildzeiten?.bereit(jetzt); }
-  else if (!geladen) ladeEl.querySelector('i').textContent = `${info.angezeigt} Kacheln`;
+  if (!geladen) { geladen = true; ladeEl.remove(); if (!WALDRAND.gang) bildzeiten?.bereit(jetzt); }
 
   hud.bild(jetzt, dt, { geladen, hoeheBoden, g2, ueberMeer, tempoAnzeige, info, fps, cpuMs });
   cpuMs += (performance.now() - jetzt - cpuMs) * 0.05;
   requestAnimationFrame(bild);
 }
 
-addEventListener('resize', () => {
-  camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
-  renderer.setSize(innerWidth, innerHeight);
-});
 const { hofBlick, waldrandBlick, lauf: probenLauf, berg: probenBerg } = createPlanetProben({
   S, cam, vorn, oben, R, AUGE, spieler, fussHoehe, stollen, bildzeiten, melde, streuDa, WALDRAND_METER,
   get planet() { return planet; }, get neigung() { return neigung; }, set neigung(v) { neigung = v; },
@@ -758,6 +784,55 @@ await richteStartEin(Object.defineProperties(S, Object.getOwnPropertyDescriptors
   get letzterOrt() { return letzterOrt; }, set letzterOrt(v) { letzterOrt = v; },
   get ortBereit() { return ortBereit; }, set ortBereit(v) { ortBereit = v; },
 })));
+// Der Wagen gehört zum normalen Gehmodus. Nur die Übungsfahrt setzt einen eigenen Startpunkt.
+async function stelleWagen(ort) {
+  const { createWeltwagen } = await import('./karren-welt.js');
+  S.zugwagen = createWeltwagen({ welt: erwWelt, ort, menue: MENUE, klang: erw.module.find(m => m.name === 'klang') });
+}
+document.getElementById('bWasserfahrt').href = '?ort=wasserfahrt&seed=' + SEED + '&r=' + R / 1000;
+const bWagen = document.getElementById('bZugwagen');
+bWagen.hidden = ELEMENTTEST || GRIFFPROBE;
+bWagen.onclick = async () => {
+  MENUE.auf = false;
+  menueZeigen();
+  if (S.zugwagen) {
+    if (S.zugwagen.zug || S.zugwagen.pumpt) melde('Erst den Wagen abstellen');
+    else S.zugwagen.holen();
+  } else {
+    bWagen.disabled = true;
+    try { await stelleWagen(null); } finally { bWagen.disabled = false; }
+  }
+};
+if (WASSERFAHRT) {
+  const freiLink = document.getElementById('bWagenFrei');
+  freiLink.href = '?ort=wald&test=1&seed=' + SEED + '&r=' + R / 1000;
+  freiLink.hidden = false;
+  const { findeWasserfahrt } = await import('./karren-ufer.js');
+  const ort = findeWasserfahrt({ planet, orte, R });
+  if (ort) {
+    vorn.copy(ort.vor);
+    cam.copy(ort.start).multiplyScalar(R + ort.hoehe).addScaledVector(vorn, 2.45);
+    oben.copy(cam).normalize();
+    cam.setLength(R + boden(oben) + AUGE);
+    heimat.copy(oben);
+    setzeGehen(true);
+    spieler.amBoden = true;
+    neigung = -.24;
+    auto = null;
+    zw.stelleOrtszeit(oben.toArray(), Number(P.get('uhr') || 14.4));
+    zw.wetter.setze(P.get('wetter') || 'heiter', true);
+    MENUE.auf = false;
+    menueZeigen();
+    await stelleWagen(ort);
+  } else melde('Kein geeigneter Uferweg. Anderen Seed wählen.');
+}
+const karrenLink = document.getElementById('bKarren');
+if (karrenLink) karrenLink.href = '?ort=karren&seed=' + SEED + '&r=' + R / 1000;
+if (KARREN) {
+  const { createKarren } = await import('./karren.js');
+  S.karren = createKarren({ canvas: renderer.domElement, klang: erw.module.find(m => m.name === 'klang'), R, cam, oben, vorn, planet, zw, SEED, anker, P, geo, orte, setzeOrt, melde, setzeGehen,
+    MENUE, menueZeigen, set neigung(v) { neigung = v; }, set auto(v) { auto = v; } });
+}
 const vulkanLink = document.getElementById('bAusbruch');
 if (vulkanLink) vulkanLink.href = '?ort=ausbruch&seed=' + SEED + '&r=' + R / 1000;
 if (AUSBRUCH) {

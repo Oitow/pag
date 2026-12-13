@@ -4,10 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Wildgrund</title>
-<link rel="stylesheet" href="wildgrund-ui.css?v=elm1">
+<link rel="stylesheet" href="wildgrund-ui.css?v=abend1">
 </head>
 <body>
-<div id="load"><div><b style="font-size:22px;letter-spacing:.12em">WILDGRUND</b><br>Erschaffe Planet…</div><i></i></div>
+<div id="load" role="status"><svg viewBox="0 0 160 84" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true">
+  <path d="M37 53a43 43 0 0 1 86 0M3 63h38l22-22 8 7 19-24 34 39h33M55 63l16-15m-4 15 23-39-5 25 10-6 14 20M43 69h74M62 75h36M77 80h6"/>
+  <path d="M18 59l8-12h-4l8-15 8 15h-4l8 12H18ZM118 59l8-12h-4l8-15 8 15h-4l8 12h-24Z" fill="currentColor" stroke="none"/>
+  <circle cx="64" cy="29" r="6" fill="currentColor" stroke="none"/><path d="M80 1v14m-5-7h10M43 16l5 6m69-6-5 6"/>
+</svg><strong>Wildgrund</strong><div>Die Welt entsteht …</div><i></i></div>
 
 <!-- Oben links: Status (Biom · °C · Uhr, Balken), darunter die Ziel-Zeile (kommt aus tagebuch.js) -->
 <div id="status" class="ui">
@@ -35,22 +39,29 @@
 
 <!-- Menü-Blatt von rechts -->
 <nav id="menue" aria-label="Menü">
-  <header><b>Wildgrund</b><button type="button" class="b rund" id="menueZu" aria-label="Menü schließen">✕</button></header>
+  <header><b><svg viewBox="0 0 160 84" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true">
+  <path d="M37 53a43 43 0 0 1 86 0M3 63h38l22-22 8 7 19-24 34 39h33M55 63l16-15m-4 15 23-39-5 25 10-6 14 20M43 69h74M62 75h36M77 80h6"/>
+  <path d="M18 59l8-12h-4l8-15 8 15h-4l8 12H18ZM118 59l8-12h-4l8-15 8 15h-4l8 12h-24Z" fill="currentColor" stroke="none"/>
+  <circle cx="64" cy="29" r="6" fill="currentColor" stroke="none"/><path d="M80 1v14m-5-7h10M43 16l5 6m69-6-5 6"/>
+</svg>Wildgrund</b><button type="button" class="b rund" id="menueZu" aria-label="Menü schließen">✕</button></header>
   <details class="abschnitt" open>
     <summary>Spiel</summary>
     <div class="raster">
-      <button type="button" class="b" id="bZeit">⏩ Zeit 1×</button><button type="button" class="b" id="bSeed">Neuer Seed</button>
+      <button type="button" class="b" id="bZeit">Zeit 1×</button><button type="button" class="b" id="bSeed">Neuer Seed</button>
       <button type="button" class="b" id="bReset">↺ Spielstand</button><button type="button" class="b" id="bZauber">Zauberwerkstatt</button>
+      <a class="b breit" id="bWagenFrei" hidden href="?ort=wald&amp;test=1">Freies Spiel · im Wald starten</a>
+      <button type="button" class="b breit" id="bZugwagen">Handkarren hier aufstellen</button>
       <button type="button" class="b gelb breit" id="bElemente">Elemente · Lava und Wasser</button>
     </div>
   </details>
   <details class="abschnitt" open>
     <summary>Ansicht</summary>
     <div class="raster">
+      <button type="button" class="b breit" id="bBildstil" title="Farbgebung wechseln">Farben · Abendlicht</button>
       <button type="button" class="b" id="bGrafik">Grafik</button><button type="button" class="b" id="bInfo">Info: kurz</button>
       <button type="button" class="b" id="bKleiner" aria-label="Oberfläche verkleinern">A−</button><button type="button" class="b" id="bGroesser" aria-label="Oberfläche vergrößern">A+</button>
       <button type="button" class="b" id="bPerson">3. Person</button><button type="button" class="b" id="bLod">LOD-Farben</button>
-      <button type="button" class="b" id="bTempoFix">Tempo anheften</button><button type="button" class="b gelb" id="bGrafikMehr" aria-controls="grafikBox" aria-expanded="false">Grafik ⚙</button>
+      <button type="button" class="b" id="bTempoFix">Tempo anheften</button><button type="button" class="b gelb" id="bGrafikMehr" aria-controls="grafikBox" aria-expanded="false">Grafikdetails</button>
     </div>
   </details>
   <details class="abschnitt">
@@ -70,6 +81,8 @@
       <button type="button" class="b" id="bBoden">Boden</button><button type="button" class="b" id="bFluss">Fluss</button>
       <button type="button" class="b" id="bBerg">Berg</button><button type="button" class="b" id="bKueste">Küste</button>
       <button type="button" class="b" id="bSee">See</button><button type="button" class="b" id="bVulkan">Vulkan</button>
+      <a class="b gelb breit" id="bWasserfahrt" href="?ort=wasserfahrt">Wasserfahrt · Vom Ufer zum Becken</a>
+      <a class="b gelb breit" id="bKarren" href="?ort=karren">Küstensteg · Karrenfahrt</a>
       <a class="b gelb breit" id="bAusbruch" href="?ort=ausbruch">Vulkanausbruch testen</a>
       <button type="button" class="b breit" id="bFjord">Küstenpanorama</button>
       <button type="button" class="b gelb" id="bOrbit">▶ Orbit-Test</button><button type="button" class="b" id="bAll">Weltall</button>
@@ -144,6 +157,6 @@
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}
 </script>
-<script type="module" src="js/planet.js?v=elm1"></script>
+<script type="module" src="js/planet.js?v=landschaft1"></script>
 </body>
 </html>
