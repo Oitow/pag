@@ -1,5 +1,9 @@
 # Engine-Changelog
 
+## 2026-12-12 – Gefährliche Nacht (Plan docs/plaene/NACHT-GEGNER.md)
+- **neu** `models/kreaturen/schemen` 1.0.0 (entwurf): originales Nachtwesen – gebeugt 1,6 m, lange Arme, Schleierfetzen, leuchtende Augen als eigene Geometrie; drei Bild-Geometrien (Gehen A/B, Ausholen) mit Vertexfarben für instanziertes Zeichnen, 568 Dreiecke.
+- **neu** `models/kreaturen/steinwaechter` 1.0.0 (entwurf): 11 m hoher Riese aus verwitterten Steinblöcken mit Moos und glühender Brustrune; Gelenk-Gruppen mit prozeduralen Posen (schlaf, stehen, gehen, ausholen, schlag, knien, aufstehen, werfen) und `zerfall()` für die Physik; 11 Draw-Calls, ~4 100 Dreiecke.
+
 ## 2026-12-12 – Funde aus der Community (Plan docs/plaene/FUNDE-DEZ.md)
 - **neu** `render/impostor-umriss` 1.0.0: enger, konservativer Umriss (konvexes 8-Eck) um die Punkte einer Impostor-Aufnahme, dazu Gehrung zum Versetzen nach außen. Idee nach omid3098/tangram-impostors (MIT).
 - render/baum-impostor 1.9.0 (additiv): Option `umriss = 8` – je Aufnahme ein eigenes Polygon statt eines Rechtecks für alle Aufnahmen (Fläche im Mittel ~60 %); fern wächst der Rand per Gehrung um 2 Bildpunkte (Mip-Saum der Krone bleibt sichtbar). `umriss: 0` = Verhalten wie 1.8. Neues Attribut `impUmr`, Textur `atlas.umriss`, `material.onBeforeRender` setzt die Bildpunktgröße.

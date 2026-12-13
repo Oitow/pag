@@ -245,12 +245,26 @@ export function createSteinwaechter(welt) {
     const ab = +(new URLSearchParams(globalThis.location?.search || '').get('riesedist')) || (schalter === 'schlaf' ? 30 : 35);
     // möglichst geradeaus, aber auf ebenem Grund (keine Schlucht): Richtungen nach Abweichung vom Blick prüfen
     const h0 = welt.bodenHoehe(V().copy(cam).normalize()), q = V(), rechts = V().crossVectors(welt.vorn, welt.oben).normalize();
-    let d = null, besteDh = 1e9;
-    for (const w of [0, 0.35, -0.35, 0.7, -0.7, 1.05, -1.05, 1.5, -1.5, 2.1, -2.1, 3.14]) {
-      q.copy(cam).addScaledVector(welt.vorn, Math.cos(w) * ab).addScaledVector(rechts, Math.sin(w) * ab).normalize();
-      const dh = Math.abs(welt.bodenHoehe(q.clone()) - h0);
-      if (dh < besteDh - 0.5) { besteDh = dh; d = q.clone(); if (dh < 2) break; }
+    let d = null, besteDh = 1e9, wBest = 0;
+    // Bewertung je Platz: Höhenunterschied + Strafen für Bäume im Umkreis von 7 m (sonst steht er hinter einem Stamm) und für
+    // Gelände in der Sichtlinie Auge → Wächter (3 m über Boden; sonst liegt er hinter einer Kuppe). natur.alleIm kennt alles bis ~60 m.
+    const baumNah = (p) => (welt.natur?.alleIm?.(p, 7) ?? []).some((o) => o.h > 2.5);
+    const sichtFrei = (dir) => {
+      const ziel = welt.bodenPunkt(dir.clone()).addScaledVector(dir, 3), p = V();
+      for (let k = 1; k < 12; k++) {
+        p.copy(cam).lerp(ziel, k / 12);
+        if (p.length() - welt.R < welt.bodenHoehe(V().copy(p).normalize()) + 0.2) return false;
+      }
+      return true;
+    };
+    // Schlafend nie näher als ab (sonst erwacht er nachts sofort), sonst lieber etwas näher als weiter
+    const abst = schalter === 'schlaf' ? [ab, ab + 10, ab + 20] : [ab, ab * 0.75, ab * 1.3];
+    suche: for (const a of abst) for (const w of [0, 0.35, -0.35, 0.7, -0.7, 1.05, -1.05, 1.5, -1.5, 2.1, -2.1, 3.14]) {
+      q.copy(cam).addScaledVector(welt.vorn, Math.cos(w) * a).addScaledVector(rechts, Math.sin(w) * a).normalize();
+      const dh = Math.abs(welt.bodenHoehe(q.clone()) - h0) + (baumNah(welt.bodenPunkt(q.clone())) ? 6 : 0) + (sichtFrei(q) ? 0 : 8) + Math.abs(w) * 0.5;
+      if (dh < besteDh - 0.5) { besteDh = dh; d = q.clone(); wBest = w; if (dh < 2.5) break suche; }
     }
+    if (wBest) welt.drehe?.(-wBest);   // Blick zum Wächter (+ = links), damit er im Testbild liegt
     akt = spawn(schalter === 'schlaf' ? 'test-schlaf' : 'test', d.toArray(), { wach: schalter === 'test', tagEgal: schalter === 'test', speichern: false });
     const [sx, sz] = rel(akt, cam); akt.regeln.s.kurs = Math.atan2(sz, sx);
     ausrichten(akt);
@@ -264,7 +278,8 @@ export function createSteinwaechter(welt) {
     if (aus) return;
     const t0 = performance.now();
     if (!abmelden && welt.dienste.kampf?.ziel) abmelden = sicher(() => welt.dienste.kampf.ziel(quelle)) ?? null;
-    if (testModus && !testGemacht && performance.now() - t00 > 1500) { testGemacht = true; sicher(testAufstellen); }
+    const natBereit = () => (welt.natur?.alleIm?.(cam, 60)?.length ?? 0) > 0;   // Bäume erst kennen, dann Platz wählen (nicht hinter einen Stamm)
+    if (testModus && !testGemacht && performance.now() - t00 > 1500 && (natBereit() || performance.now() - t00 > 20000)) { testGemacht = true; sicher(testAufstellen); }
     if (!testModus && (scan -= dt) <= 0) { scan = 1.5; sicher(suche); }
     if (testModus && (scan -= dt) <= 0) { scan = 3; sicher(() => { for (const id of [...felsen.keys()]) if (!id.startsWith('test')) felsenWeg(id); }); }
     if (akt && !akt.tot) {
