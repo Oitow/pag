@@ -53,7 +53,7 @@ export function createDorfprobe(scene, planet, anker, { seed = 7 } = {}) {
     const strecke = [];
     for (let i = 0; i <= schritte; i++) {
       const t = i / schritte, x = vx * (1 - t * 0.85), z = vz * (1 - t * 0.85), breite = 0.85;
-      strecke.push([global(x + nx * breite, z + nz * breite, 0.1), global(x - nx * breite, z - nz * breite, 0.1)]);
+      strecke.push([global(x + nx * breite, z + nz * breite, 0.15), global(x - nx * breite, z - nz * breite, 0.15)]);
       if (i % 2 === 0) wegPunkte.push(global(x, z));
     }
     for (let i = 0; i < schritte; i++) {
