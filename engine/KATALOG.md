@@ -2320,10 +2320,10 @@ const kiste = asset({ name: 'kiste', geometrie, kollision: [kasten(0, 0, 0.4, 0.
 
 Genutzt von: enklave · Tags: bau, gebaeude, asset, farben, kollision · THREE: nein
 
-### bau-gebaeude · `engine/models/bau/bau-gebaeude.js` · v1.0.0 · entwurf
+### bau-gebaeude · `engine/models/bau/bau-gebaeude.js` · v1.1.0 · entwurf
 Bauplan (engine/world/bauplan) → begehbares Gebäude: je Geschoss ein zusammengeführtes Mesh + ein Dach-Mesh, Kollisionskästen in der Kollisions-Welt, Eingangsstufe, Geländer am Treppenloch; Innenraum-Erkennung blendet Dach und obere Geschosse aus
 
-- `createBauGebaeude({ plan, kollision?, material?, x, y, z, winkel, schatten, kaputt }) -> { gruppe, geschosse, dach, plan, treppen, koerperIds, teilKoerper, dreiecke, drawCalls, eingang, innen(x,y,z), update(punkt, kamera?), sichtbar(daten), dispose() }`
+- `createBauGebaeude({ plan, kollision?, material?, x, y, z, winkel, schatten, kaputt, sockel }) -> { gruppe, geschosse, dach, plan, treppen, anker, kaputt, teilIds, koerperIds, teilKoerper, dreiecke, drawCalls, eingang, innen(x,y,z), update(punkt, kamera?), sichtbar(daten), teilMitte(id), bruchstuecke(id), setzeKaputt(ids), dispose() }`
 - `zuGebaeude(geb, x, z) -> {x, z}`
 
 ```js

@@ -8,6 +8,8 @@ import { createCharacter } from '../../engine/gameplay/character.js';
 import { createMoveInput, zuAbsicht } from '../../engine/input/move-input.js';
 import { createFollowCamera } from '../../engine/camera/follow-camera.js';
 import { randomLook } from '../../engine/models/character/character-look.js';
+import { starteInteraktion } from './interaktion.js';   // P5 (Requisiten, Tür, Truhe, Licht)
+import { starteZerstoerung } from './zerstoerung.js';   // P4 (Treffer, Einsturz, Trümmer)
 
 const ARTEN = { huette: 'hütte', haus: 'haus', taverne: 'taverne', turm: 'turm', ruine: 'ruine' };
 const NAMEN = { huette: 'Hütte', haus: 'Haus', taverne: 'Taverne', turm: 'Turm', ruine: 'Ruine' };
@@ -68,6 +70,20 @@ export function starteGebaeude({ ansicht, info, q }) {
   const eingabe = createMoveInput({ element: renderer.domElement, vibration: true });
   const absicht = {};
 
+  // Andockstelle für die Labor-Module (P4/P5). Vertrag: start(ctx) → { update(dt), dispose() }.
+  const extraHud = new Map();
+  const ctx = {
+    THREE, szene, kamera, renderer, kollision, plan, geb, figur, eingabe, cam, q,
+    /** Zusatzzeile im Fuß (je Modul ein Schlüssel; '' löscht). */
+    hud(schluessel, text) { if (text) extraHud.set(schluessel, text); else extraHud.delete(schluessel); },
+    /** Knopf in der Kopfleiste (nur Gebäude-Modus). */
+    knopf(text, aktion) {
+      const b = document.createElement('button'); b.type = 'button'; b.textContent = text; b.addEventListener('click', aktion);
+      document.querySelector('#seed').before(b); return b;
+    },
+  };
+  const module = [starteInteraktion(ctx), starteZerstoerung(ctx)];
+
   let geschoss = -2, aussen = { pitch: cam.pitch, distanz: cam.distanz };
   const uhr = new THREE.Clock();
   function bild() {
@@ -77,6 +93,7 @@ export function starteGebaeude({ ansicht, info, q }) {
     if (e.zoom) cam.zoomen(e.zoom);
     zuAbsicht(e, cam.blickYaw(), absicht);
     figur.update(dt, absicht);
+    for (const mod of module) mod.update(dt);
     const z = figur.zustand;
     const g = geb.update(z.pos, kamera.position);
     if (g !== geschoss) {
@@ -92,7 +109,7 @@ export function starteGebaeude({ ansicht, info, q }) {
     renderer.render(szene, kamera);
     const wo = g < 0 ? 'draußen' : 'drinnen: ' + (GESCHOSS[g] ?? g + '. OG');
     const text = `${NAMEN[ort]} · Seed ${seed} · ${plan.stil} · ${plan.breite}×${plan.tiefe} Felder, ${plan.geschosse} Geschoss${plan.geschosse > 1 ? 'e' : ''}`
-      + ` · ${geb.dreiecke} Dreiecke · ${renderer.info.render.calls} Draw Calls · ${wo}`;
+      + ` · ${geb.dreiecke} Dreiecke · ${renderer.info.render.calls} Draw Calls · ${wo}` + [...extraHud.values()].map(t => ' · ' + t).join('');
     if (info.textContent !== text) info.textContent = text;
   }
   function groesse() {
@@ -103,7 +120,7 @@ export function starteGebaeude({ ansicht, info, q }) {
   groesse();
   renderer.setAnimationLoop(bild);
   const zurTuer = () => { const s = startLage('aussen', plan, geb); figur.teleport({ x: s.x, y: s.y, z: s.z }, s.yaw); cam.yaw = s.yaw; };
-  window.__bau = { plan, geb, figur, cam, kollision, zurTuer };
+  window.__bau = { plan, geb, figur, cam, kollision, zurTuer, ctx, module };
   return { zurTuer };
 }
 

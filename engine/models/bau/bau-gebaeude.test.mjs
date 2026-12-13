@@ -1,4 +1,5 @@
 import { test } from 'node:test';
+import * as THREE from 'three';
 import assert from 'node:assert/strict';
 import { createBauGebaeude, zuGebaeude } from './bau-gebaeude.js';
 import { dreheLokal } from '../../render/bau-instanzen.js';
@@ -104,4 +105,27 @@ test('Budget je Zelle hält, dispose räumt die Kollision ab', () => {
     geb.dispose();
     assert.equal(kollision.anzahl, 0);
   }
+});
+
+test('Verträge P4/P5: setzeKaputt baut neu, Ebenen bleiben, Anker und Bruchstücke stimmen', () => {
+  const { plan, kollision, geb } = bau({ seed: 7, art: 'taverne' });
+  const eg = geb.geschosse[0], fremd = new THREE.Group();   // „Requisit“ eines anderen Moduls
+  eg.add(fremd);
+  const anker = geb.anker;
+  assert.ok(anker.some(a => a.typ === 'tuer') && anker.some(a => a.typ === 'requisit' && a.art));
+  const wand = plan.teile.find(p => p.typ === 'wand' && p.g === 0 && !p.oeffnung);
+  const mitte = geb.teilMitte(wand.id), stuecke = geb.bruchstuecke(wand.id);
+  assert.ok(mitte && stuecke.length >= 1);
+  stuecke[0].computeBoundingBox();
+  assert.ok(stuecke[0].boundingBox.distanceToPoint(new THREE.Vector3(mitte.x, mitte.y, mitte.z)) < 2);
+  const vorher = kollision.anzahl, koerper = geb.teilKoerper.get(wand.id).length;
+  geb.setzeKaputt([wand.id]);
+  assert.equal(geb.teilKoerper.has(wand.id), false);
+  assert.equal(kollision.anzahl, vorher - koerper);
+  assert.equal(geb.geschosse[0], eg);
+  assert.equal(fremd.parent, eg);
+  assert.ok(geb.kaputt.includes(wand.id));
+  for (const s of stuecke) s.dispose();
+  geb.dispose();
+  assert.equal(kollision.anzahl, 0);
 });

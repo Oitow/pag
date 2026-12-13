@@ -6,12 +6,12 @@
 
 | Bereich / Modul | KI | Branch | Seit | Ziel |
 |---|---|---|---|---|
-| Wildgrund Licht & Grafik G1–G4 (`labore/erde/js/planet-lichtstil.js`, Lichtteil `planet.js`, `planet-oberflaeche.js`, `tools/bildsatz-wildgrund.mjs`; Plan `docs/plaene/LICHT-GRAFIK.md`) | Claude | `ccr-a0958b94-kpnwzd` | 09.12. | Schatten farbig lesbar, Materialien je Geologie, Tiefe, Wasser/Nacht – je Runde Bildsatz vorher/nachher |
-| Wildgrund Geländeformen + Fantasy-Regionen (`labore/erde/js/planet-hoehe.js`, `gelaendeformen/`, `regionen/`, `wunder/`; Plan `docs/plaene/FANTASY-REGIONEN.md`) | Claude (+ Agents je Runde) | `ccr-a0958b94-kpnwzd` | 10.12. | Runde 1 fertig; Runde 2 nach Gois Feedback |
-| Wildgrund Leistung (`fernschatten.js`, `natur.js` Neuaufbau, `planet-minikarte.js`, Kachel-Stellvertreter in `planet-kacheln.js`, `engine/render/baum-impostor.js`) | Claude | `ccr-a0958b94-kpnwzd` | 10.12. | Goi: „es ruckelt“ – Messung + Fixes ohne Bildänderung |
-| Baumwerk: ein Baum-Generator (`engine/models/natur/baumwerk*.js`, `engine/render/baumwerk-*.js`, `labore/treeclaude/`, Bäume in `labore/erde/js/natur.js`; Plan `docs/plaene/BAUMWERK.md`) | Claude | `ccr-a0958b94-kpnwzd` | 10.12. | B1 Baukasten → B2 Wildgrund → B3 Aufräumen |
-| Klimazonen & lebendige Vegetation K0–K5 (`labore/erde/js/klimazonen.js`, `natur-streu.js`, Baumwerk-Arten, `engine/models/natur/pflanze-zonen.js`, Schnee in `baumwerk-material.js`/`wald-baumwerk.js`; Plan `docs/plaene/KLIMAZONEN.md`) | Claude (+ Agents Baumarten/Bodenpflanzen/Schnee) | `ccr-a0958b94-kpnwzd` | 11.12. | 10 neue Klimazonen, Waldstruktur, Wärme |
-| Asset-Baukasten P3: Zusammenbau + Begehbarkeit (`engine/render/bau-gebaeude.js`, `labore/bauwerk/`) | Claude | `claude/bau-gebaeude` | 13.12. | Plan `docs/plaene/ASSET-BAUKASTEN.md` P3 (P1+P2 sind in `main`) |
+| Runde 13.12. Zusammenführen + Verträge (`engine/models/bau/bau-gebaeude.js`, `labore/bauwerk/{gebaeude,main}.js`; Plan `docs/plaene/RUNDE-1312.md`) | Claude (Hauptmodell) | `claude/runde-1312` | 13.12. | A–E zusammenführen, ein PR |
+| A Requisiten & Interaktion P5 (`engine/models/bau/requisiten.js`, `req` in `engine/world/bauplan.js`, `labore/bauwerk/interaktion.js`) | Claude-Agent | `claude/bau-requisiten` | 13.12. | Plan RUNDE-1312 §A |
+| B Grobe Zerstörung P4 (`engine/gameplay/zerstoerung.js`, `engine/render/truemmer.js`, `labore/bauwerk/zerstoerung.js`) | Claude-Agent | `claude/bau-zerstoerung` | 13.12. | Plan RUNDE-1312 §B |
+| C Dorf in Wildgrund (`labore/erde/js/dorfprobe*.js` + Haken wie hofprobe) | Claude-Agent | `claude/wildgrund-dorf` | 13.12. | Plan RUNDE-1312 §C |
+| D Zauber-Effekte (`engine/render/zauber-fx*.js`, `labore/zauberfx/`) | Claude-Agent | `claude/zauber-fx` | 13.12. | Plan RUNDE-1312 §D |
+| E Wildgrund Gewitter & Kleinleben (`labore/erde/js/blitzbahn.js`, `falter.js`, `gluehen.js` + Haken) | Claude-Agent | `claude/wildgrund-gewitter-leben` | 13.12. | Plan RUNDE-1312 §E |
 | Lebende Welt Nebenprojekt (`labore/lebende-welt/`, Plan `docs/plaene/LEBENDE-WELT.md`) | Claude (+ Agents je Phase) | `claude/lebende-welt-*` | 30.11. | Kern zerlegen, dann parallel Schönheit, Materialien, Partikel, Größe |
 
 ## Geteilte Dateien (nur beim Zusammenführen ändern)
