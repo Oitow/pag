@@ -1,13 +1,15 @@
 // Glühen: Glühwürmchen (Dämmerung/Nacht, Wald und Wiese) und Funken über Lagerfeuern. Sehr billig: zwei Points-Objekte.
-// Glühwürmchen: 32 weiche Punkte driften im Umkreis von 25 m, 0,5–3 m über dem Boden, jeder pulsiert für sich; aus bei Regen.
+// Glühwürmchen: bis 80 weiche Punkte (Anzahl nach Zone/Wärme/Regen: falter.js gluehDichte) driften im Umkreis von 25 m, 0,5–3 m über dem Boden.
+// Hängt außerdem Falter (falter.js) und Blitzbahn (blitzbahn.js) ein – gemeinsamer Haken, damit erweiterungen.js unberührt bleibt.
 // Funken: je Lagerfeuer in 40 m ein paar aufsteigende Punkte, vom Wind getrieben. Das Licht samt Flackern liefert bauen.js
 // (Dienst welt.dienste.bau.feuerPunkte) – hier kommt kein eigenes Licht dazu. Testschalter: ?gluehen=aus
 // Floating Origin: Die Points-Objekte sitzen an einem absoluten Mittelpunkt C, die Punkte darin sind klein (float32-sicher).
 import * as THREE from 'three';
-import { biom, BIOM } from './klima.js';
+import { gluehDichte, ortsArt } from './falter.js';
+import { createFalter } from './falter.js';
+import { createBlitzbahn } from './blitzbahn.js';
 
-const N = 32, RADIUS = 25, FEUER_MAX = 3, FUNKEN = 10, FEUER_R = 40;
-const BIOME = new Set([BIOM.NADELWALD, BIOM.MISCHWALD, BIOM.LAUBWALD, BIOM.GRASLAND, BIOM.REGENWALD, BIOM.SAVANNE]);
+const N = 80, RADIUS = 25, FEUER_MAX = 3, FUNKEN = 10, FEUER_R = 40;
 
 function weicherPunkt() {
   const c = document.createElement('canvas'); c.width = c.height = 32;
@@ -29,13 +31,14 @@ export function createGluehen(welt) {
       blending: THREE.AdditiveBlending, depthWrite: false, fog: false, toneMapped: false });
     const pk = new THREE.Points(geo, mat); pk.frustumCulled = false; pk.visible = false; anker.add(pk); return pk;
   };
-  if (aus) return { name: 'gluehen', update() {}, dispose() {} };
+  const falter = createFalter(welt), blitz = createBlitzbahn(welt);
+  if (aus) return { name: 'gluehen', update(dt) { falter.update(dt); blitz.update(dt); }, dispose() { falter.dispose(); blitz.dispose(); } };
   const fliegen = mk(N, 0.45, 0xd8ff7a), funken = mk(FEUER_MAX * FUNKEN, 0.12, 0xffa040);
 
   const C = new THREE.Vector3(), ost = new THREE.Vector3(), sued = new THREE.Vector3(), t1 = new THREE.Vector3(), t2 = new THREE.Vector3();
   // je Glühwürmchen: Ort rel. zu C (x, z in der Ortsebene am Start), Bodenhöhe (m über R), Höhe über Boden, Phasen
   const w = Array.from({ length: N }, (_, i) => ({ p: new THREE.Vector3(), g: 0, h: 1.5, ph: i * 1.9, fr: 0.25 + (i % 7) * 0.07, a: 0 }));
-  let zeit = 0, tBiom = 0, imBiom = false, helle = 0, neuC = true, bodenI = 0;
+  let zeit = 0, tBiom = 0, ort = null, helle = 0, neuC = true, bodenI = 0, anzahl = 0;
 
   const boden = (p) => { t1.copy(p).normalize(); welt.bodenPunkt(t1, t2); return t2.length() - welt.R; };
   function mitteSetzen() {
@@ -53,18 +56,17 @@ export function createGluehen(welt) {
   const abs = (f, out) => out.copy(f.p).add(C);
 
   function update(dt) {
-    zeit += dt;
+    zeit += dt; falter.update(dt); blitz.update(dt);
     const hs = zw.sonne ? zw.sonne.dot(oben) : 1;
     const nacht = THREE.MathUtils.smoothstep(-hs, -0.02, 0.14);   // ab Sonnenstand ~ −1° sichtbar, ab −8° voll (≈ 19–5 Uhr)
-    const regen = Math.max(zw.wetter?.regen ?? 0, zw.wetter?.schnee ?? 0);
-    tBiom -= dt;
+        tBiom -= dt;
     if (tBiom <= 0) {   // Biom nur ab und zu prüfen
       tBiom = 1.5; t1.copy(cam).normalize();
-      const pr = welt.planet.probe(t1.x, t1.y, t1.z, 0.5);
-      imBiom = BIOME.has(biom(pr.temp, pr.feuchte)) && !(pr.wasser > pr.h + 0.15);
+      ort = ortsArt(welt.planet, t1);
     }
-    const ziel = imBiom && regen < 0.1 ? nacht : 0;
+    const ziel = ort ? gluehDichte({ nacht, temp: zw.tJetzt ?? 15, regen: zw.wetter?.regen ?? 0, schnee: zw.wetter?.schnee ?? 0, ...ort }) : 0;
     helle += (ziel - helle) * Math.min(1, dt * 0.8);
+    anzahl = Math.round(N * helle);
     const aktiv = helle > 0.01;
     fliegen.visible = aktiv;
     if (aktiv) {
@@ -83,7 +85,7 @@ export function createGluehen(welt) {
         // An/Aus-Pulsieren (~4–7 s), Fade am Rand des Radius
         const puls = Math.pow(Math.max(0, Math.sin(zeit * (0.6 + f.fr) + f.ph * 2.1)), 2);
         const rand = 1 - THREE.MathUtils.smoothstep(t1.distanceTo(cam), RADIUS - 6, RADIUS);
-        const b = puls * rand * helle * 1.4;
+        const b = i < anzahl ? puls * rand * Math.min(1, helle * 1.6) * 1.4 : 0;
         col.setXYZ(i, b, b, b);
       });
       pos.needsUpdate = col.needsUpdate = true;
@@ -112,6 +114,6 @@ export function createGluehen(welt) {
 
   return {
     name: 'gluehen', update,
-    dispose() { for (const o of [fliegen, funken]) { anker.remove(o); o.geometry.dispose(); o.material.dispose(); } tex.dispose(); },
+    dispose() { falter.dispose(); blitz.dispose(); for (const o of [fliegen, funken]) { anker.remove(o); o.geometry.dispose(); o.material.dispose(); } tex.dispose(); },
   };
 }
