@@ -6,7 +6,7 @@
 import { createAufgaben } from '../../../engine/gameplay/aufgaben.js';
 import { gegenstandName } from './aktionen.js';
 import { biom, BIOM_NAME } from './klima.js';
-import { ZIELE, SPAETER, verlangteDinge, naechstesZiel, entdeckungBei } from './tagebuch-daten.js?v=20261212-nacht';
+import { ZIELE, SPAETER, verlangteDinge, naechstesZiel, entdeckungBei } from './tagebuch-daten.js?v=20261213-fein1';
 
 const STIL = `
 #tbZeile .t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}

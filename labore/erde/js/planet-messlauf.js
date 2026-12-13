@@ -1,7 +1,7 @@
 // Planet-Messlauf (Erde-Labor): die Messfahrt (Benchmark) – feste Strecke ab dem Startplatz, danach zurück wie vorher.
 // Start per Grafik-Fenster oder ?mess=1 (2,5 s nach dem Laden), ?mess=nacht = dieselbe Strecke um 23 Uhr (Nachtwesen, Mond …).
 // Die Fahrt selbst steht in messfahrt.js; hier hängt sie an die Szene.
-import { createMessfahrt } from './messfahrt.js';
+import { createMessfahrt } from './messfahrt.js?v=20261213-fein1';
 import { P } from './planet-schalter.js';
 
 /**

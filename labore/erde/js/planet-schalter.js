@@ -2,7 +2,7 @@
 // ein gefrorenes Objekt bereit. Setzt dabei die Klassen am <html> (Handfeuer, erste Stunde) und ?person=1 für Proben.
 // Nur Auswertung der URL – keine Spielzustände (die bleiben in planet.js).
 import { kuestenLichtModus } from './kuestenlicht.js';
-import { lichtProbe } from './planet-lichtstil.js?v=20261209-g1b';
+import { lichtProbe } from './planet-lichtstil.js?v=20261213-mond';
 import { waldrandSchalter } from './waldrand.js';
 
 export const P = new URLSearchParams(location.search);

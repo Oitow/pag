@@ -4,7 +4,7 @@
 // Regeln: steinwaechter-regeln.js (rein) · Modell: engine/models/kreaturen/steinwaechter.js · Dienste nur optional (kampf, physik, ueberleben).
 // Schalter: ?riese=aus · ?riese=test (wach, 35 m vor dem Spieler, auch am Tag) · ?riese=schlaf (schlafend 30 m vor dem Spieler, wie echt, nicht gespeichert)
 import * as THREE from 'three';
-import { createSteinwaechter as baueModell, poseWerte, mische, STEHEN } from '../../../engine/models/kreaturen/steinwaechter.js';
+import { createSteinwaechter as baueModell, poseWerte, mische, STEHEN } from '../../../engine/models/kreaturen/steinwaechter.js?v=20261213-fein1';
 import { faustLage } from '../../../engine/models/kreaturen/steinwaechter-posen.js';
 import { createMeshBuilder, standardMaterial } from '../../../engine/render/mesh-builder.js';
 import { tangentenRahmen } from '../../../engine/world/fundorte.js';

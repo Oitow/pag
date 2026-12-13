@@ -38,7 +38,7 @@ import { createRucksack } from './rucksack.js';
 import { createErzzeichen } from './erzzeichen.js';
 import { createGleiter } from './gleiter.js';
 import { createFelder } from './felder.js';
-import { createTagebuch } from './tagebuch.js?v=20261212-nacht';
+import { createTagebuch } from './tagebuch.js?v=20261213-fein1';
 import { createSpielerfigur } from './spielerfigur.js?v=20261212-nacht';
 import { createKlangKulisse } from './klang.js';
 import { createVoegel } from './voegel.js';
@@ -52,10 +52,10 @@ import { createGrosszauberErw } from './grosszauber.js?v=elm1';
 import { createWeltbaum } from './wunder/weltbaum.js?v=20261210-regionen4';
 import { createRegionAnzeige } from './regionen/regionen-anzeige.js?v=20261210-regionen5';
 // Gefährliche Nacht (docs/plaene/NACHT-GEGNER.md): je Paket eine Datei, Dienste welt.dienste.kampf / .licht / .figur
-import { createKampfZuFuss } from './kampf-zufuss.js?v=20261212-nacht';
-import { createFackel } from './fackel.js?v=20261212-nacht';
-import { createNachtwesen } from './nachtwesen.js?v=20261212-nacht';
-import { createSteinwaechter } from './steinwaechter.js?v=20261212-nacht';
+import { createKampfZuFuss } from './kampf-zufuss.js?v=20261213-fein1';
+import { createFackel } from './fackel.js?v=20261213-fein1';
+import { createNachtwesen } from './nachtwesen.js?v=20261213-fein1';
+import { createSteinwaechter } from './steinwaechter.js?v=20261213-fein1';
 
 // Reihenfolge = Reihenfolge bei aktion(): wer zuerst kommt, darf zuerst übernehmen
 // flussFurt vor Überleben: wasserAmSpieler steht so schon im selben Bild bereit.

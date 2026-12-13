@@ -29,6 +29,22 @@ export function wildgrundLicht(hs, wolken, raum, aus) {
   return aus;
 }
 
+// Mondlicht (13.12., Goi: Nächte zu dunkel): kühl-blaue Mindesthelligkeit bei Nacht über das vorhandene Himmelslicht
+// (Hemisphäre: oben heller als unten → Silhouetten und Hänge lesbar), ohne neues Licht und ohne Schatten (kostet nichts).
+// Nur das Bild: die Spielregeln der Nacht (nacht-regeln.js dunkelheit(): Schemen, Wächter) rechnen weiter mit dem Sonnenstand.
+// Fackel (Punktlicht 9) und Feuer bleiben in der Nähe ein Vielfaches heller. Der echte Mond (engine/render/mond.js) kommt dazu.
+export const MOND_LICHT = Object.freeze({ himmel: 0.5, farbe: Object.freeze([0.42, 0.56, 1.0]), boden: Object.freeze([0.10, 0.11, 0.16]) });
+/** ?mond= → Stärke der Nachtfüllung: fehlt/ungültig = 1, 0 = alter Look, sonst Faktor 0…3. */
+export function mondStaerke(wert) {
+  if (wert == null || wert === '') return 1;
+  const n = +wert;
+  return Number.isFinite(n) ? Math.max(0, Math.min(3, n)) : 1;
+}
+/** Gewicht der Nachtfüllung: 0 bis kurz nach Sonnenuntergang, voll ab Sonne ≈ −11,5°; Wolken schlucken bis 40 %, im All nichts. */
+export function mondFuell(hs, wolken, raum, staerke = 1) {
+  return staerke * glatt(-hs, 0.02, 0.2) * (1 - 0.4 * wolken) * (1 - raum);
+}
+
 const ABEND = Object.freeze({ stunde: 17, wetter: 'klar' });
 const BEDECKT = Object.freeze({ stunde: 13, wetter: 'bewoelkt' });
 export function lichtProbe(params) {

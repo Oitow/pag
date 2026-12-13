@@ -6,7 +6,7 @@ import { createKontextWache } from './planet-kontext.js';
 import { createPlanetHud } from './planet-hud-text.js?v=bio1';
 import { createPlanetMenue } from './planet-menue.js?v=20261209-ui';
 import { createErwWelt } from './planet-erwwelt.js?v=20261212-berg1';
-import { createPlanetGrafik } from './planet-grafik.js';
+import { createPlanetGrafik } from './planet-grafik.js?v=20261213-fein1';
 import { createPlanetEingabe } from './planet-eingabe.js';
 import { richteStartEin } from './planet-startorte.js?v=elm1';
 import { createPlanetGelaende } from './planet-gelaende.js?v=bio1';
@@ -31,7 +31,7 @@ import { setzeJahr, startTag, JAHR_ZWANG } from './jahreszeit.js';
 import { createInventar } from '../../../engine/gameplay/inventar.js';
 import { maxStufeFuer } from './planet-baum.js';
 import { ZELLEN } from './kachel-bau.js';
-import { createErweiterungen } from './erweiterungen.js?v=20261213-nacht-elm';
+import { createErweiterungen } from './erweiterungen.js?v=20261213-fein1';
 import { createVulkanRauch } from './vulkan-rauch.js';
 import { createWolken } from './wolken.js';
 import { createPlanetNacht } from './planet-nacht.js?v=20261212-berg1';
@@ -44,15 +44,15 @@ import { MARKEN_BLENDE, STREU_FERN } from './waldmassstab.js';
 import { WALD_UEBERGANG } from './wald-lod.js';
 import { findeOrte, createOrteWahl } from './planet-orte.js';
 import { createPlanetLicht } from './planet-licht.js';
-import { wildgrundLicht } from './planet-lichtstil.js?v=20261209-g1b';
+import { wildgrundLicht, mondFuell, mondStaerke, MOND_LICHT } from './planet-lichtstil.js?v=20261213-mond';
 import { KLIMAZONEN } from './klimazonen.js?v=20261211-k0';
 import { WALDRAND_METER } from './waldrand.js';
 import { kuestenDunst } from './kuestenlicht.js';
 import { BODEN_PER, SCHICHT_PER } from './planet-oberflaeche.js?v=20261212-ufer';
 import { createPlanetMinikarte } from './planet-minikarte.js?v=20261210-perf1';
 import { createAutoAufloesung, ZIELE } from './leistung.js?v=20261212-s2';
-import { createPlanetMesslauf } from './planet-messlauf.js';
-import { createSchattenCache } from './schatten-cache.js';
+import { createPlanetMesslauf } from './planet-messlauf.js?v=20261213-fein1';
+import { createSchattenCache } from './schatten-cache.js?v=20261213-fein1';
 import { createPlanetTurm } from './planet-turm.js';
 import { createPlanetKamera } from './planet-kamera.js';
 import { createPlanetProben } from './planet-proben.js';
@@ -62,6 +62,8 @@ import { P, SCHALTER } from './planet-schalter.js';
 const { TALDEMO, HOFTEST, GEBIRGSPILOT, GRAT, GRATBLICK, BERGAUF, BERGHOEHLE, FLUSSKEHRE, FLUSSRAST, SZENEN_SCHALTER, ERSTE_STUNDE, WILDSTART, ERSTNACHT, FEUERHAND, GRIFFPROBE, CLUTTER, PILOT, DAEMMERTEST, DAEMMER_AN, HOFFLUG, HANGAUSSCHNITT, HANGBILD, KUESTEN_LICHT, LICHTPROBE, WALDRAND, WALDSTIL, WALDERDE, LICHTSTIL, SEED, R, ATMO } = SCHALTER;
 const ersteStunde = ERSTE_STUNDE ? createErsteStunde() : null;
 const lichtWerte = {};
+const MOND_FUELL = mondStaerke(P.get('mond'));   // Nachtfüllung: ?mond=0 = alter Look (sehr dunkle Nacht), ?mond=1.5 = heller
+const mondHimmel = new THREE.Color(...MOND_LICHT.farbe), mondBoden = new THREE.Color(...MOND_LICHT.boden);
 // Zustand der Proben/Startorte (planet-startorte.js liest und setzt ihn über dasselbe Objekt)
 const S = { griffprobe: null, handfeuer: null, wildgrundClutter: null, clutterTasche: null, berghoehle: null, hoehlenpfad: null, hoehleBetreten: false, bergauf: null, bergpfad: null, bergFrei: null,
   gebirgspilot: null, flusskehre: null, flussZiel: 0, wildstartFunde: null, daemmerwald: null, daemmerLaden: false, hofprobe: null, hoflauf: null, hofFliegt: false,
@@ -485,7 +487,7 @@ function messSysteme() {
   return [`Nachtwesen ${nw?.info ? `an (${nw.info.anzahl})` : 'aus'}`, `Fackel ${erwWelt.dienste.licht?.fackel ? 'brennt' : 'aus'}`,
     `Elemente ${S.elemente?.info?.felder ? 'aktiv' : 'ruhig'}${S.ausbruch ? ' + Vulkan' : ''}`,
     `Jahreszeit ${zw.uhr.jahreszeitName ?? '?'}${JAHR_ZWANG != null ? ' (fest)' : ''}`,
-    `Wächter ${sw ? (sw.an ? sw.zustand ?? 'keiner nah' : 'aus') : '?'}`, `Schatten ${G_OPT.schatten > 0 ? 'an' : 'aus'}`].join(' · ');
+    `Wächter ${sw ? (sw.an ? sw.zustand ?? 'keiner nah' : 'aus') : '?'}`, `Mondlicht ${MOND_FUELL ? MOND_FUELL + '×' : 'aus'}`, `Schatten ${G_OPT.schatten > 0 ? 'an' : 'aus'}`].join(' · ');
 }
 
 // ---------- Schleife ----------
@@ -683,6 +685,14 @@ S.clutterTasche?.update(cam,naturAn,jetzt / 1000);
     himmelLicht.intensity = licht.himmel + blitz * (1 - raum);
   }
   himmelLicht.intensity *= 1 - 0.45 * daemmer;
+  if (MOND_FUELL > 0) {   // Mondlicht: kühl-blaue Mindesthelligkeit bei Nacht (planet-lichtstil.js)
+    const n = mondFuell(hs, wolken, raum, MOND_FUELL);
+    if (n > 0.001) {
+      const k = Math.min(1, n) ** 2;   // Farbe erst, wenn die Füllung überwiegt (Dämmerung bleibt warm)
+      himmelLicht.color.lerp(mondHimmel, k); himmelLicht.groundColor.lerp(mondBoden, k);
+      himmelLicht.intensity = Math.max(himmelLicht.intensity, MOND_LICHT.himmel * n);
+    }
+  }
   wasserU.uFuell.value = licht?.wasserFuell ?? (0.05 + 0.3 * tag * (1 - 0.3 * wolken));
   // Schatten nur nah am Boden und wenn die Sonne scheint; Wolken machen sie weich/blass
   const schattenStaerke = licht?.schatten ?? (0.85 * (1 - 0.75 * wolken));
