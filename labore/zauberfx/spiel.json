@@ -1,0 +1,6 @@
+{
+  "titel": "Zauber-Effekte",
+  "eintrag": false,
+  "html": "index.html",
+  "smoke": { "query": "?effekt=feuerball&zeit=0.4&test=1", "warte": 3000 }
+}
