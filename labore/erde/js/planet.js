@@ -475,8 +475,18 @@ const messlauf = createPlanetMesslauf({
   setzeGehen: (an) => setzeGehen(an),   // kommt erst weiter unten (planet-gehen.js)
   get heimat() { return heimat; }, get neigung() { return neigung; }, set neigung(v) { neigung = v; },
   get auto() { return auto; }, set auto(v) { auto = v; },
+  systeme: () => messSysteme(),
 });
 const { mess } = messlauf;
+const uhr = mess.stoppuhr;   // CPU-Teile je Bild, nur während der Messfahrt an
+/** Messfahrt: welche Spielsysteme liefen (eine Zeile im Ergebnistext). */
+function messSysteme() {
+  const m = (n) => erw?.module.find((x) => x.name === n), nw = m('nachtwesen'), sw = m('steinwaechter')?.info;
+  return [`Nachtwesen ${nw?.info ? `an (${nw.info.anzahl})` : 'aus'}`, `Fackel ${erwWelt.dienste.licht?.fackel ? 'brennt' : 'aus'}`,
+    `Elemente ${S.elemente?.info?.felder ? 'aktiv' : 'ruhig'}${S.ausbruch ? ' + Vulkan' : ''}`,
+    `Jahreszeit ${zw.uhr.jahreszeitName ?? '?'}${JAHR_ZWANG != null ? ' (fest)' : ''}`,
+    `Wächter ${sw ? (sw.an ? sw.zustand ?? 'keiner nah' : 'aus') : '?'}`, `Schatten ${G_OPT.schatten > 0 ? 'an' : 'aus'}`].join(' · ');
+}
 
 // ---------- Schleife ----------
 const hud = createPlanetHud({
@@ -502,6 +512,7 @@ const ladeEl = document.getElementById('load');
 function bild() {
   const jetzt = performance.now(), dtMs = jetzt - alt, dt = Math.min(0.1, dtMs / 1000);
   alt = jetzt;
+  uhr.beginn();   // Messfahrt: CPU-Teile je Bild (sonst aus)
   if (geladen && bildzeiten && !document.hidden && (!HOFFLUG || (S.hofFliegt && S.hoflauf !== null)) && (!WALDRAND.gang || (S.waldrandLaeuft && S.waldrandMeter !== null))) bildzeiten.bild(jetzt);
   aufl.bild(geladen ? dtMs : 0, unterTageZuletzt);   // Bildrate-Ziel: Auflösung anpassen (erst, wenn die Welt steht)
   fpsT += dtMs / 1000; fpsN++; if (fpsT > 0.5) { fps = fpsN / fpsT; fpsT = 0; fpsN = 0; }
@@ -548,6 +559,7 @@ function bild() {
   // Nie unter den Boden (Augenhöhe 1,7 m), nie zu weit weg. Zu Fuß: im tiefen Wasser schwimmen (Kopf über Wasser).
   if (geladen) S.taldemo?.flug(dt);
   probenLauf(dt, jetzt, geladen, info);
+  uhr.marke('Bewegung');
   const { hoeheBoden: hoeheNeu, g2, unterTage } = gehModul.halteAmBoden(dt, { altPos, kleben, fallVAnfang, warAmBoden });
   unterTageZuletzt = unterTage;
   hoeheBoden = hoeheNeu;
@@ -563,9 +575,11 @@ function bild() {
     sterne.scale.setScalar(effektiveWeite ? fernEbene / 6e8 : 1);
   }
 
+  uhr.marke('Bewegung');
   const wk = kachel.waehle({ dt, dtMs, jetzt, hoeheBoden, g2, effektiveWeite, fernEbene, sichtSignatur, geladen, info, cam, oben, tmp, camera, naturBlick, G_OPT, natur, stufenFarben });
   info = wk.info;
   const naturAn = wk.naturAn;
+  uhr.marke('Kacheln');
 // Bei gemischtem Browser-Cache darf ein fehlender Atlas-Schritt die Bewegungsschleife nicht beenden.
 if (geladen && info.angezeigt > 0 && naturAn) natur.fernAtlasSchritt?.();
 natur.update(cam, naturAn ? streuDa : [], jetzt / 1000, naturAn, hoeheBoden, naturBlick);
@@ -575,6 +589,7 @@ S.clutterTasche?.update(cam,naturAn,jetzt / 1000);
   stollen.update(cam, !info.offen && !info.laufend);   // Höhlen erst suchen, wenn die Kacheln fertig sind (gleiche Worker)
   if (!VOXEL_MODUS && (naturRaeumT += dt) > 1.5 && hoeheBoden < 400) { naturRaeumT = 0; hoehleNaturRaeumen(); }
   if (fleckWarte.length && ++fleckT % 15 === 0) hoehleFleckenNah();
+  uhr.marke('Natur');
 
   // Floating Origin: Kamera im Ursprung, Welt verschoben. Nebenbei: Zeichen der nahen Kacheln (ändert sich nur, wenn dort
   // neue/feinere Kacheln kommen → Schatten-Cache zeichnet neu; ferne Kacheln werfen nicht in den ±40-m-Kasten)
@@ -596,9 +611,11 @@ S.clutterTasche?.update(cam,naturAn,jetzt / 1000);
   grasTeppich.update(dt, cam, { an: naturAn, aus: THREE.MathUtils.smoothstep(hoeheBoden, 45, 90), zeit: jetzt / 1000, wind: 0.25 + 1.1 * zw.wetter.wind, windRicht: zw.windWelt });
   S.griffprobe?.update(dt);
   S.handfeuer?.update(dt);
+  uhr.marke('Gras+Welt');
   const nahJetzt = `${bodenNetz.stand}/${feld.version}/${eingriffe.version}`;   // Gelände anders → Höhen-Zwischenspeicher der Nahwelt leeren
   if (nahJetzt !== nahStand) { nahStand = nahJetzt; nahwelt.invalidiere(); }
-  erw.update(dt);
+  erw.update(dt, uhr);
+  uhr.marke('Module');
   S.taldemo?.update(dt, renderer.domElement.height);
   kamera.update(dt, tempoAnzeige);
 
@@ -679,6 +696,7 @@ S.clutterTasche?.update(cam,naturAn,jetzt / 1000);
   mond.update({ kamera: nullPunkt, richtung: mondRichtung(SONNE, zw.uhr), sonne: SONNE, oben, nacht: (1 - tag) * (1 - 0.8 * wolken), anker: sZiel, sichtbar: raum < 0.2 });
   renderer.shadowMap.autoUpdate = schattenAn || (tag < 0.5 && G_OPT.schatten > 0);
   sterne.visible = raum > 0.5 || (tag < 0.3 && wolken < 0.6);
+  uhr.marke('Licht+Schatten');
 
   // Fernwald: Pixelmaßstab, Licht wie die Natur (Sonne + Himmel), Nebel wie die Szene
   fernU.uPixel.value = renderer.domElement.height / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
@@ -705,9 +723,13 @@ S.clutterTasche?.update(cam,naturAn,jetzt / 1000);
   S.ausbruch?.update(dt, fernU.uPixel.value, geladen);
   rauch.update(dt, zw.windWelt, fernU.uPixel.value, fernU.uLicht.value);
   wolkenDecke?.update(dt, { cam, wetter: W, windWelt: zw.windWelt, sonne: SONNE, tag, licht: fernU.uLicht.value, himmel, raum });
+  uhr.marke('Effekte');
   renderer.info.reset();
   mess.vorRender();
+  const vorZeichnen = performance.now();
   renderer.render(scene, camera);
+  const zeichnenMs = performance.now() - vorZeichnen;
+  uhr.marke('Zeichnen');
   const rendert = renderer.info.render;
   mess.nachRender(dtMs, rendert);
   if (!sichtPanel.hidden && MENUE.auf === false && jetzt - sv.sichtMesszeit >= 300) {
@@ -729,7 +751,10 @@ S.clutterTasche?.update(cam,naturAn,jetzt / 1000);
   else if (!geladen) ladeEl.querySelector('i').textContent = `${info.angezeigt} Kacheln`;
 
   hud.bild(jetzt, dt, { geladen, hoeheBoden, g2, ueberMeer, tempoAnzeige, info, fps, cpuMs });
-  cpuMs += (performance.now() - jetzt - cpuMs) * 0.05;
+  uhr.marke('Rest');
+  const bildCpu = performance.now() - jetzt;
+  mess.bildEnde(bildCpu, zeichnenMs);
+  cpuMs += (bildCpu - cpuMs) * 0.05;
   requestAnimationFrame(bild);
 }
 

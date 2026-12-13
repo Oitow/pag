@@ -72,7 +72,11 @@ export function createErweiterungen(welt, stand = {}) {
   }
   return {
     module,
-    update(dt) { for (const m of module) m.update(dt); },
+    /** uhr (optional, Messfahrt): Stoppuhr aus messfahrt.js – misst dann jedes Modul einzeln. */
+    update(dt, uhr = null) {
+      if (!uhr?.an) { for (const m of module) m.update(dt); return; }
+      for (const m of module) { const t0 = performance.now(); m.update(dt); uhr.modul(m.name, performance.now() - t0); }
+    },
     bewegung(dt, e) { for (const m of module) if (m.bewegung?.(dt, e)) return true; return false; },
     aktion(was, ziel) { for (const m of module) { const r = m.aktion?.(was, ziel); if (r) return r; } return null; },
     hud() { return module.map((m) => m.hud?.() || '').filter(Boolean); },
