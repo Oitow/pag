@@ -22,7 +22,7 @@ function start() {
   controls.minPolarAngle=.24; controls.maxPolarAngle=Math.PI*.49;
   function home() {
     const distance = Math.max(7.4,9.3/camera.aspect);
-    controls.target.set(.12,.84,0);
+    controls.target.copy(root.position).add(new THREE.Vector3(.12,.84,0));
     camera.position.set(.49,.34,.80).normalize().multiplyScalar(Math.min(distance,13)).add(controls.target);
     controls.update();
   }
@@ -77,7 +77,8 @@ function start() {
     geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));geo.setIndex(idx);geo.computeVertexNormals();
     m.side=THREE.DoubleSide;return mesh(parent,geo,m,x,y,0);
   }
-  const body=group(scene);
+  const root=group(scene);
+  const body=group(root);
   pebble(body,-.15,.98,0,1.76,.43,.60,hide);
   for(let i=0;i<6;i++){
     const x=-1.46+i*.47, fullness=Math.sin((i+.6)/6.3*Math.PI);
@@ -121,12 +122,167 @@ function start() {
     pebble(foot,0,-.03,0,.11,.10,.10,hide);
     bone(foot,vec(0,-.04,0),vec(.11,-.22,side*.09),.08,.062,hide);
     for(const toe of [-1,1])bone(foot,vec(.09,-.22,side*.09),vec(.27,-.25,side*.09+toe*.07),.057,.009,keratin);
-    legs.push({leg,shin,foot,side,offset:(i+(side>0?1:0))%2*Math.PI+i*.12});
+    let sole=0;
+    const contact=[],edges=[];
+    for(const part of foot.children){
+      part.updateMatrix();
+      const vertices=part.geometry.getAttribute('position');
+      const points=[];
+      for(let j=0;j<vertices.count;j++){
+        const v=vec(0,0,0).fromBufferAttribute(vertices,j).applyMatrix4(part.matrix);
+        sole=Math.min(sole,v.y);points.push(v);
+      }
+      // Obere Flächen liegen vollständig über der Sohle; die übrigen Dreiecke liefern das Kontaktprofil.
+      const index=part.geometry.index;
+      const used=new Set();
+      for(let j=0;j<index.count;j+=3){
+        const tri=[points[index.getX(j)],points[index.getX(j+1)],points[index.getX(j+2)]];
+        if(tri.every(v=>v.y>-.14))continue;
+        tri.forEach((v,k)=>{used.add(v);edges.push([v,tri[(k+1)%3]])});
+      }
+      contact.push(...used);
+    }
+    legs.push({leg,shin,foot,side,knee,ankle,sole,contact,edges,offset:((i+(side>0?1:0))%2)*.5+i*.015});
+  }
+  const radius=2.1, turnPerStep=.24, stance=.62, surface=.031;
+  const tau=Math.PI*2;
+  // Die Höhenknicke sind gleichzeitig Kanten des gerenderten Felsnetzes.
+  const ridge=[[-4.8,.13],[-2.5,.14],[-1.8,.23],[-.65,.56],[.25,.83],[.75,.84],[1.6,.65],[2.45,.39],[3.15,.28],[4.8,.25]];
+  let rocky=true;
+  function altitude(x,z){
+    let i=1;
+    while(i<ridge.length-1 && x>ridge[i][0])i++;
+    const [x0,h0]=ridge[i-1],[x1,h1]=ridge[i];
+    return h0+(h1-h0)*(x-x0)/(x1-x0)+.018*(z+radius);
+  }
+  function basalt(){
+    const p=[],colors=[],palette=[0x5e696c,0x646b70,0x62696b,0x707779,0x60696c];
+    function face(a,b,c,color){
+      p.push(...a,...b,...c);
+      const tint=new THREE.Color(color);
+      for(let i=0;i<3;i++)colors.push(tint.r,tint.g,tint.b);
+    }
+    // Schräg versetzte Bruchkanten an den Flanken, vollständige Dreiecke bis zur Sohle.
+    const rows=ridge.map(([x],i)=>Array.from({length:8},(_,j)=>{
+      const z=-6.5+j*1.27+.15*Math.sin(i*1.8+j);
+      return [x,altitude(x,z),z];
+    }));
+    for(let i=1;i<rows.length;i++)for(let j=1;j<8;j++){
+      const a=rows[i-1][j-1],b=rows[i-1][j],c=rows[i][j],d=rows[i][j-1];
+      face(a,b,d,palette[(i*3+j)%5]);face(b,c,d,palette[(i+j*3)%5]);
+    }
+    const rim=[...rows.map(r=>r[0]),...rows.at(-1).slice(1),...rows.slice(0,-1).reverse().map(r=>r[7]),...rows[0].slice(1,7).reverse()];
+    rim.forEach((a,i)=>{
+      const b=rim[(i+1)%rim.length],low=v=>[v[0]*1.02,-.2,(v[2]+radius)*1.02-radius];
+      face(a,b,low(a),0x414c51);face(b,low(b),low(a),0x50595b);
+    });
+    const g=new THREE.BufferGeometry();
+    g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));
+    g.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
+    g.computeVertexNormals();
+    const slab=mesh(scene,g,new THREE.MeshStandardMaterial({vertexColors:true,flatShading:true,side:THREE.DoubleSide}));
+    const seams=[];
+    for(let i=1;i<rows.length-1;i++)for(let j=1;j<7;j++){
+      if((i*7+j*11)%6>1)continue;
+      const a=rows[i][j],b=rows[i][j+1],c=rows[i+1][j+1];
+      seams.push(a[0],a[1]+.002,a[2],b[0],b[1]+.002,b[2]);
+      seams.push(b[0],b[1]+.002,b[2],b[0]+.35*(c[0]-b[0]),b[1]+.002+.35*(c[1]-b[1]),b[2]+.35*(c[2]-b[2]));
+    }
+    const cracks=new THREE.BufferGeometry();
+    cracks.setAttribute('position',new THREE.Float32BufferAttribute(seams,3));
+    slab.add(new THREE.LineSegments(cracks,new THREE.LineBasicMaterial({color:0x454e50})));
+    return slab;
+  }
+  // Stützhöhe des ganzen Fußes einschließlich der Schnittpunkte mit Felskanten.
+  function support(limb,target,yaw){
+    const co=Math.cos(yaw),si=Math.sin(yaw);
+    let height=-Infinity,xMin=Infinity,xMax=-Infinity;
+    for(const v of limb.contact){
+      v.wx=target.x+co*v.x+si*v.z;
+      v.wz=target.z-si*v.x+co*v.z;
+      xMin=Math.min(xMin,v.wx);xMax=Math.max(xMax,v.wx);
+      height=Math.max(height,altitude(v.wx,v.wz)-v.y);
+    }
+    for(const [x] of ridge){
+      if(x<=xMin||x>=xMax)continue;
+      for(const [a,b] of limb.edges){
+        if((a.wx-x)*(b.wx-x)>=0)continue;
+        const u=(x-a.wx)/(b.wx-a.wx);
+        height=Math.max(height,altitude(x,a.wz+u*(b.wz-a.wz))-(a.y+u*(b.y-a.y)));
+      }
+    }
+    return height;
+  }
+  function route(cycle){
+    const yaw=cycle*turnPerStep;
+    return vec(radius*Math.sin(yaw),0,radius*(Math.cos(yaw)-1));
+  }
+  function landing(limb,cycle){
+    const local=limb.leg.position.clone().add(limb.knee).add(limb.ankle);
+    if(rocky)local.z-=limb.side*.13;
+    local.y=surface-limb.sole;
+    return local.applyAxisAngle(up,cycle*turnPerStep).add(route(cycle));
+  }
+  function pose(cycle){
+    const previous=root.position.clone();
+    root.position.copy(route(cycle));root.rotation.y=cycle*turnPerStep;
+    const forward=vec(Math.cos(root.rotation.y),0,-Math.sin(root.rotation.y));
+    const terrainAt=d=>altitude(root.position.x+d*forward.x,root.position.z+d*forward.z);
+    const back=terrainAt(-.95),front=terrainAt(.95);
+    if(rocky)root.position.y=(front+back)/2-surface;
+    const delta=root.position.clone().sub(previous);
+    controls.target.add(delta);camera.position.add(delta);
+    // Last nach links/rechts verlagern, während jeweils drei Füße tragen.
+    body.position.set(0,(rocky?-.10:-.04)+.012*Math.cos(2*tau*cycle),.048*Math.sin(tau*cycle));
+    body.rotation.x=.036*Math.sin(tau*cycle);
+    body.rotation.z=rocky?Math.atan2(front-back,1.90):0;
+    if(rocky){
+      const lateral=vec(-forward.z,0,forward.x);
+      const heightAtSide=d=>altitude(root.position.x+d*lateral.x,root.position.z+d*lateral.z);
+      body.rotation.x-=Math.atan2(heightAtSide(.91)-heightAtSide(-.91),1.82);
+      // Um die Hüfthöhe kippen, damit Neigung die Beine nicht seitlich aus ihrer Reichweite zieht.
+      body.position.x+=Math.sin(body.rotation.z)*.96;
+      body.position.z-=Math.sin(body.rotation.x)*.96;
+    }
+    head.rotation.z=.021*Math.cos(tau*cycle);
+    body.updateWorldMatrix(true,false);
+    for(const limb of legs){
+      const {leg,shin,foot,knee,ankle,side,offset}=limb;
+      const step=Math.floor(cycle+offset),phase=cycle+offset-step;
+      const mid=step-offset+stance/2;
+      const swing=THREE.MathUtils.clamp((phase-stance)/(1-stance),0,1);
+      const ease=swing*swing*(3-2*swing);
+      const target=landing(limb,mid).lerp(landing(limb,mid+1),ease);
+      const yaw=(mid+ease)*turnPerStep;
+      if(rocky)target.y=support(limb,target,yaw);
+      target.y+=(rocky?.29:.22)*Math.sin(Math.PI*swing)**2;
+      const direction=body.worldToLocal(target).sub(leg.position);
+      const distance=direction.length(),axis=direction.clone().normalize();
+      // Zweigliedrige IK: Der nach außen zeigende Pol hält das Knie auf seiner Seite.
+      const pole=vec(0,.35,side);
+      pole.addScaledVector(axis,-pole.dot(axis)).normalize();
+      const along=(knee.lengthSq()-ankle.lengthSq()+distance*distance)/(2*distance);
+      const bend=Math.sqrt(Math.max(0,knee.lengthSq()-along*along));
+      const upper=axis.multiplyScalar(along).addScaledVector(pole,bend);
+      leg.quaternion.setFromUnitVectors(knee.clone().normalize(),upper.clone().normalize());
+      const lower=direction.sub(upper).applyQuaternion(leg.quaternion.clone().invert());
+      shin.quaternion.setFromUnitVectors(ankle.clone().normalize(),lower.normalize());
+      // Die Zehen behalten beim Abrollen die Richtung ihres Bodenkontakts.
+      const worldFoot=new THREE.Quaternion().setFromAxisAngle(up,yaw);
+      foot.quaternion.copy(shin.getWorldQuaternion(new THREE.Quaternion()).invert()).multiply(worldFoot);
+    }
   }
   const plinth=mat(0x56605b);
-  mesh(scene,new THREE.CylinderGeometry(3.12,3.22,.19,32),plinth,0,-.09,0);
-  mesh(scene,new THREE.CylinderGeometry(3.02,3.10,.06,32),mat(0x778073),0,.001,0);
-  pebble(scene,0,.041,0,2.05,.008,.89,mat(0x404c46));
+  const flat=group(scene),rock=basalt();
+  mesh(flat,new THREE.CylinderGeometry(4.35,4.45,.19,48),plinth,0,-.09,-radius);
+  mesh(flat,new THREE.CylinderGeometry(4.28,4.35,.06,48),mat(0x778073),0,.001,-radius);
+  const shadow=pebble(root,0,.041,0,2.05,.008,.89,mat(0x404c46));
+  const terrain=document.querySelector('#terrain');
+  function mode(){
+    flat.visible=shadow.visible=!rocky;rock.visible=rocky;
+    terrain.textContent=rocky?'Fels':'Ebene';terrain.setAttribute('aria-pressed',String(rocky));
+  }
+  terrain.onclick=()=>{rocky=!rocky;mode()};mode();
   const floor=mesh(scene,new THREE.PlaneGeometry(100,100),mat(0x465254),0,-.205,0);floor.rotation.x=-Math.PI/2;
   function resize(){
     const w=canvas.clientWidth,h=canvas.clientHeight;
@@ -135,20 +291,17 @@ function start() {
   resize();home();new ResizeObserver(resize).observe(canvas);
   document.querySelector('#home').onclick=home;
   const button=document.querySelector('#play');
-  let playing=!matchMedia('(prefers-reduced-motion: reduce)').matches,phase=.55,last=null;
+  let playing=!matchMedia('(prefers-reduced-motion: reduce)').matches,phase=0,last=null;
   function label(){button.textContent=playing?'Anhalten':'Abspielen'}
   button.onclick=()=>{playing=!playing;label()};label();
+  let previousPhase=null,previousTerrain=null;
   function render(now){
     if(playing&&last!==null)phase+=Math.min((now-last)/1000,.075)*3.5;
-    last=now;body.position.y=.014*Math.cos(2*phase);
-    for(const {leg,shin,foot,side,offset} of legs){
-      const t=phase+offset,lift=Math.max(0,Math.sin(t));
-      leg.rotation.y=side*.27*Math.cos(t);
-      leg.rotation.x=-side*.16*lift;
-      shin.rotation.x=-side*.23*lift;
-      foot.rotation.x=side*.30*lift;
+    last=now;
+    if(previousPhase!==phase||previousTerrain!==rocky){
+      pose(phase/tau);previousPhase=phase;previousTerrain=rocky;
     }
-    head.rotation.z=.022*Math.cos(phase);renderer.render(scene,camera);
+    renderer.render(scene,camera);
     if(status.textContent)status.textContent='';
     requestAnimationFrame(render);
   }
