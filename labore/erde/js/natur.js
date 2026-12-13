@@ -775,7 +775,7 @@ export function createNatur(scene, { istWeg = () => false, renderer = null, bode
     for (const t of toepfe) if (t.mesh && t.stufe) z[t.stufe] = (z[t.stufe] ?? 0) + t.mesh.count;
     return z;
   }
-  return { update, fernAtlasSchritt, stufenZahl, naheHindernisse, finde, kleineIm, alleIm, form, setzeWind, setzeWeite, neu: () => { schmutzig = true; }, dispose, get info() {
+  return { gruppe, update, fernAtlasSchritt, stufenZahl, naheHindernisse, finde, kleineIm, alleIm, form, setzeWind, setzeWeite, neu: () => { schmutzig = true; }, dispose, get info() {
     return { anzahl, dreiecke: Math.round(dreiecke), top, atlasFertig: impostor?.fertig ?? false,
       atlasStand: impostor ? (impostor.fertig ? 'fertig' : 'nimmt auf') : atlasFehler ? 'fehler' : waldBaumFertig() ? 'wartet' : 'rinden', atlasEintraege: atlasBaeume.length, atlasTexturen: impostor?.atlas ?? null };
   } };
