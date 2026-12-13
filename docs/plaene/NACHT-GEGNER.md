@@ -76,3 +76,8 @@ N2: brennende/gesteckte Fackeln (Rest). N3: nichts Pflicht. N4: besiegte Wächte
 
 ## 5 · Stand
 - 12.12.: Plan und Vertrags-Commit (nacht-regeln + Test, Figur-Dienst, Platzhalter). Agents N1–N4 gestartet.
+- 13.12.: N1–N4 zusammengeführt, `npm test` grün (1237 + Smoke 33 Orte). Gemessen: Schemen 4 Draw-Calls, 568 Dreiecke, 0,1–0,4 ms;
+  Fackel 0,12 ms, 2 PointLights immer in der Szene; Kampf 0,11–0,24 ms; Steinwächter 11 Draw-Calls (+2), ~4 100 Dreiecke, 0,3 ms im Kampf,
+  Krater −0,70 m. Zusammenführ-Fixes: Schemen kommen auf 1,5 m (vorher außer Faust-Reichweite), schieben sich auseinander;
+  Testaufstellung des Wächters mit Sichtprüfung. Abweichungen: Fackel brennt 150 Spielminuten (≈ 2,5 min echt), Waffen-Reichweiten
+  aus den Engine-Waffen (Faust 1,6 / Axt 2,1 / Speer 3,4 m). Wünsche an `nahkampf.js`: Ausdauer je Schlag und Taumeln in der Engine.
