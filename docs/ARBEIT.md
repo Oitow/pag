@@ -6,12 +6,7 @@
 
 | Bereich / Modul | KI | Branch | Seit | Ziel |
 |---|---|---|---|---|
-| Wildgrund Licht & Grafik G1–G4 (`labore/erde/js/planet-lichtstil.js`, Lichtteil `planet.js`, `planet-oberflaeche.js`, `tools/bildsatz-wildgrund.mjs`; Plan `docs/plaene/LICHT-GRAFIK.md`) | Claude | `ccr-a0958b94-kpnwzd` | 09.12. | Schatten farbig lesbar, Materialien je Geologie, Tiefe, Wasser/Nacht – je Runde Bildsatz vorher/nachher |
-| Wildgrund Geländeformen + Fantasy-Regionen (`labore/erde/js/planet-hoehe.js`, `gelaendeformen/`, `regionen/`, `wunder/`; Plan `docs/plaene/FANTASY-REGIONEN.md`) | Claude (+ Agents je Runde) | `ccr-a0958b94-kpnwzd` | 10.12. | Runde 1 fertig; Runde 2 nach Gois Feedback |
-| Wildgrund Leistung (`fernschatten.js`, `natur.js` Neuaufbau, `planet-minikarte.js`, Kachel-Stellvertreter in `planet-kacheln.js`, `engine/render/baum-impostor.js`) | Claude | `ccr-a0958b94-kpnwzd` | 10.12. | Goi: „es ruckelt“ – Messung + Fixes ohne Bildänderung |
-| Baumwerk: ein Baum-Generator (`engine/models/natur/baumwerk*.js`, `engine/render/baumwerk-*.js`, `labore/treeclaude/`, Bäume in `labore/erde/js/natur.js`; Plan `docs/plaene/BAUMWERK.md`) | Claude | `ccr-a0958b94-kpnwzd` | 10.12. | B1 Baukasten → B2 Wildgrund → B3 Aufräumen |
-| Klimazonen & lebendige Vegetation K0–K5 (`labore/erde/js/klimazonen.js`, `natur-streu.js`, Baumwerk-Arten, `engine/models/natur/pflanze-zonen.js`, Schnee in `baumwerk-material.js`/`wald-baumwerk.js`; Plan `docs/plaene/KLIMAZONEN.md`) | Claude (+ Agents Baumarten/Bodenpflanzen/Schnee) | `ccr-a0958b94-kpnwzd` | 11.12. | 10 neue Klimazonen, Waldstruktur, Wärme |
-| Asset-Baukasten P3: Zusammenbau + Begehbarkeit (`engine/render/bau-gebaeude.js`, `labore/bauwerk/`) | Claude | `claude/bau-gebaeude` | 13.12. | Plan `docs/plaene/ASSET-BAUKASTEN.md` P3 (P1+P2 sind in `main`) |
+| Wildgrund Feinschliff: Leistung, Mondlicht, Wächter-Faust (`labore/erde/js/messfahrt.js`, `planet-messlauf.js`, `nachtwesen.js`, `fackel.js`, `kampf-zufuss.js`, `steinwaechter.js`, `elemente-*.js`, `ausbruch*.js`, `biomreise.js`, `planet-lichtstil.js`, Lichtteil `planet.js`, `engine/models/kreaturen/steinwaechter.js`) | Claude | `claude/wildgrund-feinschliff` | 13.12. | Review-Schwachstellen: CPU-Last senken ohne Bildänderung, Mond `?mond=0`, Faust über Boden |
 | Lebende Welt Nebenprojekt (`labore/lebende-welt/`, Plan `docs/plaene/LEBENDE-WELT.md`) | Claude (+ Agents je Phase) | `claude/lebende-welt-*` | 30.11. | Kern zerlegen, dann parallel Schönheit, Materialien, Partikel, Größe |
 
 ## Geteilte Dateien (nur beim Zusammenführen ändern)
@@ -24,6 +19,7 @@ Ausnahme: Ein neues Modul darf sich selbst in `module.js` + `module-register.js`
 Den Katalog nie von Hand mergen – bei Konflikt `npm run katalog` neu laufen lassen.
 
 ## Offene PRs und Branches (Stand 09.12.2026)
+Am 13.12. ausgetragen: alle Einträge auf `ccr-a0958b94-kpnwzd` (Licht, Geländeformen, Leistung, Baumwerk, Klimazonen) und Asset-Baukasten P3 (`claude/bau-gebaeude`, #215) – beide Branches stecken vollständig in `main`.
 Am 09.12. ausgetragen: Codi Dämmerwald-Region und Waldsilhouetten (beide gemergt). Am 04.12. ausgetragen: alle Einträge, deren Branch schon in `main` gemergt war, dazu Wildgrund A0 Stil und A3 Masse (nie ein Branch hochgeladen).
 
 Offene PRs, die vermutlich überholt sind (vor Mergen gegen die aktuelle Engine prüfen oder schließen):
