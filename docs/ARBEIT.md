@@ -6,7 +6,7 @@
 
 | Bereich / Modul | KI | Branch | Seit | Ziel |
 |---|---|---|---|---|
-| Wildgrund Feinschliff: Leistung, Mondlicht, Wächter-Faust (`labore/erde/js/messfahrt.js`, `planet-messlauf.js`, `nachtwesen.js`, `fackel.js`, `kampf-zufuss.js`, `steinwaechter.js`, `elemente-*.js`, `ausbruch*.js`, `biomreise.js`, `planet-lichtstil.js`, Lichtteil `planet.js`, `engine/models/kreaturen/steinwaechter.js`) | Claude | `claude/wildgrund-feinschliff` | 13.12. | Review-Schwachstellen: CPU-Last senken ohne Bildänderung, Mond `?mond=0`, Faust über Boden |
+| Wildgrund Feinschliff, PR #218 (`labore/erde/js/messfahrt.js`, `planet-messlauf.js`, `nachtwesen.js`, `fackel.js`, `kampf-zufuss.js`, `steinwaechter.js`, `schatten-cache.js`, `erweiterungen.js`, `tagebuch*.js`, `planet-lichtstil.js`, Mess- und Lichtteil `planet.js`, `engine/models/kreaturen/steinwaechter*.js`) | Claude | `claude/wildgrund-feinschliff` | 13.12. | Messfahrt CPU/GPU, CPU sparen ohne Bildänderung, Mond `?mond=0`, Faust über Boden, Nachtwesen aus |
 | Lebende Welt Nebenprojekt (`labore/lebende-welt/`, Plan `docs/plaene/LEBENDE-WELT.md`) | Claude (+ Agents je Phase) | `claude/lebende-welt-*` | 30.11. | Kern zerlegen, dann parallel Schönheit, Materialien, Partikel, Größe |
 
 ## Geteilte Dateien (nur beim Zusammenführen ändern)
