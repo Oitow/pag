@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { wildgrundLicht, lichtProbe } from '../labore/erde/js/planet-lichtstil.js';
+import { wildgrundLicht, lichtProbe, mondFuell, mondStaerke, MOND_LICHT } from '../labore/erde/js/planet-lichtstil.js';
 
 test('Wolken schwächen direkte Sonne und Schatten, lassen aber Fülllicht stehen', () => {
   const klar = wildgrundLicht(0.5, 0.05, 0, {});
@@ -41,4 +41,23 @@ test('Schattenseiten nie schwarz: Himmelslicht ≥ 30 % der Sonne – mittags un
   }
   assert.equal(wildgrundLicht(-0.3, 0.05, 0, {}).reflex, 0, 'nachts kein Bodenreflex');
   assert.equal(wildgrundLicht(0.7, 0.05, 1, {}).reflex, 0, 'in Höhlen kein Bodenreflex');
+});
+
+test('Mondlicht: am Tag und in der Dämmerung nichts, nachts voll, Wolken und All dämpfen, ?mond= stellt die Stärke', () => {
+  assert.equal(mondFuell(0.3, 0, 0), 0);
+  assert.equal(mondFuell(-0.01, 0, 0), 0);                    // knapp unter dem Horizont: noch die alte Dämmerung
+  assert.equal(mondFuell(-0.4, 0, 0), 1);
+  let vorher = 0;
+  for (let hs = 0; hs >= -0.3; hs -= 0.02) { const n = mondFuell(hs, 0, 0); assert.ok(n >= vorher - 1e-12); vorher = n; }   // ohne Sprung
+  assert.ok(Math.abs(mondFuell(-0.4, 1, 0) - 0.6) < 1e-9);    // dichte Wolken: 40 % weniger
+  assert.equal(mondFuell(-0.4, 0, 1), 0);                     // im All
+  assert.deepEqual(['', null, '0', '1.5', '9', 'x'].map(mondStaerke), [1, 1, 0, 1.5, 3, 1]);
+  assert.equal(mondFuell(-0.4, 0, 0, mondStaerke('0')), 0);   // ?mond=0 = alter Look
+});
+test('Mondlicht bleibt bedrohlich: Fackel in 3 m ist ein Vielfaches heller als die Nachtfüllung', () => {
+  // Fackel-Punktlicht wie in fackel.js: Stärke 9, Reichweite 13 m, Abfall 1,8; Farbe 0xffa456 → rot linear 1,0
+  const d = 3, fackel = 9 * (1 / d ** 1.8) * (1 - (d / 13) ** 4) ** 2;
+  const mond = MOND_LICHT.himmel * Math.max(...MOND_LICHT.farbe);   // hellster Kanal, Fläche nach oben
+  assert.ok(fackel > 2 * mond, `Fackel ${fackel.toFixed(2)} vs Mond ${mond.toFixed(2)}`);
+  assert.ok(mond > 0.3, 'Nacht nicht mehr schwarz (alt: Himmelslicht 0,10)');
 });

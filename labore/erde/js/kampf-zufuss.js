@@ -14,6 +14,7 @@ body.zuFuss .kampfKn:not(.weg){display:flex}
 .kampfRing{position:fixed;left:50%;top:50%;width:72px;height:72px;margin:-36px;border-radius:50%;pointer-events:none;z-index:5;opacity:0;transition:opacity .25s;
 -webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 4px),#000 calc(100% - 3px));mask:radial-gradient(farthest-side,transparent calc(100% - 4px),#000 calc(100% - 3px))}`;
 const FIG_CLIP = { schlagen: 'schlagen', hacken: 'hacken', stossen: 'stossen', fegen: 'schlagen', haemmern: 'hacken' };
+const NULLPUNKT = Object.freeze({ x: 0, y: 0, z: 0, yaw: 0 });   // Spieler im eigenen Rahmen (Ziele kommen schon lokal)
 
 export function createKampfZuFuss(welt) {
   const P = new URLSearchParams(globalThis.location?.search || '');
@@ -181,7 +182,7 @@ export function createKampfZuFuss(welt) {
     if (puppe && aktiv && (!puppe.pos || puppe.pos.distanceTo(cam) > 90)) puppeSetzen();
     gruppe.position.copy(cam);
     effekte(dt);
-    if (!aktiv) { if (blockAn) { dienste.figur?.stoppe?.('schildBlocken'); blockAn = false; } nk.block(false); S.halt = false; camAlt.copy(cam); dash = null; ring.style.opacity = 0; ringG = -1; return; }
+    if (!aktiv) { if (blockAn) { dienste.figur?.stoppe?.('schildBlocken'); blockAn = false; } nk.block(false); S.halt = false; camAlt.copy(cam); dash = null; if (ringG !== -1) { ring.style.opacity = 0; ringG = -1; } return; }
     rechts.crossVectors(vorn, oben).normalize();
     const w = kampfWaffe((id) => welt.inventar.hat(id), !!dienste.licht?.fackel?.gehalten);
     if (w.id !== waffeNow.id && nk.phase === 'bereit') { waffeNow = w; nk.setWaffe(w.engine); }
@@ -197,7 +198,7 @@ export function createKampfZuFuss(welt) {
     const blockt = nk.phase === 'block';
     if (blockt !== blockAn) { blockAn = blockt; if (blockt) dienste.figur?.spiele?.('schildBlocken'); else dienste.figur?.stoppe?.('schildBlocken'); dienste.figur?.blickNachVorn?.(0.4); }
     const aus = nk.phase === 'vorlauf' || nk.phase === 'aktiv' ? sammle() : null;
-    for (const e of nk.update(dt, { x: 0, y: 0, z: 0, yaw: 0 }, aus)) {
+    for (const e of nk.update(dt, NULLPUNKT, aus)) {
       if (e.typ === 'schwung') schwung(e);
       else if (e.typ === 'treffer') trifft(e, kombo, kraft);
     }
@@ -239,12 +240,13 @@ export function createKampfZuFuss(welt) {
     funkenPts.visible = lebt; if (lebt) { fgeo.attributes.position.needsUpdate = true; fgeo.attributes.color.needsUpdate = true; }
     if (puppe?.pos) puppeZeichnen(dt);
   }
+  const pV = new THREE.Vector3(), pQ = new THREE.Quaternion(), pQ2 = new THREE.Quaternion(), pE = new THREE.Euler();
   function puppeZeichnen(dt) {
     const p = puppe, k = p.kipp, kv = p.kippV;
     kv.addScaledVector(k, -60 * dt).multiplyScalar(Math.max(0, 1 - 5 * dt)); k.addScaledVector(kv, dt);   // Feder: wackelt aus
-    const u = v2.copy(p.pos).normalize(), pr = new THREE.Vector3().crossVectors(u, p.blick).normalize();
-    const m = new THREE.Matrix4().makeBasis(pr, u, p.blick), q = new THREE.Quaternion().setFromRotationMatrix(m);
-    q.multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(-k.y, 0, -k.x)));
+    const u = v2.copy(p.pos).normalize(), pr = pV.crossVectors(u, p.blick).normalize();
+    const q = pQ.setFromRotationMatrix(mB.makeBasis(pr, u, p.blick));
+    q.multiply(pQ2.setFromEuler(pE.set(-k.y, 0, -k.x)));
     p.wurzel.quaternion.copy(q); p.wurzel.position.copy(p.pos).sub(cam);
   }
   puppe && (puppe.quelle = () => (puppe.pos ? [{ id: 'puppe', art: 'puppe', x: puppe.pos.x + oben.x, y: puppe.pos.y + oben.y, z: puppe.pos.z + oben.z, r: 0.45,

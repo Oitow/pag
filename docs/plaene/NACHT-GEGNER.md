@@ -13,13 +13,14 @@ Heute ist die Nacht in Wildgrund nur kalt. Danach verändert sie Entscheidungen:
   (dauerhafte Krater über das Journal). Nach dem Faustschlag kniet er kurz, dann ist die Rune auf seiner Brust erreichbar.
   Besiegt zerfällt er in Felsbrocken und lässt einen Runenstein zurück.
 
-**Vorschlag, nicht entschieden (Goi):** Nachtwesen sind standardmäßig an (`?nachtwesen=aus` schaltet sie ab). In der ersten Nacht
-kommt höchstens ein Schemen, und er bleibt vom Feuer weg. Strafen beim Tod bleiben unverändert. Diese offene Frage gehört Goi.
+**Entschieden (Goi 13.12.):** Nachtwesen sind vorerst standardmäßig **aus**; `?nachtwesen=an` schaltet sie ein (`test`/`still` wie bisher).
+Das Tagebuch-Ziel „Schatten vertreiben“ erscheint nur mit eingeschalteten Nachtwesen (Dienst `welt.dienste.nachtwesen`).
+Weiter offen (Goi): Was passiert beim Tod? Bis dahin bleiben die Strafen unverändert.
 
 ## 2 · Pakete (je ein Agent, je eigene Dateien)
 | Paket | Dateien (nur diese) | Testschalter |
 |---|---|---|
-| **N1 Schemen** | `engine/models/kreaturen/schemen.js` (+ `.test.mjs`), `labore/erde/js/nachtwesen-regeln.js`, `labore/erde/js/nachtwesen.js`, `tests/erde-nachtwesen.test.mjs` | `?nachtwesen=aus` · `?nachtwesen=test` (2 Schemen 14 m vorn, auch am Tag, verbrennen nicht) |
+| **N1 Schemen** | `engine/models/kreaturen/schemen.js` (+ `.test.mjs`), `labore/erde/js/nachtwesen-regeln.js`, `labore/erde/js/nachtwesen.js`, `tests/erde-nachtwesen.test.mjs` | Standard aus (Goi 13.12.) · `?nachtwesen=an` · `?nachtwesen=test` (2 Schemen 14 m vorn, auch am Tag, verbrennen nicht) |
 | **N2 Fackel & Licht** | `labore/erde/js/fackel.js`, `labore/erde/js/fackel-regeln.js`, `tests/erde-fackel.test.mjs` | `?fackel=1` (3 Fackeln in die Tasche) |
 | **N3 Kampf zu Fuß** | `labore/erde/js/kampf-zufuss.js`, `labore/erde/js/kampf-regeln.js`, `tests/erde-kampf.test.mjs`; in `tiere.js` nur: Tiere als Kampfziele anmelden + Bisse über `kampf.angriff` | `?kampf=aus` · `?kampf=puppe` (Übungspuppe 4 m vorn) |
 | **N4 Steinwächter** | `engine/models/kreaturen/steinwaechter.js` (+ `.test.mjs`), `labore/erde/js/steinwaechter-regeln.js`, `labore/erde/js/steinwaechter.js`, `tests/erde-steinwaechter.test.mjs` | `?riese=aus` · `?riese=test` (wach, 35 m vorn, auch am Tag) |

@@ -38,7 +38,7 @@ import { createRucksack } from './rucksack.js';
 import { createErzzeichen } from './erzzeichen.js';
 import { createGleiter } from './gleiter.js';
 import { createFelder } from './felder.js';
-import { createTagebuch } from './tagebuch.js?v=20261212-nacht';
+import { createTagebuch } from './tagebuch.js?v=20261213-fein1';
 import { createSpielerfigur } from './spielerfigur.js?v=20261212-nacht';
 import { createKlangKulisse } from './klang.js';
 import { createVoegel } from './voegel.js';
@@ -52,10 +52,10 @@ import { createGrosszauberErw } from './grosszauber.js?v=elm1';
 import { createWeltbaum } from './wunder/weltbaum.js?v=20261210-regionen4';
 import { createRegionAnzeige } from './regionen/regionen-anzeige.js?v=20261210-regionen5';
 // Gefährliche Nacht (docs/plaene/NACHT-GEGNER.md): je Paket eine Datei, Dienste welt.dienste.kampf / .licht / .figur
-import { createKampfZuFuss } from './kampf-zufuss.js?v=20261212-nacht';
-import { createFackel } from './fackel.js?v=20261212-nacht';
-import { createNachtwesen } from './nachtwesen.js?v=20261212-nacht';
-import { createSteinwaechter } from './steinwaechter.js?v=20261212-nacht';
+import { createKampfZuFuss } from './kampf-zufuss.js?v=20261213-fein1';
+import { createFackel } from './fackel.js?v=20261213-fein1';
+import { createNachtwesen } from './nachtwesen.js?v=20261213-fein1';
+import { createSteinwaechter } from './steinwaechter.js?v=20261213-fein1';
 
 // Reihenfolge = Reihenfolge bei aktion(): wer zuerst kommt, darf zuerst übernehmen
 // flussFurt vor Überleben: wasserAmSpieler steht so schon im selben Bild bereit.
@@ -72,7 +72,11 @@ export function createErweiterungen(welt, stand = {}) {
   }
   return {
     module,
-    update(dt) { for (const m of module) m.update(dt); },
+    /** uhr (optional, Messfahrt): Stoppuhr aus messfahrt.js – misst dann jedes Modul einzeln. */
+    update(dt, uhr = null) {
+      if (!uhr?.an) { for (const m of module) m.update(dt); return; }
+      for (const m of module) { const t0 = performance.now(); m.update(dt); uhr.modul(m.name, performance.now() - t0); }
+    },
     bewegung(dt, e) { for (const m of module) if (m.bewegung?.(dt, e)) return true; return false; },
     aktion(was, ziel) { for (const m of module) { const r = m.aktion?.(was, ziel); if (r) return r; } return null; },
     hud() { return module.map((m) => m.hud?.() || '').filter(Boolean); },

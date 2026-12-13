@@ -25,7 +25,8 @@ test('Jeder verlangte Gegenstand existiert (Herstellen, Ernte, Boden) oder ist a
 });
 
 test('Kette läuft durch: Tasche + Ereignisse erledigen alle Ziele, fehlende Module werden übersprungen und später nachgeholt', () => {
-  const tasche = new Map(), da = new Set(['felder', 'licht', 'kampf']);   // Dienste der Gefährlichen Nacht (NACHT-GEGNER.md) gibt es im Spiel
+  // Dienste der Gefährlichen Nacht (NACHT-GEGNER.md) gibt es im Spiel – außer den Nachtwesen: vorerst standardmäßig aus (Goi 13.12.)
+  const tasche = new Map(), da = new Set(['felder', 'licht', 'kampf']);
   const a = createAufgaben({ daten: ZIELE, zaehle: (id) => tasche.get(id) ?? 0 });
   const verfuegbar = (z) => !z.dienst || da.has(z.dienst);
   const fertig = [];
@@ -39,11 +40,13 @@ test('Kette läuft durch: Tasche + Ereignisse erledigen alle Ziele, fehlende Mod
     if (s.art === 'ereignis') a.melde('ereignis', { was: s.was });
     if (a.fertig(z.id)) fertig.push(z.id);
   }
-  // ohne Gleiter-Modul: alles außer dem Gleiter erledigt
-  assert.deepEqual(fertig, ZIELE.filter((z) => z.dienst !== 'gleiter').map((z) => z.id));
+  // ohne Gleiter-Modul und ohne Nachtwesen: alles außer diesen beiden erledigt
+  assert.deepEqual(fertig, ZIELE.filter((z) => z.dienst !== 'gleiter' && z.dienst !== 'nachtwesen').map((z) => z.id));
   da.add('gleiter');
   const z = naechstesZiel(ZIELE, (id) => a.fertig(id), verfuegbar);
   assert.equal(z?.id, 'gleiter');
+  da.add('nachtwesen');   // ?nachtwesen=an: das Schemen-Ziel wird nachgeholt
+  assert.equal(naechstesZiel(ZIELE, (id) => a.fertig(id), verfuegbar)?.id, 'schemen');
 });
 
 test('Sammeln zählt den höchsten Stand: verbrauchte Stöcke werfen das Ziel nicht zurück', () => {

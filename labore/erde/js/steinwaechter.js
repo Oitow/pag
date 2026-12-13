@@ -4,7 +4,8 @@
 // Regeln: steinwaechter-regeln.js (rein) · Modell: engine/models/kreaturen/steinwaechter.js · Dienste nur optional (kampf, physik, ueberleben).
 // Schalter: ?riese=aus · ?riese=test (wach, 35 m vor dem Spieler, auch am Tag) · ?riese=schlaf (schlafend 30 m vor dem Spieler, wie echt, nicht gespeichert)
 import * as THREE from 'three';
-import { createSteinwaechter as baueModell, poseWerte, mische, STEHEN } from '../../../engine/models/kreaturen/steinwaechter.js';
+import { createSteinwaechter as baueModell, poseWerte, mische, STEHEN } from '../../../engine/models/kreaturen/steinwaechter.js?v=20261213-fein1';
+import { faustLage } from '../../../engine/models/kreaturen/steinwaechter-posen.js';
 import { createMeshBuilder, standardMaterial } from '../../../engine/render/mesh-builder.js';
 import { tangentenRahmen } from '../../../engine/world/fundorte.js';
 import { rng, hashSeed } from '../../../engine/core/rng.js';
@@ -16,6 +17,7 @@ const SICHT = 160, WEG_AB = 260, RING_N = 64, GLATT = (k) => Math.min(1, Math.ma
 export function createSteinwaechter(welt) {
   const { anker, cam, R } = welt;
   const schalter = new URLSearchParams(globalThis.location?.search || '').get('riese');
+  const faustAlt = new URLSearchParams(globalThis.location?.search || '').get('faust') === '0';   // ?faust=0: Fäuste dürfen ins Gelände (alt)
   const aus = schalter === 'aus', testModus = schalter === 'test' || schalter === 'schlaf';
   const besiegt = new Set(), felsen = new Map();   // felsen: id → { gruppe, geos }
   const V = () => new THREE.Vector3(), t1 = V(), t2 = V(), t3 = V(), M = new THREE.Matrix4();
@@ -47,6 +49,9 @@ export function createSteinwaechter(welt) {
     return out;
   }
   const rel = (a, p) => { t1.copy(p).sub(a.start); return [t1.dot(a.e1), t1.dot(a.e2)]; };
+  let relX = 0, relZ = 0;   // relIn: wie rel, aber ohne neues Feld (läuft jedes Bild)
+  const relIn = (a, p) => { t1.copy(p).sub(a.start); relX = t1.dot(a.e1); relZ = t1.dot(a.e2); };
+  const schritt = { sx: 0, sz: 0, dunkel: 0 };
   function spielerSchaden(a, n, von, art = 'wucht') {
     sicher(() => welt.dienste.kampf?.angriff?.(n, { von: { x: von.x, y: von.y, z: von.z }, grund: 'Steinwächter', art }) ?? welt.dienste.ueberleben?.schaden?.(n, 'Steinwächter'));
   }
@@ -175,6 +180,23 @@ export function createSteinwaechter(welt) {
     }
   }
 
+  // ---- Fäuste nie im Gelände (Knien, Schlag, Greifen; Hang vor ihm): Boden unter jeder Faust relativ zum Boden an den Füßen.
+  //      Neu gelesen nur, wenn die Faust tief ist und > 0,4 m weiter steht (je Lesen eine Geländeabfrage).
+  function faustBoden(a) {
+    const g = a.modell.gruppe, fb = a.faustBoden ??= { l: 0, r: 0, p: [V().setScalar(1e9), V().setScalar(1e9)] };
+    const fuss = g.position.length() - R;
+    for (let i = 0; i < 2; i++) {
+      const f = faustLage(a.cur, i ? 1 : -1);
+      if (f.unten > 3) continue;   // hoch oben (Ausholen, Gehen): Boden egal
+      t3.set(f.x, f.y, f.z).applyQuaternion(g.quaternion).add(g.position);
+      if (t3.distanceToSquared(fb.p[i]) < 0.16) continue;
+      fb.p[i].copy(t3);
+      const h = welt.bodenHoehe?.(t3);
+      if (Number.isFinite(h)) fb[i ? 'r' : 'l'] = h - fuss;
+    }
+    return fb;
+  }
+
   // ---- Pose je Zustand
   function zielPose(a) {
     const s = a.regeln.s, f = s.leben <= K.LEBEN * K.SCHNELL_AB ? 1.4 : 1;
@@ -193,11 +215,11 @@ export function createSteinwaechter(welt) {
 
   function aktiv(dt) {
     const a = akt, s = a.regeln.s, hs = welt.zw?.sonne ? welt.zw.sonne.dot(welt.oben) : 1;
-    const [sx, sz] = rel(a, cam);
-    for (const e of a.regeln.step(dt, { sx, sz, dunkel: dunkelheit(hs) })) ereignis(a, e);
+    relIn(a, cam); schritt.sx = relX; schritt.sz = relZ; schritt.dunkel = dunkelheit(hs);
+    for (const e of a.regeln.step(dt, schritt)) ereignis(a, e);
     if (a.tot) return;
     if (a.zustand !== s.zustand) {   // Zustandswechsel: Warnring setzen
-      a.zustand = s.zustand; a.grab = false;
+      a.zustand = s.zustand; a.grab = false; a.ruht = false;
       if (s.zustand === 'ausholen') { ringSetze(a, punkt(a, s.zielX, s.zielZ, V()), K.AUFPRALL_R); a.ringT = 0; }
       else if (s.zustand === 'stampfen') { ringSetze(a, punkt(a, s.x, s.z, V()), K.STAMPF_R); a.ringT = 0; }
       else if (a.ringT <= 0) ring.visible = false;
@@ -218,11 +240,15 @@ export function createSteinwaechter(welt) {
       else if (s.zustand !== 'schlag') ring.visible = false;
     }
     if (s.zustand !== 'schlaf') ausrichten(a);
+    // Schläft er und liegt fertig da (Pose eingeschwungen, Rune ruhig), ändert sich nichts: kein Mischen, keine Gelenke, keine Farbe
+    if (a.ruht && s.zustand === 'schlaf' && a.flackert === 0) return;
     const [ziel, rate] = zielPose(a);
-    a.cur = mische(a.cur, ziel, 1 - Math.exp(-rate * dt)); a.modell.setzeWerte(a.cur);
+    a.cur = mische(a.cur, ziel, 1 - Math.exp(-rate * dt));
+    a.modell.setzeWerte(a.cur, faustAlt || s.zustand === 'schlaf' || s.zustand === 'erwachen' ? null : faustBoden(a));   // schlafend: halb eingesunken (gewollt)
     a.flackert = Math.max(0, a.flackert - dt * 2.5);
     const basis = s.zustand === 'schlaf' ? 0.55 : s.zustand === 'knien' ? 1.5 + 0.25 * Math.sin(s.t * 6) : 1;
     a.modell.runeGlut(basis + a.flackert * 1.2);
+    if (s.zustand === 'schlaf') { let d = 0; for (const n in ziel) d = Math.max(d, Math.abs(ziel[n] - a.cur[n])); a.ruht = d < 1e-4; }
   }
 
   // ---- Suche nach Steinkreisen (selten) und Testaufstellung
@@ -274,17 +300,17 @@ export function createSteinwaechter(welt) {
     else if (zw) akt.regeln.zwinge(zw, zw === 'ausholen' ? 0.9 : 1.4, true);
   }
 
+  const natBereit = () => (welt.natur?.alleIm?.(cam, 60)?.length ?? 0) > 0;   // Bäume erst kennen, dann Platz wählen (nicht hinter einen Stamm)
   function update(dt) {
     if (aus) return;
     const t0 = performance.now();
     if (!abmelden && welt.dienste.kampf?.ziel) abmelden = sicher(() => welt.dienste.kampf.ziel(quelle)) ?? null;
-    const natBereit = () => (welt.natur?.alleIm?.(cam, 60)?.length ?? 0) > 0;   // Bäume erst kennen, dann Platz wählen (nicht hinter einen Stamm)
     if (testModus && !testGemacht && performance.now() - t00 > 1500 && (natBereit() || performance.now() - t00 > 20000)) { testGemacht = true; sicher(testAufstellen); }
     if (!testModus && (scan -= dt) <= 0) { scan = 1.5; sicher(suche); }
     if (testModus && (scan -= dt) <= 0) { scan = 3; sicher(() => { for (const id of [...felsen.keys()]) if (!id.startsWith('test')) felsenWeg(id); }); }
     if (akt && !akt.tot) {
-      const [sx, sz] = rel(akt, cam);
-      if (!testModus && akt.regeln.s.zustand === 'schlaf' && Math.hypot(sx, sz) > WEG_AB) { abbau(akt); akt = null; }
+      relIn(akt, cam);
+      if (!testModus && akt.regeln.s.zustand === 'schlaf' && Math.hypot(relX, relZ) > WEG_AB) { abbau(akt); akt = null; }
       else aktiv(dt);
     }
     if (wurf) wurfStep(dt);

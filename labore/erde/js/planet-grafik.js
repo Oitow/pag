@@ -56,7 +56,7 @@ export function createPlanetGrafik(o) {
       '<div class="titel">Bildrate</div>' +
       `<div class="zeile" data-leistung="ziel"><span>Ziel (Auflösung passt sich an)</span><b>${ZIEL_TEXT(aufl.ziel)}</b></div>` +
       `<div class="zeile" data-leistung="fps"><span>FPS anzeigen</span><b>${M.fps ? 'an' : 'aus'}</b></div>` +
-      '<div class="b" data-leistung="mess" style="margin-top:6px">⏱ Messfahrt starten (30 s)</div>' +
+      '<div class="b" data-leistung="mess" style="margin-top:6px">⏱ Messfahrt starten (45 s)</div>' +
       '<div class="b" data-zu="1" style="margin-top:6px">Schließen</div>';
     if (speichern) try { storage?.setItem('erde-grafik2', JSON.stringify({ stufe, opt })); } catch { /* egal */ }
   }

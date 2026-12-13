@@ -5,7 +5,8 @@
 //    Welt geändert). Dazwischen bleibt der Schattenkasten fest an seinem Ort (Floating Origin: um den Kameraweg zurückgeschoben).
 //  • Jedes Bild entsteht die Sonnenkarte billig: ein Rechteck kopiert die gespeicherte Tiefe (mit echter Tiefe, damit verdeckte
 //    Figuren richtig verdeckt bleiben), dann nur Bewegtes (Figur, Tiere; Ebene EBENE_BEWEGT) obendrauf. Eine Karte, ein Abtasten.
-//  • Licht-Sparen: Richtungslichter ohne Helligkeit (Fernschatten-Träger) rechnen im Shader weder Schatten noch Licht.
+//  • Licht-Sparen: Richtungslichter ohne Helligkeit (Fernschatten-Träger) rechnen im Shader weder Schatten noch Licht,
+//    Punktlichter (Fackel) nur dort, wo sie wirklich leuchten.
 // Eingehängt in renderer.shadowMap.render (läuft innerhalb von renderer.render, dort ist THREEs Zustand gültig).
 import * as THREE from 'three';
 
@@ -13,17 +14,33 @@ export const EBENE_BEWEGT = 6, EBENE_CACHE = 7;
 const WEG = 1.5;                       // m Kameraweg bis zur Neuberechnung (Kasten ±40 m, Nahschatten nötig bis 38 m)
 const SONNE_COS = Math.cos(THREE.MathUtils.degToRad(0.3));
 
+// Gesucht im Licht-Baustein von THREE 0.170 (geprüft in tests/erde-licht-sparen.test.mjs, läuft mit three in der CI)
+const RE_DIREKT = '\t\tRE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );\n\t}\n\t#pragma unroll_loop_end\n#endif\n';
+export const LICHT_SPAREN = {
+  schatten: '( directLight.visible && receiveShadow ) ? getShadow( directionalShadowMap[ i ]',
+  richtung: RE_DIREKT + '#if ( NUM_RECT_AREA_LIGHTS > 0 )',     // Ende der Richtungslicht-Schleife
+  punkt: RE_DIREKT + '#if ( NUM_SPOT_LIGHTS > 0 )',             // Ende der Punktlicht-Schleife (Fackel-Lichter)
+};
+const NUR_WENN_HELL = '\t\tif ( dot( directLight.color, vec3( 1.0 ) ) > 0.0 ) RE_Direct(';
+
 let _da = false;
-function installiereLichtSparen() {
-  if (_da) return; _da = true;
-  const C = THREE.ShaderChunk;
-  const schatten = '( directLight.visible && receiveShadow ) ? getShadow( directionalShadowMap[ i ]';
-  const licht = '\t\tRE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );\n\t}\n\t#pragma unroll_loop_end\n#endif\n#if ( NUM_RECT_AREA_LIGHTS > 0 )';
-  if (!C.lights_fragment_begin.includes(schatten) || !C.lights_fragment_begin.includes(licht)) { console.warn('schatten-cache: Licht-Baustein unbekannt – Licht-Sparen aus'); return; }
-  // Gleichförmige Bedingung (Uniform) → kein Divergenz-Nachteil; Ergebnis identisch, da so ein Licht nichts beiträgt
-  C.lights_fragment_begin = C.lights_fragment_begin
-    .replace(schatten, '( directLight.visible && receiveShadow && directionalLightShadow.shadowIntensity > 0.0 && dot( directLight.color, vec3( 1.0 ) ) > 0.0 ) ? getShadow( directionalShadowMap[ i ]')
-    .replace(licht, licht.replace('\t\tRE_Direct(', '\t\tif ( dot( directLight.color, vec3( 1.0 ) ) > 0.0 ) RE_Direct('));
+/** Einmal vor dem ersten Übersetzen eines Materials. Gibt zurück, welche Teile eingebaut wurden. */
+export function installiereLichtSparen(C = THREE.ShaderChunk) {
+  const ok = { richtung: false, punkt: false };
+  if (_da) return ok; _da = true;
+  let t = C.lights_fragment_begin;
+  // Richtungslichter: Gleichförmige Bedingung (Uniform) → kein Divergenz-Nachteil; Ergebnis identisch, da so ein Licht nichts beiträgt
+  if (t.includes(LICHT_SPAREN.schatten) && t.includes(LICHT_SPAREN.richtung)) {
+    t = t.replace(LICHT_SPAREN.schatten, '( directLight.visible && receiveShadow && directionalLightShadow.shadowIntensity > 0.0 && dot( directLight.color, vec3( 1.0 ) ) > 0.0 ) ? getShadow( directionalShadowMap[ i ]')
+      .replace(LICHT_SPAREN.richtung, LICHT_SPAREN.richtung.replace('\t\tRE_Direct(', NUR_WENN_HELL));
+    ok.richtung = true;
+  }
+  // Punktlichter (zwei Fackel-Lichter liegen immer in der Szene, meist mit Stärke 0, damit beim Anzünden nichts neu übersetzt wird):
+  // ohne Licht an diesem Pixel (aus oder weiter als die Reichweite) entfällt die ganze Lichtrechnung. Ergebnis identisch (Beitrag 0).
+  if (t.includes(LICHT_SPAREN.punkt)) { t = t.replace(LICHT_SPAREN.punkt, LICHT_SPAREN.punkt.replace('\t\tRE_Direct(', NUR_WENN_HELL)); ok.punkt = true; }
+  if (!ok.richtung || !ok.punkt) console.warn('schatten-cache: Licht-Baustein unbekannt – Licht-Sparen teilweise aus', ok);
+  C.lights_fragment_begin = t;
+  return ok;
 }
 
 /** sonne = Sonnenlicht (Schattenkasten schon eingestellt), scene, camera = Hauptkamera (sieht EBENE_BEWEGT mit). */

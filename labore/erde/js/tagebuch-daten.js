@@ -46,7 +46,7 @@ export const ZIELE = [
   { id: 'jagd', name: 'Erste Jagd', schritte: [
     { id: 'fleisch', art: 'sammle', ding: 'fleisch', text: 'Erlege ein Tier', hinweis: 'Hasen und Rehe fliehen – anschleichen, „Nehmen“ schlägt zu' },
   ] },
-  { id: 'schemen', name: 'Schatten vertreiben', dienst: 'kampf', schritte: [
+  { id: 'schemen', name: 'Schatten vertreiben', dienst: 'nachtwesen', schritte: [   // nur mit eingeschalteten Nachtwesen (Standard aus, Goi 13.12.)
     { id: 'staub', art: 'sammle', ding: 'schattenstaub', text: 'Besiege einen Schemen', hinweis: 'Nachts im Dunkeln: ⚔ Schlagen, 🛡 Blocken, ↯ Ausweichen' },
   ] },
   { id: 'braten', name: 'Warme Mahlzeit', schritte: [
