@@ -52,10 +52,10 @@ function model(type){
  finish()
  return [body,...feet,tail]
 }
-export function ratArmy(scene){
+export function ratArmy(scene,anzahl=[50,40,8,1,1]){
  const matrix=new T.Object3D(),part=new T.Object3D(),result=new T.Matrix4(),color=new T.Color()
  const pool=[0,1,2,3,4].map(type=>model(type).flatMap((node,j)=>node.children.map(m=>{
-  const mesh=new T.InstancedMesh(m.geometry,m.material,[50,40,8,1,1][type])
+  const mesh=new T.InstancedMesh(m.geometry,m.material,anzahl[type])
   mesh.frustumCulled=false;mesh.castShadow=j===0;mesh.receiveShadow=true;scene.add(mesh)
   return {mesh,j}
  })))
