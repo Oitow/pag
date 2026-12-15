@@ -67,14 +67,14 @@ export function ratArmy(scene){
    matrix.position.set(a.x,a.y+s*(.065*Math.abs(run)+.225*f+Math.sin(Math.min(1,a.dead*2.8)*Math.PI)*.61),a.z)
    matrix.rotation.set(-f*.12+a.hit*1.14,a.yaw,Math.min(1,a.dead*4)*1.69,'YXZ')
    matrix.scale.setScalar(s*Math.min(1,(1.15-a.dead)*2.44));matrix.updateMatrix()
-   for(let {mesh,j} of pool[a.type??4]){
+   for(let {mesh,j} of pool[a.skin??a.type??4]){
     if(mesh.count>=mesh.instanceMatrix.count)continue
     part.position.set(0,0,0);part.rotation.set(0,0,0)
     if(!j){part.position.y=.019*Math.sin(t*4+(a.index||0))+.032*run;part.position.z=f*.285}
     else if(j===3){part.position.set(0,.433,-.807);part.rotation.y=.35*Math.sin(t*4+a.phase*.31+(a.index||0))}
     else{let stride=(j===1?run:-run);part.position.set(0,.129*Math.max(0,stride),stride*.23)}
     part.updateMatrix();result.multiplyMatrices(matrix.matrix,part.matrix)
-    mesh.setMatrixAt(mesh.count,result);mesh.setColorAt(mesh.count,color.setRGB(1+a.hit*25,1+a.hit*4,1));mesh.count++
+    mesh.setMatrixAt(mesh.count,result);mesh.setColorAt(mesh.count,color.setRGB(1+a.hit*25,1+a.hit*4,1+(a.skin?2:0)));mesh.count++
    }
   }
   for(const set of pool)for(let {mesh} of set){mesh.instanceMatrix.needsUpdate=true;if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true}

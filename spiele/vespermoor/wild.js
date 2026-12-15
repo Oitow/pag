@@ -1,3 +1,4 @@
+import {namen,rollen,bestand,training} from './rudel.js'
 import * as T from './vendor/three.js'
 import {knight,king,finish,V} from './art.js'
 import {poseKnight,poseKing} from './motion.js'
@@ -138,11 +139,11 @@ let save={x:0,z:0,gold:0,kills:0,bond:false,queen:false,seen:[0,0,0,0],farm:null
 try{Object.assign(save,JSON.parse(localStorage.getItem(key))||{})}catch{storage=false}
 const zone=p=>p.x<-14?1:p.x>14?2:0
 const regions=['Goldheide','Dämmerwald','Aschenbruch']
-let goal=null,focus=null,rest=0,pan=false,center=V(save.x,0,save.z),timer=0,first=true
+let dirty=true,goal=null,focus=null,rest=0,pan=false,center=V(save.x,0,save.z),timer=0,first=true
 function reward(type,n=1){
  save.gold+=n*[1,2,4,30][type];save.kills+=n;save.seen[type]+=n
  if(!save.bond&&(random()<1-.82**n||save.kills>=8))save.bond=true
- if(type===3)save.queen=true
+ if(type===3)save.queen=true;dirty=true
 }
 function persist(){
  save.time=Date.now()
@@ -162,20 +163,40 @@ game=new Battle(1,(id,a,b)=>{
  event(id,a,b)
  if(id==='fall'&&a.type!=null){
  reward(a.type);a.back=13+random()*9
- if(a.type===3)note('Die Königin fällt · Skarra schließt sich an')
+ 
  }
 })
 game.rats=[];game.team=[];game.start();game.rank=0
+const roster=new Battle(1).team
+const reserve=new Map()
+const treffer=game.hit.bind(game)
+game.hit=(a,b,n,f)=>{
+ const bonus=a.id===4&&a.turn%3===0?2:1
+ treffer(a,b,n*(a.kraft||1)*bonus*(b.id===5?.5:1),f)
+}
 function recruit(){
- for(const i of [0,3,1,2]){
- if(game.team.some(a=>a.kind===i)||![true,save.bond,save.gold>=30,save.queen][i===3?1:i===1?2:i===2?3:0])continue
- const a=new Battle(1).team[i];a.x=save.x+[0,-2,-4,1][i];a.z=save.z+[0,1,-2,1][i];a.yaw=PI
- game.team.push(a)
- if(!first)note(names[i]+' schließt sich an!')
- const el=document.createElement('button');el.className='member'
- el.innerHTML='<svg viewBox="0 0 24 24"><path d="'+symbols[i]+'"/></svg><span><b></b>'+names[i]+'<i class="vital"><i></i></i></span>'
- el.onclick=()=>{center.set(a.x,0,a.z);pan=false}
- $('squad').append(el)
+ if(!dirty)return
+ dirty=false
+ const neu=bestand(save)
+ for(let i of neu)if(!first)note(namen[i]+(save.aktiv.includes(i)?' tritt dem Team bei':' wartet im Lager'))
+ for(const i of save.bekannt){
+  const k=min(i,3)
+  if(!reserve.has(i)){
+   const a={...roster[k],id:i,x:save.x+[0,-2,-4,1,-1,2][i],z:save.z+[0,1,-2,1,-1,-1][i],yaw:PI}
+   if(i>=4){a.skin=i===4?1:2;a.scale=i===4?1:1.35;a.r=a.scale*.61}
+   reserve.set(i,a)
+  }
+  const a=reserve.get(i),ratio=a.hp/a.max
+  a.kraft=1+.1*(save.stufen[i]-1)
+  a.max=Math.round((i===5?245:roster[k].max)*a.kraft);a.hp=ratio*a.max
+ }
+ game.team=save.aktiv.map(i=>reserve.get(i))
+ $('squad').replaceChildren()
+ for(const a of game.team){
+  const el=document.createElement('button');el.className='member'
+  el.innerHTML='<svg viewBox="0 0 24 24"><path d="'+symbols[a.kind]+'"/></svg><span><b></b>'+namen[a.id]+' · '+save.stufen[a.id]+'<i class="vital"><i></i></i></span>'
+  el.onclick=()=>{center.set(a.x,0,a.z);pan=false}
+  $('squad').append(el)
  }
  first=false
 }
@@ -215,7 +236,7 @@ function tick(dt){
  game.time+=dt;game.call=max(0,game.call-dt)
  if(!boss&&!save.queen&&save.kills>=20){boss=true;pack(22,23,1,3);note('Die Königin erwacht im Südosten')}
  recruit()
- if(rest>0){rest=max(0,rest-dt);if(!rest){for(let a of game.team){a.hp=a.max;a.dead=0;a.x=a.kind;a.z=a.kind%2;a.act=0;a.f=0}if(save.farm)goal={...save.farm}}return}
+ if(rest>0){rest=max(0,rest-dt);if(!rest){for(let a of game.team){a.hp=a.max;a.dead=0;a.x=a.id*.48;a.z=a.id%2;a.act=0;a.f=0}if(save.farm)goal={...save.farm}}return}
  if(focus&&!focus.hp)focus=null
  const squad=game.team.filter(a=>a.hp),lead=squad[0]
  if(!lead){rest=5;save.x=save.z=0;focus=goal=null;note('Rückzug zum Lager');return}
@@ -263,7 +284,7 @@ function tick(dt){
  }else{
  a.hp=min(a.max,a.hp+dt*a.max*.045)
  if(a===lead){if(goal)walk(a,goal,5,dt)}
- else walk(a,{x:lead.x+[0,-2.6,-4,1.4][k],z:lead.z+[0,1.4,-2,1.4][k]},5.9,dt)
+ else walk(a,{x:lead.x+[0,-2.6,-4,1.4,2,-1.7][a.id],z:lead.z+[0,1.4,-2,1.4,-1.8,-1.6][a.id]},5.9,dt)
  }
  }
  }
@@ -277,7 +298,7 @@ function tick(dt){
 const map=$('map'),ctx=map.getContext('2d')
 function hud(){
  $('area').textContent=regions[zone(save)]
- $('loot').textContent=save.gold+' Glut · '+save.kills+' besiegt'+(rest?' · Rast '+Math.ceil(rest):'')
+ $('loot').textContent=(save.gold-save.verbraucht)+' Glut · '+save.kills+' besiegt'+(rest?' · Rast '+Math.ceil(rest):'')
  $('message').hidden=message<=0;$('tip').hidden=clock>11||message>0
  $('farm').textContent=save.farm?'Jagd beenden':'Hier jagen'
  $('farm').classList.toggle('on',!!save.farm)
@@ -293,10 +314,34 @@ $('farm').onclick=()=>order(save,!save.farm)
 $('home').onclick=()=>order(camp)
 $('call').onclick=()=>game.rally()
 $('rate').onclick=()=>{rate=rate===1?2:1;$('rate').textContent=rate+'×'}
-$('book').onclick=()=>{
+function buch(){
  paused=true;$('out').hidden=false
- $('desc').textContent='Karte antippen zum Reisen. Halte den Boden gedrückt, um im Umkreis von 12 Metern zu jagen. Mit zwei Fingern zoomen.\n\n'+species.map((s,i)=>s+' · '+save.seen[i]).join('\n')+'\n\n'+(!save.bond?'Silberratte · spätestens nach 8 Siegen\n':'')+(save.gold<30?'Hirschkönig · 30 Glut\n':'')+(!save.queen?'Skarra · besiege die Königin im Südosten. Sie erscheint nach 20 Siegen.':'Alle vier Gefährten vereint.')+'\n\n'+(storage?'Offline-Jagd bis 8 Stunden, geschätzt. Die Königin wartet auf dich.':'Speichern nicht verfügbar.')
+ const hinweis=['','30 Glut sammeln','Königin im Südosten besiegen','Bis zu 8 Siege',save.seen[1]+'/12 Schattenratten · Westen',save.seen[2]+'/8 Panzerratten · Osten']
+ $('desc').textContent=save.aktiv.length+'/4 aktiv · '+(save.gold-save.verbraucht)+' Glut · '+save.bekannt.length+'/6 entdeckt'
+ const list=$('list');list.replaceChildren()
+ for(let i of [0,3,1,2,4,5]){
+  const row=document.createElement('section'),a=reserve.get(i),aktiv=save.aktiv.includes(i)
+  row.innerHTML='<div><strong>'+namen[i]+(a?' · '+save.stufen[i]:'')+'</strong><br>'+(a?rollen[i]:hinweis[i])+'</div>'
+  if(a){
+   const btn=document.createElement('button'),up=document.createElement('button')
+   btn.textContent=aktiv?'Im Team ✓':'Mitnehmen'
+   btn.classList.toggle('on',aktiv)
+   btn.disabled=rest>0||(aktiv?save.aktiv.length===1:save.aktiv.length===4)
+   btn.onclick=()=>{
+    if(aktiv)save.aktiv=save.aktiv.filter(k=>k!==i)
+    else{save.aktiv.push(i);a.x=save.x+i*.33;a.z=save.z+1;a.act=0;a.f=0}
+    dirty=true;recruit();persist();buch()
+   }
+   up.textContent=save.stufen[i]<10?'↑ '+save.stufen[i]*10:'Max.'
+   up.disabled=save.stufen[i]>=10||save.gold-save.verbraucht<10*save.stufen[i]
+   up.onclick=()=>{if(training(save,i)){dirty=true;recruit();persist();buch()}}
+   row.append(btn,up)
+  }
+  list.append(row)
+ }
+ $('journal').textContent='Aktives Mitglied antippen zum Ablegen. ↑ trainiert für Glut (+10 % Basisleben und Schaden).\n\n'+species.map((s,i)=>s+' · '+save.seen[i]).join('\n')+'\n'+(!save.queen?'Ab 20 Siegen erscheint die Königin im Südosten.':'Königin besiegt')+'\n'+(storage?'Gebiet halten für bis zu 8 Stunden Offline-Jagd.':'Speichern nicht verfügbar.')
 }
+$('book').onclick=buch
 $('resume').onclick=()=>{$('out').hidden=true;paused=false}
 map.onclick=e=>{let b=map.getBoundingClientRect();order({x:80*((e.clientX-b.left)/b.width-.5),z:80*((e.clientY-b.top)/b.height-.5)})}
 const ray=new T.Raycaster(),pointers=new Map()
