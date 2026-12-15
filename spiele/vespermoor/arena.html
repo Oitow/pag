@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="de">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Vespermoor · Der Hirschkönig</title>
+<style>
+:root{color-scheme:dark;--gold:#e4c384;--ink:#13161a;--edge:clamp(16px,3vw,48px)}
+*{box-sizing:border-box;touch-action:none;user-select:none;-webkit-tap-highlight-color:transparent}
+body{margin:0;overflow:hidden;background:#101520;color:#fff4d7;font:16px Georgia,'Times New Roman',serif}
+canvas,#shade,#hurt,#hud,#overlay,#viewer{position:absolute;inset:0;width:100%;height:100%}
+canvas{image-rendering:pixelated}
+#shade,#hurt,#hud,#viewer{pointer-events:none}
+#shade{background:radial-gradient(ellipse at 50% 46%,transparent 46%,#0d071634 75%,#0606139c 112%),linear-gradient(#05070e66,transparent 19%,transparent 76%,#06050c9e)}
+#hurt{box-shadow:inset 0 0 16vmin #a00;opacity:0}
+[hidden]{display:none!important}
+button{color:inherit;pointer-events:auto;font:inherit;cursor:pointer;background:none;border:0;padding:0;display:grid;place-items:center}
+button:hover,button:focus-visible{color:#ffdc86;filter:brightness(1.3)}
+button:active{transform:scale(.94)}
+svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.55;stroke-linecap:round;stroke-linejoin:round}
+#actions{position:absolute;right:var(--edge);top:max(18px,env(safe-area-inset-top));display:flex;gap:9px}
+.round{width:42px;height:42px;background:#10131a99;box-shadow:0 0 0 2px #0e0a09a6,inset 0 0 8px #111;border:1px solid #e8cc92a1;border-radius:50%}
+#vitals{position:absolute;top:max(18px,env(safe-area-inset-top));left:var(--edge);height:46px;display:flex;align-items:center}
+#crest{width:55px;height:62px;filter:drop-shadow(0 2px 3px #000);z-index:2;margin-left:-7px}
+#strips{width:clamp(128px,24vw,310px);margin-left:-9px}
+.meter{height:13px;border:1px solid #bca572;background:#170f12;box-shadow:0 0 0 2px #141110,0 2px 6px #0008,inset 0 1px 5px #000;padding:2px;position:relative}
+.meter i,.meter b{display:block;width:100%;height:100%;background:linear-gradient(#e57858,#ba3832 31%,#882027 95%);transform-origin:left}
+.meter b{background:#ffcb6e;position:absolute;inset:2px;width:calc(100% - 4px);height:auto;transition:transform .65s .14s}
+.meter i{position:relative}
+#energy{height:9px;margin-top:6px;width:79%;padding:1px}
+#energy i{background:linear-gradient(#ade3b1,#528e74 55%,#36644e)}
+#title{position:absolute;bottom:7.3%;left:50%;transform:translateX(-50%);width:min(61%,860px);text-align:center;filter:drop-shadow(0 2px 3px #090610)}
+#title span{font-size:clamp(21px,2.1vw,33px);letter-spacing:.065em;display:block;margin-bottom:10px;font-variant:small-caps;text-shadow:0 1px 2px #000,0 0 9px #000}
+#title .meter{height:14px}
+#title .meter:after,#title .meter:before{content:'';position:absolute;top:50%;left:-6px;transform:translate(-50%,-50%) rotate(45deg);width:10px;height:10px;border:2px solid #efcd87;background:#261814;box-shadow:0 0 0 2px #2b1d13,inset 0 0 0 2px #261814,inset 0 0 0 6px #c38947;z-index:2}
+#title .meter:after{left:calc(100% + 6px)}
+#hint,#turn{position:absolute;bottom:1.9%;left:0;right:0;text-align:center;letter-spacing:.06em;font:14px system-ui;color:#f8e9ca;text-shadow:0 1px 4px black,0 0 5px black}
+#hint{transition:opacity .4s}
+#hint strong{color:var(--gold);margin:0 5px 0 14px}
+#touch{display:none}
+#overlay{background:radial-gradient(#13121aec,#0e1019c2);display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;backdrop-filter:blur(4px);padding:14px;z-index:5}
+.eyebrow{letter-spacing:.36em;text-transform:uppercase;font:13px system-ui;color:var(--gold)}
+h1{font-size:clamp(35px,8vmin,76px);font-weight:400;margin:1.7vh 0 3vh;font-variant:small-caps}
+.choice{background:linear-gradient(90deg,transparent,#ae865222,transparent);border-image:linear-gradient(to right,transparent,#dcb475,transparent) 1;border-width:1px 0;border-style:solid;min-height:44px;width:min(290px,86vw);font-size:19px;letter-spacing:.05em;margin:4px 0}
+#help{font:15px/1.65 system-ui;color:#dbd3bc;max-width:440px;margin-top:3vh}
+@media (pointer:coarse),(max-width:760px){
+#touch{display:block}
+#stick,#pad{pointer-events:auto;position:absolute;bottom:max(28px,6vh);left:6vw;border:1px solid #ead4a594;border-radius:50%;width:108px;height:108px;background:#100e18aa;box-shadow:inset 0 0 0 5px #100f1644,inset 0 0 0 6px #ffefca33}
+#stick:before{content:'◇';font:94px/1 Georgia;position:absolute;inset:5px;text-align:center;color:#fff1b83d}
+#knob{position:absolute;inset:30px;border-radius:50%;background:#c9ae7b55;border:1px solid #ffebc4ac}
+#pad{left:auto;right:5vw;width:138px;height:120px;background:none;border:0;box-shadow:none;pointer-events:none}
+#pad button{position:absolute;width:74px;height:74px;right:0;top:0;background:#171421a8;box-shadow:inset 0 0 0 4px #171421ba,inset 0 0 0 5px #ffecb833,0 3px 6px #0005}
+#pad svg{width:39px;height:39px;stroke-width:1.2}
+#pad #evade{top:auto;bottom:0;right:auto;left:0;width:60px;height:60px}
+#title{bottom:max(170px,23vh);width:79%}
+#title span{margin-bottom:6px}
+#title .meter{height:11px}
+#hint{bottom:2%;font-size:13px}
+#crest{width:46px}
+#vcontrols{gap:4px}#vcontrols button{padding:0 10px;font-size:16px}
+}
+@media (max-height:550px){
+#title{bottom:10%;width:48%}
+#hint{font-size:12px}
+#help{font-size:13px;margin:6px 0}
+#touch>div{bottom:5vh;transform:scale(.85);transform-origin:bottom left}
+#touch #pad{transform-origin:bottom right}
+#vname{margin-top:10px}#vcontrols{bottom:9%}
+}
+#viewer{background:linear-gradient(#05081389,transparent 23%,transparent 69%,#04060ed9);text-align:center;--brass:#e9c78e}
+#roster{position:absolute;display:flex;align-items:center;justify-content:center;top:3.3%;left:50%;transform:translateX(-50%);width:min(510px,92vw);justify-content:space-between}
+#kind,.wordmark{font:500 12px system-ui;letter-spacing:.26em;text-transform:uppercase;color:var(--brass)}
+#vname{font:small-caps clamp(28px,4.6vh,52px) Georgia,serif;margin:3px 0 0;letter-spacing:.043em;text-shadow:0 2px 6px #000}
+#exit,.wordmark{position:absolute;top:26px;height:40px;line-height:40px}
+.wordmark{left:var(--edge)}
+#exit{right:var(--edge);font-size:16px;color:#eddfc7;border-block:1px solid #d5ab6959;padding:0 16px}
+.nav{width:46px;height:48px;color:var(--brass)}
+.nav svg{stroke-width:1.2}
+#toolbar{position:absolute;bottom:max(2.7vh,env(safe-area-inset-bottom));width:min(440px,93%);left:50%;transform:translateX(-50%);color:var(--brass)}
+.line{display:flex;align-items:center;justify-content:center;gap:14px}
+#choose{position:relative;flex:1}
+#choose:after{content:'';position:absolute;top:16px;right:13px;width:7px;height:7px;border-right:1px solid;border-bottom:1px solid;transform:rotate(45deg);pointer-events:none}
+select,#speed{height:44px;background:linear-gradient(90deg,#15131b88,#252027ce,#15131b88);border:1px solid #d2b27973;font:18px Georgia,serif;pointer-events:auto;color:#fff4d7;cursor:pointer}
+select{appearance:none;padding:0 24px 0 10px;width:100%;text-align:center}
+option{background:#1b1922}
+#speed{width:69px;font-variant-numeric:tabular-nums}
+#scrub{appearance:none;flex:1;margin:4px 0 2px;background:none;height:30px;pointer-events:auto;cursor:pointer;min-width:0}
+#scrub::-webkit-slider-runnable-track{height:3px;background:linear-gradient(to right,#eec989 var(--u),#ffffff36 var(--u))}
+#scrub::-webkit-slider-thumb{appearance:none;margin-top:-4px;width:11px;height:11px;background:#ffe5b5;border:1px solid #a87a36;transform:rotate(45deg)}
+#scrub::-moz-range-track{background:#ffffff36;height:3px}
+#scrub::-moz-range-progress{background:#eec989}
+#seconds,#tip{font:13px system-ui;color:#cec7b6}
+#seconds{font-variant-numeric:tabular-nums;min-width:46px}
+@media(max-width:900px){.wordmark{display:none}#exit{top:12px;right:14px;font-size:15px;height:34px;line-height:32px;padding:0 10px}#roster{top:7.6%}#vname{font-size:clamp(23px,7vw,34px)}.line{gap:7px}select,#speed{font-size:16px}#speed{width:55px}#tip{font-size:12px}}
+@media(max-height:570px){#roster{top:1.8%;width:min(390px,63vw)}#vname{font-size:24px}#kind,.wordmark,#tip{display:none}#toolbar{bottom:1%;width:min(385px,89%)}.line{gap:8px}#toolbar .round{height:34px;width:34px}select,#speed{height:34px;font-size:16px}#choose:after{top:10px}#scrub{height:22px}#exit{top:8px}}
+</style></head>
+<body>
+<div id="shade"></div><div id="hurt"></div>
+<div id="hud">
+<div id="vitals"><svg id="crest" viewBox="0 0 58 68" stroke="#eac689"><path fill="#161519" d="M29 2L52 34 29 66 6 34Z"/><circle cx="29" cy="34" r="20" fill="#322531"/><circle cx="29" cy="34" r="17" stroke="#a5825a"/><path d="M29 6V62M14 24L29 37 44 24M20 22L20 30M38 22V30M19 48L29 33 39 48"/><path fill="#ffb452" d="M29 21L34 34 29 46 24 34Z"/></svg>
+<div id="strips"><div class="meter"><b id="plag"></b><i id="life"></i></div><div id="energy" class="meter"><i id="stam"></i></div></div></div>
+<div id="actions"><button id="sound" class="round" aria-label="Ton einschalten"><svg viewBox="0 0 24 24"><path d="M3 9H7L12 5V19L7 15H3Z"/><path id="waves" d="M16 10L21 15M21 10L16 15"/></svg></button><button id="pause" class="round" aria-label="Pause und Modellansicht"><svg viewBox="0 0 24 24"><path stroke-width="3" d="M8 6V18M16 6V18"/></svg></button></div>
+<div id="title"><span>Der Hirschkönig</span><div class="meter"><b id="blag"></b><i id="bosslife"></i></div></div>
+<div id="hint"><strong>WASD</strong> Laufen <strong>Klick</strong> Schlag <strong>Leertaste</strong> Rolle <strong>Esc</strong> Menü</div>
+<div id="touch"><div id="stick"><div id="knob"></div></div><div id="pad">
+<button class="round" id="attack" aria-label="Schlag"><svg viewBox="0 0 36 36"><path fill="#ffebbc55" d="M11 22L25 6 32 4 30 11 14 25Z"/><path d="M9 18L18 27M14 22L6 30M5 29L7 31M16 20L27 9"/></svg></button>
+<button class="round" id="evade" aria-label="Rolle"><svg viewBox="0 0 36 36"><path d="M6 22Q1 8 18 5C33 5 35 27 20 29C10 31 8 18 16 15Q22 13 22 20M4 14L6 23 12 18M2 30H12"/></svg></button></div></div>
+</div>
+<div id="overlay" hidden><div class="eyebrow">Vespermoor</div><h1 id="heading">Rast</h1><button class="choice" id="resume">Weiterkämpfen</button><button class="choice" id="models">Modelle ansehen</button><a class="choice" style="text-decoration:none;color:inherit;display:grid;place-items:center" href="./horde.html">Rattenflut</a><a class="choice" style="text-decoration:none;color:inherit;display:grid;place-items:center" href="./pass.html">Zum Aschengrat</a><button class="choice" id="restart">Neuer Versuch</button><div id="help"></div></div>
+<div id="viewer" hidden>
+ <div class="wordmark">VESPERMOOR</div>
+ <button id="exit" aria-label="Zurück zur Arena">Zur Arena</button>
+ <div id="roster">
+ <button class="nav" id="prev" aria-label="Vorige Figur"><svg viewBox="0 0 24 24"><path d="M15 4L7 12L15 20"/></svg></button>
+ <div><div id="kind"></div><div id="vname"></div></div>
+ <button class="nav" id="next" aria-label="Nächste Figur"><svg viewBox="0 0 24 24"><path d="M9 4L17 12L9 20"/></svg></button>
+ </div>
+ <div id="toolbar">
+ <div class="line"><button class="round" id="play" aria-label="Anhalten"><svg viewBox="0 0 24 24"><path id="playIcon" stroke-width="2.7" d="M8 5V19M16 5V19"/></svg></button>
+ <div id="choose"><select aria-label="Animation wählen" id="clip"></select></div>
+ <button id="speed" aria-label="Geschwindigkeit wechseln">1×</button>
+ <button id="magnify" class="round" aria-label="Zoom wechseln"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="6.8"/><path d="M15 15L21 21M7 10H13M10 7V13"/></svg></button></div>
+ <div class="line"><input type="range" min="0" max="1000" value="0" id="scrub" aria-label="Zeitpunkt"><output id="seconds"></output></div>
+ <div id="tip">Ziehen zum Drehen · Animation am Balken anhalten</div>
+ </div>
+</div>
+<script type="module" src="./game.js"></script></body></html>
