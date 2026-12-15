@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="de">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Aschengrat · Vespermoor</title>
+<style>
+*{box-sizing:border-box;touch-action:none;user-select:none;-webkit-tap-highlight-color:transparent}
+:root{color-scheme:dark;--edge:clamp(16px,3vw,60px);--gold:#e5c38b;--raise:max(25px,env(safe-area-inset-bottom))}
+body{margin:0;overflow:hidden;background:#171e27;color:#fff4d9;font:17px Georgia,'Times New Roman',serif}
+canvas,#veil,#hud,#measure{position:absolute;inset:0;width:100%;height:100%}
+canvas{image-rendering:pixelated}
+#veil,#hud,#measure{pointer-events:none}
+#veil{background:radial-gradient(ellipse at center,transparent 58%,#0b0a154a 103%),linear-gradient(#080c16a8,transparent 21%,transparent 72%,#05060fc4)}
+#hud{transition:opacity .28s}
+[hidden]{display:none!important}
+button,a{pointer-events:auto;font:inherit;color:inherit;background:none;border:none;cursor:pointer;display:grid;place-items:center;padding:0;text-decoration:none}
+button:active{scale:.95}
+button:hover,a:hover,button:focus-visible,a:focus-visible{color:#ffdb97;filter:brightness(1.2)}
+svg{width:24px;height:24px;stroke:currentColor;stroke-width:1.55;fill:none;stroke-linecap:round;stroke-linejoin:round}
+#place{display:flex;align-items:center;gap:12px;position:absolute;top:max(22px,env(safe-area-inset-top));left:var(--edge);text-shadow:0 2px 6px #000b}
+#place svg{color:var(--gold);width:53px;height:61px;filter:drop-shadow(0 1px 3px #0008)}
+small{font:500 11px system-ui;letter-spacing:.32em;color:var(--gold)}
+h1{font-size:clamp(26px,3vw,41px);font-weight:normal;line-height:1.1;margin:1px 0 0;letter-spacing:.045em;font-variant:small-caps}
+#top{position:absolute;top:max(26px,env(safe-area-inset-top));right:var(--edge);display:flex;gap:12px}
+.circle,#restore{width:44px;height:44px;background:#0e151cdc;border:1px solid #ddbf8799;border-radius:50%;box-shadow:0 0 0 2px #0e0a09b5,inset 0 0 0 3px #151719,inset 0 0 0 4px #b69a623b;color:#f9dfae}
+#restore{position:absolute;right:var(--edge);top:25px;opacity:.38}
+#switch{position:absolute;left:50%;translate:-50%;bottom:calc(var(--raise) + 32px);display:flex;background:linear-gradient(90deg,#0d1016c9,#0d1016f5 50%,#0d1016c9);box-shadow:0 3px 18px #0006;white-space:nowrap;border:1px solid #b5986696;max-width:96vw}
+#switch button{min-height:51px;display:flex;justify-content:center;gap:10px;padding:0 clamp(16px,2.1vw,39px);position:relative;color:#e3ddcf;font-size:18px}
+#switch button+button{border-left:1px solid #b596624f}
+#switch button[aria-pressed=true]{color:#ffe3a9;background:linear-gradient(#c0914824,#c091484d);box-shadow:inset 0 -2px #e2bd78}
+#switch button[aria-pressed=true]:after{content:'';position:absolute;bottom:-4px;left:calc(50% - 3px);width:6px;height:6px;background:#ffe8b5;transform:rotate(45deg);box-shadow:0 0 4px #37230b}
+#hint{position:absolute;bottom:var(--raise);width:100%;text-align:center;font:14px/1.3 system-ui;text-shadow:0 1px 4px #000;letter-spacing:.018em;color:#e8dfcb}
+#special{position:absolute;bottom:calc(var(--raise) + 30px);right:var(--edge);display:flex;gap:10px;align-items:center}
+#call{height:61px;width:61px}
+#call svg{width:34px;height:34px}
+#call[aria-busy=true]{background:#662813ef;box-shadow:0 0 22px #ef853c86,inset 0 0 0 3px #1c100e}
+#joy{display:none;pointer-events:auto;position:absolute;bottom:calc(var(--raise) + 23px);left:var(--edge);border-radius:100%;border:1px solid #dcc99d98;width:109px;height:109px;background:#14151b79;box-shadow:inset 0 0 0 4px #0e0f145c,inset 0 0 0 5px #ffe2af39}
+#joy:before{content:'';display:block;position:absolute;inset:24px;transform:rotate(45deg);border:1px solid #ffe2af64}
+#thumb{position:absolute;inset:31px;background:#e8cf984f;box-shadow:0 1px 15px #10101ad0;border:1px solid #f1d59dba;border-radius:50%}
+#compass{position:absolute;bottom:calc(var(--raise) + 39px);left:var(--edge);display:flex;align-items:center;gap:9px;font:16px Georgia;letter-spacing:.035em;text-shadow:0 2px 4px #000;color:#f2deb6}
+#measure{overflow:hidden}
+.tag{position:absolute;left:0;top:0;transform:translate(-50%,-100%);white-space:nowrap;text-align:center;filter:drop-shadow(0 2px 3px #08080b);font-variant-numeric:tabular-nums}
+.tag div{padding:6px 13px 7px;background:linear-gradient(90deg,#0d1218a1,#14141bed,#0d1218a1);border-block:1px solid #e4c487be}
+.tag span{font-size:clamp(17px,2.6vh,26px);color:#ffe4ad;display:block;line-height:1.22}
+.tag b{font:14px system-ui;color:#fff3dd;display:block}
+.tag:after{content:'';display:block;width:1px;height:21px;background:var(--gold);margin:auto}
+.tag:before{content:'';background:#f8d08f;position:absolute;width:6px;height:6px;bottom:0;left:calc(50% - 3px);transform:rotate(45deg)}
+#note{position:absolute;bottom:calc(var(--raise) + 103px);left:50%;translate:-50%;font:14px system-ui;color:#eee3c9;text-align:center;text-shadow:0 1px 4px #000;width:max-content;max-width:90%}
+#loading{position:absolute;inset:0;display:grid;place-items:center;background:#10141a;color:#ecce99;letter-spacing:.12em;text-align:center;padding:24px}
+@media(pointer:coarse),(max-width:800px){#joy{display:block}#compass{display:none}}
+@media(max-width:860px){
+#place{top:max(16px,env(safe-area-inset-top));gap:7px}#place svg{width:36px;height:48px}small{font-size:10px;letter-spacing:.22em}
+#top{top:max(19px,env(safe-area-inset-top));gap:8px}.circle{width:39px;height:39px}
+#switch{width:min(96vw,424px)}#switch button{padding:0 7px;flex:1;font-size:15px;gap:5px;min-height:46px}
+#switch button svg{width:19px;height:19px}
+#hint{font-size:12px}#joy{bottom:calc(var(--raise) + 106px)}#special{bottom:calc(var(--raise) + 112px)}
+#note{font-size:12px;bottom:calc(var(--raise) + 102px)}
+.tag div{padding:4px 6px}.tag b{font-size:12px}.tag span{font-size:18px}
+}
+@media(max-width:550px){#special{flex-direction:column}#call{width:58px;height:58px}#switch button{font-size:15px}#place h1{font-size:24px}}
+@media(max-width:365px){#switch button svg{display:none}#place svg{display:none}#top{gap:6px}.circle{width:36px;height:36px}.tag b{font-size:11px}}
+@media(max-height:540px){:root{--raise:10px}#hint{display:none}#place{top:8px}#place small{display:none}#place h1{font-size:24px}#place svg{height:39px;width:33px}#top{top:10px}#joy,#special{bottom:18px}#joy{scale:.83;transform-origin:left bottom}#switch{bottom:12px;width:auto}#switch button{min-height:40px;padding:0 12px;font-size:15px}#note{bottom:58px;font-size:12px}.tag div{padding:2px 5px}.tag b{font-size:11px}.tag span{font-size:16px}.tag:after{height:9px}#compass{display:none}}
+@media(max-height:540px) and (max-width:720px){#switch button svg{display:none}#special{gap:6px;flex-direction:column}#call{width:46px;height:46px}}
+</style></head>
+<body>
+<div id="veil"></div>
+<div id="hud">
+ <a id="place" href="./horde.html" aria-label="Zur Rattenflut">
+ <svg viewBox="0 0 56 65"><path fill="#161519bb" d="M28 2L52 33 28 63 4 33Z"/><path d="M28 7V22M11 41L28 18 45 41M9 35L18 26 32 41 41 30 48 36M17 44H39M24 50L28 55 32 50"/><path fill="#ffe4ae" d="M28 26L31 31 28 36 25 31Z"/></svg>
+ <div><small>VESPERMOOR</small><h1>Aschengrat</h1></div></a>
+ <div id="top">
+ <button class="circle" id="reset" title="Startposition" aria-label="Startposition"><svg viewBox="0 0 24 24"><path d="M4 10A8.3 8.3 0 1 1 5 17M4 4V10H10"/></svg></button>
+ <button class="circle" id="pause" aria-label="Bewegung anhalten" title="Pause"><svg viewBox="0 0 24 24"><path id="pauseIcon" stroke-width="2.7" d="M8 6V18M16 6V18"/></svg></button>
+ <button class="circle" id="clear" aria-label="Anzeige ausblenden" title="Anzeige ausblenden"><svg viewBox="0 0 24 24"><path d="M3 9V4H8M16 4H21V9M21 15V20H16M8 20H3V15"/></svg></button>
+ </div>
+ <div id="measure" hidden>
+ <div class="tag"><div><b>Hirschkönig</b><span></span></div></div>
+ <div class="tag"><div><b>Ritterin</b><span></span></div></div>
+ <div class="tag"><div><b>Skarra</b><span></span></div></div>
+ <div id="note">Gleicher Maßstab · Höhe bis zur höchsten Spitze</div></div>
+ <div id="joy"><div id="thumb"></div></div>
+ <div id="special">
+ <button class="circle" id="call" title="Bosse brüllen lassen" aria-label="Bosse brüllen lassen"><svg viewBox="0 0 36 36"><path d="M14 12L8 9 4 3 6 13 10 18 11 24 16 31H20L25 24 26 18 30 13 32 3 28 9 22 12 18 9Z" fill="#ac713536"/><path d="M10 18L15 20 13 17M26 18L21 20 23 17M16 26L18 23 20 26M6 22L2 25M30 22L34 25M7 27L4 31M29 27L32 31"/></svg></button>
+ </div>
+ <nav id="switch" aria-label="Ansicht">
+ <button id="trail" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M2 19L10 5 15 13 18 9 23 19ZM7 11L10 13 13 10"/></svg>Wandern</button>
+ <button id="eye" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M2 12Q12 -2 22 12 12 26 2 12Z"/><circle cx="12" cy="12" r="3.5"/></svg>Augenhöhe</button>
+ <button id="lineup" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 21H21M6 18V10M12 18V3M18 18V7M4 10H8M10 3H14M16 7H20"/></svg>Vergleich</button>
+ </nav>
+ <div id="hint"></div>
+ <a id="compass" href="./arena.html?figur=skarra"><svg viewBox="0 0 24 24"><path d="M12 2L21 7 12 12 3 7ZM3 7V17L12 22 21 17V7M12 12V22"/></svg>Modelle</a>
+</div>
+<button id="restore" aria-label="Anzeige einblenden" hidden><svg viewBox="0 0 24 24"><path d="M9 3V9H3M15 3V9H21M15 21V15H21M9 21V15H3"/></svg></button>
+<div id="loading">Aschengrat</div>
+<script type="module" src="./pass.js"></script>
+</body></html>
