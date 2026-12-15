@@ -68,6 +68,11 @@ header,nav{top:max(13px,env(safe-area-inset-top))}header svg{height:40px;width:2
 article{padding:12px 19px}article p{font-size:12px;margin:6px}article button,article a{min-height:33px}h2{font-size:23px}
 }
 @media(max-width:370px){header svg{display:none}nav button{width:33px;min-height:33px}h1{font-size:19px}}
+article{width:min(530px,96vw);padding:16px}article p{margin:8px;font-size:12px}
+section{display:flex;align-items:center;text-align:left;gap:4px;padding:8px 0;border-top:1px solid #81644666;font:11px system-ui;color:#d4be9e}
+section strong{font:16px Georgia;color:#ffe5af}section div{flex:1}
+section button{width:auto;flex:none;padding:0 6px;font-size:12px;min-height:37px;margin:0}section button:disabled{opacity:.55}
+#resume{position:sticky;bottom:0}
 </style></head>
 <body>
 <canvas id="world"></canvas><div id="shade"></div>
@@ -77,16 +82,16 @@ nav{top:14px;align-items:end;flex-direction:column}nav div{display:flex;gap:6px}
 header{display:block;top:17px}#loot{font:13px system-ui;color:#ffdfab}
 #message{top:24%;font-size:14px;max-width:96vw;white-space:normal;width:max-content}
 #squad{width:min(43vw,212px)}footer{display:grid;gap:6px}
-#call{border-radius:0;height:43px;width:auto;margin:0;font:16px Georgia;outline:none}
+#call{position:static;border-radius:0;height:43px;width:auto;margin:0;font:16px Georgia;outline:none}
 #tip{position:fixed;left:50%;bottom:18%;transform:translateX(-50%);width:max-content;max-width:97%;text-align:center;text-shadow:0 1px 5px #000;background:#100e10b8;padding:7px;pointer-events:none}
 article{overflow:auto}article *{touch-action:pan-y}
 @media(max-width:700px){#tip{bottom:27%}#map{width:85px;height:85px}#message{top:25%}}
 @media(max-height:500px){#tip{bottom:5%;max-width:40vw}#message{top:9%}footer{display:flex}footer button{font-size:13px;min-height:36px}#call{height:36px;font-size:13px}}
 </style>
 <header><small>Vespermoor · Expedition</small><h1 id="area"></h1><div id="loot"></div></header>
-<nav><canvas id="map" width="188" height="188"></canvas><div><button id="sound" aria-label="Ton"><svg viewBox="0 0 24 24"><path d="M3 9H7L12 4V20L7 15H3Z"/><path id="soundPath" d="M16 9L22 15M16 15L22 9"/></svg></button><button id="rate">1×</button><button id="book" aria-label="Feldbuch">☰</button></div></nav>
+<nav><canvas id="map" width="188" height="188"></canvas><div><button id="sound" aria-label="Ton"><svg viewBox="0 0 24 24"><path d="M3 9H7L12 4V20L7 15H3Z"/><path id="soundPath" d="M16 9L22 15M16 15L22 9"/></svg></button><button id="rate">1×</button><button id="book" aria-label="Team" style="width:64px;border-radius:4px">Team</button></div></nav>
 <div id="squad"></div><footer><button id="farm">Hier jagen</button><button id="home">Zum Lager</button><button id="call">Rudelruf</button></footer>
 <div id="tip">Tippen zum Reisen · Halten zum Jagen · Ziehen zum Erkunden</div>
 <div id="message" hidden></div>
-<div id="out" hidden><article><small>Expedition pausiert</small><h2>Feldbuch</h2><p id="desc"></p><button id="resume">Weiter</button><a href="./horde.html">Zur Rattenflut</a></article></div>
+<div id="out" hidden><article><small>Expedition pausiert</small><h2>Gefährten</h2><p id="desc"></p><div id="list"></div><button id="resume">Weiter</button><p id="journal"></p><a href="./horde.html">Zur Rattenflut</a></article></div>
 <div id="loading">Die Grenzlande erwachen …</div><script type="module" src="./wild.js"></script></body></html>
