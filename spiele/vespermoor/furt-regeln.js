@@ -6,6 +6,7 @@ export const feinde=[1,2,0]
 export const preis=s=>15+10*s.haus
 export const ertrag=s=>(1+s.haus*.5+(s.wache===1?.5:0))/6
 export const anzahl=s=>9+s.haus
+export const aufgebot=(s,schwerpunkt,i)=>anzahl(s)+(schwerpunkt==null?0:schwerpunkt===i?4:-2)
 export const lernen=s=>s.erziehung[s.wache]
 export const band=s=>lernen(s)[0]+lernen(s)[1]
 export const instinkt=s=>lernen(s)[0]===lernen(s)[1]?'Ausgeglichen':lernen(s)[0]>lernen(s)[1]?'Beschützer':'Angreifer'
@@ -49,9 +50,9 @@ function bewegen(g,x,z,schritt){
  g.phase+=k*d*3
 }
 export class Gefecht{
- constructor(s){
+ constructor(s,schwerpunkt=null){
   this.zeit=0
-  this.ziel=1
+  this.ziel=schwerpunkt??1
   this.boss=feinde[s.siege%3]
   this.chef=(s.siege+1)%3
   this.wache=s.wache
@@ -64,7 +65,7 @@ export class Gefecht{
   this.befehl=0
   this.gruppen=Array.from({length:6},(_,id)=>{
    const i=id%3,rot=id>=3,chef=rot&&i===this.chef
-   const n=rot?10+(chef?3:0)+Math.min(2,Math.floor(s.siege/2)):anzahl(s)
+   const n=rot?10+(chef?3:0)+Math.min(2,Math.floor(s.siege/2)):aufgebot(s,schwerpunkt,i)
    const bonus=rot?1+Math.min(5,s.siege)*.047:1+s.rudel[i]*.05
    const max=n*10*bonus*(chef?1.32:!rot&&i===1?1.22:1)
    return {id,i,rot,chef,n,max,hp:max,bonus,x:xVon(i),z:rot?-9:9,
@@ -95,7 +96,7 @@ export class Gefecht{
   const schaden=Array(6).fill(0)
   const tier=this.tier
   let ziel=this.gruppen[this.ziel]
-  if(!ziel.hp||!this.befehl&&!ziel.kampf&&this.zeit>4){
+  if(!ziel.hp||!this.befehl&&!ziel.kampf&&this.zeit>4&&blau.some(g=>g.kampf)){
    ziel=blau.find(g=>g.kampf)||blau[0]
    this.ziel=ziel.i
   }
@@ -114,7 +115,7 @@ export class Gefecht{
    }
    a.lauf=false;a.winkel=Math.atan2(b.x-a.x,b.z-a.z)
    const angriff=(.52+.48*a.hp/a.max)*a.n*.69*a.bonus
-   const schutz=b===ziel&&weg(tier,ziel)<4?(this.stil==='Beschützer'?.51:this.wache===0?.81:.91):1
+   const schutz=b===ziel&&weg(tier,ziel)<4?(this.stil==='Beschützer'?.63:1)*(this.wache===0?.81:.91):1
    schaden[b.id]+=dt*angriff*(a.chef?1.24:1)*(a.flanke?1.65:1)*schutz
    if(a===ziel&&weg(tier,ziel)<4){
     schaden[b.id]+=dt*(this.stil==='Angreifer'?9:5)*this.kraft*(this.wache===2?1.3:1)

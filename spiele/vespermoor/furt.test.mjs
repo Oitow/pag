@@ -42,6 +42,8 @@ test('Lektion ändert den Kampf und bleibt beim jeweiligen Wächter',()=>{
  assert.equal(instinkt(s),'Beschützer')
 })
 test('Befehle bewegen den Wächter, ein zweiter Ruf muss warten',()=>{
+ const ost=new Gefecht(dorf(),2).gruppen.slice(0,3)
+ assert.deepEqual(ost.map(a=>a.n),[7,7,13])
  const k=new Gefecht(dorf())
  assert.ok(k.lenken(0))
  assert.ok(!k.ruf())
