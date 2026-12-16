@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#11181a">
+<title>Kreaturenwerkstatt · Wildgrund</title>
+<style>CSS_BLOCK</style>
+</head>
+<body>
+<header>
+ <svg class="logo" viewBox="0 0 42 46" aria-hidden="true"><path d="M21 2 38 12 38 28 21 43 4 28 4 12Z" opacity=".45"/><path d="M7 9 17 15 21 12 25 15 35 9 32 22 34 27 26 30 21 37 16 30 8 27 10 22Z M7 9 17 23 19 30 23 30 25 23 35 9M12 21 17 23 M30 21 25 23 M19 30 21 32 23 30 M21 2 21 8"/></svg>
+ <div class="brand">Kreaturenwerkstatt</div>
+ <div class="tools">
+  <button id="zurueck" title="Rückgängig" data-icon="zurueck"></button>
+  <button id="vor" title="Wiederholen" data-icon="vor"></button>
+  <button id="reset" title="Standardfigur laden" data-icon="reset"></button>
+ </div>
+ <button id="plaene" title="Baupläne" data-icon="buch"><span>Baupläne</span></button>
+ <button id="export" class="gold" title="Exportieren" data-icon="laden"><span>Export</span></button>
+</header>
+<main>
+ <section id="buehne" aria-label="Modellvorschau">
+  <canvas aria-label="Zum Drehen ziehen, mit zwei Fingern oder dem Mausrad zoomen"></canvas>
+  <div class="ident">
+   <button id="titel" title="Name und Startwert bearbeiten"><span>Nebelrufer</span><i data-icon="stift"></i></button>
+   <div><button id="zufall" data-icon="wuerfel" title="Neue Kreatur würfeln">Würfeln</button><button id="seed" title="Startwert bearbeiten"></button></div>
+  </div>
+  <div class="ansicht">
+   <button id="nah" title="Porträt" data-icon="portrait"></button>
+   <button id="drehen" title="Automatisch drehen" data-icon="drehen"></button>
+   <button id="netz" title="Drahtgitter" data-icon="netz"></button>
+  </div>
+  <div class="bewegung"><button id="pause" title="Pause" data-icon="pause"></button><button data-pos="0">Wache</button><button data-pos="1">Wittern</button><button data-pos="2">Heulen</button></div>
+  <div id="status" role="status">Die Werkstatt wird geöffnet …</div>
+ </section>
+ <aside>
+  <nav aria-label="Bearbeiten">
+   <button data-tab="koerper" data-icon="tier">Körper</button>
+   <button data-tab="ausruestung" data-icon="schild">Ausrüstung</button>
+   <button data-tab="farben" data-icon="tropfen">Farben</button>
+  </nav>
+  <div class="inhalt">
+   <section id="koerper">
+    <h2>Tierform</h2>
+    <div class="tiere" data-key="art">
+     <button data-wert="wolf"><img src="BILD_wolf" alt="">Wolf</button>
+     <button data-wert="fuchs"><img src="BILD_fuchs" alt="">Fuchs</button>
+     <button data-wert="baer"><img src="BILD_baer" alt="">Bär</button>
+    </div>
+    <h2>Proportionen</h2>
+    <div data-regler="hoehe statur schulter beine"></div>
+    <h2>Kopf & Fell</h2>
+    <div data-regler="kopf ohren schnauze schweif fell"></div>
+   </section>
+   <section id="ausruestung" hidden>
+    <h2>Oberkörper</h2><div class="wahl" data-key="rumpf"></div>
+    <h2>Kopfbedeckung</h2><div class="wahl" data-key="hut"></div>
+    <section id="naeherei"><h2>Schnitt der Robe</h2><div data-regler="saum aermel"></div></section>
+    <section id="hutladen"><h2>Form des Huts</h2><div data-regler="krempe spitze"></div></section>
+    <p>Alle Teile folgen dem Skelett. Unter Farben kannst du Stoff und Metall getrennt anpassen.</p>
+   </section>
+   <section id="farben" hidden></section>
+  </div>
+  <footer>
+   <div class="wahl" data-key="detail" aria-label="Detailgrad des Körpers"></div>
+   <div class="zaehler"><span id="dreiecke"></span><b>◆</b><span id="punkte"></span></div>
+  </footer>
+ </aside>
+</main>
+<dialog>
+ <div class="leiste"><h1></h1><button id="zu" title="Schließen" data-icon="zu"></button></div>
+ <section id="bibliothek" hidden>
+  <p>Speichere deine Figuren auf diesem Gerät. Mit einer JSON-Datei kannst du sie auch auf einem anderen Gerät weiterbearbeiten.</p>
+  <button id="speichern" class="gold" data-icon="plus">Bauplan speichern</button>
+  <button id="oeffnen" data-icon="ordner">JSON öffnen</button>
+  <button id="grundform" data-icon="reset">Standardfigur laden</button>
+  <input id="datei" type="file" accept=".json,application/json" hidden>
+  <div id="liste"></div>
+ </section>
+ <section id="download" hidden>
+  <h2 id="modell"></h2>
+  <p id="stat"></p>
+  <button id="glb" class="gold" data-icon="laden">3D-Modell · GLB</button>
+  <p>Enthält Skelett, Ausrüstung, Texturen und drei Animationen. Die Modellstufe gilt für den Körper. Die Ausrüstung behält ihre Details.</p>
+  <button id="json" data-icon="laden">Bauplan · JSON</button>
+  <p>Zum Weiterbauen unter „Baupläne“ wieder öffnen.</p>
+ </section>
+ <section id="eingabe" hidden>
+  <label>Name <input type="text" id="name" maxlength="30" autocomplete="off"></label>
+  <button class="gold" id="umbenennen">Namen übernehmen</button>
+  <label>Startwert <input id="saat" type="number" min="0" max="999999" step="1" inputmode="numeric"></label>
+  <button id="neu" data-icon="wuerfel">Aus Startwert erzeugen</button>
+  <p>Gleicher Startwert, gleiche Ausgangsfigur. Speichere für deine eigenen Änderungen den Bauplan.</p>
+ </section>
+ <div id="meldung" role="status"></div>
+</dialog>
+<script>JS_BLOCK</script>
+</body>
+</html>

@@ -1,0 +1,12 @@
+node_modules/
+.venv/
+__pycache__/
+wolf/*.v
+wolf/*.i
+wolf/*.png
+wolf/Wolf.glb
+retro/PS1/
+retro/PS2/
+retro/*.glb
+light/*.glb
+light/counts.json
