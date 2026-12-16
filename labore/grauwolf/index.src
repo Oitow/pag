@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Grauwolf · Original · PS2 · PS1</title>
+<style>
+*{box-sizing:border-box;margin:0}body{overflow:hidden;background:#2c373b;color:#eee9df;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;font:14px system-ui}
+canvas{display:block;width:100vw;height:100dvh;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}
+#shade{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 42%,transparent 42%,#0a111734 88%,#06090c82 110%),linear-gradient(transparent 78%,#090b0f90)}
+nav{position:fixed;bottom:max(19px,env(safe-area-inset-bottom));display:flex;left:50%;transform:translateX(-50%);align-items:center;background:#101517c4;border:1px solid #dfe4de40;border-radius:4px;box-shadow:0 3px 13px #05040334}
+button{color:#e4e6e3;background:none;display:flex;gap:8px;align-items:center;justify-content:center;min-height:45px;padding:0 19px;font:500 14px/1 system-ui;letter-spacing:.02em;cursor:pointer;border:none}
+nav button+button{border-left:1px solid #ffffff24}svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.55;stroke-linecap:round;stroke-linejoin:round}
+button:hover,button.on,button:focus-visible{background:#d7d1bc21;color:#fce0ac}button:focus-visible{outline:2px solid #f3deae}
+#reset{position:fixed;right:max(15px,env(safe-area-inset-right));top:max(13px,env(safe-area-inset-top));min-width:44px;min-height:44px;padding:0;background:#1a222584;border-radius:50%;border:1px solid #ffffff4d}
+#hint{position:fixed;text-align:center;bottom:calc(max(19px,env(safe-area-inset-bottom)) + 57px);font:500 12px system-ui;text-shadow:0px 1px 5px #090b09;left:0;right:0;opacity:.92;pointer-events:none;transition:opacity .5s}
+@media(max-width:500px){nav{width:max-content}button{padding:0 13px;font-size:13px;gap:6px}svg{width:17px}}
+@media(max-width:360px){button{padding:0 10px}nav svg{display:none}}
+@media(max-height:560px){nav{left:auto;right:15px;bottom:14px;transform:none;flex-direction:column}nav button{width:100%;min-height:38px;padding:0 12px}nav button+button{border-left:0;border-top:1px solid #ffffff20}#hint{display:none}}
+
+header{position:fixed;top:max(13px,env(safe-area-inset-top));left:max(15px,env(safe-area-inset-left));display:flex;align-items:center;gap:8px}
+.pair{display:flex;border:1px solid #e7e5d64d;background:#11181cde;box-shadow:0 3px 12px #0807032d;border-radius:6px;overflow:hidden}
+.pair button{padding:9px 16px;flex-direction:column;gap:5px;font-weight:600;min-width:122px}
+.pair button small{font-size:11px;letter-spacing:.015em;font-weight:400;opacity:.88;font-variant-numeric:tabular-nums}
+.pair button[aria-pressed=true]{color:#25201b;background:#efdbb5}
+#hold,#reset{background:#121a1ed1;padding:0;min-width:44px;min-height:44px;border-radius:50%;border:1px solid #ffffff4d}
+#hold[aria-pressed=true] .pause,#hold[aria-pressed=false] .play{display:none}
+#hold svg{width:17px}
+#hold[aria-pressed=true]{color:#efdbb5}
+#reset{top:max(18px,calc(env(safe-area-inset-top) + 5px))}
+@media(max-width:470px){
+header{left:10px;gap:6px}
+.pair button{min-width:0;width:min(30vw,116px);padding:9px 3px}
+.pair button small{font-size:10px}
+#reset{right:10px;top:max(16px,calc(env(safe-area-inset-top) + 3px))}
+}
+@media(max-width:345px){#hold,#reset{min-width:40px;min-height:40px}.pair button small{font-size:9px}}
+@media(max-height:560px){.pair{flex-direction:column}.pair button{min-width:108px;padding:8px;font-size:12px}.pair button small{font-size:10px}header{flex-direction:column;align-items:flex-start}}
+
+@media(max-width:570px) and (min-height:561px){
+header{left:8px;gap:6px}
+.pair button{padding:9px 3px;width:calc((100vw - 126px)/3);min-width:0;font-size:13px}
+.pair button small{font-size:clamp(8px,2.4vw,11px);letter-spacing:-.03em}
+#reset{right:8px;top:17px}
+}
+@media(max-width:390px) and (min-height:561px){
+#reset,#hold{min-width:38px;min-height:38px}
+.pair button{width:calc((100vw - 108px)/3)}
+#reset{top:19px}
+}
+
+#resolution span{min-width:36px}
+@media(min-width:571px) and (max-width:760px){.pair button{min-width:103px;padding:8px}header{gap:5px}}
+@media(max-width:500px) and (min-height:561px){nav button{padding:0 10px;gap:4px}#resolution svg{display:none}}
+@media(max-width:420px) and (min-height:561px){nav button{font-size:12px;padding:0 8px}nav button svg{width:15px}}
+@media(max-width:374px) and (min-height:561px){nav button svg{display:none}}
+</style></head>
+<body><canvas aria-label="Zweibeiniger Grauwolf. Ziehen zum Drehen, mit zwei Fingern oder dem Mausrad zoomen."></canvas>
+<div id="shade"></div>
+<header>
+<div class="pair" role="group" aria-label="Modell auswählen">
+<button id="orig" title="Original (A)">Original<small>84.512 Dreiecke</small></button>
+<button id="ps2" title="PS2 (B)" aria-pressed="true">PS2<small>COUNT2 Dreiecke</small></button>
+<button id="ps1" title="PS1 (C)">PS1<small>COUNT1 Dreiecke</small></button>
+</div>
+<button id="hold" aria-label="Pause" aria-pressed="false"><svg viewBox="0 0 24 24"><path class="pause" d="M7.5 4v16m9-16v16" stroke-width="4"/><path class="play" fill="currentColor" d="M6 3.5L20 12 6 20.5Z"/></svg></button>
+</header>
+<button id="reset"  title="Ansicht zurücksetzen" aria-label="Ansicht zurücksetzen"><svg viewBox="0 0 24 24"><path d="M4 10a8.4 8.4 0 1 1 1 7M4 4v6h6"/></svg></button>
+<div id="hint">Ziehen zum Drehen · Mit zwei Fingern zoomen</div>
+<nav>
+<button id="pet"><svg viewBox="0 0 24 24"><path d="M3 8h10a3 3 0 1 0-3-3M1 12h18a3 3 0 1 0-3-3M5 16h9a3 3 0 1 1-3 3"/></svg>Wittern</button>
+<button id="bless"><svg viewBox="0 0 24 24"><path d="M2 10v4m4-8v12m4-16v20m4-16v12m4-10v8m4-6v4"/></svg>Heulen</button>
+<button id="focus"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 6 6M7.5 10.5h6m-3-3v6"/></svg><span>Porträt</span></button>
+<button id="resolution" title="Auflösung wechseln · HD, 480p, 240p" aria-label="Auflösung wechseln"><svg viewBox="0 0 24 24"><path d="M3 3h7v7H3zM14 3h7v7h-7zM14 14h7v7h-7zM3 14h7v7H3z"/></svg><span>HD</span></button></nav><script>JS_BLOCK</script></body></html>
