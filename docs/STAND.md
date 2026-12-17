@@ -1,6 +1,7 @@
 # Stand
 > Wird von `/ende` überschrieben und von `/start` gelesen. Höchstens 35 Zeilen. Dauerhafte Festlegungen: `docs/ENTSCHEIDUNGEN.md`.
 ## Zuletzt gemacht
+- **17.12. [PAG-Zentrale](https://oitow.github.io/pag/)** · 22 Module inklusive Hauptwelt, 10 Asset-Bereiche, lokale Protokolle mit JSON-Transfer. Bisherige [Weltvergleiche](https://oitow.github.io/pag/weltvergleiche.html) bleiben erreichbar. Desktop, drei Hochformate und Neuladen geprüft. Echte Android-Bildrate offen.
 - **15.12. [Vespermoor · Bernsteinfurt](https://oitow.github.io/pag/spiele/vespermoor/?ort=furt)** · Team → Zur Bernsteinfurt. Spielversuch mit Dorf, Erziehung, drei Rudeln und Bossbindung. Separater Spielstand. Chromium mit Touch im Hochformat, Desktop, Einzeldatei und fünf Gefechtstests geprüft. Echte Android-Leistung offen.
 - **13.12. Talprobe** · `?ort=talflug&seed=1337&test=1&last=horde` vergleicht Landschaft, 48 und bis zu 192 Gegner sowie Hurrikan. Chromium im Hochformat geprüft, Gerätetest offen.
 - **13.12. [Abendlicht](plaene/BILDSPRACHE.md)** · Startpanorama, Spielfigur, Schulterkamera, Menü und Handkarren. „Ansicht → Farben“ vergleicht Abendlicht und Original. Walderde, Felsplatten, Gras und Fernwald in der Hauptwelt. Hoch- und Querformat in Chromium geprüft. Android-Leistung und einzelne Äste im Sichtfeld der Ego-Kamera bleiben offen.
@@ -26,7 +27,6 @@
 - Echte Handy-Bildrate fehlt weiterhin (Wolken-Pixelkosten, Teilung 0.95 beim Gehen: Aufpoppen?).
 ## Nächster Schritt
 - Goi: am Handy die Nacht testen – Steinwächter-Link (siehe Bericht), Fackel `labore/erde/?test=1&uhr=22&fackel=an`, Kampf `?test=1&kampf=puppe`. Offene Frage an Goi: Nachtwesen standardmäßig an (Vorschlag) – und was passiert beim Tod? Danach: Branch als PR mergen; Balance nach Gois Gefühl; Nachthelligkeit (Mond) mit dem Licht-Bereich klären.
-
 ## Ideen-Parkplatz
 - Startblick Seed 7: ferne Baum-Silhouetten schwebten vor einer weißen Fläche (`test-results/bild-start-fix2.png`, nach 40 s – da fehlten noch ~40 von 289 Kacheln; unter SwiftShader ist alles erst nach ~55 s geladen). 10.12. **behoben, was messbar war**: Waldmarken (71–95-m-Altbäume) standen auf der echten Höhe statt auf dem gezeichneten Boden – auf groben Fernkacheln bis 26 m darüber (7 von 215 > 10 m). Jetzt 0 m (`kachel-bau.js` `gezeichneteHoehe`, Test). Der alte Blick ließ sich nicht genau nachstellen (Start liegt seit den Rinnen anders) – falls es wieder auftaucht: Bild erst nach vollem Laden machen und `__erde.kacheln.offen` prüfen.
 - `griffprobe.js` zielt noch mit `blick` statt dem gemeinsamen Zielstrahl (`planet-ziel.js`)
