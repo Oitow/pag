@@ -50,17 +50,31 @@ test('PAG mobil · Register, Kartenwechsel, Bericht, Kopierhilfe und gespeichert
  const p=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
  const fehler=[];p.on('pageerror',e=>fehler.push(String(e)));
  p.setDefaultTimeout(12000);
+ const bild=async name=>{
+   const jpg=await p.screenshot({type:'jpeg',quality:54});
+   console.log('PAG-MOBIL-'+name+' '+jpg.toString('base64'));
+ };
  await p.goto(root+'projekt/toolkit/');
  await p.locator('#liveInfo[data-ok=ja]').waitFor();
+ await bild('START');
  await p.getByRole('button',{name:'Register',exact:true}).click();
  await p.fill('#searchFiles','kreaturen/wolf.js');
  await p.locator('#records .entry').first().waitFor();
  await p.locator('#records summary').first().click();
  await p.locator('#records').getByText(/lokale Abhängigkeiten/).first().waitFor();
+ // Einen neuen Pages-Stand simulieren, ohne den Tab oder die Suchanfrage zu verlieren.
+ const stand='abcd0123'.repeat(5);
+ await p.route('**/stand.json*',r=>r.fulfill({json:{revision:stand,tests:['','engine/core/rng.test.mjs']}}));
  await p.click('#aktuell');
  await p.waitForFunction(()=>!document.querySelector('#aktuell').disabled);
+ assert.match(await p.innerText('#liveInfo'),/abcd012/);
+ await p.route('**/engine/KATALOG.md*',r=>r.fulfill({status:503,body:'offline'}));
+ await p.click('#aktuell');
+ await p.locator('#liveInfo[data-ok=nein]').waitFor();
+ await p.locator('#records .entry').first().waitFor();
  assert.equal(await p.inputValue('#searchFiles'),'kreaturen/wolf.js');
  await p.click('[aria-controls=map]');
+ await bild('KARTE');
  const vorher=await p.innerText('#counts');
  await p.locator('#seeds button').last().click();
  assert.notEqual(await p.innerText('#counts'),vorher);
@@ -77,6 +91,8 @@ test('PAG mobil · Register, Kartenwechsel, Bericht, Kopierhilfe und gespeichert
  assert.equal(await p.inputValue('[name=fps]'),'47.2');
  assert.equal(await p.inputValue('[name=p95]'),'35.5');
  assert.equal(await p.inputValue('[name=result]'),'Mit Problemen');
+ await p.locator('.bericht').scrollIntoViewIfNeeded();
+ await bild('BERICHT');
  await p.fill('[name=notes]','Karren am Hang');
  await p.click('.bericht .neu');
  await p.evaluate(()=>Object.defineProperty(navigator,'clipboard',{value:undefined}));

@@ -11,6 +11,8 @@ export function bugreport(daten) {
     const start = new URLSearchParams(location.search).get('ort');
     const ort = start && /^[a-z0-9_-]{1,48}$/i.test(start) ? start : 'Standard';
     const xyz = v => v.toArray().map(n => n.toFixed(2)).join(' / ');
+    const hud = document.getElementById('ortInfo');
+    const anzeige = hud?.getClientRects().length ? hud.textContent.trim() : '';
     const text = [
       'PAG · Wildgrund · Bugreport',
       'Seed ' + seed + ' · Start ' + ort + ' · Grafik ' + grafik.stufe,
@@ -29,7 +31,8 @@ export function bugreport(daten) {
       'Höhe ' + (cam.length()-d.radius).toFixed(1) + ' m ü. M. · Tempo ' + (d.tempo*3.6).toFixed(1) + ' km/h',
       spieler.gehen && leben && 'Leben ' + Math.round(leben.leben) + ' · Satt ' + Math.round(100*leben.satt) + ' % · Wasser ' + Math.round(100*leben.wasser) + ' %',
       'Grafikdetails ' + Object.entries(grafik.opt).map(([k,v])=>k+'='+v).join(' · '),
-      umgebung(renderer.domElement)
+      umgebung(renderer.domElement),
+      anzeige && '\nSpielanzeige\n' + anzeige
     ].filter(Boolean).join('\n');
     return {text, seed:String(seed), quality:grafik.stufe, ...m};
   }

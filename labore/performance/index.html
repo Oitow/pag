@@ -19,7 +19,6 @@ label{display:block;margin:10px 0}input[type=range]{width:100%;accent-color:#74c
 <p><small>Wischen: Kamera drehen. Benchmark: vier Laststufen mit je 2 s Aufwärmphase und 4 s Messung. Bei Einzelmeshes werden höchstens 3.000 Objekte verwendet. Die angezeigten FPS sind echte Browser-Messungen, keine Schätzung.</small></p><div id="result" aria-live="polite"></div><p><small><a href="../../">← PAG Projektübersicht</a></small></p>
 </div><div id="err" role="alert"></div>
 <script type="module">
-import {bildfenster,leistung,umgebung} from '../gemeinsam/diagnose.js';
 import * as T from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
 const $=id=>document.getElementById(id);
 try {
@@ -79,11 +78,20 @@ function stage(){ $('count').value=job.levels[job.i];build();job.start=performan
 $('bench').onclick=()=>{if(job){job=null;$('bench').textContent='Auto-Benchmark';return}report=[];$('result').textContent='Benchmark läuft…';job={i:0,levels:[100,500,1500,3000]};$('bench').textContent='Stop';stage()};
 $('save').onclick=()=>{const blob=new Blob([JSON.stringify({results:report,current:{...config,...stats(frames),drawCalls:r.info.render.calls,triangles:r.info.render.triangles}},null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='pag-benchmark.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
 build();
-const diagnose=bildfenster();
-document.addEventListener('visibilitychange',diagnose.reset);
+// Dasselbe Messfenster wie im HUD verwenden, auch im Einzeldatei-Modus.
 window.pagDiagnose=()=>{
- const m=diagnose.lesen(performance.now());
- return {...m,text:['PAG · Performance-Labor',leistung(m),$('hud').textContent,umgebung(r.domElement)].join('\n')};
+ const messung=frames.length>=2?{
+   bilder:frames.length,
+   fps:+stats(frames).fps.toFixed(1),
+   p95:+[...frames].sort((a,b)=>a-b)[Math.ceil(.95*frames.length)-1].toFixed(1)
+ }:{};
+ const text=['PAG · Performance-Labor',new Date().toISOString(),
+  messung.bilder ? $('hud').textContent : 'Noch keine Messreihe',
+  messung.bilder && 'Ø '+messung.fps+' FPS · P95 '+messung.p95+' ms · '+messung.bilder+' Bildintervalle',
+  'Renderziel · '+r.domElement.width+' × '+r.domElement.height+' px',
+  'Einstellungen · '+Object.entries(config).map(([k,v])=>k+'='+v).join(' · ')
+ ].filter(Boolean).join('\n');
+ return {...messung,text};
 };
 let hudTime=0;
 function loop(t){
@@ -93,7 +101,6 @@ function loop(t){
  cam.position.set(Math.sin(angle)*125,55,Math.cos(angle)*125);cam.lookAt(0,8,0);
  if(particle)particle.rotation.y=angle*.5;
  r.render(s,cam);
- if(!document.hidden)diagnose.bild(t);
  if(job&&!document.hidden){
   const elapsed=t-job.start;if(elapsed>2000&&dt>0&&dt<2000)job.samples.push(dt);
   if(elapsed>6000){report.push({...config,...stats(job.samples),drawCalls:r.info.render.calls,triangles:r.info.render.triangles,buildMs});

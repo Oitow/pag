@@ -45,7 +45,11 @@ function ergaenzeFormular(form,bug){
  form.addEventListener('formdata',e=>{
   if(!passt())return;
   const notiz=String(e.formData.get('notes')||'');
-  e.formData.set('notes',[notiz,daten.text].filter(Boolean).join('\n\n').slice(0,2950));
+  const voll=[notiz,daten.text].filter(Boolean).join('\n\n');
+  const ende='\n[Messwerte gekürzt]';
+  const platz=3000-ende.length;
+  e.formData.set('notes',voll.length<=3000 ? voll :
+   notiz.length>=platz ? notiz : voll.slice(0,platz)+ende);
  });
  function abgleich(){
   if(!passt()){
