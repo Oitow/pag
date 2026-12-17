@@ -30,7 +30,10 @@ export function createGiessen(welt,info) {
       const rest=bleibt?Math.min(o.liter,m.kapazitaet):0;
       if(rest<o.liter) {
         abfluss+=o.liter-rest;
-        if(abstand(o,fuss)<8) info(Math.ceil(o.liter-rest)+' l abgeflossen');
+        if(abstand(o,fuss)<8) {
+          const liter=Math.round(o.liter-rest);
+          info((liter || 'Unter 1')+' l abgeflossen');
+        }
       }
       if(!bleibt) {
         if(aktiv===o) aktiv=null;
