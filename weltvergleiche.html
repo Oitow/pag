@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PAG · Weltvergleiche</title>
+  <meta name="description" content="Wildgrund spielen und Licht, Gelände und Wald direkt in der prozeduralen Welt vergleichen.">
+  <link rel="stylesheet" href="projekt/pag.css">
+</head>
+<body>
+  <header>
+    <nav class="wrap" aria-label="PAG">
+      <a href="index.html">PAG-Zentrale</a>
+      <a href="#weltvergleiche">Weltvergleiche</a>
+      <a href="projekt/">Labore &amp; Archiv</a>
+      <a href="https://github.com/Oitow/pag/commits/main/">Änderungen</a>
+    </nav>
+  </header>
+  <main class="wrap">
+    <article class="hero">
+      <div class="hero-text">
+        <p class="meta">Abendlicht · <time datetime="2026-12-13">13.12.2026</time></p>
+        <h1>Wildgrund</h1>
+        <p>Wähle beim ersten Start deine Jahreszeit und Region. Erkunde Flusstäler, steile Küsten und Wälder. Einen Handkarren kannst du im Spielmenü aufstellen.</p>
+        <div class="actions">
+          <a class="button primary" href="labore/erde/?seed=1337">Hauptwelt 1337 spielen</a>
+          <a class="button" href="#weltvergleiche">Szenen vergleichen</a>
+        </div>
+        <form class="actions seedwahl" action="labore/erde/" method="get">
+          <label>Eigener Seed <input name="seed" type="number" step="1" min="-2147483648" max="2147483647" required></label>
+          <button class="button" type="submit">Welt öffnen</button>
+          <button class="button" type="button" id="weltWuerfeln">Welt würfeln</button>
+        </form>
+        <a href="labore/erde/?seed=7">Frühere Standardwelt 7 öffnen</a>
+      </div>
+      <img src="docs/bilder/wildgrund-kuestenpanorama.jpg" alt="Wildgrund-Panorama mit bewaldeter Bucht und hohen Bergen" width="900" height="560">
+    </article>
+    <section class="world-comparisons" aria-labelledby="weltpilot">
+      <h2 id="weltpilot">Neue Einstiege in Wildgrund</h2>
+      <p class="section-lead">Probiere die Welt aus, ohne deinen normalen Spielstand zu verändern.</p>
+      <div class="cards">
+        <article class="card comparison" aria-labelledby="wasserfahrt">
+          <h3 id="wasserfahrt">Wasserfahrt</h3>
+          <p>Zieh den Karren vom Ufer zum Becken. Wie viel Wasser kommt an und wie viele Äpfel bleiben in den Bottichen?</p>
+          <div class="compare-actions">
+            <a class="button primary" href="labore/erde/?ort=wasserfahrt&amp;seed=7">Karren anpacken</a>
+            <a class="button" href="labore/erde/?ort=karren&amp;seed=1337">Fahrtest am Küstensteg</a>
+          </div>
+        </article>
+        <article class="card comparison" aria-labelledby="flusskehre">
+          <h3 id="flusskehre">Flusskehre</h3>
+          <p>Vom Talblick über die Hangschulter bis zum Ufer. Für Seed 7 findet der Generator einen rund 725 m langen Abstieg.</p>
+          <div class="compare-actions">
+            <a class="button primary" href="labore/erde/?ort=flusskehre&amp;seed=7&amp;grafik=Mittel">Talblick zu Fuß</a>
+            <a class="button" href="labore/erde/?ort=flusskehre&amp;panorama=1&amp;seed=7&amp;grafik=Mittel">Panorama</a>
+            <a class="button" href="labore/erde/?ort=flusskehre&amp;halt=2&amp;seed=7&amp;grafik=Mittel">Hangschulter</a>
+            <a class="button" href="labore/erde/?ort=flusskehre&amp;halt=3&amp;seed=7&amp;grafik=Mittel">Flussufer</a>
+          </div>
+        </article>
+        <article class="card comparison" aria-labelledby="wildstart">
+          <h3 id="wildstart">Wildstart: die erste Axt</h3>
+          <p>Leere Tasche. Sammle zwei Stöcke im Gebüsch und zwei Steine im Geröll, stelle eine Axt her und fälle damit einen Baum.</p>
+          <div class="compare-actions">
+            <a class="button primary" href="labore/erde/?ort=wildstart&amp;seed=7&amp;grafik=Mittel">Ohne Ausrüstung los</a>
+            <a class="button" href="labore/erde/?ort=wildstart&amp;abend=1&amp;seed=7&amp;grafik=Mittel">Erste Nacht</a>
+          </div>
+        </article>
+      </div>
+    </section>
+    <section class="world-comparisons" aria-labelledby="weltvergleiche">
+      <p class="meta">Direkt in Wildgrund · Übersicht aktualisiert <time datetime="2026-12-06">06.12.2026</time></p>
+      <h2 id="weltvergleiche">Weltvergleiche</h2>
+      <article>
+        <h3>Gebirgshang der Hauptwelt 1337</h3>
+        <p>Gleicher Kamerastand, klares Wetter und festes Nachmittagslicht für beide Hangansichten.</p>
+        <div class="actions">
+          <a class="button" href="labore/erde/?seed=1337&amp;ort=gebirgspilot&amp;panorama=1&amp;hangausschnitt=1&amp;grafik=Mittel&amp;sicht=1.5&amp;person=1&amp;test=1">A · Grundansicht</a>
+          <a class="button fresh" href="labore/erde/?seed=1337&amp;ort=gebirgspilot&amp;panorama=1&amp;hangausschnitt=1&amp;grafik=Mittel&amp;sicht=1.5&amp;person=1&amp;test=1&amp;hangbild=neu">B · Hangzeichnung</a>
+          <a class="button primary" href="labore/erde/?seed=1337&amp;ort=gebirgspilot&amp;grat=schulter&amp;grafik=Mittel">Vom Tal zum Grat gehen</a>
+          <a class="button" href="labore/erde/?seed=1337&amp;ort=gebirgspilot&amp;panorama=1&amp;gratblick=1&amp;info=aus&amp;grafik=Mittel&amp;sicht=4&amp;person=1">Massiv vorher</a>
+          <a class="button" href="labore/erde/?seed=1337&amp;ort=gebirgspilot&amp;panorama=1&amp;gratblick=1&amp;info=aus&amp;grat=schulter&amp;grafik=Mittel&amp;sicht=4&amp;person=1">Massiv mit Schuttschulter</a>
+        </div>
+      </article>
+      <p class="section-lead">Öffne beide Ansichten einer Karte. Für den Vergleich stehen Ort, Seed und Grafikeinstellung fest. Die Testeinstiege verändern deinen normalen Spielstand nicht.</p>
+      <h3 class="comparison-heading">Neu: Licht und Waldboden</h3>
+      <div class="cards light-comparisons">
+        <article class="card comparison" aria-labelledby="fjord-abend">
+          <p class="meta">Klar · 17:00 Uhr</p>
+          <h4 id="fjord-abend">Fjord bei Abendlicht</h4>
+          <p>Schau auf die Abstufungen der Felswände, die Ferne und das Wasser.</p>
+          <div class="compare-actions">
+            <a class="button" aria-label="Fjord bei Abendlicht: A, bisheriges Licht" href="labore/erde/?ort=fjord&amp;seed=7&amp;grafik=Mittel&amp;sicht=1.5&amp;lichtprobe=abend&amp;lichtstil=alt">A · Bisher</a>
+            <a class="button fresh" aria-label="Fjord bei Abendlicht: B, neuer Lichtstil" href="labore/erde/?ort=fjord&amp;seed=7&amp;grafik=Mittel&amp;sicht=1.5&amp;lichtprobe=abend">B · Neuer Lichtstil</a>
+          </div>
+        </article>
+        <article class="card comparison" aria-labelledby="wald-bedeckt">
+          <p class="meta">Bewölkt · 13:00 Uhr</p>
+          <h4 id="wald-bedeckt">Wald bei bedecktem Himmel</h4>
+          <p>Schau auf Stämme, Waldboden und die Übergänge vom Nah- zum Fernwald.</p>
+          <div class="compare-actions">
+            <a class="button" aria-label="Wald bei bedecktem Himmel: A, bisheriges Licht" href="labore/erde/?ort=wald&amp;seed=7&amp;grafik=Mittel&amp;sicht=1.5&amp;lichtprobe=bedeckt&amp;lichtstil=alt">A · Bisher</a>
+            <a class="button fresh" aria-label="Wald bei bedecktem Himmel: B, neuer Lichtstil" href="labore/erde/?ort=wald&amp;seed=7&amp;grafik=Mittel&amp;sicht=1.5&amp;lichtprobe=bedeckt">B · Neuer Lichtstil</a>
+          </div>
+        </article>
+        <article class="card comparison" aria-labelledby="waldrand">
+          <p class="meta">Bodendetails · gleicher Standort</p>
+          <h4 id="waldrand">Waldrand und Waldboden</h4>
+          <p>Vergleiche, wie die Bodendetails vom offenen Gelände in den Wald übergehen.</p>
+          <div class="compare-actions">
+            <a class="button" aria-label="Waldrand: A, bisheriger Waldboden" href="labore/erde/?ort=waldrand&amp;seed=7&amp;grafik=Mittel&amp;sicht=1.5&amp;waldboden=alt">A · Bisher</a>
+            <a class="button fresh" aria-label="Waldrand: B, neuer Waldboden" href="labore/erde/?ort=waldrand&amp;seed=7&amp;grafik=Mittel&amp;sicht=1.5">B · Neuer Waldboden</a>
+          </div>
+          <p><a class="button" href="labore/erde/?ort=waldrand&amp;seed=7&amp;grafik=Mittel&amp;sicht=1.5&amp;waldgang=1&amp;messung=1">60 m mit Bildzeitmessung</a></p>
+        </article>
+      </div>
+      <h3 class="comparison-heading">Weitere Testeinstiege</h3>
+      <div class="cards">
+        <article class="card comparison" aria-labelledby="fjord">
+          <p class="meta">01 · Licht und Tiefe</p>
+          <h4 id="fjord">Fjordpanorama</h4>
+          <p>Vergleiche, wie seitliches Licht und Luftperspektive Klippen und Bergkämme voneinander absetzen.</p>
+          <div class="compare-actions">
+            <a class="button" href="labore/erde/?ort=fjord&amp;seed=7&amp;grafik=Mittel&amp;sicht=1.5&amp;licht=alt">A · Referenzlicht</a>
+            <a class="button" href="labore/erde/?ort=fjord&amp;seed=7&amp;grafik=Mittel&amp;sicht=1.5&amp;licht=kueste">B · Küstenlicht</a>
+          </div>
+        </article>
+        <article class="card comparison" aria-labelledby="hain">
+          <p class="meta">02 · Vegetation und Maßstab</p>
+          <h4 id="hain">Dämmerhain</h4>
+          <p>Steh am selben Waldrand einmal ohne und einmal mit den regionalen Riesenbäumen und dem lokalen Dunst. Das ist ein laufender Versuch, keine Stilvorgabe.</p>
+          <div class="compare-actions">
+            <a class="button" href="labore/erde/?ort=daemmerwald&amp;seed=7&amp;grafik=Mittel&amp;sicht=1.5&amp;daemmer=0">A · Ohne Hain</a>
+            <a class="button" href="labore/erde/?ort=daemmerwald&amp;seed=7&amp;grafik=Mittel&amp;sicht=1.5">B · Mit Hain</a>
+          </div>
+        </article>
+        <article class="card comparison" aria-labelledby="talflug">
+          <p class="meta">03 · Strecke und Bildzeit</p>
+          <h4 id="talflug">Talflug</h4>
+          <p>Folge der Route durch das Flusstal oder starte sie mit Anzeige der Bildzeitspitzen. So kannst du Ruckler auf deinem Gerät besser erkennen.</p>
+          <div class="compare-actions">
+            <a class="button" href="labore/erde/?ort=talflug&amp;seed=7&amp;grafik=Mittel&amp;sicht=1.5">Talflug starten</a>
+            <a class="button" href="labore/erde/?ort=talflug&amp;seed=7&amp;grafik=Mittel&amp;sicht=1.5&amp;messung=1">Mit Bildzeitmessung</a>
+          </div>
+        </article>
+      </div>
+    </section>
+    <section aria-labelledby="projekte">
+      <h2 id="projekte">Weitere Einstiege</h2>
+      <ul class="list">
+        <li><a href="https://github.com/Oitow/pag/blob/main/docs/WILDGRUND-KURZBRIEF.md">Spielvision und Bildkompass</a><p>Was Wildgrund werden soll. Skizzen und Ziele, kein aktueller Spielfunktionsstand.</p></li>
+        <li><a href="testfeld/">Engine-Testfeld</a><span class="meta">Build d6803fd · <time datetime="2026-11-30">30.11.2026</time></span><p>Gemeinsamer Funktionstest für Engine-Module.</p></li>
+        <li><a href="erlenwacht/">Erlenwacht</a><span class="meta">Build dfbd5ed · <time datetime="2026-11-30">30.11.2026</time></span><p>Eigenständiges RPG mit Quests, Klassen und Kämpfen.</p></li>
+      </ul>
+    </section>
+  </main>
+  <footer class="wrap">
+    <a href="projekt/">Labore &amp; Archiv</a>
+    <a href="https://github.com/Oitow/pag">GitHub</a>
+    <a href="https://github.com/Oitow/pag/blob/main/docs/STRUKTUR.md">Repo-Struktur</a>
+    <a href="https://github.com/Oitow/pag/blob/main/engine/KATALOG.md">Engine-Katalog</a>
+  </footer>
+  <script>
+    document.getElementById('weltWuerfeln').addEventListener('click', event => {
+      const ziel = new URL(event.currentTarget.form.action);
+      ziel.searchParams.set('seed', String(crypto.getRandomValues(new Uint32Array(1))[0] >>> 1));
+      location.assign(ziel);
+    });
+  </script>
+</body>
+</html>
