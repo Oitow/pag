@@ -109,5 +109,5 @@ export function createPlanetHud(k) {
       `Bildrate    ${aufl.text()} · Bildschirm ${aufl.takt} Hz · Schatten neu ${s.schattenQuote}`) + s.messwertText + (s.flussHinweis ? '\n' + s.flussHinweis : '') + (ns.nachtStatus ? '\n' + ns.nachtStatus : '');
     }, mess.laeuft || MENUE.info !== 'aus');   // Text 4×/s statt jedes Bild
   }
-  return { klimaHier, ortsInfo, bild };
+  return { klimaHier, ortsInfo, bild, get ort() { return s.ortText; } };
 }

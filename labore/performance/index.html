@@ -78,6 +78,21 @@ function stage(){ $('count').value=job.levels[job.i];build();job.start=performan
 $('bench').onclick=()=>{if(job){job=null;$('bench').textContent='Auto-Benchmark';return}report=[];$('result').textContent='Benchmark läuft…';job={i:0,levels:[100,500,1500,3000]};$('bench').textContent='Stop';stage()};
 $('save').onclick=()=>{const blob=new Blob([JSON.stringify({results:report,current:{...config,...stats(frames),drawCalls:r.info.render.calls,triangles:r.info.render.triangles}},null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='pag-benchmark.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
 build();
+// Dasselbe Messfenster wie im HUD verwenden, auch im Einzeldatei-Modus.
+window.pagDiagnose=()=>{
+ const messung=frames.length>=2?{
+   bilder:frames.length,
+   fps:+stats(frames).fps.toFixed(1),
+   p95:+[...frames].sort((a,b)=>a-b)[Math.ceil(.95*frames.length)-1].toFixed(1)
+ }:{};
+ const text=['PAG · Performance-Labor',new Date().toISOString(),
+  messung.bilder ? $('hud').textContent : 'Noch keine Messreihe',
+  messung.bilder && 'Ø '+messung.fps+' FPS · P95 '+messung.p95+' ms · '+messung.bilder+' Bildintervalle',
+  'Renderziel · '+r.domElement.width+' × '+r.domElement.height+' px',
+  'Einstellungen · '+Object.entries(config).map(([k,v])=>k+'='+v).join(' · ')
+ ].filter(Boolean).join('\n');
+ return {...messung,text};
+};
 let hudTime=0;
 function loop(t){
  requestAnimationFrame(loop);const dt=t-last;last=t;

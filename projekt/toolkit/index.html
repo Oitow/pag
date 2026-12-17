@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PAG Toolkit · Bausteine für deine Spiele</title>
+<link rel="stylesheet" href="toolkit.css">
+<link rel="icon" href="../zentrale/bilder/favicon.svg">
+</head>
+<body>
+<div id="screen">
+<header><div class="brand"><svg viewBox="0 0 36 38" aria-hidden="true"><path fill="#174c3e" d="M1 10l16 9v18L1 28z"/><path fill="#339461" d="M19 19l16-9v18l-16 9z"/><path fill="#77b77d" d="M2 8l16-8 16 8-16 9z"/><path fill="#fff" d="M8 16l3 2v12l-3-2zM20 26l15-8v3l-15 8z"/></svg>PAG Toolkit</div><a href="../../">PAG-Zentrale ↗</a></header>
+<div class="hero" id="hero"><img src="../zentrale/bilder/a8.webp" alt=""><div class="kicker">Wildgrund &nbsp; / &nbsp; Entwicklung</div><h1>Dein Baukasten</h1><p>Was steckt schon in PAG? Tippe auf einen Baustein für Erklärung und Code. Unter „Karte“ kannst du deine eigenen Wolfsreviere ausprobieren.</p></div>
+<div class="live"><span id="liveInfo" role="status">Prüfe Projektstand …</span><button class="ch" id="aktuell" title="Aktuellen Stand von Pages laden">↻ Aktualisieren</button></div>
+<nav id="nav" aria-label="Ansicht"></nav>
+<section id="atlas">
+<div class="controls"><div id="status" class="choice"></div><input id="query" class="search" type="search" placeholder="Wolf, Höhe, Wasser …" aria-label="Bausteine durchsuchen"></div>
+<div class="small" id="overview"></div>
+<div id="cards" class="grid"></div>
+</section>
+<section id="map" hidden>
+<div class="between"><h2>Vom Rauschen zum Revier</h2></div>
+<p class="lead">Zwei Inseln, je acht Ansichten. Ändere die Abstände und beobachte, wo Wölfe noch Platz hätten.</p>
+<div id="geo">
+<div><canvas id="preview" width="672" height="672" role="img" aria-label="Kartenebene"></canvas><div class="small" style="margin-top:7px" id="legend"></div></div>
+<aside>
+<div class="between"><div id="seeds" class="choice"></div><button id="reset" class="ch">Zurücksetzen</button></div>
+<div id="layers" class="choice"></div><article class="card"><h3 id="caption"></h3><p id="desc"></p>
+<div id="ranges">
+<label for="far" class="between">Abstand zu Start &amp; Dörfern <output id="farval"></output></label><input id="far" type="range" min="0" max="90" value="24">
+<label for="near" class="between">Entfernung zum Wasser <output id="nearval"></output></label><input id="near" type="range" min="1" max="35" value="9">
+<div id="counts" aria-live="polite"></div></div><div class="small" id="worldStats" style="margin-top:10px"></div></article>
+</aside>
+</div>
+<details id="method" class="card"><summary>So wurden die Karten berechnet</summary><div id="mapnote"></div></details>
+</section>
+<section id="wolf" hidden></section>
+<section id="index" hidden><h2>Was steckt im Repo?</h2>
+<p class="lead">Vier Blickwinkel auf denselben Code. Ein Wolf kann in mehreren Listen vorkommen. Die Zahlen lassen sich daher nicht zu einer Modulzahl addieren.</p>
+<div class="choice" id="filters"></div><div class="controls" style="margin-top:12px"><input type="search" class="search" id="searchFiles" placeholder="Datei oder Eintrag suchen …" aria-label="Im Register suchen"><select id="group" aria-label="Bereich auswählen"></select></div>
+<div id="indexhint" class="small"></div><div id="records"></div></section>
+<section id="plan" hidden></section>
+<footer class="small" id="sources"></footer>
+<dialog id="detail" aria-labelledby="dtitle"><div class="between"><span id="dtype" class="kicker"></span><button aria-label="Schließen" class="close" id="close">×</button></div><div id="dcontent"></div></dialog>
+</div><div id="pages"></div>
+<script type="module" src="toolkit.js"></script>
+</body></html>
