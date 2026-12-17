@@ -1,3 +1,4 @@
+import { bugreport } from './bugreport.js';
 import { erstelleTalprofil } from "./talprofil.js";
 import { bildstil } from './bildsprache.js';
 import { zeichenEinrichten } from './bildsprache-zeichen.js';
@@ -6,7 +7,7 @@ import { elementLeiste, kuestenBlick } from './elemente-leiste.js';
 import { createPlanetMessung } from './planet-messung.js';
 import { createPlanetSpeicher } from './planet-speicher.js?v=20261212-s1';
 import { createKontextWache } from './planet-kontext.js';
-import { createPlanetHud } from './planet-hud-text.js?v=bio1';
+import { createPlanetHud } from './planet-hud-text.js?v=bericht1';
 import { createPlanetMenue } from './planet-menue.js?v=20261209-ui';
 import { createErwWelt } from './planet-erwwelt.js?v=20261212-berg1';
 import { createPlanetGrafik } from './planet-grafik.js';
@@ -512,6 +513,13 @@ let unterTageZuletzt = false;
 let geladen = false, tempoAnzeige = 0;
 const ladeEl = document.getElementById('load');
 let ladeBeginn;
+const diagnose = bugreport(() => ({
+  renderer, spieler, oben, cam, blick, info, natur, zw, fps, cpuMs, aufl,
+  physik: erwWelt.dienste.physik?.info, leben: erwWelt.dienste.ueberleben,
+  ort: hud.ort, tempo: tempoAnzeige, worker: kz.worker.length, radius: R,
+  grafik: grafikWahl, seed: SEED, person: MENUE.person,
+  weite: cam.length() - R - boden(cam) < 4000 ? sv.sichtweite : 0
+}));
 
 function bild() {
   const jetzt = performance.now(), dtMs = jetzt - alt, dt = Math.min(0.1, dtMs / 1000);
@@ -759,6 +767,7 @@ S.clutterTasche?.update(cam,naturAn,jetzt / 1000);
   aktualisiereMinikarte(jetzt);
   zielAnzeigen();
 
+  if (!document.hidden) diagnose.bild(jetzt);
   if (!geladen) { geladen = true; ladeEl.remove(); if (!WALDRAND.gang) bildzeiten?.bereit(jetzt); }
 
   hud.bild(jetzt, dt, { geladen, hoeheBoden, g2, ueberMeer, tempoAnzeige, info, fps, cpuMs });

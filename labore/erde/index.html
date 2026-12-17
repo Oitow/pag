@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Wildgrund</title>
 <link rel="stylesheet" href="wildgrund-ui.css?v=abend1">
+<style>#bugInfo:empty,#bugText[hidden]{display:none}</style>
 </head>
 <body>
 <div id="load" role="status"><svg viewBox="0 0 160 84" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true">
@@ -47,6 +48,9 @@
   <details class="abschnitt" open>
     <summary>Spiel</summary>
     <div class="raster">
+      <button type="button" class="b breit" id="bBugreport">Bugreport mit Stats kopieren</button>
+      <small class="breit" role="status" id="bugInfo" style="grid-column:1/-1"></small>
+      <textarea class="breit" id="bugText" aria-label="Bugreport" rows="5" readonly hidden style="grid-column:1/-1;width:100%;box-sizing:border-box;font:12px/1.45 monospace;color:#e3eade;background:#0c1a21;border:1px solid #756244;border-radius:8px;padding:8px;touch-action:pan-y;user-select:text"></textarea>
       <button type="button" class="b" id="bZeit">Zeit 1×</button><button type="button" class="b" id="bSeed">Neuer Seed</button>
       <button type="button" class="b" id="bReset">↺ Spielstand</button><button type="button" class="b" id="bZauber">Zauberwerkstatt</button>
       <a class="b breit" id="bWagenFrei" hidden href="?ort=wald&amp;test=1">Freies Spiel · im Wald starten</a>
@@ -157,6 +161,6 @@
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}
 </script>
-<script type="module" src="js/planet.js?v=profil1"></script>
+<script type="module" src="js/planet.js?v=bericht1"></script>
 </body>
 </html>
