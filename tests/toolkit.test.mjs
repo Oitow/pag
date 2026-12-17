@@ -13,6 +13,7 @@ test('Toolkit liest alle vier Quellen und erkennt einen Versionswechsel',()=>{
  const daten=leseRegister(quellen,new Set(['engine/core/rng.test.mjs']));
  assert.equal(daten.K.length,quellen[0].split('\n### ').length-1);
  assert.ok(daten.K.find(x=>x[0]==='rng')[3]);
+ assert.throws(()=>leseRegister([quellen[0]+'\n### Abgebrochen',...quellen.slice(1)],new Set()),/unvollständig/);
  assert.ok(daten.wg.some(x=>x[0]==='createTiere'));
  assert.ok(daten.register.some(x=>x[0]==='welt'));
  assert.ok(daten.demos.some(x=>x[0]==='kreaturen'));
@@ -31,7 +32,7 @@ test('Revierkarte nutzt echte Inseln und prüft Wasser und Abstand',()=>{
    assert.ok(w.candidates.every(([i])=>!(w.flags[i]&7)));
  }
 });
-test('PAG mobil · Register, Kartenwechsel, Bericht, Kopierhilfe und gespeichertes Testlog', {timeout:90000}, async t=>{
+test('PAG mobil · Register, Kartenwechsel, Bericht, Kopierhilfe und gespeichertes Testlog', {timeout:130000}, async t=>{
  const {chromium}=await import('playwright');
  const server=createServer((req,res)=>{
    const p=decodeURIComponent(new URL(req.url,'http://localhost').pathname);
@@ -50,13 +51,8 @@ test('PAG mobil · Register, Kartenwechsel, Bericht, Kopierhilfe und gespeichert
  const p=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
  const fehler=[];p.on('pageerror',e=>fehler.push(String(e)));
  p.setDefaultTimeout(12000);
- const bild=async name=>{
-   const jpg=await p.screenshot({type:'jpeg',quality:54});
-   console.log('PAG-MOBIL-'+name+' '+jpg.toString('base64'));
- };
  await p.goto(root+'projekt/toolkit/');
  await p.locator('#liveInfo[data-ok=ja]').waitFor();
- await bild('START');
  await p.getByRole('button',{name:'Register',exact:true}).click();
  await p.fill('#searchFiles','kreaturen/wolf.js');
  await p.locator('#records .entry').first().waitFor();
@@ -74,7 +70,6 @@ test('PAG mobil · Register, Kartenwechsel, Bericht, Kopierhilfe und gespeichert
  await p.locator('#records .entry').first().waitFor();
  assert.equal(await p.inputValue('#searchFiles'),'kreaturen/wolf.js');
  await p.click('[aria-controls=map]');
- await bild('KARTE');
  const vorher=await p.innerText('#counts');
  await p.locator('#seeds button').last().click();
  assert.notEqual(await p.innerText('#counts'),vorher);
@@ -91,8 +86,6 @@ test('PAG mobil · Register, Kartenwechsel, Bericht, Kopierhilfe und gespeichert
  assert.equal(await p.inputValue('[name=fps]'),'47.2');
  assert.equal(await p.inputValue('[name=p95]'),'35.5');
  assert.equal(await p.inputValue('[name=result]'),'Mit Problemen');
- await p.locator('.bericht').scrollIntoViewIfNeeded();
- await bild('BERICHT');
  await p.fill('[name=notes]','Karren am Hang');
  await p.click('.bericht .neu');
  await p.evaluate(()=>Object.defineProperty(navigator,'clipboard',{value:undefined}));
@@ -103,5 +96,19 @@ test('PAG mobil · Register, Kartenwechsel, Bericht, Kopierhilfe und gespeichert
  const eintrag=await p.evaluate(()=>Object.values(JSON.parse(localStorage['pag.wildgrund.zentrale.v1']).rows).find(r=>r.kind==='Test'));
  assert.match(eintrag.notes,/Karren am Hang[\s\S]+123 Draw Calls/);
  assert.equal(eintrag.fps,'47.2');
+ // Prüfe auch das echte Spiel. Die Software-GPU liefert keine Referenzwerte fürs Handy.
+ await p.unroute('**/labore/erde/**');
+ await p.route('https://cdn.jsdelivr.net/npm/three@0.170.0/**',route=>{
+   const pfad=new URL(route.request().url()).pathname.split('0.170.0/')[1];
+   return route.fulfill({path:path.join('node_modules/three',pfad),contentType:'text/javascript'});
+ });
+ await p.goto(root+'labore/erde/?ort=wald&seed=1337&test=1',{timeout:30000});
+ await p.waitForFunction(()=>window.pagDiagnose?.().bilder>=2,null,{timeout:35000,polling:500});
+ await p.evaluate(()=>document.getElementById('bBugreport').click());
+ const echt=await p.inputValue('#bugText');
+ assert.match(echt,/Seed 1337/);
+ assert.match(echt,/FPS Ø [0-9.]+ · P95 [0-9.]+ ms/);
+ assert.match(echt,/Draw Calls \d+ · Dreiecke \d+/);
+ assert.doesNotMatch(echt,/NaN|undefined/);
  assert.deepEqual(fehler,[]);
 });

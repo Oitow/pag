@@ -3,7 +3,7 @@ export function katalog(md, tests) {
  const result=[];
  for(const z of md.split('\n### ').slice(1)) {
    const kopf=z.match(/^(.+?) · \x60(engine\/[\w./-]+\.m?js)\x60 · v([\d.]+) · ([^\n]+)/);
-   if(!kopf)continue;
+   if(!kopf)throw Error('Katalogeintrag unvollständig');
    const [,id,p,version,status]=kopf;
    const zweck=z.slice(kopf[0].length+1).split('\n\n')[0].replace(/\s+/g,' ');
    const nutzer=z.match(/\nGenutzt von: (.+?) · Tags:/)?.[1];

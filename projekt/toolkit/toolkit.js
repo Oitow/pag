@@ -84,7 +84,8 @@ function indexView(change=false){
  if(change){$('group').innerHTML=['Alle Bereiche',...new Set(rows.map(r=>r[3]).filter(Boolean))].map((n,i)=>`<option value="${i?txt(n):''}">${txt(n)}</option>`).join('');$('group').hidden=mode===1||mode===2}
  choice('filters',regs(),mode,i=>{mode=i;$('searchFiles').value='';indexView(true)})
  const sub=$('group').value,match=rows.filter(v=>(!sub||v[3]===sub)&&(!q||norm(v.join(' ')).includes(q)))
- $('indexhint').innerHTML=`<b>${match.length} von ${rows.length}</b> · ${hints[mode]}`
+ const tests=mode===0?' · '+match.filter(r=>r[4]).length+' mit Testdatei':''
+ $('indexhint').innerHTML=`<b>${match.length} von ${rows.length}${tests}</b> · ${hints[mode]}`
  $('records').innerHTML=match.map(([name,p,st,g,x,y,v,z])=>{
   const beschreibung=mode===3?`${txt(z)} · ${txt(v)}<br>${txt(x)}<br><b>Testidee</b> · ${txt(y)}`:txt(p)
   const info=mode===0&&y?'<small>'+txt(y)+'</small>':''
@@ -204,9 +205,10 @@ $('plan').innerHTML=`<h2>So wächst der Baukasten</h2>
 <article class="card"><h3>Was wird aktualisiert?</h3><p>Das Register übernimmt Versionen, Reife, Testverweise und Nutzungsorte. Die kurzen Techniknamen und Vorschläge sind redaktionell gepflegt. Wer einen neuen Engine-Baustein ergänzt, aktualisiert den bestehenden Katalog mit <code>npm run katalog</code>.</p>
 <p class="small">Grundlagen zum Weiterlesen · ${Object.values(explanations).map(x=>ext(...x)).join(' · ')}</p></article>`
 function redraw(){
+ list()
  const bisher=$('group').value
  indexView(true)
  if([...$('group').options].some(o=>o.value===bisher)){$('group').value=bisher;indexView()}
  $('sources').innerHTML=`${ext(git+'tree/'+D.sha,'Oitow/pag · '+D.sha.slice(0,7))} · ${src(cat,'Katalog')} · ${src('docs/plaene/PAG-STUDIO.md','PAG Studio')}<br>Das Register aktualisiert sich bei sichtbarer Seite alle 60 Sekunden. Die Technikliste enthält eine von Hand gepflegte Auswahl.`
 }
-list();redraw();view(location.hash.slice(1),false);beobachte(redraw)
+redraw();view(location.hash.slice(1),false);beobachte(redraw)

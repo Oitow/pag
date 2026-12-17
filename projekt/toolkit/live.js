@@ -30,17 +30,24 @@ export function beobachte(zeigen){
   laeuft=true;knopf.disabled=true;
   const zeit=()=>new Date().toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
   try{
-   let info=null;
-   try{info=JSON.parse(await lesen(new URL('stand.json?t='+Math.floor(Date.now()/30000)+(manuell?'-'+Date.now():''),import.meta.url)))}catch{}
-   const rev=/^[a-f0-9]{40}$/.test(info?.revision)?info.revision:'main';
+   const version=new URL('stand.json?t='+Math.floor(Date.now()/30000)+(manuell?'-'+Date.now():''),import.meta.url);
+   const roh=await lesen(version);
+   // Der lokale Entwicklungsserver liefert die unverarbeitete Jekyll-Vorlage.
+   const info=roh.startsWith('---') ? {} : JSON.parse(roh);
+   const rev=/^[a-f0-9]{40}$/.test(info.revision)?info.revision:'main';
    if(rev==='main'||rev!==geladen||manuell){
     const tests=new Set(info?.tests?.length>1 ? info.tests : D.K.filter(k=>k[3]).map(k=>k[1].replace(/\.m?js$/,'.test.mjs')));
     const data=leseRegister(await Promise.all(quellen.map(p=>datei(p,rev))),tests);
-    Object.assign(D,data,{sha:rev});
-    geladen=rev;
-    zeigen();
+    const unveraendert=rev===geladen && Object.keys(data).every(key=>JSON.stringify(D[key])===JSON.stringify(data[key]));
+    if(!unveraendert){
+     Object.assign(D,data,{sha:rev});
+     geladen=rev;
+     zeigen();
+    }
    }
-   stand.textContent='Geprüft '+zeit()+' · '+D.K.length+' Einträge · '+rev.slice(0,7);
+   const datum=new Date(info.zeit);
+   const von=Number.isFinite(datum.valueOf()) ? 'Pages '+datum.toLocaleString('de-DE',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})+' · ' : '';
+   stand.textContent=von+rev.slice(0,7)+' · Geprüft '+zeit();
    stand.dataset.ok='ja';
   }catch{
    stand.dataset.ok='nein';
