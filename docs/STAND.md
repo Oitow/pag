@@ -1,7 +1,7 @@
 # Stand
 > Wird von `/ende` überschrieben und von `/start` gelesen. Höchstens 35 Zeilen. Dauerhafte Festlegungen: `docs/ENTSCHEIDUNGEN.md`.
 ## Zuletzt gemacht
-- **17.12. [PAG-Zentrale](https://oitow.github.io/pag/)** · 22 Module inklusive Hauptwelt, 10 Asset-Bereiche, lokale Protokolle mit JSON-Transfer. Bisherige [Weltvergleiche](https://oitow.github.io/pag/weltvergleiche.html) bleiben erreichbar. Desktop, drei Hochformate und Neuladen geprüft. Echte Android-Bildrate offen.
+- **17.12. [PAG-Zentrale](https://oitow.github.io/pag/)** · 22 Module, 10 Asset-Bereiche und lokale Protokolle mit JSON-Transfer. [Toolkit](https://oitow.github.io/pag/projekt/toolkit/) mit Live-Register und Revierkarte. Bugreports mit Spielwerten in Hauptwelt, Testfeld und eingebetteten Tests. [Weltvergleiche](https://oitow.github.io/pag/weltvergleiche.html) bleiben erreichbar. Echte Android-Bildrate offen.
 - **15.12. [Vespermoor · Bernsteinfurt](https://oitow.github.io/pag/spiele/vespermoor/?ort=furt)** · Team → Zur Bernsteinfurt. Spielversuch mit Dorf, Erziehung, drei Rudeln und Bossbindung. Separater Spielstand. Chromium mit Touch im Hochformat, Desktop, Einzeldatei und fünf Gefechtstests geprüft. Echte Android-Leistung offen.
 - **13.12. Talprobe** · `?ort=talflug&seed=1337&test=1&last=horde` vergleicht Landschaft, 48 und bis zu 192 Gegner sowie Hurrikan. Chromium im Hochformat geprüft, Gerätetest offen.
 - **13.12. [Abendlicht](plaene/BILDSPRACHE.md)** · Startpanorama, Spielfigur, Schulterkamera, Menü und Handkarren. „Ansicht → Farben“ vergleicht Abendlicht und Original. Walderde, Felsplatten, Gras und Fernwald in der Hauptwelt. Hoch- und Querformat in Chromium geprüft. Android-Leistung und einzelne Äste im Sichtfeld der Ego-Kamera bleiben offen.

@@ -1,0 +1,8 @@
+---
+layout: null
+---
+{
+ "revision": "{{ site.github.build_revision }}",
+ "zeit": "{{ site.time | date_to_xmlschema }}",
+ "tests": [{% for f in site.static_files %}{% if f.path contains '.test.mjs' %}{{ f.path | remove_first: '/' | jsonify }},{% endif %}{% endfor %}""]
+}

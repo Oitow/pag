@@ -1,0 +1,13 @@
+.pag-toolkit{display:flex;padding:13px 17px;margin:12px 0 22px;background:linear-gradient(105deg,#16332e,var(--panel));color:var(--cream);border-radius:13px;gap:14px;justify-content:flex-start;border:1px solid #335247}
+.pag-toolkit small{display:block;color:#a8c9bc;font-size:.85rem;margin-top:4px}
+.pag-toolkit svg,.pag-toolkit span{color:#8fdbb7;width:25px;height:25px}
+.pag-toolkit span{margin-left:auto;font-size:1.55rem;line-height:1}
+.runbar .pag-bug{flex-shrink:0;color:var(--gold);padding:0 12px}
+.runbar strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.bericht{border-top:1px solid var(--edge);margin-top:12px;padding:8px 0}
+.bericht pre{font:13px/1.6 monospace;white-space:pre-wrap;overflow-wrap:anywhere;user-select:text}
+.bericht summary{cursor:pointer;color:var(--gold);padding:10px 0}
+.bericht small{color:#a7d6bc;display:block;margin-top:8px}
+.bericht-actions{display:flex;gap:7px;flex-wrap:wrap}
+.bericht textarea[hidden]{display:none}
+@media(max-width:440px){.bericht-actions .secondary{font-size:.84rem;padding:0 9px}.runbar .icon{width:33px}.runbar .primary{padding:0 10px}.pag-toolkit{gap:9px;padding:12px}}
