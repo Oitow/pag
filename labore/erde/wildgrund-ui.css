@@ -306,7 +306,7 @@ body.zuFuss.amWagen #joy{bottom:calc(18px + env(safe-area-inset-bottom))}
 #wasserfahrt strong{color:#ffdc91;display:block;font:600 18px Georgia,serif}
 #wasserfahrt aside div{height:5px;border-radius:3px;overflow:hidden;background:#d9faff26;margin:8px 0 4px}
 #wasserfahrt i{display:block;height:100%;background:#79dcd8}
-#wasserfahrt small{display:block;color:#a7e7ec}
+#wasserfahrt small{display:block;color:#a7e7ec;font-size:12px}
 #wasserfahrt nav{position:absolute;right:var(--rand-r);bottom:calc(18px + env(safe-area-inset-bottom));display:grid;gap:8px}
 #wasserfahrt button{font:inherit;pointer-events:auto;color:inherit;min-height:48px;min-width:132px;padding:8px 14px;touch-action:manipulation;cursor:pointer}
 #wasserfahrt button:last-child,#wasserfahrt button[data-wagen=pumpen]{background:#ffd287;color:#242017}
@@ -379,7 +379,7 @@ body.zuFuss.amWagen #joy{bottom:calc(18px + env(safe-area-inset-bottom))}
 #wasserfahrt i{background:#86c5bd}
 #wasserfahrt button,#fracht .b{border-radius:var(--r);background:var(--glas-dicht);border-color:#dfbf8199;color:var(--papier);box-shadow:var(--oberlicht)}
 #wasserfahrt button:last-child,#fracht [data-halt=zug]{background:linear-gradient(#f3d9a1,#d4ad6a);color:#242015;border-color:#e6c690}
-#wasserfahrt button[data-wagen=pumpen]{background:#a6d0bf;color:var(--tanne)}
+#wasserfahrt button:is([data-wagen=pumpen],[data-wagen=muldeFuellen]){background:#a6d0bf;color:var(--tanne)}
 #fracht [data-halt=bremse]{background:#803e2c}
 #fracht .b.on{background:var(--bern);color:var(--tanne)}
 #menue button:focus-visible,#wasserfahrt button:focus-visible{outline:2px solid var(--bern);outline-offset:2px}

@@ -1,9 +1,10 @@
 import * as T from 'three';
 import { clamp } from '../../../engine/core/math.js';
 import { createZugwagen } from '../../../engine/gameplay/zugwagen.js';
-import { createKarrenPhysik,SPUR,STAND } from './karren-physik.js';
+import { createKarrenPhysik,SPUR,STAND,FASS } from './karren-physik.js';
 import { createKarrenAnsicht } from './karren-ansicht.js';
 import { createBecken,KAPAZITAET } from './karren-becken.js';
+import { createGiessen } from './karren-giessen.js';
 import { createWagenHud } from './karren-hud.js';
 
 const h=1/60;
@@ -25,7 +26,9 @@ export function createWeltwagen({welt,ort,menue,klang}) {
   const griff={x:0,y:0,z:0};
   const haende=[{},{}];
   const wagen=createZugwagen({halbspur:SPUR,halbstand:STAND,frei}),w=wagen.s;
-  const status={s,w,richtung:blick,bewegung,folge,bild,greifen,pumpen,holen,freiHalten,handlage,
+  const giessen=createGiessen(welt,info);
+  const status={s,w,muldeFuellen,get mulde(){return giessen.anzeige(figur());},
+    get abgeflossen(){return giessen.abfluss;},richtung:blick,bewegung,folge,bild,greifen,pumpen,holen,freiHalten,handlage,
     gang(){schon=!schon;},
     get nah(){return entfernung<4.1 && gruppe.visible;},
     get liter(){return abgabe;},get zug(){return w.zug;},get pumpt(){return pumpt;},
@@ -101,6 +104,17 @@ export function createWeltwagen({welt,ort,menue,klang}) {
     }
     return false;
   }
+  function muldeFuellen() {
+    const f=figur(),sp=welt.spieler();
+    if(w.zug || pumpt || s.liter<=.01 || Math.hypot(w.x-f.x,w.z-f.z)>4.1 ||
+       !sp.gehen || sp.schwimmt || !sp.amBoden || (abstandZu(ziel)<5.4 && abgabe<KAPAZITAET-.01)) return;
+    giessen.pruefe(f);
+    const zielpunkt=lokal(p.copy(cam).addScaledVector(welt.vorn,1.65));
+    if(giessen.starten(zielpunkt,w)) {
+      abstellen();
+      pumpt='mulde';
+    }
+  }
   function pumpen() {
     if(pumpt || entfernung>4.1) return;
     const abladen=abstandZu(ziel)<5.4 && s.liter>.01 && abgabe<KAPAZITAET-.01;
@@ -130,6 +144,10 @@ export function createWeltwagen({welt,ort,menue,klang}) {
   function folge(dt) {
     const f=figur();
     entfernung=Math.hypot(w.x-f.x,w.z-f.z);
+    giessen.pruefe(f);
+    if(pumpt==='mulde' && (entfernung>4.1 || !welt.spieler().gehen || welt.spieler().schwimmt || welt.dienste.ueberleben?.tot)) {
+      giessen.stop();pumpt=false;
+    }
     if(entfernung>10 || !welt.spieler().gehen) {
       if(w.zug) abstellen();
       if(pumpt) pumpt=false;
@@ -161,7 +179,9 @@ export function createWeltwagen({welt,ort,menue,klang}) {
         spielerX=f.x;spielerZ=f.z;
         vor=seit=0;info(grund+' · zurück oder seitlich');
       }
-      if(pumpt) {
+      if(pumpt==='mulde') {
+        if(!giessen.schritt(phys,145*h)) pumpt=false;
+      } else if(pumpt) {
         const ab=pumpt==='ab';
         const liter=phys.ladeUm(ab?-Math.min(190*h,KAPAZITAET-abgabe):Math.min(180*h,schoepfmenge));
         if(ab) abgabe-=liter; else schoepfmenge-=liter;
@@ -206,6 +226,13 @@ export function createWeltwagen({welt,ort,menue,klang}) {
       zeichne(s);
     }
     gruppe.visible=sichtbar;
+    let guss=null;
+    if(pumpt==='mulde') {
+      const c=Math.cos(w.winkel),sn=Math.sin(w.winkel);
+      const seite=giessen.seite(w,c,sn)*FASS;
+      guss=punkt(w.x+c*seite,s.lage.hub+1.19,w.z-sn*seite,p);
+    }
+    giessen.bild(f,guss,zeit);
     becken?.(abgabe,pumpt==='ab'?punkt(w.x,s.lage.hub+1.19,w.z,p):null,zeit);
     if(zeit<naechste) return;
     naechste=zeit+.1;
@@ -224,7 +251,7 @@ export function createWeltwagen({welt,ort,menue,klang}) {
     }
     if(!w.zug && !nahGriff && (entfernung>4.1 || (!abladen && !laden))) text='Zur Deichsel · '+Math.round(Math.hypot(g.x-f.x,g.z-f.z))+' m';
     hud?.update({zeigen:welt.spieler().gehen && (ort || nahGriff || w.zug || pumpt || laden),nahGriff,abladen,laden,
-      text:zeit<bis?meldung:text,abgabe});
+      text:zeit<bis?meldung:text,abgabe,mulde:giessen.anzeige(f)});
   }
   nah.folge(cam.x,cam.y,cam.z);
   if(ort) {
@@ -232,6 +259,14 @@ export function createWeltwagen({welt,ort,menue,klang}) {
     d.copy(ort.vor);
     ziel=welt.bodenPunkt(quelle.clone().addScaledVector(d,42));
     welt.ebne(ziel.clone().normalize().toArray(),2,ziel.length()-R);
+    // Nur der freiwillige Direktstart legt eine Übungsgrube ins Grabfeld.
+    if(new URLSearchParams(globalThis.location?.search).get('mulde')==='1') {
+      const rechts=new T.Vector3().crossVectors(d,ort.start).normalize();
+      const stelle=quelle.clone().addScaledVector(d,4.25).addScaledVector(rechts,.97).normalize();
+      const grund=welt.bodenHoehe(stelle);
+      welt.ebne(stelle.toArray(),.91,grund-.47);
+      info('Mulde vor dir · Wasser einfüllen');
+    }
     becken=createBecken(welt,ziel);
     const sperre=[{x:ziel.x,y:ziel.y,z:ziel.z,r:1.2,h:1.6}];
     welt.hindernisQuellen.push(()=>sperre);
@@ -243,6 +278,7 @@ export function createWeltwagen({welt,ort,menue,klang}) {
   welt.dienste.zugwagen=status;
   const hud=menue && createWagenHud(status,!!ort,menue);
   nah.onUmsetzen(neu=>{
+    giessen.umsetzen(neu);
     const alt=neu({x:w.x,y:s.lage.hub,z:w.z}),g=wagen.griff();
     const neuG=neu({x:g.x,y:s.lage.hub,z:g.z});
     for(const a of s.lose) neu(a.pos);

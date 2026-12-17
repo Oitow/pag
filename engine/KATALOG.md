@@ -5393,7 +5393,7 @@ const glanz = createWasserGlanz([gelaende.wasser?.material, gelaende.meer.materi
 // je Bild: glanz.update(zeitInSekunden);
 ```
 
-Genutzt von: enklave · Tags: wasser, fluss, see, meer, shader, glanz, schaum, ufer, animation, welt · THREE: ja
+Genutzt von: enklave, erde · Tags: wasser, fluss, see, meer, shader, glanz, schaum, ufer, animation, welt · THREE: ja
 
 ### wege-lage · `engine/world/wege-lage.js` · v1.0.0 · entwurf
 Lage der Brücken einer Welt in Metern (Mitte, Richtung, Länge, Höhe an beiden Enden) und ein Adapter, auf dem Figuren über die Brücken laufen statt durch den Fluss
@@ -5634,7 +5634,7 @@ const dist = chamferDistanz(wasserMaske, 256, 256);   // Abstand (Zellen) zum n�
 console.log(hashArrays(welt.hoehe, welt.biom));      // Schnappschuss-Hash für Tests
 ```
 
-Genutzt von: daemmerwald · Tags: welt, worldgen, gitter, heap, abstand · THREE: nein
+Genutzt von: daemmerwald, erde · Tags: welt, worldgen, gitter, heap, abstand · THREE: nein
 
 ### worldgen-height · `engine/world/worldgen/worldgen-height.js` · v1.1.0 · entwurf
 Höhenfeld aus fBm, Grat-Gebirgen, Domain-Warp, Klippen, Terrassen und optionalen Felsstufen im Gebirge (hoehe.gebirge.felsStufen: { stufen, staerke }); punktweise abtastbar (für Chunks) oder als ganzes Gitter
@@ -5663,7 +5663,7 @@ import { stufeHydrologie } from '../../engine/world/worldgen/worldgen-hydrology.
 stufeHydrologie(welt, opts);   // setzt welt.flags (OZEAN/SEE/KUESTE), welt.wasserstand, welt.ziel, welt.abfluss, welt.seen
 ```
 
-Genutzt von: – · Tags: welt, worldgen, wasser, seen, abfluss, priority-flood · THREE: nein
+Genutzt von: erde · Tags: welt, worldgen, wasser, seen, abfluss, priority-flood · THREE: nein
 
 ### worldgen-path · `engine/world/worldgen/worldgen-path.js` · v1.1.0 · entwurf
 A*-Wegsuche auf dem Weltgitter (8 Richtungen) mit Kosten nach Hang, Wasser und Flüssen; wiederverwendbare typisierte Puffer
