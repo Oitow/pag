@@ -43,16 +43,16 @@ function giesse(sim, x, z, r, liter) {
   for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; sim.wasserHinzu(x + Math.cos(a) * r * 0.6, z + Math.sin(a) * r * 0.6, liter * 0.1); }
 }
 
-/** Erdwall von a nach b: Sand neben der Linie abtragen (Graben), auf der Linie auftragen; fehlt Sand, entsteht etwas Erde aus Magie. */
+/** Erdwall von a nach b: Sand neben der Linie abtragen (Gräben), die volle Menge auf der Linie auftragen (Rest entsteht aus Magie). */
 export function erdwall(sim, a, b, liter, { breite = 1.2 } = {}) {
   const dx = b.x - a.x, dz = b.z - a.z, len = Math.hypot(dx, dz) || 1, nx = -dz / len, nz = dx / len;
   const n = Math.max(2, Math.round(len / 0.7)), je = liter / n;
   let summe = 0;
   for (let i = 0; i <= n; i++) {
     const t = i / n, x = a.x + dx * t, z = a.z + dz * t;
-    let g = sim.abtragen(x + nx * breite * 1.3, z + nz * breite * 1.3, breite * 0.8, je * 0.35);
-    g += sim.abtragen(x - nx * breite * 1.3, z - nz * breite * 1.3, breite * 0.8, je * 0.35);
-    const auf = Math.max(g, je * 0.45);
+    sim.abtragen(x + nx * breite * 1.3, z + nz * breite * 1.3, breite * 0.8, je * 0.4);
+    sim.abtragen(x - nx * breite * 1.3, z - nz * breite * 1.3, breite * 0.8, je * 0.4);
+    const auf = je;                                      // was die Gräben nicht hergeben, ruft die Rune herbei
     sim.auftragen(x, z, breite * 0.75, auf);
     summe += auf;
   }
