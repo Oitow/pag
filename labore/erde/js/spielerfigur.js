@@ -65,7 +65,7 @@ export function createSpielerfigur(welt) {
     huelle.visible = zeigen;
     if (!zeigen) kontakt.update(null, false);
     const wagen = welt.dienste.zugwagen;
-    axt.visible = !wagen?.zug && !figur.axtAus && (welt.inventar.zaehle?.('axt') > 0 || welt.inventar.zaehle?.('eisenaxt') > 0 || welt.inventar.zaehle?.('kupferaxt') > 0);
+    axt.visible = !welt.dienste.eimer && !wagen?.zug && !figur.axtAus && (welt.inventar.zaehle?.('axt') > 0 || welt.inventar.zaehle?.('eisenaxt') > 0 || welt.inventar.zaehle?.('kupferaxt') > 0);
     vornBis = Math.max(0, vornBis - dt);
     if (!zeigen) { erstes = true; return; }
     // Füße: unter dem Auge entlang der Ortsnormale
@@ -83,6 +83,8 @@ export function createSpielerfigur(welt) {
       else richtung.lerp(welt.vorn, Math.min(1, dt * 3)).projectOnPlane(welt.oben).normalize();
     } else richtung.copy(welt.vorn);
     if (wagen?.zug && wagen.richtung.lengthSq() > .1) richtung.copy(wagen.richtung).projectOnPlane(welt.oben).normalize();
+    const griff = welt.dienste.eimer?.griffRichtung;
+    if (griff) richtung.copy(griff);
     erstes = false;
     vorher.copy(fuss);
     zustand.amBoden = sp.amBoden || sp.schwimmt;
@@ -105,6 +107,20 @@ export function createSpielerfigur(welt) {
       sockel.handL.getWorldPosition(handL).sub(welt.anker.position);
       sockel.handR.getWorldPosition(handR).sub(welt.anker.position);
       wagen.handlage(handL, handR);
+    }
+    const eimer = welt.dienste.eimer;
+    if (eimer) {
+      const { knochen: k, sockel } = modell.rig;
+      if (eimer.tauchen) {
+        k.basis.position.y -= .35;
+        k.torso.rotation.x = .55;
+        k.huefteR.rotation.x = k.huefteL.rotation.x = -.87;
+        k.knieR.rotation.x = k.knieL.rotation.x = 1.6;
+      }
+      k.schulterR.rotation.set(eimer.giessen ? -1.32 : eimer.tauchen ? -.08 : -.2,0,-.39);
+      k.ellbogenR.rotation.set(-.19,0,0);
+      sockel.handR.getWorldPosition(handR).sub(welt.anker.position);
+      eimer.handlage(handR);
     }
     modell.updateGesicht?.(dt);
   }

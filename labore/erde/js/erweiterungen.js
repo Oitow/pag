@@ -29,7 +29,7 @@
 //   dienste      {} – gemeinsames Brett der Module
 //   regionen     Fantasy-Regionen oder null (nur ?regionen=1): am(x,y,z) → { id, typ, w, kern }, weltbaeume, zellen
 
-import { createUeberleben } from './ueberleben.js?v=20261206-handfeuer';
+import { createUeberleben } from './ueberleben.js?v=trag1';
 import { createBauen } from './bauen.js?v=20261212-fels1';
 import { createTiere } from './tiere.js';
 import { createHerstellen } from './herstellen.js?v=abend1';
@@ -39,7 +39,7 @@ import { createErzzeichen } from './erzzeichen.js';
 import { createGleiter } from './gleiter.js';
 import { createFelder } from './felder.js';
 import { createTagebuch } from './tagebuch.js?v=abend1';
-import { createSpielerfigur } from './spielerfigur.js?v=abend1';
+import { createSpielerfigur } from './spielerfigur.js?v=trag1';
 import { createKlangKulisse } from './klang.js?v=abend1';
 import { createVoegel } from './voegel.js';
 import { createGluehen } from './gluehen.js';

@@ -27,7 +27,8 @@ export function createPlanetKamera(k) {
       // 3. Person: Kamera hinter und etwas über der Figur (über die rechte Schulter), nie im Boden
       const fliegt = !!erwWelt.dienste.gleiter?.fliegt?.();   // im Gleiter weiter weg, damit Schirm + Figur ins Bild passen
       const wagen = erwWelt.dienste.zugwagen?.nah;
-      if (wagen) kamOff.copy(blick).multiplyScalar(camera.aspect < .85 ? -8.0 : -7.2).addScaledVector(oben, 1.65).addScaledVector(rechts, camera.aspect < .85 ? .74 : 1.75);
+      if (erwWelt.dienste.eimer) kamOff.copy(blick).multiplyScalar(-3.35).addScaledVector(oben,.8).addScaledVector(rechts,.28);
+      else if (wagen) kamOff.copy(blick).multiplyScalar(camera.aspect < .85 ? -8.0 : -7.2).addScaledVector(oben, 1.65).addScaledVector(rechts, camera.aspect < .85 ? .74 : 1.75);
       else kamOff.copy(blick).multiplyScalar(fliegt ? -9 : -4.6).addScaledVector(oben, fliegt ? 2.2 : 1.0).addScaledVector(rechts, fliegt ? 0 : 0.6);
       // weich nachziehen (Wunschversatz → geglätteter Versatz); bei Sprüngen (Ortswechsel, Modus) sofort
       if (!ka.kamGlatt || ka.kamGlatt.distanceTo(kamOff) > 6) ka.kamGlatt = (ka.kamGlatt ?? new THREE.Vector3()).copy(kamOff);
@@ -66,7 +67,7 @@ export function createPlanetKamera(k) {
         kamOff.multiplyScalar(abstand);
       } else abstand=1;
       camera.position.copy(kamOff);
-      camera.lookAt(kamZiel.copy(blick).multiplyScalar(wagen ? 1 : 12).addScaledVector(oben, fliegt ? 1.2 : -0.6));
+      camera.lookAt(kamZiel.copy(blick).multiplyScalar(wagen ? 1 : erwWelt.dienste.eimer ? 2 : 12).addScaledVector(oben, fliegt ? 1.2 : -0.6));
       // Zielstrahl = Bildmitte: Richtung Kamera→Blickpunkt, Start am Strahlpunkt nächst dem Spieler (cam = Ursprung der Szene)
       zielD.copy(kamZiel).sub(camera.position).normalize();
       zielO.copy(camera.position).addScaledVector(zielD, Math.max(0, -camera.position.dot(zielD))).add(cam);

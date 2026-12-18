@@ -35,7 +35,7 @@ import { setzeJahr, startTag, JAHR_ZWANG } from './jahreszeit.js';
 import { createInventar } from '../../../engine/gameplay/inventar.js';
 import { maxStufeFuer } from './planet-baum.js';
 import { ZELLEN } from './kachel-bau.js';
-import { createErweiterungen } from './erweiterungen.js?v=abend1';
+import { createErweiterungen } from './erweiterungen.js?v=trag1';
 import { createVulkanRauch } from './vulkan-rauch.js';
 import { createWolken } from './wolken.js';
 import { createPlanetNacht } from './planet-nacht.js?v=20261212-berg1';
@@ -58,7 +58,7 @@ import { createAutoAufloesung, ZIELE } from './leistung.js?v=20261212-s2';
 import { createPlanetMesslauf } from './planet-messlauf.js';
 import { createSchattenCache } from './schatten-cache.js';
 import { createPlanetTurm } from './planet-turm.js';
-import { createPlanetKamera } from './planet-kamera.js?v=abend1';
+import { createPlanetKamera } from './planet-kamera.js?v=trag1';
 import { createPlanetProben } from './planet-proben.js';
 import { createPlanetSteuerung } from './planet-steuerung.js';
 
@@ -79,7 +79,9 @@ const { ladeText, GITTER, geo, geoMs, regionen } = await ladeGeologie({ SEED, R,
 const AUSBRUCH = P.get('ort') === 'ausbruch', ELEMENTE = P.get('ort') === 'elemente';
 const KARREN = P.get('ort') === 'karren';
 const WASSERFAHRT = P.get('ort') === 'wasserfahrt';
-const ELEMENTTEST = AUSBRUCH || ELEMENTE || KARREN || WASSERFAHRT;
+const TRAGEN = P.get('ort') === 'hardcore';
+if (TRAGEN) P.set('person','3');
+const ELEMENTTEST = TRAGEN || AUSBRUCH || ELEMENTE || KARREN || WASSERFAHRT;
 if (ELEMENTTEST && !P.has('sicht')) P.set('sicht','4');
 const spielstand = createPlanetSpeicher({
   storage: ELEMENTTEST || GRAT || GRATBLICK ? null : undefined,
@@ -183,7 +185,7 @@ const kachel = createPlanetKacheln({
 const { z: kz, welt, fernU, fernMat, markenMat, markenMeshes, markenAktualisieren, bodenNetz, fussHoehe, dispatch, STREU_L, streuDa, betroffen } = kachel;
 const natur = createNatur(scene, {
   istWeg: eingriffe.istWeg, renderer, bodenNetz, waldboden: WALDRAND.neu, kronenfilter: P.get('kronenfilter') !== 'alt', kronenprobe: WALDRAND.probe && WALDSTIL && P.get('kronen') !== 'alt',
-  freihalten: WASSERFAHRT || AUSBRUCH || HOFTEST || DAEMMER_AN || BERGAUF ? (x,y,z,art) => S.zugwagen?.freiHalten(x,y,z,art) || S.ausbruch?.frei(x,y,z) || S.hofprobe?.frei(x,y,z) || S.daemmerwald?.frei(x,y,z,art) || S.bergFrei?.(x,y,z,art) : null,
+  freihalten: TRAGEN || WASSERFAHRT || AUSBRUCH || HOFTEST || DAEMMER_AN || BERGAUF ? (x,y,z,art) => S.eimer?.frei(x,y,z,art) || S.zugwagen?.freiHalten(x,y,z,art) || S.ausbruch?.frei(x,y,z) || S.hofprobe?.frei(x,y,z) || S.daemmerwald?.frei(x,y,z,art) || S.bergFrei?.(x,y,z,art) : null,
   kleinerAtlas: navigator.maxTouchPoints > 0 || innerWidth < 700 || P.get('grafik') === 'Niedrig',
 });
 
@@ -203,7 +205,7 @@ if (JAHR_ZWANG != null) zw.uhr.setze({ tag: startTag() });   // ?jahr= gewinnt a
 }
 const inventar = createInventar({ plaetze: 48, stapel: 999 });
 if (stand?.inventar) inventar.lade(stand.inventar);
-else if (!WILDSTART) for (const w of ['axt', 'schaufel', 'spitzhacke']) inventar.gib(w, 1);
+else if (!WILDSTART && !TRAGEN) for (const w of ['axt', 'schaufel', 'spitzhacke']) inventar.gib(w, 1);
 let erw = null, speicherBereit = false;
 // Erste Stunde: letzter sicherer Standort zu Fuß (Kamera, Blick, Aufwach-Platz) – übersteht Neuladen
 let letzterOrt = ERSTE_STUNDE ? stand?.ort ?? null : null, ortBereit = false;
@@ -400,7 +402,7 @@ const { h: ah, inventarText, zielAnzeigen } = aktionenHud;
 const { M: MENUE, zeigen: menueZeigen, sichern: menueSichern } = createPlanetMenue({ P, storage: ELEMENTTEST || GRIFFPROBE || WALDRAND.probe || PILOT ? null : undefined });
 const bildzeiten = P.get('messung') === '1' ? createPlanetMessung() : null;
 if (bildzeiten) document.addEventListener('visibilitychange', bildzeiten.pausieren);
-if (P.get('debug') || bildzeiten) window.__erde = { get zugwagen(){return S.zugwagen;}, get karren(){return S.karren;}, get elemente(){return S.elemente;}, get ausbruch(){return S.ausbruch;}, ui, gelaende, journal, natur, erweiterung: (n) => erw?.module.find((m) => m.name === n) ?? null, renderer, scene, grasTeppich, schatten, zw, camera, cam, blick, regionen, nahwelt, get loseDinge() { return erw?.module.find((m) => m.name === 'loseDinge') ?? null; }, get kacheln() { return info; }, get dispatch() { return { ...dispatch.bericht(), aktiv: kz.worker.reduce((n,w)=>n+w.offen.size,0), worker:kz.worker.length }; }, get hofprobe() { return S.hofprobe; }, get daemmerwald() { return S.daemmerwald?.info ?? null; },
+if (P.get('debug') || bildzeiten) window.__erde = { get eimer(){return S.eimer;}, get zugwagen(){return S.zugwagen;}, get karren(){return S.karren;}, get elemente(){return S.elemente;}, get ausbruch(){return S.ausbruch;}, ui, gelaende, journal, natur, erweiterung: (n) => erw?.module.find((m) => m.name === n) ?? null, renderer, scene, grasTeppich, schatten, zw, camera, cam, blick, regionen, nahwelt, get loseDinge() { return erw?.module.find((m) => m.name === 'loseDinge') ?? null; }, get kacheln() { return info; }, get dispatch() { return { ...dispatch.bericht(), aktiv: kz.worker.reduce((n,w)=>n+w.offen.size,0), worker:kz.worker.length }; }, get hofprobe() { return S.hofprobe; }, get daemmerwald() { return S.daemmerwald?.info ?? null; },
   hofBlick: wert => { if (Number.isFinite(wert)) { S.hoflauf = null; hofBlick(wert); } },
   get hangbild() { return wasserU.uHangBild?.value === 1; }, schalteHangbild(neu,bedeckt) {
     if (!HANGAUSSCHNITT) return;
@@ -557,6 +559,11 @@ function bild() {
   let kleben = 0;   // Bergab-Klebedistanz (m): >0 nur, wenn man zu Fuß am Boden lief und nicht springt
   if (spieler.gehen) {
     const gang = { vor, seit, hoch, tempo, imWasser, tempoFaktor: 2 ** (+tempoEl.value) };
+    if (S.eimer) {
+      gang.tempo = tempo * S.eimer.tempo / GEH_TEMPO;
+      S.eimer.bewegung(gang);
+      if (erwWelt.dienste.ueberleben.tot) gang.vor = gang.seit = gang.hoch = 0;
+    }
     S.zugwagen?.bewegung(dt, gang);
     kleben = gehModul.zuFuss(dt, gang);
   } else {
@@ -640,6 +647,7 @@ S.clutterTasche?.update(cam,naturAn,jetzt / 1000);
   if (nahJetzt !== nahStand) { nahStand = nahJetzt; nahwelt.invalidiere(); }
   erw.update(dt);
   S.zugwagen?.bild(dt);
+  S.eimer?.bild(dt);
   S.taldemo?.update(dt, renderer.domElement.height);
   kamera.update(dt, tempoAnzeige);
 
@@ -815,6 +823,34 @@ bWagen.onclick = async () => {
     try { await stelleWagen(null); } finally { bWagen.disabled = false; }
   }
 };
+document.getElementById('bTragen').href = '?ort=hardcore&seed=' + SEED + '&r=' + R / 1000;
+if (TRAGEN) {
+  const { findeLager } = await import('./eimer-ort.js');
+  const ort = findeLager({ planet, R, orte });
+  if (ort && erwWelt.dienste.ueberleben) {
+    oben.copy(ort.start);
+    vorn.copy(ort.vor);
+    cam.copy(oben).multiplyScalar(R + boden(oben) + AUGE);
+    heimat.copy(oben);
+    setzeGehen(true);
+    spieler.amBoden = true;
+    neigung = -.19;
+    auto = null;
+    zw.stelleOrtszeit(oben.toArray(), 15);
+    zw.wetter.setze('heiter', true);
+    zw.tempo = 1.5;
+    MENUE.auf = false;
+    menueZeigen();
+    const { createTragwasser } = await import('./eimer.js');
+    S.eimer = createTragwasser(erwWelt,ort,MENUE,erw.module.find(m=>m.name==='klang'));
+  } else {
+    const link = document.getElementById('bTragen');
+    link.textContent = 'Kein Lager gefunden · Mit Seed 7 starten';
+    link.href = '?ort=hardcore&seed=7';
+    MENUE.auf=true;
+    menueZeigen();
+  }
+}
 if (WASSERFAHRT) {
   const freiLink = document.getElementById('bWagenFrei');
   freiLink.href = '?ort=wald&test=1&seed=' + SEED + '&r=' + R / 1000;

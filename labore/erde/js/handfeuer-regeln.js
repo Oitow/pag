@@ -1,8 +1,8 @@
 // Kleine Zustandsmaschine für wildes Lagerfeuer. Sekunden beziehen sich auf das laufende Spiel, nicht die Wanduhr.
 const MAX=170, GLUT_DAUER=34;
 const klemme=(x,a,b)=>Math.max(a,Math.min(b,x));
-export function createHandfeuer() {
-  let phase='leer', vorrat=0, glut=0, funken=0;
+export function createHandfeuer({steinring=false}={}) {
+  let phase=steinring?'ring':'leer', vorrat=0, glut=0, funken=0;
   const braucht=(inv,id,n)=>inv.hat(id,n) && inv.nimm(id,n)===n;
   const regen=r=>klemme(Number(r)||0,0,1);
   function aktion(inv) {
