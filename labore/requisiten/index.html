@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Wildgrund · Requisiten</title>
+<style>
+*{box-sizing:border-box}html,body{height:100%;margin:0;overflow:hidden;background:#1d1a16;color:#f1e9d8;font:14px system-ui}
+canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:pixelated}
+#oben{position:fixed;left:0;right:0;top:0;display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px 10px;background:linear-gradient(#1d1a16e8,#1d1a1600)}
+#oben h1{font-size:16px;margin:0 6px 0 0;font-weight:600}
+button{background:#3b3226;color:#fff;border:1px solid #8a7558;border-radius:6px;padding:7px 10px;min-height:36px;font:inherit;cursor:pointer}
+button[aria-pressed=true]{background:#6d5532}
+#info{position:fixed;left:10px;bottom:10px;right:10px;font-size:12px;color:#e2d6bd;text-shadow:0 1px 2px #000;pointer-events:none}
+#namen{position:fixed;inset:0;pointer-events:none}
+#namen span{position:absolute;transform:translate(-50%,0);font-size:11px;padding:1px 5px;border-radius:4px;background:#000a;color:#f4ead2;white-space:nowrap}
+#meldung{position:fixed;left:50%;top:56px;transform:translateX(-50%);background:#000c;padding:5px 10px;border-radius:6px;font-size:13px;opacity:0;transition:opacity .3s;pointer-events:none}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+</head>
+<body>
+<div id="oben"><h1>Requisiten</h1>
+<button id="neu" type="button">🎲 Alles neu</button>
+<button id="dreh" type="button" aria-pressed="false">⟳ Drehbühne</button>
+<button id="psx" type="button" aria-pressed="false">PS-Look</button>
+</div>
+<div id="namen" aria-hidden="true"></div>
+<div id="meldung" role="status"></div>
+<div id="info" aria-live="polite"></div>
+<script type="module" src="./main.js"></script>
+</body></html>
