@@ -71,3 +71,10 @@ falls die Datei beim Start noch fehlt – zusammengelegt wird beim Zusammenführ
 4. Figur: ≤ 3.000 Dreiecke, 1 Textur, liest sich aus Spielkamera klarer als vorher.
 5. Zauberwerkstatt: aus Form × Element × Verstärker bauen, Fortschritt mit Wahl, Feuer verdampft Wasser, Erde hebt Sand.
 6. Requisiten: Galerie mit ≥ 20 Teilen, je ≤ 600 Dreiecke, alle mit Zerbrechen in 3–6 Brocken.
+
+## Gois Antworten (18.12.) · Runde 2
+- **Bildstil:** PS2 wird der Hauptlook von ganz Wildgrund (`?stil=alt` = bisheriger Look als Vergleich/Notausgang).
+- **Welt-Simulation:** Feuer breitet sich aus (Holz/Gras, Wind trägt Funken, Rauch, Asche) · Wetter verändert die Welt (Regen füllt Pfützen/Flüsse, Schlamm, Schnee schmilzt) · Pflanzen und Felder (säen, mit dem Eimer gießen, wachsen, verdorren).
+- **Spieler:** Körper und Überleben (Wärme, Nässe, Erschöpfung, Verletzung je Körperteil).
+- **Kampf:** Gegner mit Trefferzonen (Rüstungsteile abschlagen) · Bogen und Wurfwaffen (ballistisch, Pfeile stecken) · Schild und Parade (Timing, Schild bricht) · Bosse zerlegen (Teile abtrennbar).
+- Reihenfolge-Vorschlag Runde 2: erst Runde-1-Bausteine nach Wildgrund holen (Eimer/Pfütze/Sand im echten Gelände, Klinge in `kampf-zufuss`), dann Feuer + Wetter→Pfützen auf dem Physik-Kern, dann Körper/Verletzung zusammen mit Trefferzonen.
