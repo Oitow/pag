@@ -33,7 +33,7 @@ const ORTE = {
   wanne: { a: [-1.6, 0.5, 0.5], b: [-0.55, 0.5], kamera: [-1.1, 0.2, 0.5, 0.12, 0.5, 2.9] },
   sand: { a: [1.2, -1.0, 0.3], b: [0.2, 0.3], kamera: [2.0, 0.15, -1.3, 0.25, 0.75, 3.2] },
   rutsche: { a: [-3.4, -2.58, 1.32], b: [-2.6, 0.4], kamera: [-3.1, 0.6, -1.3, 1.05, 0.38, 3.6], wasser: 7 },
-  pfuetze: { a: [0.9, 2.3, 0.4], b: [-0.2, 2.9], kamera: [0.3, 0.05, 2.5, 0.3, 0.8, 3.0], pfuetze: 8 },
+  pfuetze: { a: [0.9, 2.3, 0.4], b: [-0.2, 2.9], kamera: [0.0, 0.05, 2.6, 0.3, 0.8, 3.0], pfuetze: 8 },
 };
 const ortName = q.get('ort') || ({ giessen: 'wanne', ziehen: 'sand', rutsche: 'rutsche' })[q.get('demo')] || 'wanne';
 const ort = ORTE[ortName] || ORTE.wanne;

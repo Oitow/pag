@@ -19,6 +19,9 @@ function gitter(x0, x1, z0, z1, nx, nz, uvMass, alpha = false) {
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage));
   g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  const nor = new Float32Array(nx * nz * 3);
+  for (let k = 1; k < nor.length; k += 3) nor[k] = 1;   // flach nach oben; Boden/Wanne rechnen neu, Pfützen bleiben so
+  g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
   g.setAttribute('color', new THREE.BufferAttribute(col, alpha ? 4 : 3).setUsage(THREE.DynamicDrawUsage));
   g.setIndex(idx);
   return g;
