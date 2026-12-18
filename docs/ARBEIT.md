@@ -12,6 +12,12 @@
 | Baumwerk: ein Baum-Generator (`engine/models/natur/baumwerk*.js`, `engine/render/baumwerk-*.js`, `labore/treeclaude/`, Bäume in `labore/erde/js/natur.js`; Plan `docs/plaene/BAUMWERK.md`) | Claude | `ccr-a0958b94-kpnwzd` | 10.12. | B1 Baukasten → B2 Wildgrund → B3 Aufräumen |
 | Klimazonen & lebendige Vegetation K0–K5 (`labore/erde/js/klimazonen.js`, `natur-streu.js`, Baumwerk-Arten, `engine/models/natur/pflanze-zonen.js`, Schnee in `baumwerk-material.js`/`wald-baumwerk.js`; Plan `docs/plaene/KLIMAZONEN.md`) | Claude (+ Agents Baumarten/Bodenpflanzen/Schnee) | `ccr-a0958b94-kpnwzd` | 11.12. | 10 neue Klimazonen, Waldstruktur, Wärme |
 | Asset-Baukasten P3: Zusammenbau + Begehbarkeit (`engine/render/bau-gebaeude.js`, `labore/bauwerk/`) | Claude | `claude/bau-gebaeude` | 13.12. | Plan `docs/plaene/ASSET-BAUKASTEN.md` P3 (P1+P2 sind in `main`) |
+| Schwarm 18.12. · Physik-Spielplatz (`engine/physik/`, `labore/physikplatz/`; Plan `docs/plaene/SCHWARM-1812.md`) | Claude (Agent 1) | `claude/physik-spielplatz` | 18.12. | Wasser, Sand, Eimer, Pfütze, Rutsche |
+| Schwarm 18.12. · Klingen-Kampf (`engine/gameplay/klinge-*`, `engine/render/klinge-*`, `labore/klingenprobe/`) | Claude (Agent 2) | `claude/klingen-kampf` | 18.12. | Abprallen, Schneiden, Abtrennen |
+| Schwarm 18.12. · PS2-Bildstil (`engine/render/ps2-*`, `labore/ps2stil/`, Schalter in `planet-grafik.js`) | Claude (Agent 3) | `claude/ps2-stil` | 18.12. | Look + Messung |
+| Schwarm 18.12. · Figur PS2 (`engine/models/character/ps2-*`, `labore/figur-ps2/`) | Claude (Agent 4) | `claude/figur-ps2` | 18.12. | ≤ 3k Dreiecke, Detail per Textur |
+| Schwarm 18.12. · Zauber-Runen (`engine/gameplay/runen-*`, `engine/render/runen-*`, `labore/zauberwerkstatt/`) | Claude (Agent 5) | `claude/zauber-runen` | 18.12. | Form × Element × Verstärker + Fortschritt |
+| Schwarm 18.12. · Requisiten PS2 (`engine/models/requisiten/`, `labore/requisiten/`) | Claude (Agent 6) | `claude/requisiten-ps2` | 18.12. | ≥ 20 Teile, zerbrechlich |
 | Lebende Welt Nebenprojekt (`labore/lebende-welt/`, Plan `docs/plaene/LEBENDE-WELT.md`) | Claude (+ Agents je Phase) | `claude/lebende-welt-*` | 30.11. | Kern zerlegen, dann parallel Schönheit, Materialien, Partikel, Größe |
 
 ## Geteilte Dateien (nur beim Zusammenführen ändern)
