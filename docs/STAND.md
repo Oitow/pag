@@ -1,6 +1,7 @@
 # Stand
 > Wird von `/ende` überschrieben und von `/start` gelesen. Höchstens 35 Zeilen. Dauerhafte Festlegungen: `docs/ENTSCHEIDUNGEN.md`.
 ## Zuletzt gemacht
+- **18.12. [Wasser fürs Lager](https://oitow.github.io/pag/labore/erde/?ort=hardcore&seed=7)** · Hardcore-Runde mit 8-l-Handeimer, Wasserverlust, Kessel, Feuer und Durst. [Bedienung und Grenzen](plaene/TRAGWASSER.md). Chromium bis zur ersten Trinkreserve mit Touch in Seed 7 und Tastatur in Seed 1337. Echtes Android offen. Tod und Neuladen beenden die Runde, normaler Spielstand bleibt getrennt.
 - **17.12. [Wasserfahrt](https://oitow.github.io/pag/labore/erde/?ort=wasserfahrt&seed=7&mulde=1)** · An der Deichsel „Mulde füllen“ (M), am Ufer nachfüllen (L). Bis zu vier kleine Gruben pro Sitzung mit Geländepegel und Abfluss. Das 1.200-l-Becken bleibt spielbar. [Steuerung und Grenzen](plaene/KARRENPROBE.md). Touch in Chromium, Wasserbilanz und Seeds 7 und 1337 geprüft. Echtes Android und Speichern der Füllung offen.
 - **17.12. [PAG-Zentrale](https://oitow.github.io/pag/)** · 22 Module, 10 Asset-Bereiche und lokale Protokolle mit JSON-Transfer. [Toolkit](https://oitow.github.io/pag/projekt/toolkit/) mit Live-Register und Revierkarte. Bugreports mit Spielwerten in Hauptwelt, Testfeld und eingebetteten Tests. [Weltvergleiche](https://oitow.github.io/pag/weltvergleiche.html) bleiben erreichbar. Echte Android-Bildrate offen.
 - **15.12. [Vespermoor · Bernsteinfurt](https://oitow.github.io/pag/spiele/vespermoor/?ort=furt)** · Team → Zur Bernsteinfurt. Spielversuch mit Dorf, Erziehung, drei Rudeln und Bossbindung. Separater Spielstand. Chromium mit Touch im Hochformat, Desktop, Einzeldatei und fünf Gefechtstests geprüft. Echte Android-Leistung offen.
@@ -31,5 +32,4 @@
 - Startblick Seed 7: ferne Baum-Silhouetten schwebten vor einer weißen Fläche (`test-results/bild-start-fix2.png`, nach 40 s – da fehlten noch ~40 von 289 Kacheln; unter SwiftShader ist alles erst nach ~55 s geladen). 10.12. **behoben, was messbar war**: Waldmarken (71–95-m-Altbäume) standen auf der echten Höhe statt auf dem gezeichneten Boden – auf groben Fernkacheln bis 26 m darüber (7 von 215 > 10 m). Jetzt 0 m (`kachel-bau.js` `gezeichneteHoehe`, Test). Der alte Blick ließ sich nicht genau nachstellen (Start liegt seit den Rinnen anders) – falls es wieder auftaucht: Bild erst nach vollem Laden machen und `__erde.kacheln.offen` prüfen.
 - `griffprobe.js` zielt noch mit `blick` statt dem gemeinsamen Zielstrahl (`planet-ziel.js`)
 - Smoke-Test merkt kaputten Kachel-Worker nicht (Syntaxfehler in `kachel-bau.js` blieb grün) → Worker-Fehler im Smoke abfangen
-- SDF-Kreaturen und -Zauber, Splat-LOD nach Entfernung, Koloss-Silhouette fern zwischen den Stämmen
-- Sammelspiel mit den Voxel-Tieren; Händler in Erlenwacht; Dungeons
+- SDF-Kreaturen und -Zauber, Splat-LOD nach Entfernung, Koloss-Silhouette fern zwischen den Stämmen · Sammelspiel mit den Voxel-Tieren; Händler in Erlenwacht; Dungeons

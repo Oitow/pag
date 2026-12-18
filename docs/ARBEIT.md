@@ -5,7 +5,6 @@
 > Zuständig heißt: nur diese Dateien ändern (Bausteine aus `engine/spiel/module-register.js`, Spalte `bausteine`).
 
 | Bereich / Modul | KI | Branch | Seit | Ziel |
-| Wildgrund Eimer und Wasserüberleben (labore/erde, tests) | Codex + Agent | `codex/wildgrund-eimer` | 18.12. | Tragwasser, Durst und Lager |
 |---|---|---|---|---|
 | Wildgrund Licht & Grafik G1–G4 (`labore/erde/js/planet-lichtstil.js`, Lichtteil `planet.js`, `planet-oberflaeche.js`, `tools/bildsatz-wildgrund.mjs`; Plan `docs/plaene/LICHT-GRAFIK.md`) | Claude | `ccr-a0958b94-kpnwzd` | 09.12. | Schatten farbig lesbar, Materialien je Geologie, Tiefe, Wasser/Nacht – je Runde Bildsatz vorher/nachher |
 | Wildgrund Geländeformen + Fantasy-Regionen (`labore/erde/js/planet-hoehe.js`, `gelaendeformen/`, `regionen/`, `wunder/`; Plan `docs/plaene/FANTASY-REGIONEN.md`) | Claude (+ Agents je Runde) | `ccr-a0958b94-kpnwzd` | 10.12. | Runde 1 fertig; Runde 2 nach Gois Feedback |
