@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Physik-Spielplatz</title>
+<meta name="description" content="Wasser schöpfen und rübergießen, Pfütze trocknet, Eimer durch Sand ziehen, Rutsche – leichte Physik zum Ausprobieren.">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"}}</script>
+<style>
+  :root { --panel: rgba(24,20,16,.84); --text: #f3ede4; --dim: #b8ad9c; --akzent: #f0b35a; --rand: rgba(255,255,255,.14); }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #9cc6e2; color: var(--text); font: 14px/1.3 system-ui, -apple-system, "Segoe UI", sans-serif; touch-action: none; user-select: none; -webkit-user-select: none; }
+  #c { position: fixed; inset: 0; width: 100%; height: 100%; display: block; image-rendering: pixelated; }
+  .panel { background: var(--panel); border: 1px solid var(--rand); border-radius: 10px; }
+  #oben { position: fixed; top: max(6px, env(safe-area-inset-top)); left: 6px; right: 6px; padding: 5px 8px; display: flex; gap: 10px; flex-wrap: wrap; align-items: center; font-size: 12.5px; pointer-events: none; }
+  #oben a { color: var(--dim); text-decoration: none; pointer-events: auto; }
+  #oben b { color: var(--akzent); font-weight: 600; }
+  .eimer { display: inline-flex; gap: 4px; align-items: center; }
+  .eimer.aktiv { color: var(--akzent); }
+  .balken { width: 46px; height: 8px; border-radius: 4px; background: #352c22; overflow: hidden; display: inline-flex; }
+  .balken i { display: block; height: 100%; }
+  .balken .w { background: #6fb3e6; } .balken .s { background: #d4b27a; }
+  #dbg { color: var(--dim); }
+  #unten { position: fixed; left: 6px; right: 6px; bottom: max(6px, env(safe-area-inset-bottom)); padding: 8px; display: grid; gap: 6px; }
+  .regler { display: grid; grid-template-columns: 64px 1fr 46px; align-items: center; gap: 6px; }
+  .regler span:last-child { text-align: right; color: var(--dim); font-variant-numeric: tabular-nums; }
+  input[type=range] { width: 100%; height: 34px; accent-color: var(--akzent); }
+  .knoepfe { display: grid; grid-template-columns: 1.4fr 1fr 1fr 1fr; gap: 6px; }
+  button { font: inherit; color: var(--text); background: #4a3826; border: 1px solid #6e5236; border-radius: 8px; min-height: 42px; padding: 4px 6px; cursor: pointer; }
+  button.an { background: #7a5424; border-color: var(--akzent); }
+  button:active { transform: translateY(1px); }
+  #hinweis { position: fixed; left: 50%; top: 58px; transform: translateX(-50%); padding: 6px 10px; font-size: 12.5px; color: var(--dim); text-align: center; pointer-events: none; transition: opacity .6s; }
+  #fehler { position: fixed; left: 8px; right: 8px; top: 90px; padding: 10px; background: #5a1f1f; border-radius: 8px; white-space: pre-wrap; font: 12px monospace; z-index: 6; }
+  #fehler[hidden] { display: none; }
+  @media (min-width: 900px) { #unten { left: auto; width: 420px; } }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="oben" class="panel">
+  <a id="back" href="../../">← Labore</a>
+  <span class="eimer" id="eA">A <span class="balken"><i class="w"></i><i class="s"></i></span> <span class="zahl"></span></span>
+  <span class="eimer" id="eB">B <span class="balken"><i class="w"></i><i class="s"></i></span> <span class="zahl"></span></span>
+  <span>Pfütze <b id="pf">0 l</b></span>
+  <span id="uhr">10:00</span>
+  <span id="dbg"></span>
+</div>
+<div id="hinweis" class="panel">Ein Finger: Eimer schieben · Zwei Finger: Kamera · Regler: Höhe und Kippen</div>
+<div id="unten" class="panel">
+  <label class="regler"><span>Kippen</span><input id="kipp" type="range" min="0" max="150" step="1" value="0"><span id="kippW">0°</span></label>
+  <label class="regler"><span>Höhe</span><input id="hoehe" type="range" min="-14" max="160" step="1" value="50"><span id="hoeheW">50 cm</span></label>
+  <div class="knoepfe">
+    <button id="greifen">Abstellen</button>
+    <button id="drehen" title="Ausguss-Richtung drehen">Richtung ↻</button>
+    <button id="raffer" title="Zeitraffer: 1 h in 30 s">Zeit ×1</button>
+    <button id="neu">Neu</button>
+  </div>
+</div>
+<div id="fehler" hidden></div>
+<script>
+  const zeige = t => { const f = document.getElementById('fehler'); f.hidden = false; f.textContent += t + '\n'; };
+  addEventListener('error', e => zeige(e.message));
+  addEventListener('unhandledrejection', e => zeige(String(e.reason?.stack || e.reason)));
+</script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
