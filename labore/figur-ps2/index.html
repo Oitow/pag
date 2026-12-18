@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Figur PS2</title>
+<meta name="description" content="Labor: Spielfigur im PS2-Look – wenig Dreiecke, handgemalte Textur, prozedurale Animationen.">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"}}</script>
+<style>
+  :root { --panel: rgba(18,22,28,.82); --text: #eef1f4; --dim: #a6b0ba; --akzent: #ffd870; --rand: rgba(255,255,255,.14); }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #8fb0c8; color: var(--text); font: 14px/1.35 system-ui, -apple-system, "Segoe UI", sans-serif; touch-action: none; user-select: none; -webkit-user-select: none; }
+  #c { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  .panel { background: var(--panel); border: 1px solid var(--rand); border-radius: 10px; }
+  #oben { position: fixed; top: max(8px, env(safe-area-inset-top)); left: 8px; right: 8px; display: flex; gap: 6px; flex-wrap: wrap; align-items: center; padding: 6px; }
+  #oben a { color: var(--dim); text-decoration: none; padding: 0 4px; }
+  select, input, button { font: inherit; color: var(--text); background: #11151a; border: 1px solid var(--rand); border-radius: 8px; padding: 6px 8px; min-height: 40px; }
+  input[type=number] { width: 72px; }
+  button { cursor: pointer; background: #2a3a4f; border-color: #3b5372; min-width: 44px; }
+  button.an { background: var(--akzent); color: #2a2218; border-color: transparent; }
+  #info { position: fixed; left: 8px; bottom: max(8px, env(safe-area-inset-bottom)); padding: 6px 9px; font-size: 12px; color: var(--dim); pointer-events: none; max-width: 92vw; }
+  #info b { color: var(--text); font-weight: 600; }
+  .schild { position: fixed; transform: translate(-50%, 0); font-size: 12px; padding: 2px 6px; border-radius: 6px; background: rgba(0,0,0,.45); pointer-events: none; white-space: nowrap; }
+  #fehler { position: fixed; left: 8px; right: 8px; top: 120px; padding: 10px; background: #5a1f1f; border-radius: 8px; white-space: pre-wrap; font: 12px monospace; }
+  #fehler[hidden] { display: none; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="oben" class="panel">
+  <a id="back" href="../../">← Labore</a>
+  <select id="outfit" aria-label="Outfit"></select>
+  <input id="seed" type="number" aria-label="Seed" min="0" step="1">
+  <button id="wuerfel" title="Neuer Seed">🎲</button>
+  <select id="anim" aria-label="Animation"></select>
+  <button id="ansicht" title="Ansicht: Ganz / Nah / Spielkamera (4 m)">Ganz</button>
+  <button id="lineup" title="Alle Outfits nebeneinander">Reihe</button>
+  <button id="vergleich" title="Neben der jetzigen Wildgrund-Figur">Vergleich</button>
+  <button id="psx" title="Niedrige Auflösung (engine/render/psx)">PSX</button>
+  <button id="drehen" title="Drehbühne an/aus">⟳</button>
+</div>
+<div id="schilder"></div>
+<div id="info" class="panel">…</div>
+<div id="fehler" hidden></div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
