@@ -34,7 +34,7 @@ function baueBoden(breite, tiefe) {
   for (let z = -tiefe / 2, j = 0; z < tiefe / 2; z += W, j++) {
     for (let x = -breite / 2 - (j % 4) * 0.5; x < breite / 2; x += L) {
       const x0 = Math.max(x, -breite / 2), x1 = Math.min(x + L, breite / 2), u0 = (x0 - x) / L, u1 = (x1 - x) / L, v0 = (j % 2) * 0.5;
-      b.viereck([x0, 0, z + W], [x1, 0, z + W], [x1, 0, z], [x0, 0, z], { feld: FELD.brett, farbe: '#b8aa98', hell: 0.75, uv: [[u0, v0], [u1, v0], [u1, v0 + 0.5], [u0, v0 + 0.5]] });
+      b.viereck([x0, 0, z + W], [x1, 0, z + W], [x1, 0, z], [x0, 0, z], { feld: FELD.brett, farbe: '#a39a8e', hell: 0.62, uv: [[u0, v0], [u1, v0], [u1, v0 + 0.5], [u0, v0 + 0.5]] });
     }
   }
   return new THREE.Mesh(b.geometrie(), requisitenMaterial());
@@ -59,8 +59,10 @@ function aufbauen() {
   // Reihen packen: jedes Teil bekommt so viel Platz, wie es breit ist (kleine Dinge stehen dicht beieinander)
   const reihenListe = [[]];
   let x = 0;
-  for (const e of eintraege) {
-    const req = createRequisit(e.name, { seed, variante: e.variante, onInhalt: inhaltWeg });
+  // Kleine Dinge nach vorn (nah an der Kamera), Großes nach hinten
+  const gebaut = eintraege.map((e) => ({ e, req: createRequisit(e.name, { seed, variante: e.variante, onInhalt: inhaltWeg }) }))
+    .sort((a, b) => a.req.mesh.geometry.boundingBox.max.y - b.req.mesh.geometry.boundingBox.max.y);
+  for (const { e, req } of gebaut) {
     if (req.oeffnung && Number.isFinite(req.oeffnung.volumen) && req.oeffnung.dicht !== false && req.name !== 'rinne') req.inhalt = { art: 'wasser', liter: +(req.oeffnung.volumen * 0.7).toFixed(1) };
     if (e.name === 'rinne') req.gruppe.rotation.y = Math.PI / 2;
     const bb = req.mesh.geometry.boundingBox, quer = e.name === 'rinne';
@@ -76,7 +78,7 @@ function aufbauen() {
     const rt = Math.max(...reihe.map((t) => t.ti)) + 0.9, rb = reihe.reduce((s, t) => s + t.br, 0);
     let xx = -rb / 2;
     for (const t of reihe) {
-      t.req.gruppe.position.set(xx + t.br / 2, 0, z + rt / 2 - tiefe / 2);
+      t.req.gruppe.position.set(xx + t.br / 2, 0, tiefe / 2 - z - rt / 2);
       xx += t.br;
       szene.add(t.req.gruppe);
       const schild = document.createElement('span');
@@ -94,8 +96,8 @@ function aufbauen() {
     steuerung.target.set(0, bb.max.y * 0.45, 0);
     kamera.position.set(gr * 0.75, bb.max.y * 0.45 + gr * 0.55, gr * 1.25);
   } else {
-    steuerung.target.set(0, 0.3, hoch ? -tiefe * 0.08 : 0);
-    kamera.position.set(0, tiefe * (hoch ? 0.95 : 0.75), tiefe * (hoch ? 0.75 : 0.8));
+    steuerung.target.set(0, 0.3, hoch ? tiefe * 0.06 : 0);
+    kamera.position.set(0, tiefe * (hoch ? 1.05 : 0.75), tiefe * (hoch ? 0.6 : 0.8));
   }
   steuerung.update();
   info();
@@ -124,7 +126,7 @@ renderer.domElement.addEventListener('pointerup', (e) => {
   if (treffer) zerbrich(teile.find((t) => t.req.mesh === treffer.object).req, strahl.ray.direction, treffer.point);
 });
 function zerbrich(req, richtung, punkt) {
-  const s = Math.min(req.masse, 60) * 3.5;
+  const s = Math.min(req.masse, 60) * 1.4;
   req.zerbrechen({ x: richtung.x * s, y: Math.abs(richtung.y) * s * 0.3 + s * 0.6, z: richtung.z * s }, punkt);
   info();
 }
