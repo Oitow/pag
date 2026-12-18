@@ -2,7 +2,7 @@
 // `t` hält den Turmzustand (turm, turmBasis, turmHeimat); späte Bindungen (planet, heimat, neigung, AUGE) kommen über `k`.
 import * as THREE from 'three';
 import { findePlanetSpawn, landepunktVon } from './planet-spawn.js';
-import { createAussichtsturm, TURM_HOEHE } from './aussichtsturm.js';
+import { createAussichtsturm, TURM_HOEHE } from './aussichtsturm.js?v=waldsicht1';
 
 /**
  * k: { R, SEED, orte, BIOM_ORTE, boden, anker, spieler, cam, oben, vorn, melde, sonneZu, setzeGehen,

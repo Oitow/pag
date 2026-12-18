@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { baueBaumwerk } from '../../../engine/models/natur/baumwerk.js';
-import { rindenTextur, laubAtlas } from '../../../engine/models/natur/baumwerk-texturen.js';
+import { rindenTextur, laubAtlas, datenTextur } from '../../../engine/models/natur/baumwerk-texturen.js';
 import { BAUMWERK_WIND_FN, BAUMWERK_SCHNEE_GLSL } from '../../../engine/render/baumwerk-material.js';
 import { UEBER_ZONE_VERT_KOPF, UEBER_FRAG_KOPF, UEBER_FRAG } from '../../../engine/render/ueberblenden.js';
 import { uJahr, jzArt, PHAENOLOGIE_GLSL } from './jahreszeit.js';
@@ -82,6 +82,19 @@ const KOERPER = `
 
 const cache = new Map();   // Art → { rinde, rindeNormal, laub, avg } – modulweit: es gibt nur EINE Natur je Seite (dispose räumt alles)
 const offen = [];          // Rinden, die noch gerechnet werden (halbe Auflösung, schrittweise: kein Startruckler)
+// Beim ersten Bild steht eine kleine, gemaserte Rinde bereit. Nur Arten,
+// die vor der fertigen Rinde gezeichnet werden, brauchen diese Zwischenstufe.
+function ersteRinde(r) {
+  const basis = r.grundton, daten = new Uint8Array(32*64*4);
+  for (let x=0; x<32; x++) for (let y=0; y<64; y++) {
+    const i=4*(y*32+x), v=Math.PI*y/32;
+    const rippe = Math.abs(Math.sin(Math.PI*x*9/32 + .44*Math.sin(v + x*Math.PI/8)));
+    const k = .57 + .52*rippe + .1*Math.cos(3*v + x*Math.PI*5/16);
+    for(let c=0;c<3;c++) daten[i+c]=Math.min(255,basis[c]*k);
+    daten[i+3]=255;
+  }
+  return datenTextur(daten,32,64,true);
+}
 function texturen(art) {
   if (!cache.has(art)) {
     const va = VARIANTE[art];
@@ -90,8 +103,9 @@ function texturen(art) {
       cache.set(art, l ? { ...t, laub: l.tex, avg: l.avg } : t);
     } else {
       const r = rindenTextur(art, 'natural', { klein: true, schrittweise: true }), l = laubAtlas(art);
+      r.grundton = r.map.image.data.slice(0,3);
       offen.push(r);
-      cache.set(art, { rinde: r.map, rindeNormal: r.normal, laub: l.tex, avg: l.avg });
+      cache.set(art, { auftrag: r, rinde: r.map, rindeNormal: r.normal, laub: l.tex, avg: l.avg });
     }
   }
   return cache.get(art);
@@ -242,6 +256,22 @@ export function waldBaumMaterial(art, wind, u = { kwWeite: { value: 0 } }, { sch
   if (schnee > 0) B.y = Math.max(B.y, Math.min(1, schnee));
   const rinde = patche(new THREE.MeshStandardMaterial({ map: t.rinde, normalMap: t.rindeNormal, normalScale: new THREE.Vector2(1.3, 1.3), roughness: 0.93, metalness: 0, vertexColors: true }), wind, u, 'rinde', jz);
   const laub = patche(new THREE.MeshStandardMaterial({ map: t.laub, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.62, metalness: 0, vertexColors: true }), wind, u, 'laub', jz);
+  // Die erste Verwendung zieht einen Auftrag genau einmal vor. Keine Arbeit
+  // an abwesenden Arten auf Kosten der sichtbaren Stämme, keine neue Shader-Variante.
+  const auftrag = t.auftrag;
+  if (!auftrag.fertig) rinde.onBeforeRender = () => {
+    if (auftrag.fertig) {
+      rinde.map = auftrag.map;
+      delete rinde.onBeforeRender;
+      return;
+    }
+    if (!auftrag.vorschau) {
+      auftrag.vorschau = ersteRinde(auftrag);
+      const i = offen.indexOf(auftrag);
+      if (i > 0) { offen.splice(i,1); offen.unshift(auftrag); }
+    }
+    rinde.map = auftrag.vorschau;
+  };
   const mats = [rinde, laub];
   mats.tiefe = patche(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: t.laub, alphaTest: 0.5 }), wind, u, 'tiefe', jz);
   mats.karten = [t.rinde, t.laub];
@@ -254,6 +284,8 @@ export function waldBaumMaterial(art, wind, u = { kwWeite: { value: 0 } }, { sch
 
 /** Texturen freigeben (natur.dispose). */
 export function waldBaumAufraeumen() {
-  for (const t of new Set(cache.values())) [t.rinde, t.rindeNormal, t.laub].forEach((x) => x?.dispose());
+  const karten = new Set();
+  for (const t of cache.values()) for (const x of [t.rinde, t.rindeNormal, t.laub, t.auftrag.vorschau]) if (x) karten.add(x);
+  for (const x of karten) x.dispose();
   cache.clear(); offen.length = 0; formKopien.clear();
 }

@@ -1,14 +1,15 @@
 // Baut die Daten einer Planeten-Kachel (reine Logik, ohne THREE, läuft im Worker oder im Hauptthread).
 // Ergebnis: Typed Arrays, Lage relativ zum Kachel-Mittelpunkt auf Meereshöhe (genau genug für Float32).
+import { kachelBloecke, sichtIndex } from './kachel-sicht.js';
 import { kachelUV, kachelMitte, wuerfelZuKugel } from './planet-baum.js';
 import { FELDER } from './planet-hoehe.js?v=20261212-funde';
 import { waldDichte, nadelAnteil, biom, BIOM } from './klima.js';
 import { fernwaldTyp, waldDeckung } from './wald-lod.js';
 import { eignung } from './wachstum.js';
 import { kuestenBaumSkala, kuestenWaldFaktor } from './wald-kueste.js';
-import { rng, hashSeed } from '../../../engine/core/rng.js';
+import { rng, hashSeed, hash2 } from '../../../engine/core/rng.js';
 import { waldmarken, waldSkala, ZIEL_HOEHE } from './waldmassstab.js';
-import { walderdeGewicht, wiesenFarbe } from './walderde.js';
+import { walderdeGewicht, wiesenFarbe } from './walderde.js?v=waldsicht1';
 import { KLIMAZONEN, zonenBaum } from './klimazonen.js?v=20261211-k0';
 const NF = FELDER.length, WI = FELDER.indexOf('wasser'), HI = FELDER.indexOf('h'), FI = FELDER.indexOf('fluss');
 
@@ -33,7 +34,7 @@ export function grasAm(info, flach, out) {
   return out;
 }
 
-export function baueKachel(k, planet, N = ZELLEN, walderdeAn = false) {
+export function baueKachel(k, planet, N = ZELLEN, walderdeAn = false, sichtBloecke = false) {
   const R = planet.radius;
   const { u0, v0, s } = kachelUV(k);
   const { d: cd, kante } = kachelMitte(k, R);
@@ -155,18 +156,23 @@ export function baueKachel(k, planet, N = ZELLEN, walderdeAn = false) {
     jzKlima[v * 3] = jzKlima[a * 3]; jzKlima[v * 3 + 1] = jzKlima[a * 3 + 1]; jzKlima[v * 3 + 2] = jzKlima[a * 3 + 2];
   }
 
-  const idx = new Uint16Array(N * N * 6 + rand * 6);
-  let t = 0;
-  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
-    const a = j * (N + 1) + i, b = a + 1, c = a + N + 1, d = c + 1;
-    idx[t++] = a; idx[t++] = b; idx[t++] = d;
-    idx[t++] = a; idx[t++] = d; idx[t++] = c;
-  }
-  for (let q = 0; q < rand; q++) {
-    const a = umlauf[q], b = umlauf[(q + 1) % rand];
-    const sa = innen + q, sb = innen + ((q + 1) % rand);
-    idx[t++] = a; idx[t++] = sa; idx[t++] = b;   // nach außen (Rand läuft gegen den Uhrzeigersinn)
-    idx[t++] = b; idx[t++] = sa; idx[t++] = sb;
+  // Das Datennetz behält seine Reihenfolge (erst Fläche, dann Schürze).
+  // Nur der Renderer nutzt den nach Sichtblöcken sortierten Index.
+  const grenzen = sichtBloecke ? kachelBloecke(N, pos) : null;
+  const idx = sichtBloecke ? sichtIndex(N) : new Uint16Array(N * N * 6 + rand * 6);
+  if (!sichtBloecke) {
+    let t = 0;
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+      const a = j * (N + 1) + i, b = a + 1, c = a + N + 1, d = c + 1;
+      idx[t++] = a; idx[t++] = b; idx[t++] = d;
+      idx[t++] = a; idx[t++] = d; idx[t++] = c;
+    }
+    for (let q = 0; q < rand; q++) {
+      const a = umlauf[q], b = umlauf[(q + 1) % rand];
+      const sa = innen + q, sb = innen + ((q + 1) % rand);
+      idx[t++] = a; idx[t++] = sa; idx[t++] = b;   // nach außen (Rand läuft gegen den Uhrzeigersinn)
+      idx[t++] = b; idx[t++] = sa; idx[t++] = sb;
+    }
   }
 
   // Gleich hier (im Worker) statt im Hauptthread: Radien des gezeichneten Netzes (boden-netz.js) und Hüllkugel (Sichtprüfung)
@@ -184,20 +190,25 @@ export function baueKachel(k, planet, N = ZELLEN, walderdeAn = false) {
 
   const baeume = fernBaeume(k, planet, N, M, P, D, IF, nor, kante, abstand, cx, cy, cz);
   const marken = kante <= 2500 ? fernMarken(k, planet, [cx, cy, cz], { H, M, N, u0, v0, s }) : null;
-  return { key: k.key, L: k.L, pos, nor, col, land, nass, flut, hohl, gras, walderde, jzKlima, idx, radien, kugel, mitte: [cx, cy, cz], minH, maxH, kante, baeume, marken };
+  return { key: k.key, L: k.L, pos, nor, col, land, nass, flut, hohl, gras, walderde, jzKlima, idx, grenzen, radien, kugel, mitte: [cx, cy, cz], minH, maxH, kante, baeume, marken };
 }
 
 // ---------- Fernwald: Bäume als Punkte (ein Eckpunkt je Baum, im Shader als Silhouette) ----------
-// Nur für mittlere/grobe Kacheln (140 m … 2,5 km Kante); nah stehen die echten Bäume (natur.js).
+// Auch die feineren Kacheln können über den Nahwald hinausreichen (z. B. 77-m-Kacheln bei Mittel).
 // Dichte wie bei den echten Bäumen (waldDichte), grobe Zellen bündeln mehrere Bäume in einem größeren Punkt.
 const FW = { temp: FELDER.indexOf('temp'), feuchte: FELDER.indexOf('feuchte'), h: FELDER.indexOf('h'), wasser: FELDER.indexOf('wasser'), vulkan: FELDER.indexOf('vulkan'), kueste: FELDER.indexOf('kueste'), gebirge: FELDER.indexOf('gebirge') };
 function fernBaeume(k, planet, N, M, P, D, IF, nor, kante, abstand, cx, cy, cz) {
-  if (kante < 140 || kante > 2500 || !planet.flecken) return null;   // feinere Kacheln liegen im Bereich der echten Bäume
-  const NF = FELDER.length, z = rng(hashSeed(planet.seed, 'fernwald', k.key));
-  const flaeche = abstand * abstand;
+  if (kante < 20 || kante > 2500 || !planet.flecken) return null;
+  const NF = FELDER.length, folge = rng(hashSeed(planet.seed, 'fernwald', k.key));
+  // Im Übergangsbereich behalten Eltern und Kinder dieselben Streuzellen und Würfe.
+  // Bei 77 / 38 m Kantenlänge also nur 16² / 8² Prüfungen. Die Bodenhöhe folgt dem feineren Netz.
+  let sprung = 1;
+  while (kante * sprung < 140 && N % (2 * sprung) === 0) sprung *= 2;
+  const raster = kante < 280, rasterSeed = hashSeed(planet.seed, 'fernwald', k.f);
+  const flaeche = (abstand * sprung) ** 2;
   const maxJeZelle = kante < 400 ? 3 : kante < 1000 ? 2 : 1;   // fern: weniger, dafür größere Punkte (Baumgruppen)
   const pos = [], gr = [], col = [], kl = [];
-  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+  for (let j = 0; j < N; j += sprung) for (let i = 0; i < N; i += sprung) {
     const g = (j + 1) * M + (i + 1), v = j * (N + 1) + i;
     const h = IF[g * NF + FW.h], w = IF[g * NF + FW.wasser];
     if (w > h - 0.5) continue;                                   // Wasser/Ufer
@@ -218,6 +229,7 @@ function fernBaeume(k, planet, N, M, P, D, IF, nor, kante, abstand, cx, cy, cz) 
     const urwald = biom(T, F) === BIOM.REGENWALD;
     const dichte = (wald * (urwald ? 0.5 : 0.24) + 0.002) * deckung * kuestenfaktor / 16;
     const erwartet = dichte * flaeche;
+    const z = raster ? rng(hash2((k.ix * N + i) / sprung, (k.iy * N + j) / sprung, rasterSeed) * 4294967296) : folge;
     let anzahl = erwartet < 1 ? (z() < erwartet ? 1 : 0) : Math.min(maxJeZelle, Math.round(erwartet));
     if (!anzahl) continue;
     const buendel = Math.min(3, Math.sqrt(Math.max(1, erwartet / anzahl)));
@@ -225,12 +237,13 @@ function fernBaeume(k, planet, N, M, P, D, IF, nor, kante, abstand, cx, cy, cz) 
     const na = nadelAnteil(T), warm = Math.min(1, Math.max(0, (T - 18) / 8));
     for (let q = 0; q < anzahl; q++) {
       // Lage: zufällig in der Zelle, bilinear zwischen den vier Eckpunkten (liegt auf dem gezeichneten Boden)
-      const a = z(), b = z();
-      const g00 = g, g10 = g + 1, g01 = g + M, g11 = g + M + 1;
+      const fx = z() * sprung, fy = z() * sprung, si = Math.floor(fx), sj = Math.floor(fy);
+      const a = fx - si, b = fy - sj;
+      const g00 = g + sj * M + si, g10 = g00 + 1, g01 = g00 + M, g11 = g00 + M + 1;
       const wahl = z();
       const zb = Z ? zonenBaum(Z, wahl, (wahl * 2971.3) % 1, null) : null;
       const nadel = zb ? FERN_NADEL.has(zb.art) : wahl < na;
-      const typ = zb ? (FERN_PALME.has(zb.art) ? 2 : nadel ? 0 : 1) : fernwaldTyp(nadel, palme, wald, buendel, (a * 17.63 + b * 11.19) % 1);
+      const typ = zb ? (FERN_PALME.has(zb.art) ? 2 : nadel ? 0 : 1) : fernwaldTyp(nadel, palme, wald, buendel, ((fx * 17.63 + fy * 11.19) / sprung) % 1);
       const art = zb ? zb.art : typ === 2 ? 'palme' : nadel ? 'fichte' : warm > 0.5 ? 'tropenbaum' : 'buche';
       const wurf = z();
       const riese = urwald && art === 'tropenbaum' && wurf > 0.93;   // Urwaldriese ragt über das Dach

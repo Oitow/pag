@@ -9,7 +9,7 @@
 //    aus Bild A und baut die Halme. Nah: feines Raster, mehr Halme, mehr Segmente; fern: grobes Raster, breitere Halme.
 //    Ringe blenden mit Zufallsraster ineinander, am Rand schrumpft das Gras weg (Boden-Shader hat dort schon Grasfarbe).
 // 3) Licht: MeshLambert (Sonne, Himmel, Schatten, Dunst wie alles andere) + Durchscheinen gegen die Sonne.
-// Kosten je Bild: ein paar Uniforms. Höhenkarte: 2 kleine Renderdurchgänge alle ~20 m Bewegung bzw. wenn sich das Netz ändert.
+// Kosten je Bild: ein paar Uniforms. Höhenkarte: ein WebGL2-Durchgang mit zwei Farbausgaben alle ~20 m Bewegung bzw. wenn sich das Netz ändert.
 // 4) Jahreszeiten J3: Der Höhenkarten-Durchgang rechnet die Phänologie je Gelände-Eckpunkt (jzKlima, uJahr): Welke → Trockenheit
 //    (A.a, Halme gelb/strohig), Schnee → weniger Gras (A.b) und in B.a (kurze Halme mit weißen Spitzen). Bodenfarbe B wird strohig.
 import * as THREE from 'three';
@@ -39,10 +39,12 @@ const H_BEREICH = 512;   // Höhe in Bild A: ±512 m um die Kamera (1,6 cm Schri
 
 const KEILE = 8;   // Sektoren um die Kamera: nur die im Blickfeld werden gezeichnet
 
-function halmGeometrie(z, halme, seg) {
+function halmGeometrie(z, halme, segmente) {
   // Ein Grasbüschel = `halme` Halme; Halm = seg Segmente (Paare links/rechts) + Spitze. halm = (Nummer, t 0…1, Seite −1/0/1)
   const h = [], idx = [];
   for (let b = 0; b < halme; b++) {
+    // Zwei lange, geschwungene Halme und kurze, gerade Austriebe dazwischen.
+    const seg = b < 2 ? segmente : 1;
     const s0 = h.length / 3;
     for (let k = 0; k < seg; k++) { const t = k / seg; h.push(b, t, -1, b, t, 1); }
     h.push(b, 1, 0);
@@ -65,7 +67,7 @@ attribute vec3 halm; attribute vec2 zelle;
 uniform sampler2D uKarteA, uKarteB;
 uniform vec3 uU, uT1, uT2, uRef, uWindRicht;
 uniform vec2 uCamGitter, uRefGitter;
-uniform float uS, uAbst, uVon, uVonBand, uBis, uBisBand, uBreite, uHoehe, uZeit, uWind, uAus, uNahform;
+uniform float uS, uAbst, uVon, uVonBand, uBis, uBisBand, uBreite, uHoehe, uZeit, uWind, uAus, uNahform, uLetzter;
 varying float vT;
 uint grHash(uvec2 v) {
   v = v * 1664525u + 1013904223u; v.x += v.y * 1664525u; v.y += v.x * 1664525u; v ^= v >> 16u;
@@ -91,7 +93,11 @@ vT = halm.y;
   // Ring: innen einblenden (wo der feinere Ring ausblendet), außen ausblenden – erst danach Bild lesen (spart die meisten Zugriffe)
   float wIn = uVonBand > 0.0 ? smoothstep(uVon - uVonBand, uVon, d) : 1.0;
   float wAus = 1.0 - smoothstep(uBis - uBisBand, uBis, d);
-  float sicht = step(grBits(h1, 12u, 63u), wIn * wAus) * step(max(abs(uv.x - 0.5), abs(uv.y - 0.5)), 0.495) * step(uAus, 0.99);
+  // Weltfester Zeitpunkt je Horst. Um diesen Wert wachsen die Halme aus dem Boden,
+  // statt als fertige Dreiecke zu springen. Volle Höhe außerhalb der Übergänge.
+  float rang = 0.82 * grBits(h1, 12u, 63u);
+  float wechsel = smoothstep(rang, rang + 0.18, wIn * wAus);
+  float sicht = step(0.001, wechsel) * step(max(abs(uv.x - 0.5), abs(uv.y - 0.5)), 0.495) * step(uAus, 0.99);
   // hinter der Kamera (Höhe grob = Augenhöhe): weglassen – spart rund die Hälfte der Arbeit
   vec4 vGrob = viewMatrix * vec4(uRef + uT1 * refP.x + uT2 * refP.y, 1.0);
   sicht *= step(vGrob.z, 2.5 + uAbst * 2.0);
@@ -115,7 +121,8 @@ vT = halm.y;
     vec3 vor = uT1 * aus2.x + uT2 * aus2.y;                                  // Büschel fächert nach außen: Halm neigt sich vom Büschelmittelpunkt weg
     vec3 seit = cross(uU, vor);                                              // Breitenrichtung quer dazu
     refP += aus2 * (grBits(h2, 8u, 255u) * uAbst * 0.32);
-    float rand = 1.0 - smoothstep(uBis - uBisBand * 2.0, uBis, d);                 // am äußersten Rand kleiner werden
+    // Innen und außen gleiche Wuchshöhe. Nur am letzten Ring ins flache Wiesenbild auslaufen.
+    float rand = 1.0 - smoothstep(uBis - uBisBand * 2.0, uBis, d) * uLetzter;
     float hoehe = uHoehe * (0.5 + 0.85 * grBits(h2, 16u, 255u)) * (0.55 + 0.6 * A.b) * (0.35 + 0.65 * rand) * (1.0 - uAus);   // uAus: beim Hochfliegen sanft einziehen
     hoehe *= (0.69 + 0.85 * horst) * (1.0 - 0.6 * imSchnee);                                           // im Schnee schauen nur kurze Spitzen heraus
     float breite = uBreite * 1.6 * (0.7 + 0.6 * grBits(h3, 0u, 255u));
@@ -126,7 +133,7 @@ vT = halm.y;
     vec3 neig = vor * (0.12 + 0.6 * grBits(h2, 24u, 255u)) + wd * uWind * (0.15 + 0.65 * boe * boe) + seit * zittern * uWind;
     float t = halm.y;
     float biege = t * t;
-    // Schleppende, schmalere Halme statt gleich hoher Spitzen. Geometrie und Texturzugriffe bleiben gleich.
+    // Schleppende, schmalere Halme mit unterschiedlich hohen Spitzen.
     float bogenF = 1.0;
     float band = 1.0 - t * 0.7;
     if (uNahform > 0.0) {
@@ -135,6 +142,12 @@ vT = halm.y;
       bogenF = 1.18;
       band = 0.84 + 0.25 * t - 0.94 * t * t;
     }
+    if (b >= 2u && uNahform > 0.0) {
+      hoehe *= 0.76;
+      breite *= 1.24;
+    }
+    hoehe *= wechsel;
+    breite *= 0.35 + 0.65 * wechsel;
     vec3 fuss = uRef + uT1 * refP.x + uT2 * refP.y + uU * (hRel - 0.03 - 0.06 * uAbst);
     grasPos = fuss + uU * hoehe * t * (1.0 - 0.3 * biege * min(1.0, length(neig))) + neig * hoehe * biege * bogenF
             + seit * breite * halm.z * band;
@@ -145,6 +158,8 @@ vT = halm.y;
     float fl = grFleck(gP * 0.07 + 3.0);
     vec3 gras = mix(vec3(0.072, 0.158, 0.055), vec3(0.37, 0.275, 0.108), clamp(A.a + 0.3 * (fl - 0.5), 0.0, 1.0));
     vec3 c = mix(boden, gras, 0.66) * mix(vec3(1.17, 1.05, 0.83), vec3(0.81, 0.98, 1.12), horst) * (0.82 + 0.36 * grBits(h3, 24u, 255u));
+    // Mit der Entfernung nähert sich das Gras der im selben Durchgang erfassten Bodenfarbe.
+    c = mix(c, boden, (1.0 - rand) * 0.65);
     vec3 spitze = c * vec3(1.42, 1.32, 1.06) + vec3(0.037, 0.033, 0.008);
     c *= mix(0.3, 1.0, smoothstep(0.0, 0.6, t));
     c = mix(c, spitze, smoothstep(0.45, 1.0, t));
@@ -183,11 +198,15 @@ export function createGrasTeppich({ renderer, scene, camera = null, loch = null,
   const ortho = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 4000);
   ortho.layers.set(GRAS_EBENE);
   const kU = { uU: { value: new THREE.Vector3(0, 1, 0) }, uJahr };
-  const matA = new THREE.ShaderMaterial({
+  // WebGL2 schreibt beide Karten mit identischer Tiefe. Three r170 verwendet Ausgabe 0 für gl_FragColor.
+  const kartenMaterial = new THREE.ShaderMaterial({
     uniforms: { ...kU, ...lochU }, vertexColors: true, vertexShader: KARTE_VERT,
     fragmentShader: /* glsl */`varying float vH, vNass; varying vec2 vGras; varying vec3 vFarbe; varying vec2 vJz;
+layout(location = 1) out vec4 bodenBild;
+${JZ_STROH_GLSL}
 ${lochGlsl}
 void main() {
+  bodenBild = vec4(jzStroh(vFarbe, vJz.x), vJz.y);
   float menge = vGras.x * (1.0 - smoothstep(0.488, 0.5, vNass));   // 0.502 = Uferlinie: am Wasser kein Gras
   menge *= 1.0 - smoothstep(0.5, 0.9, vJz.y);                       // unter geschlossener Schneedecke kein Gras
   if (imLoch(vRelW)) menge = 0.0;
@@ -195,10 +214,7 @@ void main() {
   float hi = floor(t / 256.0);
   gl_FragColor = vec4(hi / 255.0, (t - hi * 256.0) / 255.0, menge, 1.0 - (1.0 - vGras.y) * (1.0 - vJz.x));   // Trockenheit + Welke
 }` });
-  const matB = new THREE.ShaderMaterial({ uniforms: { ...kU }, vertexColors: true, vertexShader: KARTE_VERT,
-    fragmentShader: 'varying vec3 vFarbe;\nvarying vec2 vJz;\n' + JZ_STROH_GLSL + 'void main() { gl_FragColor = vec4(jzStroh(vFarbe, vJz.x), vJz.y); }' });
-  let rtA = null, rtB = null;
-  const ziel = (res) => new THREE.WebGLRenderTarget(res, res, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false, depthBuffer: true });
+  let ziel = null;
 
   // --- Halme ---
   const gemeinsam = {
@@ -212,19 +228,22 @@ void main() {
     for (const r of ringe) { gruppe.remove(r.mesh); r.mesh.geometry.dispose(); mats.add(r.mesh.material); }
     for (const m of mats) m.dispose();
     ringe = [];
-    rtA?.dispose(); rtB?.dispose(); rtA = rtB = null;
+    ziel?.dispose();
+    ziel = null;
+    hatKarte = false; // Auch bei stehender Kamera nach einem Profilwechsel sofort befüllen.
+    gemeinsam.uKarteA.value = gemeinsam.uKarteB.value = null;
     stufe = n;
     const st = GRAS_STUFEN[n];
     if (!st) return;
     const bisMax = st.ringe[st.ringe.length - 1].bis;
     S = Math.ceil(((bisMax + 4) * 2) / 0.76);
-    rtA = ziel(st.res); rtB = ziel(st.res);
-    gemeinsam.uKarteA.value = rtA.texture; gemeinsam.uKarteB.value = rtB.texture; gemeinsam.uS.value = S;
+    ziel = new THREE.WebGLRenderTarget(st.res, st.res, { count: 2, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
+    gemeinsam.uKarteA.value = ziel.textures[0]; gemeinsam.uKarteB.value = ziel.textures[1]; gemeinsam.uS.value = S;
     let von = 0, vonBand = 0;
     st.ringe.forEach((rg, ri) => {
       const band = Math.max(2.5, rg.bis * 0.14);
       const K = Math.ceil((2 * (rg.bis + rg.abst)) / rg.abst) + 2;
-      const eigen = { uAbst: { value: rg.abst }, uVon: { value: von }, uVonBand: { value: vonBand }, uBis: { value: rg.bis }, uBisBand: { value: band },
+      const eigen = { uLetzter: { value: ri === st.ringe.length - 1 ? 1 : 0 }, uAbst: { value: rg.abst }, uVon: { value: von }, uVonBand: { value: vonBand }, uBis: { value: rg.bis }, uBisBand: { value: band },
         uBreite: { value: 0.018 * Math.pow(rg.abst / 0.26, 0.75) * (4 / (rg.halme + 1)) }, uHoehe: { value: 0.36 }, uNahform: { value: waldboden && ri === 0 && rg.seg > 1 ? 1 : 0 } };   // etwas zierlicher (Knöchel- bis Wadenhöhe)
       const mat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
       mat.onBeforeCompile = (sh) => {
@@ -249,7 +268,7 @@ void main() {
 }
 #endif`);
       };
-      mat.customProgramCacheKey = () => 'gras-teppich-2';
+      mat.customProgramCacheKey = () => 'gras-teppich-3';
       // Nur Zellen im Ring (statt K×K-Quadrat), aufgeteilt in Keile (Blickrichtung) + Mitte (immer)
       const innen = Math.max(0, von - vonBand - 2 * rg.abst), aussen = rg.bis + 2 * rg.abst, mitte = Math.max(4, 6 * rg.abst);
       const h = K >> 1, teile = Array.from({ length: KEILE + 1 }, () => []);
@@ -261,13 +280,14 @@ void main() {
       }
       teile.forEach((zellen, k) => {
         if (!zellen.length) return;
-        const mesh = new THREE.Mesh(halmGeometrie(new Float32Array(zellen), rg.halme, rg.seg), mat);
+        // Ganzzahlige Rasterversätze (maximal ±136 auf Ultra) passen verlustfrei in 16 Bit.
+        const mesh = new THREE.Mesh(halmGeometrie(new Int16Array(zellen), rg.halme, rg.seg), mat);
         mesh.frustumCulled = false;
         mesh.receiveShadow = ri < 2;   // nur die nahen Ringe bekommen Schatten (spart Fragmentarbeit)
         mesh.castShadow = false;
         mesh.matrixAutoUpdate = false;
         gruppe.add(mesh);
-        ringe.push({ mesh, keil: k < KEILE ? k : -1, r0: Math.max(mitte, innen), r1: aussen, n: zellen.length / 2, halme: rg.halme, seg: rg.seg });
+        ringe.push({ mesh, keil: k < KEILE ? k : -1, r0: Math.max(mitte, innen), r1: aussen, dreiecke: mesh.geometry.instanceCount * (mesh.geometry.index.count / 3) });
       });
       von = rg.bis; vonBand = band;
     });
@@ -300,11 +320,16 @@ void main() {
     renderer.getClearColor(altBg.c); const alpha = renderer.getClearAlpha();
     scene.background = null; renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = false;
     renderer.setClearColor(0x000000, 0);
-    scene.overrideMaterial = matA; renderer.setRenderTarget(rtA); renderer.clear(); renderer.render(scene, ortho);
-    scene.overrideMaterial = matB; renderer.setRenderTarget(rtB); renderer.clear(); renderer.render(scene, ortho);
-    scene.overrideMaterial = ov; scene.background = bg; renderer.setRenderTarget(ziel0);
-    renderer.setClearColor(altBg.c, alpha);
-    renderer.shadowMap.autoUpdate = sAuto; renderer.shadowMap.needsUpdate = sNeu;
+    try {
+      scene.overrideMaterial = kartenMaterial;
+      renderer.setRenderTarget(ziel);
+      if (!renderer.autoClear || !renderer.autoClearColor || !renderer.autoClearDepth) renderer.clear();
+      renderer.render(scene, ortho);
+    } finally {
+      scene.overrideMaterial = ov; scene.background = bg; renderer.setRenderTarget(ziel0);
+      renderer.setClearColor(altBg.c, alpha);
+      renderer.shadowMap.autoUpdate = sAuto; renderer.shadowMap.needsUpdate = sNeu;
+    }
     hatKarte = true; karteT = 0; schmutzig = false;
   }
 
@@ -360,11 +385,11 @@ void main() {
   /** Gelände hat sich geändert (Kacheln getauscht, gegraben) → Höhenkarte bald neu. */
   const neu = () => { schmutzig = true; };
   function setzeStufe(n) { if (n !== stufe) baueRinge(n); }
-  function dispose() { baueRinge(0); matA.dispose(); matB.dispose(); scene.remove(gruppe); }
+  function dispose() { baueRinge(0); kartenMaterial.dispose(); scene.remove(gruppe); }
   return { update, neu, setzeStufe, dispose, gruppe, get info() {
     let dr = 0;
     let sicht = 0;
-    for (const r of ringe) { const n = r.n * r.halme * (2 * r.seg - 1); dr += n; if (r.mesh.visible) sicht += n; }
+    for (const r of ringe) { dr += r.dreiecke; if (gruppe.visible && r.mesh.visible) sicht += r.dreiecke; }
     return { stufe, dreieckeMax: dr, dreieckeGezeichnet: sicht };
   } };
 }

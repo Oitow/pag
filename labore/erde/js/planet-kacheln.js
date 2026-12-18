@@ -6,14 +6,15 @@ import { streuKacheln, streueKachel, streuStufe } from './natur-streu.js?v=20261
 import { waehleKacheln, kachelMitte } from './planet-baum.js';
 import { bildPxProMeter } from '../../../engine/render/sichtgroessen-lod.js';
 import { P } from './planet-schalter.js';
-import { baueKachel, ZELLEN } from './kachel-bau.js';
+import { baueKachel, ZELLEN } from './kachel-bau.js?v=waldsicht1';
+import { begrenzeKachel } from './kachel-sicht.js';
 import { createKachelStrom } from './kachel-strom.js';
 import { createKachelDispatch } from './kachel-dispatch.js';
 import { createBodenNetz } from './boden-netz.js';
 import { createGehboden } from './planet-gehboden.js';
-import { GRAS_EBENE } from './gras-teppich.js';
+import { GRAS_EBENE } from './gras-teppich.js?v=waldsicht1';
 import { EBENE_FERN } from './fernschatten.js?v=20261210-perf1';
-import { baueFernmarken, createPlanetFernwald } from './planet-fernwald.js?v=20261212-j5';
+import { baueFernmarken, baueFernpunkte, createPlanetFernwald } from './planet-fernwald.js?v=waldsicht1';
 import { MARKEN_BLENDE, MARKEN_INDEX, STREU_FERN } from './waldmassstab.js';
 
 /**
@@ -34,7 +35,7 @@ export function createPlanetKacheln(k) {
 const welt = new THREE.Group();
 scene.add(welt);
 // ---------- Fernwald: Bäume als Punkte (Silhouette im Shader), hängen an ihrer Gelände-Kachel ----------
-const fernU = { uPixel: { value: 600 }, uNah: { value: 270 }, uMarkeNah: { value: STREU_FERN }, uMarkeBlende: { value: MARKEN_BLENDE }, uLicht: { value: new THREE.Color(1, 1, 1) }, uNebelDichte: { value: 0 }, uNebelFarbe: { value: new THREE.Color() }, uSonneV: { value: new THREE.Vector3(0, 1, 0) }, uSonneFarbe: { value: new THREE.Color() }, uPlanetCam: wasserU.wasserCam };
+const fernU = { uLodPixel: { value: 600 }, uPixel: { value: 600 }, uNah: { value: 270 }, uMarkeNah: { value: STREU_FERN }, uMarkeBlende: { value: MARKEN_BLENDE }, uLicht: { value: new THREE.Color(1, 1, 1) }, uNebelDichte: { value: 0 }, uNebelFarbe: { value: new THREE.Color() }, uSonneV: { value: new THREE.Vector3(0, 1, 0) }, uSonneFarbe: { value: new THREE.Color() }, uPlanetCam: wasserU.wasserCam };
 const fernMat = createPlanetFernwald(fernU);
 const markenMat = createPlanetFernwald(fernU, { marken: true });
 const markenMeshes = new Set();
@@ -63,6 +64,20 @@ const GROB_IDX = (() => {
   }
   return new Uint16Array(idx);
 })();
+// Erst nach der normalen Kugelprüfung, nur für die Perspektivkamera.
+// Nach dem Zeichnen wieder freigeben, damit Schatten und Graskarte alles sehen.
+const sicht = new THREE.Frustum(), vp = new THREE.Matrix4();
+let letztesBild = -1;
+function vorBoden(renderer, scene, kamera, geo) {
+  if (!kamera.isPerspectiveCamera) return;
+  if (letztesBild !== renderer.info.render.frame) {
+    letztesBild = renderer.info.render.frame;
+    sicht.setFromProjectionMatrix(vp.multiplyMatrices(kamera.projectionMatrix, kamera.matrixWorldInverse));
+  }
+  begrenzeKachel(geo, ZELLEN, this.userData.grenzen, this.position, sicht.planes);
+}
+function nachBoden() { this.geometry.setDrawRange(0, Infinity); }
+
 function erzeuge(d) {
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(d.pos, 3));
@@ -83,6 +98,11 @@ function erzeuge(d) {
   m.layers.enable(GRAS_EBENE);   // Höhenkarte des Gras-Teppichs liest nur die Gelände-Kacheln
   m.castShadow = true;   // nah: feine Kacheln (Böschungen, Grubenränder) in die Sonnenkarte
   m.userData = { mitte: d.mitte, L: d.L, netz: netzDaten(d) };
+  if (d.grenzen) {
+    m.userData.grenzen = d.grenzen;
+    m.onBeforeRender = vorBoden;
+    m.onAfterRender = nachBoden;
+  }
   m.visible = false;
   { // fern: Berge über den groben Stellvertreter in die Fernschatten-Karte (eigener Index je Kachel: dispose() löscht ihn mit)
     const sg = new THREE.BufferGeometry();
@@ -95,15 +115,8 @@ function erzeuge(d) {
     m.add(stell);
   }
   if (d.baeume) {
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.BufferAttribute(d.baeume.pos, 3));
-    const ga = new THREE.InterleavedBuffer(d.baeume.groesse, 2);
-    g.setAttribute('groesse', new THREE.InterleavedBufferAttribute(ga, 1, 0));
-    g.setAttribute('art', new THREE.InterleavedBufferAttribute(ga, 1, 1));
-    g.setAttribute('farbe', new THREE.BufferAttribute(d.baeume.farbe, 3, true));
-    if (d.baeume.klima) g.setAttribute('jzKlima', new THREE.BufferAttribute(d.baeume.klima, 3));   // Jahreszeiten
-    g.computeBoundingSphere();
-    const punkte = new THREE.Points(g, fernMat);
+    const punkte = baueFernpunkte(d.baeume, fernMat);
+    m.userData.fernwald = punkte;
     m.add(punkte);
   }
   if (d.marken) {
@@ -160,7 +173,7 @@ function workerVerloren(w) {
 function starteWorker() {
   const n = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 4) - 1));
   for (let i = 0; i < n; i++) try {
-    const w = new Worker(new URL('./kachel-worker.js?v=20261212-funde', import.meta.url), { type: 'module' });
+    const w = new Worker(new URL('./kachel-worker.js?v=waldsicht1', import.meta.url), { type: 'module' });
     w.offen = new Map();
     w.onmessage = ({ data: d }) => {
       if (!z.worker.includes(w)) return;
@@ -200,7 +213,7 @@ function dispatchBau(budgetMs) {
   while (performance.now() - t0 < budgetMs && (a = dispatch.nimm())) {
     if (a.art === 'streu') streuFertig(streueKachel(a.k, k.planet, { waldboden: WALDRAND.neu }));
     else {
-      const t = performance.now(), d = baueKachel(a.k, k.planet, ZELLEN, WALDERDE);
+      const t = performance.now(), d = baueKachel(a.k, k.planet, ZELLEN, WALDERDE, true);
       z.bauMs += performance.now() - t; z.bauN++;
       strom.fertigGebaut(a.k.key, d);
     }
@@ -209,6 +222,8 @@ function dispatchBau(budgetMs) {
 // ---------- Natur: Streu-Kacheln (~80 m) rund um die Kamera ----------
 const STREU_L = streuStufe(R);
 const streuDa = new Map(), streuLaeuft = new Set();
+const streuFokus = new THREE.Vector3(Infinity,0,0);
+let letzterRadius = 0, naechsteStreu = 0, streuListe = [];
 function streuFertig(d) {
   streuLaeuft.delete(d.key);
   if (!z.streuWunsch.has(d.key)) return;
@@ -216,15 +231,22 @@ function streuFertig(d) {
   z.naturNeuSeit ??= performance.now();
 }
 function streuen(wunsch) {
+  streuListe = wunsch;
+  naechsteStreu = 0;
   z.streuWunsch = new Map(wunsch.map(k => [k.key, k]));
   for (const key of streuLaeuft) {
     const k = z.streuWunsch.get(key);
     if (k) dispatch.prioritaet('s:' + key, k);
     else if (dispatch.streiche('s:' + key)) streuLaeuft.delete(key);
   }
-  for (const k of wunsch) {
+  streuNachladen();
+}
+// Erst nach Bewegung neu sortieren. Bei ruhender Kamera weiterhin alle
+// ausstehenden Aufträge abholen, ohne die ganze Kugel erneut abzusuchen.
+function streuNachladen() {
+  while (naechsteStreu < streuListe.length && streuLaeuft.size < 8) {
+    const k = streuListe[naechsteStreu++];
     if (streuDa.has(k.key) || streuLaeuft.has(k.key)) continue;
-    if (streuLaeuft.size >= 8) break;
     streuLaeuft.add(k.key);
     dispatch.einfuegen('s:' + k.key, k, 'streu');
   }
@@ -269,7 +291,11 @@ function streuen(wunsch) {
     const naturAn = hoeheBoden < 1200 && !stufenFarben;
     if (wahlT === 0 && naturAn) {
       const streuRadius = Math.max(330, STREU_FERN * G_OPT.natur + 10);
-      streuen(streuKacheln([cam.x, cam.y, cam.z], R, STREU_L, streuRadius));
+      if (!streuListe.length || letzterRadius !== streuRadius || cam.distanceToSquared(streuFokus) > 16) {
+        letzterRadius = streuRadius;
+        streuFokus.copy(cam);
+        streuen(streuKacheln([cam.x, cam.y, cam.z], R, STREU_L, streuRadius + 5));
+      } else streuNachladen();
     }
     if (!naturAn && z.streuWunsch.size) streuen([]);
     dispatchBau(geladen ? 8 : 30);
@@ -283,8 +309,16 @@ function streuen(wunsch) {
     const tv = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)), diag = Math.atan(Math.hypot(tv, tv * camera.aspect));
     camera.getWorldDirection(naturBlick.dir);
     naturBlick.cos = Math.cos(Math.min(Math.PI * 0.95, diag + 0.52));
+    // Beim Drehen des Geräts kann der Spieler völlig still stehen. Trotzdem
+    // müssen die Instanzen zum neuen Blickkegel und zur Bildhöhe passen.
+    if (naturBlick.hoehe !== innerHeight || naturBlick.breite !== innerWidth) {
+      naturBlick.hoehe = innerHeight;
+      naturBlick.breite = innerWidth;
+      natur.neu();
+    }
+    fernU.uLodPixel.value = bildPxProMeter(innerHeight, camera.fov);
     if (P.get('waldpixel') !== '0') {
-      naturBlick.projektion = bildPxProMeter(innerHeight, camera.fov);
+      naturBlick.projektion = fernU.uLodPixel.value;
       naturBlick.waldBudget = Math.round(300_000 * G_OPT.natur ** 2);
     }
   }

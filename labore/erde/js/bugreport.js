@@ -13,6 +13,7 @@ export function bugreport(daten) {
     const xyz = v => v.toArray().map(n => n.toFixed(2)).join(' / ');
     const hud = document.getElementById('ortInfo');
     const anzeige = hud?.getClientRects().length ? hud.textContent.trim() : '';
+    const stufen = natur.stufenZahl?.(), gras = d.grasTeppich?.info;
     const text = [
       'PAG · Wildgrund · Bugreport',
       'Seed ' + seed + ' · Start ' + ort + ' · Grafik ' + grafik.stufe,
@@ -24,6 +25,8 @@ export function bugreport(daten) {
       'Sichtweite ' + (d.weite > 0 ? d.weite + ' m' : 'automatisch') + ' · ' + d.person + '. Person',
       'Kacheln ' + info.angezeigt + ' sichtbar · ' + info.laufend + ' im Bau · ' + info.offen + ' offen · Worker ' + d.worker,
       'Natur ' + natur.info.anzahl + ' Objekte · ' + natur.info.dreiecke + ' Dreiecke',
+      stufen && 'Natur-LOD · nah ' + (stufen.nah ?? 0) + ' · mittel ' + (stufen.mittel ?? 0) + ' · weit ' + (stufen.weit ?? 0) + ' · fern ' + (stufen.fern ?? 0) + ' · Baum-Atlas ' + natur.info.atlasStand,
+      gras && 'Gras · ' + gras.dreieckeGezeichnet + ' von ' + gras.dreieckeMax + ' Dreiecken · Stufe ' + gras.stufe,
       physik && 'Physik ' + physik.ms.toFixed(2) + ' ms · ' + physik.anzahl + ' Körper · ' + physik.wach + ' wach',
       d.ort + (spieler.gehen ? '' : ' · Flug'),
       zw.text(oben) + ' · Zeit ' + zw.tempo + '×',

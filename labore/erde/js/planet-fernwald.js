@@ -6,13 +6,16 @@ import * as THREE from 'three';
 import { DUNST_GLSL, DUNST_U } from './dunst.js?v=20261212-dunst2';
 import { UEBER_FRAG_KOPF } from '../../../engine/render/ueberblenden.js';
 import { uJahr, PHAENOLOGIE_GLSL } from './jahreszeit.js';
+import { WALD_UEBERGANG, waldAusblendMitte } from './wald-lod.js';
+
+const ende = (waldAusblendMitte(1) + 12) / WALD_UEBERGANG;
 
 const vertexShader = `
 attribute float groesse;
 attribute float art;
 attribute vec3 farbe;
 attribute vec3 jzKlima;
-uniform float uPixel, uNah, uMarkeNah, uMarkeBlende, uJahr;
+uniform float uPixel, uLodPixel, uNah, uMarkeNah, uMarkeBlende, uJahr;
 uniform vec3 uPlanetCam;
 varying vec3 vFarbe, vRicht, vProfil, vOben;
 varying vec4 vJz;
@@ -20,6 +23,8 @@ ${PHAENOLOGIE_GLSL}
 #ifdef WALDMARKEN
 attribute vec3 markeMitte;
 varying vec2 vBild;
+#else
+attribute float reichweite;
 #endif
 #include <common>
 #include <logdepthbuf_pars_vertex>
@@ -31,21 +36,33 @@ void main() {
   vec3 mitte = position;
   #endif
   vec4 mv = modelViewMatrix * vec4(mitte, 1.0);
-  float abstand = length(mv.xyz);
-  float pixel = groesse * uPixel / max(abstand, 1.0);
-  vec3 welt = (modelMatrix * vec4(mitte, 1.0)).xyz + uPlanetCam;
-  vec3 oben = mat3(viewMatrix) * normalize(welt);
+  // Instanzen und CPU-Auswahl messen ab dem Spieler. Die Schulterkamera
+  // darf den Wechsel bei einem Schwenk nicht um mehrere Meter verschieben.
+  vec3 relativ = (modelMatrix * vec4(mitte, 1.0)).xyz;
+  float abstand = length(relativ);
+  #ifndef WALDMARKEN
+  // Die logische Bildhöhe bleibt auch beim Umschalten der Auto-Auflösung gleich.
+  if (abstand > reichweite * uLodPixel) {
+    gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+    gl_PointSize = 1.0;
+    return;
+  }
+  #endif
+  vec3 senkrecht = normalize(relativ + uPlanetCam);
+  vec3 oben = mat3(viewMatrix) * senkrecht;
+  // Beim Überflug muss wie bei den Nahbäumen der Stammfuß die Übergabe auslösen.
+  float fussAbstand = length(relativ - senkrecht * groesse * 0.45);
   #ifdef WALDMARKEN
-  float variante = fract(dot(normalize(welt), vec3(1901.71, 3837.69, 5871.37)));
-  float fussAbstand = length(mv.xyz - oben * groesse * 0.45);
+  float variante = fract(dot(senkrecht, vec3(1901.71, 3837.69, 5871.37)));
   float deckung = smoothstep(uMarkeNah - uMarkeBlende, uMarkeNah, fussAbstand);
   #else
-  float variante = fract(dot(mitte, vec3(0.1031, 0.11369, 0.13787)));
-  float deckung = smoothstep(uNah * 0.97, uNah * 1.16, abstand);
+  // Die lokale Position springt bei einer Kachelteilung, Höhe und Färbung bleiben.
+  float variante = fract(groesse * 0.3791 + farbe.g * 23.17);
+  float deckung = smoothstep(uNah, uNah * ${ende.toFixed(7)}, fussAbstand);
   #endif
-  // Winzige Punkte (1–3 px) blenden je ganzem Punkt aus, nicht je Pixel: Pixel-Dither
-  // auf 2-px-Punkten flimmert bei niedriger Auflösung als helles Gesprenkel im Nebel.
-  if (fract(variante * 97.31 + 0.137) > smoothstep(1.2, 3.0, pixel)) deckung = 0.0;
+  #ifdef WALDMARKEN
+  if (fract(variante * 97.31 + 0.137) > smoothstep(1.2, 3.0, groesse * uLodPixel / max(abstand, 1.0))) deckung = 0.0;
+  #endif
   if (deckung < 0.015) {
     gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
     gl_PointSize = 1.0;
@@ -60,7 +77,6 @@ void main() {
   bildOben = length(bildOben) > 0.01 ? normalize(bildOben) : vec2(0.0, 1.0);
   vOben = vec3(bildOben, clamp(laenge, 0.0, 1.0));
   vProfil = vec3(variante, art, deckung);
-  vFarbe = farbe;
   // Jahreszeit je Punkt: (laub, herbst, –, schnee); nur Laub-Punkte (art 1) werfen Laub ab und färben sich
   vec4 jzP = dot(jzKlima, jzKlima) < 1e-8 ? vec4(1.0, 0.0, 0.0, 0.0) : jzPhaeno(jzKlima, uJahr);
   float jzLw = art > 0.5 && art < 1.5 ? 1.0 : 0.0;
@@ -68,13 +84,25 @@ void main() {
   float jzL = clamp(jzP.x + (variante - 0.5) * 1.2 * jzP.x * (1.0 - jzP.x), 0.0, 1.0);
   float jzH = clamp(jzP.y + (variante - 0.5) * 1.2 * jzP.y * (1.0 - jzP.y), 0.0, 1.0);
   vJz = vec4(mix(1.0, jzL, jzLw), jzH * jzLw, 0.0, jzP.w);
+  // Die ganze Krone teilt die Farbe. Herbsttönung nur einmal pro Baum auswerten.
+  if (art < 0.5) {
+    vFarbe = farbe * vec3(0.89, 0.98, 1.05);
+  } else {
+    vec3 blaetter = farbe * mix(vec3(0.85, 0.95, 1.06), vec3(1.08, 0.93, 0.82), variante);
+    // Herbst: Ton je Baum zwischen Gelb und Rot (wie die Fotos, hier im Ausgaberaum), Helligkeit bleibt; kahl: graubraune Zweige
+    vec3 herbstTon = pow(mix(vec3(0.86, 0.60, 0.10), vec3(0.72, 0.20, 0.06), variante), vec3(0.4545));
+    blaetter = mix(blaetter, herbstTon * (dot(blaetter, vec3(0.2126, 0.7152, 0.0722)) / dot(herbstTon, vec3(0.2126, 0.7152, 0.0722))), vJz.y * smoothstep(0.0, 0.06, blaetter.g - blaetter.r));   // nur grünes Laub
+    blaetter = mix(vec3(0.27, 0.245, 0.215), blaetter, vJz.x);
+    vFarbe = blaetter;
+  }
   vRicht = mv.xyz;
   #ifdef WALDMARKEN
   // Quads behalten auch nahe der Überblendzone ihre volle Größe. Punkt-Sprites sind auf 64 Pixel begrenzt.
   vBild = position.xy;
   mv.xy += position.xy * groesse;
   #else
-  gl_PointSize = clamp(pixel, 1.5, 64.0);
+  // Größe wie beim Quad aus der Kameratiefe. Sonst schrumpfen Bäume am Bildrand beim Schwenk.
+  gl_PointSize = clamp(groesse * uPixel / max(1.0, -mv.z), 1.0, 64.0);
   #endif
   gl_Position = projectionMatrix * mv;
   #include <logdepthbuf_vertex>
@@ -127,7 +155,8 @@ void main() {
 
   if (vProfil.y < 0.5) {
     // Gestaffelte Astkränze: von schmalen Fichten bis zu breiten, alten Tannen.
-    float etage = 1.0 - abs(fract(y * (5.0 + 3.0 * variante)) * 2.0 - 1.0);
+    float ast = y + abs(x - stammX) * (0.18 + 0.22 * variante) + 0.09 * x;
+    float etage = 1.0 - abs(fract(ast * (5.0 + 3.0 * variante)) * 2.0 - 1.0);
     float breite = (1.0 - y) * (0.27 + 0.20 * variante) * (0.68 + 0.32 * etage);
     float rand = abs(x - stammX) / max(0.015, breite);
     laub = step(0.15 + 0.12 * variante, y) * (1.0 - step(0.98, y)) * (1.0 - step(1.0, rand));
@@ -139,11 +168,13 @@ void main() {
     float kopf = kronenLappen(p, vec2(-0.075 + 0.12 * variante, 0.74), vec2(0.20, 0.23));
     float links = kronenLappen(p, vec2(-0.22 + 0.07 * variante, 0.53 + 0.17 * variante), vec2(0.17, 0.12 + 0.06 * variante));
     float rechtsA = kronenLappen(p, vec2(0.20, 0.66 - 0.18 * variante), vec2(0.18, 0.18));
-    float rand = min(kopf, min(links, rechtsA));
+    // Tieferer Austrieb zwischen den seitlichen Ästen bindet die Krone an den Stamm.
+    float innen = kronenLappen(p, vec2(0.0, 0.53), vec2(0.17, 0.18));
+    float rand = min(min(kopf, innen), min(links, rechtsA));
     laub = 1.0 - step(1.0 - 0.22 * kahl, rand);   // kahl: Krone dünner …
     // … und durchsichtig (nur das Zweiggerüst bleibt, Raster wie das Überblenden)
     if (kahl > 0.01 && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)) + 0.37)) > 1.0 - 0.55 * kahl) laub = 0.0;
-    relief = 0.18 * (1.0 - min(rand, 1.0));
+    relief = 0.25 * (1.0 - min(rand, 1.0)) - 0.07;
     schneeMuster = 0.22;
   } else {
     vec2 p = vec2(x - neigung * 0.82, y - 0.80);
@@ -165,13 +196,7 @@ void main() {
   // die Lichtseite bei einem Kamerawechsel und werden nicht tiefschwarz.
   float gipfel = smoothstep(0.28, 0.94, y);
   float licht = 0.76 + 0.24 * gipfel + relief + 0.43 * x * sonnenSeite;
-  vec3 nadeln = vFarbe * vec3(0.89, 0.98, 1.05);
-  vec3 blaetter = vFarbe * mix(vec3(0.85, 0.95, 1.06), vec3(1.08, 0.93, 0.82), variante);
-  // Herbst: Ton je Baum zwischen Gelb und Rot (wie die Fotos, hier im Ausgaberaum), Helligkeit bleibt; kahl: graubraune Zweige
-  vec3 herbstTon = pow(mix(vec3(0.86, 0.60, 0.10), vec3(0.72, 0.20, 0.06), variante), vec3(0.4545));
-  blaetter = mix(blaetter, herbstTon * (dot(blaetter, vec3(0.2126, 0.7152, 0.0722)) / dot(herbstTon, vec3(0.2126, 0.7152, 0.0722))), vJz.y * smoothstep(0.0, 0.06, blaetter.g - blaetter.r));   // nur grünes Laub
-  blaetter = mix(vec3(0.27, 0.245, 0.215), blaetter, vJz.x);
-  vec3 farbe = laub > 0.5 ? mix(nadeln, blaetter, min(1.0, vProfil.y)) * licht : vec3(0.17, 0.153, 0.126);
+  vec3 farbe = laub > 0.5 ? vFarbe * licht : vec3(0.17, 0.153, 0.126);
   farbe *= mix(vec3(0.87, 0.96, 1.09), vec3(1.11, 1.035, 0.93), gipfel);
   if (laub > 0.5) farbe = mix(farbe, vec3(0.78, 0.84, 0.92) * (0.85 + 0.25 * y), vJz.w * schneeMuster);   // Winter: weißlich
   // gleiche Kurve wie das Gelände, MIT Höhenabnahme: sonst leuchten ferne Bäume vom Berg aus weiß über dem Boden (Regen)
@@ -205,4 +230,61 @@ export function baueFernmarken(daten, material) {
     g.boundingSphere.radius = Math.max(g.boundingSphere.radius, max + daten.groesse[i * 2]);
   }
   return new THREE.Mesh(g, material);
+}
+
+// Ein fester, je Standort gestreuter Abbruch zwischen 1,2 und 3 CSS-Pixeln.
+// Umkehrung von smoothstep als kleine Tabelle, einmalig beim Laden.
+const schwelle = Float32Array.from({ length: 256 }, (_, i) =>
+  1.2 + 1.8 * (0.5 - Math.sin(Math.asin(1 - 2 * (i + 0.5) / 256) / 3)));
+
+export function baueFernpunkte(daten, material) {
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(daten.pos, 3));
+  const ga = new THREE.InterleavedBuffer(daten.groesse, 2);
+  g.setAttribute('groesse', new THREE.InterleavedBufferAttribute(ga, 1, 0));
+  g.setAttribute('art', new THREE.InterleavedBufferAttribute(ga, 1, 1));
+  g.setAttribute('farbe', new THREE.BufferAttribute(daten.farbe, 3, true));
+  if (daten.klima) g.setAttribute('jzKlima', new THREE.BufferAttribute(daten.klima, 3));   // Jahreszeiten
+  g.computeBoundingSphere();
+  const punkte = new THREE.Points(g, material);
+  // Nach Reichweite gruppierter Index. Die Kachel hat höchstens 32 × 32 × 3 Punkte.
+  // Position, Klimadaten und Farbe behalten die Reihenfolge aus dem Worker.
+  const n = g.attributes.position.count;
+  const reichweite = new Float32Array(n);
+  let max = 0, hoehe = 0;
+  for (let i = 0; i < n; i++) {
+    const h = daten.groesse[i * 2];
+    hoehe = Math.max(hoehe, h);
+    const wurf = h * 0.3791 + daten.farbe[i * 3 + 1] * (23.17 / 255);
+    const zufall = (wurf - Math.floor(wurf)) * 97.31 + 0.137;
+    reichweite[i] = h / schwelle[Math.floor(zufall * 256) & 255];
+    max = Math.max(max, Math.floor(reichweite[i]));
+  }
+  const gruppen = new Uint16Array(max + 1), index = new Uint16Array(n);
+  for (let i = 0; i < n; i++) gruppen[Math.floor(reichweite[i])]++;
+  let start = 0;
+  for (let i = max; i >= 0; i--) {
+    const anzahl = gruppen[i];
+    gruppen[i] = start;
+    start += anzahl;
+  }
+  for (let i = 0; i < n; i++) index[gruppen[Math.floor(reichweite[i])]++] = i;
+  g.setIndex(new THREE.BufferAttribute(index, 1));
+  g.setAttribute('reichweite', new THREE.BufferAttribute(reichweite, 1));
+  punkte.userData.gruppen = gruppen;
+  punkte.userData.fussRadius = g.boundingSphere.radius + hoehe * 0.45;
+  return punkte;
+}
+
+// Nur bis zum vorderen Rand der Hüllkugel ausschließen. Der Shader prüft den Rest
+// punktgenau. Keine Neusortierung und kein Puffer-Upload beim Flug.
+export function sichteFernpunkte(punkte, versatz, lodPixel, nahwald = 0) {
+  const g = punkte.geometry, { center, radius } = g.boundingSphere;
+  const x = center.x + versatz.x, y = center.y + versatz.y, z = center.z + versatz.z;
+  const abstand = Math.sqrt(x * x + y * y + z * z);
+  const nah = Math.max(0, abstand - radius - 0.1);
+  const innen = abstand + punkte.userData.fussRadius + 0.1 < nahwald;
+  const anzahl = innen ? 0 : punkte.userData.gruppen[Math.floor(nah / lodPixel)] ?? 0;
+  punkte.visible = anzahl > 0;
+  g.setDrawRange(0, anzahl);
 }
