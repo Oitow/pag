@@ -40,7 +40,7 @@ export function createSpielerfigur(welt) {
   const fuss = new THREE.Vector3(), vorher = new THREE.Vector3(), quer = new THREE.Vector3(), m = new THREE.Matrix4();
   const handL = new THREE.Vector3(), handR = new THREE.Vector3();
   const richtung = new THREE.Vector3(0, 0, 1);
-  let erstes = true, vornBis = 0;
+  let erstes = true, vornBis = 0, beugen = 0, heben = 0;
   // Dienst für Kampf und Fackel (Verträge: docs/plaene/NACHT-GEGNER.md §3). Wirkt auch in der Ich-Sicht (Figur dann unsichtbar).
   // hand = 'handL' | 'handR'. axtAus = true blendet das Beil der rechten Hand aus (z. B. wenn dort eine Waffe hängt).
   const figur = {
@@ -65,7 +65,7 @@ export function createSpielerfigur(welt) {
     huelle.visible = zeigen;
     if (!zeigen) kontakt.update(null, false);
     const wagen = welt.dienste.zugwagen;
-    axt.visible = !wagen?.zug && !figur.axtAus && (welt.inventar.zaehle?.('axt') > 0 || welt.inventar.zaehle?.('eisenaxt') > 0 || welt.inventar.zaehle?.('kupferaxt') > 0);
+    axt.visible = !welt.dienste.eimer && !wagen?.zug && !figur.axtAus && (welt.inventar.zaehle?.('axt') > 0 || welt.inventar.zaehle?.('eisenaxt') > 0 || welt.inventar.zaehle?.('kupferaxt') > 0);
     vornBis = Math.max(0, vornBis - dt);
     if (!zeigen) { erstes = true; return; }
     // Füße: unter dem Auge entlang der Ortsnormale
@@ -83,6 +83,8 @@ export function createSpielerfigur(welt) {
       else richtung.lerp(welt.vorn, Math.min(1, dt * 3)).projectOnPlane(welt.oben).normalize();
     } else richtung.copy(welt.vorn);
     if (wagen?.zug && wagen.richtung.lengthSq() > .1) richtung.copy(wagen.richtung).projectOnPlane(welt.oben).normalize();
+    const griff = welt.dienste.eimer?.griffRichtung;
+    if (griff) richtung.copy(griff);
     erstes = false;
     vorher.copy(fuss);
     zustand.amBoden = sp.amBoden || sp.schwimmt;
@@ -105,6 +107,22 @@ export function createSpielerfigur(welt) {
       sockel.handL.getWorldPosition(handL).sub(welt.anker.position);
       sockel.handR.getWorldPosition(handR).sub(welt.anker.position);
       wagen.handlage(handL, handR);
+    }
+    const eimer = welt.dienste.eimer;
+    if (eimer) {
+      const { knochen: k, sockel } = modell.rig;
+      const folge = 1 - Math.exp(-13 * dt);
+      beugen += (Number(eimer.tauchen) - beugen) * folge;
+      heben += (Number(eimer.giessen) - heben) * folge;
+      // Beim Vornüberbeugen muss die Schulter die Rumpfdrehung ausgleichen.
+      k.basis.position.y -= .27 * beugen;
+      k.torso.rotation.x += .68 * beugen;
+      for (const bein of [k.huefteL, k.huefteR]) bein.rotation.x -= .87 * beugen;
+      for (const knie of [k.knieL, k.knieR]) knie.rotation.x += 1.6 * beugen;
+      k.schulterR.rotation.set(-.2 - 1.12 * heben - 1.03 * beugen,0,-.39 + .15 * beugen);
+      k.ellbogenR.rotation.set(-.19,0,0);
+      sockel.handR.getWorldPosition(handR).sub(welt.anker.position);
+      eimer.handlage(handR);
     }
     modell.updateGesicht?.(dt);
   }

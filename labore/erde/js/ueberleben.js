@@ -19,7 +19,8 @@ export function createUeberleben(welt) {
   const P = new URLSearchParams(globalThis.location?.search || '');
   if (P.get('ueberleben') === 'aus') return { name: 'ueberleben', update() {}, dispose() {} };
 
-  const z = neuerZustand();
+  const hardcore = P.get('ort') === 'hardcore';
+  const z = neuerZustand(hardcore ? {wasser:.29, satt:.54} : {});
   const zufall = rng(hashSeed(welt.seed ?? 1, 'ueberleben'));
   const startWerte = () => {
     const w = (k) => (P.has(k) && Number.isFinite(+P.get(k)) ? Math.max(0, Math.min(1, +P.get(k))) : null);
@@ -83,6 +84,13 @@ export function createUeberleben(welt) {
 
   welt.dienste.ueberleben = {
     schaden, heile,
+    trinkeLiter(liter) {
+      if (!darf() || !(liter > 0)) return 0;
+      const menge = Math.min(liter, (1 - z.wasser) * 2);
+      z.wasser += menge / 2;
+      return menge;
+    },
+    get todesgrund() { return letzterGrund; },
     iss: (id) => !!esse(id)?.ok,
     get leben() { return z.leben; },
     get satt() { return z.satt; },
@@ -129,7 +137,7 @@ export function createUeberleben(welt) {
     const dh = uhrVorher == null ? 0 : jetzt - uhrVorher;
     uhrVorher = jetzt;
     schadenBlitz = Math.max(0, schadenBlitz - dt * 1.2);
-    if (ohnmacht > 0) { ohnmacht -= dt; if (ohnmacht <= 0) aufwachen(); zeigeRand(); return; }
+    if (ohnmacht > 0) { if (hardcore) return; ohnmacht -= dt; if (ohnmacht <= 0) aufwachen(); zeigeRand(); return; }
     const sp = welt.spieler();
     if (!sp.gehen) { zeigeRand(); return; }
 
@@ -144,6 +152,10 @@ export function createUeberleben(welt) {
     { const c = welt.cam, l = c.length() || 1, pr = welt.planet.probe(c.x / l, c.y / l, c.z / l, 0.5);
       if (pr.lava > 0.3 && l - welt.R - pr.h < 3) schaden(40 * dt, 'Lava'); }
     if (dh > 0 && dh <= MAX_DH) {
+      if (hardcore) {
+        z.wasser = Math.max(0, z.wasser - dh * (.06 + (d.eimer?.anstrengung || 0) * .12));
+        z.satt = Math.max(0, z.satt - dh * .035);
+      }
       const gruende = schritt(z, dh, { tGefuehlt, schwimmt: sp.schwimmt, wasserTiefe: d.wasserAmSpieler?.tiefe ?? 0, regen: dach ? 0 : W.regen, feuer });
       if (gruende.length) { letzterGrund = gruende[0]; pruefeTod(); }
     } else z.tGefuehlt = tGefuehlt;
@@ -158,6 +170,7 @@ export function createUeberleben(welt) {
       if (was !== 'nehmen' || ohnmacht > 0) return null;
       const w = wasserBei(ziel);
       if (!w) return null;
+      if (hardcore) return { ok:false, text:'Rohwasser zuerst am Feuer abkochen' };
       return trinke(z, w.meer);
     },
     hud() {

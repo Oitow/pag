@@ -454,3 +454,21 @@ body :is(#tagebuch,#herstellen) :is(.ziel,.zeile){border-radius:4px}
  #startwahl header{margin-inline:-10px}
  #startwahl button[aria-pressed=true]:before{left:4px;width:4px;height:4px}
 }
+
+/* Tragwasser – die Hand bleibt frei von Werkzeug- und Testschaltern. */
+body.tragwasser :is(#bGehen,#tbZeile,#merkBestand,#hilfe,#bZeit,#bReset,#bZauber,#bZauberFach,#bElemente,#bTempoFix,#unten,#bPerson,#menue details:nth-of-type(n+3),#zauberFach,#hochrunter,#ziel){display:none!important}
+.tragwasser #eimerstand{background:var(--glas);color:var(--text);border-left:2px solid var(--bern);padding:9px 13px;border-radius:4px 12px 12px 4px;box-sizing:border-box;max-width:100%;font:600 13px/1.45 system-ui;font-variant-numeric:tabular-nums}
+#eimerstand strong{color:var(--bern);font:18px Georgia,serif}
+#eimerstand div{height:4px;background:#ffffff30;margin:6px 0}
+#eimerstand i{display:block;height:100%;background:#79dcd8}
+#eimerstand small{display:block;font-size:12px;color:#b8dedd}
+.tragwasser #kontext #schoepfen{background:#efd099;color:#282419;border:1px solid #fff2c7;font-weight:700;min-width:120px;box-shadow:0 3px 14px #0005}
+#tragtempo[aria-pressed=true]{color:var(--bern);border-color:var(--bern)}
+#tragende{background:#14231f;color:#ede2c9;border:1px solid var(--bern);border-radius:14px;padding:24px}
+#tragende::backdrop{background:#071410ac}
+@media(any-pointer:fine){#schoepfen:after{content:"  [R]"}#tragtempo:after{content:"  [H]"}}
+.tragwasser #eimerstand{background:rgba(12,28,25,.92)}
+.tragwasser .kampfKn{gap:4px;bottom:calc(var(--leiste) + var(--unten) + 154px)}
+.tragwasser .kampfKn button{width:44px;height:44px;font-size:19px}
+@media(max-height:570px){body.tragwasser .kampfKn{bottom:calc(var(--leiste) + var(--unten) + 16px);right:96px;flex-direction:row}
+.tragwasser #minikarte{display:none!important}.tragwasser #eimerstand{padding:5px 10px}}
