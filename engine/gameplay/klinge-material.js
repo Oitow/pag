@@ -4,7 +4,7 @@
  * @api      KLINGE_MATERIAL ; klingeMaterial(name) -> eintrag ; KLINGE_WAFFEN
  * @beispiel
  *   import { klingeMaterial, KLINGE_WAFFEN } from '../../engine/gameplay/klinge-material.js';
- *   const m = klingeMaterial('holz');      // { haerte: 0.45, widerstand: 7, abtrennen: 26, abprall: 0.35, stecken: true, funken: false, klang: 'holz', … }
+ *   const m = klingeMaterial('holz');      // { haerte: 0.45, widerstand: 7, abtrennen: 20, abprall: 0.35, stecken: true, funken: false, klang: 'holz', … }
  *   const wucht = geschwindigkeit * KLINGE_WAFFEN.schwert.masse;
  * @tags     kampf, klinge, schwert, material, haerte, schnitt, abprall, daten
  * @version  1.0.0
@@ -26,9 +26,9 @@
  */
 export const KLINGE_MATERIAL = Object.freeze({
   fleisch: Object.freeze({ haerte: 0.15, widerstand: 2.5, abtrennen: 13, abprall: 0.1, bremse: 0.3, stecken: false, schneidbar: true, funken: false, partikel: 'spritzer', klang: 'fleisch', deckel: 0x6a2a24 }),
-  leder: Object.freeze({ haerte: 0.3, widerstand: 5, abtrennen: 16, abprall: 0.2, bremse: 0.4, stecken: false, schneidbar: true, funken: false, partikel: 'staub', klang: 'dumpf', deckel: 0x7a5236 }),
-  stroh: Object.freeze({ haerte: 0.05, widerstand: 1.5, abtrennen: 5, abprall: 0.05, bremse: 0.15, stecken: false, schneidbar: true, funken: false, partikel: 'stroh', klang: 'stroh', deckel: 0xd8b860 }),
-  holz: Object.freeze({ haerte: 0.45, widerstand: 7, abtrennen: 26, abprall: 0.35, bremse: 0.9, stecken: true, schneidbar: true, funken: false, partikel: 'splitter', klang: 'holz', deckel: 0xc89a62 }),
+  leder: Object.freeze({ haerte: 0.3, widerstand: 5, abtrennen: 14, abprall: 0.2, bremse: 0.4, stecken: false, schneidbar: true, funken: false, partikel: 'staub', klang: 'dumpf', deckel: 0x7a5236 }),
+  stroh: Object.freeze({ haerte: 0.05, widerstand: 1.5, abtrennen: 4, abprall: 0.05, bremse: 0.15, stecken: false, schneidbar: true, funken: false, partikel: 'stroh', klang: 'stroh', deckel: 0xd8b860 }),
+  holz: Object.freeze({ haerte: 0.45, widerstand: 7, abtrennen: 20, abprall: 0.35, bremse: 0.9, stecken: true, schneidbar: true, funken: false, partikel: 'splitter', klang: 'holz', deckel: 0xc89a62 }),
   metall: Object.freeze({ haerte: 0.95, widerstand: 60, abtrennen: Infinity, abprall: 0.6, bremse: 1, stecken: false, schneidbar: false, funken: true, partikel: 'funken', klang: 'metall', deckel: 0x9aa0a8 }),
   stein: Object.freeze({ haerte: 1, widerstand: Infinity, abtrennen: Infinity, abprall: 0.7, bremse: 1, stecken: false, schneidbar: false, funken: true, partikel: 'funken', klang: 'stein', deckel: 0x8a8680 }),
 });

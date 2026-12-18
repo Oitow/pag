@@ -17,11 +17,11 @@ import { rng } from '../core/rng.js';
 
 /** Je Art: anzahl (bei staerke 1), tempo [min,max] m/s, leben [min,max] s, schwer (m/s²), luft (Bremsung 1/s), groesse (m), farben, leuchtet, flattert. */
 export const FUNKEN_ARTEN = Object.freeze({
-  funken: { anzahl: 16, tempo: [2.5, 7], leben: [0.18, 0.5], schwer: 9.8, luft: 1.2, groesse: 0.028, farben: [0xfff3b0, 0xffc040, 0xff8a20], leuchtet: true, kegel: 0.9 },
-  splitter: { anzahl: 10, tempo: [1.2, 3.5], leben: [0.7, 1.3], schwer: 9.8, luft: 0.8, groesse: 0.03, farben: [0xb07c46, 0x8a5a30, 0xd8b080], leuchtet: false, kegel: 0.8 },
-  stroh: { anzahl: 18, tempo: [0.8, 2.6], leben: [1.1, 2.0], schwer: 2.2, luft: 2.8, groesse: 0.034, farben: [0xe8cc70, 0xcfa848, 0xf4e0a0], leuchtet: false, kegel: 1.2, flattert: true },
-  spritzer: { anzahl: 7, tempo: [0.8, 2.2], leben: [0.35, 0.6], schwer: 9.8, luft: 1.5, groesse: 0.026, farben: [0x4a1814, 0x5c221c, 0x3a1410], leuchtet: false, kegel: 0.7 },
-  staub: { anzahl: 8, tempo: [0.3, 0.9], leben: [0.5, 0.8], schwer: -0.3, luft: 2.5, groesse: 0.05, farben: [0x9a8c78, 0x7c705e], leuchtet: false, kegel: 1.4 },
+  funken: { anzahl: 16, tempo: [2.5, 7], leben: [0.18, 0.5], schwer: 9.8, luft: 1.2, groesse: 0.013, farben: [0xfff3b0, 0xffc040, 0xff8a20], leuchtet: true, kegel: 0.9 },
+  splitter: { anzahl: 10, tempo: [1.2, 3.5], leben: [0.7, 1.3], schwer: 9.8, luft: 0.8, groesse: 0.016, farben: [0xb07c46, 0x8a5a30, 0xd8b080], leuchtet: false, kegel: 0.8 },
+  stroh: { anzahl: 18, tempo: [0.8, 2.6], leben: [1.1, 2.0], schwer: 2.2, luft: 2.8, groesse: 0.018, farben: [0xe8cc70, 0xcfa848, 0xf4e0a0], leuchtet: false, kegel: 1.2, flattert: true },
+  spritzer: { anzahl: 7, tempo: [0.8, 2.2], leben: [0.35, 0.6], schwer: 9.8, luft: 1.5, groesse: 0.014, farben: [0x4a1814, 0x5c221c, 0x3a1410], leuchtet: false, kegel: 0.7 },
+  staub: { anzahl: 8, tempo: [0.3, 0.9], leben: [0.5, 0.8], schwer: -0.3, luft: 2.5, groesse: 0.024, farben: [0x9a8c78, 0x7c705e], leuchtet: false, kegel: 1.4 },
 });
 
 const VERT = `

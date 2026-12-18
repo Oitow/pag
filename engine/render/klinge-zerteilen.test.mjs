@@ -8,8 +8,8 @@ test('Zylinder schräg zerteilt: zwei Hälften, beide mit geschlossenem Deckel',
   const { vorne, hinten } = zerteileGeometrie(geo, { punkt: { x: 0, y: 0.1, z: 0 }, normale: new THREE.Vector3(0.3, 1, 0).normalize() });
   assert.ok(vorne && hinten);
   for (const h of [vorne, hinten]) {
-    assert.equal(h.groups.length, 2, 'Oberfläche + Deckel');
-    assert.ok(h.groups[1].count >= 3 * 10, 'Deckel hat mindestens einen Fächer über alle Kanten');
+    const deckel = h.groups.find((gr) => gr.materialIndex === 3);
+    assert.ok(deckel && deckel.count >= 3 * 10, 'Deckel (Index nach Mantel/oben/unten) hat einen Fächer über alle Kanten');
     assert.equal(h.attributes.position.count, h.attributes.normal.count);
   }
   assert.ok(vorne.boundingBox.max.y > 0.45 && vorne.boundingBox.min.y > -0.1, 'vorne = obere Hälfte');

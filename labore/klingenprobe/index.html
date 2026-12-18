@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Klingenprobe</title>
+<meta name="description" content="Labor für den Klingen-Kampf: Klinge prallt ab, bleibt stecken, schneidet oder trennt ab.">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"}}</script>
+<style>
+  :root { --panel: rgba(20,18,16,.8); --text: #f0ebe2; --dim: #b4aa9a; --akzent: #e0a040; --rand: rgba(255,255,255,.14); }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #9cb4c8; color: var(--text); font: 14px/1.35 system-ui, -apple-system, "Segoe UI", sans-serif; touch-action: none; user-select: none; -webkit-user-select: none; }
+  #c { position: fixed; inset: 0; width: 100%; height: 100%; display: block; image-rendering: pixelated; }
+  .panel { background: var(--panel); border: 1px solid var(--rand); border-radius: 10px; }
+  #oben { position: fixed; top: max(8px, env(safe-area-inset-top)); left: 8px; right: 8px; display: flex; gap: 5px; flex-wrap: wrap; align-items: center; padding: 6px; }
+  #oben a { color: var(--dim); text-decoration: none; padding: 0 4px; }
+  button { font: inherit; color: var(--text); background: #2e2a26; border: 1px solid #4a443c; border-radius: 8px; padding: 6px 9px; min-height: 38px; cursor: pointer; }
+  button.an { background: #6a4a1e; border-color: var(--akzent); }
+  button:active { transform: translateY(1px); }
+  #unten { position: fixed; left: 8px; right: 8px; bottom: max(8px, env(safe-area-inset-bottom)); padding: 8px 10px; pointer-events: none; }
+  #ergTitel { font-weight: 700; font-size: 18px; color: var(--akzent); letter-spacing: .02em; }
+  #ergText { color: var(--text); font-size: 13px; min-height: 1.3em; }
+  #leiste { margin-top: 6px; height: 7px; background: #3a342c; border-radius: 4px; overflow: hidden; }
+  #ausdauer { height: 100%; width: 100%; background: #7cc060; transition: width .15s; }
+  #ausdauer.leer { background: #c0603c; }
+  #zielName { color: var(--dim); font-size: 12px; }
+  #hinweis { position: fixed; left: 50%; top: 42%; transform: translate(-50%, -50%); padding: 10px 14px; text-align: center; color: var(--dim); pointer-events: none; font-size: 13px; }
+  #hinweis[hidden] { display: none; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="oben" class="panel">
+  <a id="back" href="../../">← Spiele</a>
+  <button data-ort="stroh">Stroh</button>
+  <button data-ort="holz">Holz</button>
+  <button data-ort="stein">Stein</button>
+  <button data-ort="ruestung">Rüstung</button>
+  <button data-ort="gegner">Gegner</button>
+  <button id="flach" title="Flache Seite voran (F)">Flach</button>
+  <button id="neu" title="Ziel neu aufbauen">↺</button>
+</div>
+<div id="hinweis" class="panel">Wischen = Schlag · schnell = fester<br>Tippen = Klinge aus dem Holz ziehen</div>
+<div id="unten" class="panel">
+  <div id="ergTitel">Bereit</div>
+  <div id="ergText">Wisch über das Ziel.</div>
+  <div id="leiste"><div id="ausdauer"></div></div>
+  <div id="zielName"></div>
+</div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

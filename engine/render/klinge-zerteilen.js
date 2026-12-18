@@ -1,7 +1,7 @@
 /**
  * @modul    klinge-zerteilen
  * @zweck    Geometrie an einer Ebene in zwei Hälften schneiden (Dreiecke clippen, Schnittfläche mit Deckel füllen – eigene Material-Gruppe) und Glieder am Gelenk lösen (Stumpf-Deckel) – für Strohpuppe, Holzscheit, Kürbis, Figuren
- * @api      zerteileGeometrie(geo, ebene, opts) -> { vorne, hinten } ; zerteileMesh(mesh, ebeneWelt, { deckelMaterial }) -> [meshVorne, meshHinten] | null ; stumpfDeckel(radius, material, segmente?) -> THREE.Mesh ; loeseGlied(glied, { szene, deckelMaterial, radius, achse }) -> glied
+ * @api      zerteileGeometrie(geo, ebene, opts) -> { vorne, hinten, deckelIndex } ; zerteileMesh(mesh, ebeneWelt, { deckelMaterial }) -> [meshVorne, meshHinten] | null ; stumpfDeckel(radius, material, segmente?) -> THREE.Mesh ; loeseGlied(glied, { szene, deckelMaterial, radius, achse }) -> glied
  * @beispiel
  *   import { zerteileMesh, loeseGlied } from '../../engine/render/klinge-zerteilen.js';
  *   const teile = zerteileMesh(puppe, { punkt: e.ebene.punkt, normale: e.ebene.normale }, { deckelMaterial: strohDeckel });
@@ -13,7 +13,7 @@
  * @three    ja
  *
  * Grenzen: Deckel = Fächer je geschlossener Schnittkante → für konvexe Querschnitte (Zylinder, Kugeln, Kisten, Kürbis) sauber,
- * stark konkave Querschnitte bekommen Überlappungen. Ergebnis-Geometrien sind nicht indiziert, Gruppe 0 = Oberfläche, Gruppe 1 = Deckel.
+ * stark konkave Querschnitte bekommen Überlappungen. Ergebnis-Geometrien sind nicht indiziert; Material-Gruppen der Vorlage bleiben, der Deckel bekommt den nächsten Index (deckelIndex).
  */
 import * as THREE from 'three';
 
@@ -27,14 +27,20 @@ export function zerteileGeometrie(geo, ebene, { deckel = true } = {}) {
   const n = new THREE.Vector3().copy(ebene.normale).normalize();
   const p0 = new THREE.Vector3().copy(ebene.punkt);
   const pos = g.attributes.position;
-  const seiten = [namen.map(() => []), namen.map(() => [])];   // [vorne, hinten] → je Attribut ein Array
+  // Material-Gruppen der Vorlage erhalten (Dreieck → Material-Index); der Deckel bekommt den nächsten freien Index
+  const gruppen = (geo.groups || []).map((gr) => ({ start: gr.start, ende: gr.start + gr.count, m: gr.materialIndex ?? 0 }));
+  const deckelIndex = gruppen.length ? Math.max(...gruppen.map((gr) => gr.m)) + 1 : 1;
+  const matVon = (ecke) => { for (const gr of gruppen) if (ecke >= gr.start && ecke < gr.ende) return gr.m; return 0; };
+  const seiten = [new Map(), new Map()];                       // [vorne, hinten] → Material-Index → je Attribut ein Array
+  const fach = (seite, m) => { let f = seiten[seite].get(m); if (!f) seiten[seite].set(m, f = namen.map(() => [])); return f; };
   const segmente = [];
   const v = new THREE.Vector3();
 
   const ecke = (i) => attr.map((a) => { const o = []; for (let k = 0; k < a.itemSize; k++) o.push(a.array[i * a.itemSize + k]); return o; });
   const misch = (a, b, t) => a.map((arr, j) => arr.map((x, k) => x + (b[j][k] - x) * t));
-  const schreibe = (seite, poly) => {
-    for (let i = 1; i + 1 < poly.length; i++) for (const e of [poly[0], poly[i], poly[i + 1]]) e.forEach((arr, j) => seiten[seite][j].push(...arr));
+  const schreibe = (seite, poly, m) => {
+    const f = fach(seite, m);
+    for (let i = 1; i + 1 < poly.length; i++) for (const e of [poly[0], poly[i], poly[i + 1]]) e.forEach((arr, j) => f[j].push(...arr));
   };
 
   for (let t = 0; t < pos.count; t += 3) {
@@ -49,17 +55,17 @@ export function zerteileGeometrie(geo, ebene, { deckel = true } = {}) {
         vorn.push(m); hint.push(m); schnitt.push(m[0]);
       }
     }
-    if (vorn.length >= 3) schreibe(0, vorn);
-    if (hint.length >= 3) schreibe(1, hint);
+    const m = matVon(t);
+    if (vorn.length >= 3) schreibe(0, vorn, m);
+    if (hint.length >= 3) schreibe(1, hint, m);
     if (schnitt.length === 2) segmente.push(schnitt);
   }
 
   const schleifen = deckel ? sammleSchleifen(segmente) : [];
   const baue = (seite, deckelNormale) => {
-    const daten = seiten[seite];
-    if (!daten[0].length) return null;
+    const faecher = [...seiten[seite].entries()].sort((a, b) => a[0] - b[0]);
+    if (!faecher.length) return null;
     const out = new THREE.BufferGeometry();
-    const flaeche = daten[0].length / 3;
     const dk = namen.map(() => []);
     const u = new THREE.Vector3(), w = new THREE.Vector3();
     u.copy(Math.abs(n.y) < 0.9 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(1, 0, 0)).cross(n).normalize();
@@ -80,13 +86,19 @@ export function zerteileGeometrie(geo, ebene, { deckel = true } = {}) {
         }
       }
     }
-    namen.forEach((nm, j) => out.setAttribute(nm, new THREE.Float32BufferAttribute([...daten[j], ...dk[j]], attr[j].itemSize)));
-    out.addGroup(0, flaeche, 0);
-    if (dk[0].length) out.addGroup(flaeche, dk[0].length / 3, 1);
+    const alle = namen.map(() => []);
+    let start = 0;
+    for (const [m, f] of [...faecher, [deckelIndex, dk]]) {
+      const anz = f[0].length / 3;
+      if (!anz) continue;
+      f.forEach((arr, j) => { for (const x of arr) alle[j].push(x); });
+      out.addGroup(start, anz, m); start += anz;
+    }
+    namen.forEach((nm, j) => out.setAttribute(nm, new THREE.Float32BufferAttribute(alle[j], attr[j].itemSize)));
     out.computeBoundingBox(); out.computeBoundingSphere();
     return out;
   };
-  const ergebnis = { vorne: baue(0, n.clone().negate()), hinten: baue(1, n.clone()) };
+  const ergebnis = { vorne: baue(0, n.clone().negate()), hinten: baue(1, n.clone()), deckelIndex };
   if (g !== geo) g.dispose();
   return ergebnis;
 }
@@ -129,10 +141,12 @@ export function zerteileMesh(mesh, ebeneWelt, { deckelMaterial = null } = {}) {
   const punkt = new THREE.Vector3().copy(ebeneWelt.punkt).applyMatrix4(inv);
   const nm = new THREE.Matrix3().getNormalMatrix(inv);
   const normale = new THREE.Vector3().copy(ebeneWelt.normale).applyMatrix3(nm).normalize();
-  const { vorne, hinten } = zerteileGeometrie(mesh.geometry, { punkt, normale });
+  const { vorne, hinten, deckelIndex } = zerteileGeometrie(mesh.geometry, { punkt, normale });
   if (!vorne || !hinten) { vorne?.dispose(); hinten?.dispose(); return null; }
-  const flaeche = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
-  const mats = [flaeche, deckelMaterial || flaeche];
+  const alt = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+  const mats = alt.slice(0, deckelIndex);
+  while (mats.length < deckelIndex) mats.push(alt[0]);
+  mats.push(deckelMaterial || alt[0]);
   const pos = new THREE.Vector3(), quat = new THREE.Quaternion(), skal = new THREE.Vector3();
   mesh.matrixWorld.decompose(pos, quat, skal);
   return [vorne, hinten].map((geo) => {
