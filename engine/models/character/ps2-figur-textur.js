@@ -20,10 +20,10 @@ export const ATLAS_GROESSE = 256;
 /** Höhen (m), die Geometrie und Textur teilen: Oberteil-Streifen, Bein-Streifen, Gürtel, Stiefelrand, Halsausschnitt. */
 export const HOEHEN = Object.freeze({ oberteil: [1.56, 0.84], bein: [0.95, 0.05], guertel: 1.005, stiefel: 0.34, hals: 1.47 });
 
-/** Region + (u, v) in 0..1 (v = 0 oben) → Atlas-UV (v = 0 unten). */
+/** Region + (u, v) in 0..1 (v = 0 oben) → Atlas-UV (v = 0 unten), auf Pixelmitten der Region begrenzt. */
 export function uvVon(region, u, v) {
   const [x, y, w, h] = ATLAS[region];
-  return [(x + u * w) / ATLAS_GROESSE, 1 - (y + v * h) / ATLAS_GROESSE];
+  return [(x + 0.5 + u * (w - 1)) / ATLAS_GROESSE, 1 - (y + 0.5 + v * (h - 1)) / ATLAS_GROESSE];   // halbes Pixel Rand: kein Übersprechen der Nachbarregion
 }
 
 const vIn = (y, [oben, unten]) => (oben - y) / (oben - unten);
@@ -218,7 +218,7 @@ function maleKragen(m, S) {
   if (k === 'stehkragen') { m.rechteck(X, Y, W, 4, F.akzent); m.rechteck(X, Y + H - 4, W, 4, F.akzent); }
   m.rechteck(X, Y + H - 2, W, 2, hell(c, 0.7));
   const [iX, iY, iW, iH] = ATLAS.innen;
-  stoff(m, ATLAS.innen, hell(c, 0.45), S.seed + 111);
+  stoff(m, ATLAS.innen, hell(c, 0.62), S.seed + 111);
   m.schattiere(iX, iY, iW, iH, (i, j) => 0.8 + 0.2 * (j / iH));
 }
 

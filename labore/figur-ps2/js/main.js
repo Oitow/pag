@@ -100,7 +100,10 @@ let az = TEST ? 0.55 : 0.4, ziehen = null;
 function kameraSetzen() {
   const hoch = innerHeight > innerWidth, aspekt = innerWidth / innerHeight;
   let r, ziel, hoehe;
-  if (zustand.lineup || zustand.vergleich) {
+  if (zustand.vergleich && zustand.ansicht === 'spiel') {   // beide aus Spielkamera-Abstand (im Hochformat weiter weg, damit beide ins Bild passen)
+    r = Math.max(4.2, 1.0 / (Math.tan(THREE.MathUtils.degToRad(kamera.fov / 2)) * aspekt)); ziel = 1.0; hoehe = 0.36;
+  }
+  else if (zustand.lineup || zustand.vergleich) {
     const breite = zustand.lineup ? 3.6 : 1.9, tanH = Math.tan(THREE.MathUtils.degToRad(kamera.fov / 2));
     r = Math.max(breite / 2 / (tanH * aspekt), 1.25 / tanH) * 1.05; ziel = 0.95; hoehe = 0.15;
   } else if (zustand.ansicht === 'nah') { r = hoch ? 1.05 : 0.8; ziel = 1.55; hoehe = 0.05; }
@@ -133,7 +136,7 @@ $('outfit').onchange = (e) => { zustand.outfit = e.target.value; zustand.lineup 
 $('anim').onchange = (e) => { zustand.anim = e.target.value; aufbauen(); };
 $('seed').onchange = (e) => { zustand.seed = Number(e.target.value) || 0; aufbauen(); };
 $('wuerfel').onclick = () => { zustand.seed = Math.floor(Math.random() * 9999); $('seed').value = zustand.seed; aufbauen(); };
-$('ansicht').onclick = () => { zustand.ansicht = { ganz: 'nah', nah: 'spiel', spiel: 'ganz' }[zustand.ansicht]; zustand.lineup = zustand.vergleich = false; knoepfe(); aufbauen(); };
+$('ansicht').onclick = () => { zustand.ansicht = { ganz: 'nah', nah: 'spiel', spiel: 'ganz' }[zustand.ansicht]; zustand.lineup = false; if (zustand.ansicht !== 'spiel') zustand.vergleich = false; knoepfe(); aufbauen(); };
 $('lineup').onclick = () => { zustand.lineup = !zustand.lineup; zustand.vergleich = false; knoepfe(); aufbauen(); };
 $('vergleich').onclick = () => { zustand.vergleich = !zustand.vergleich; zustand.lineup = false; knoepfe(); aufbauen(); };
 $('psx').onclick = () => { zustand.psx = !zustand.psx; psx.setze({ an: zustand.psx }); if (zustand.psx) psx.wendeAn(szene); knoepfe(); groesse(); };

@@ -62,7 +62,7 @@ export function createGeoBau(knochen) {
             ? [ring.c[0] + s * ring.r[0] * sx, ring.c[1] + ring.r[1] * cy, ring.c[2]]
             : [ring.c[0] + s * ring.r[0] * sx, ring.c[1], ring.c[2] + ring.r[1] * cy];
           if (ring.versatz) { const d = ring.versatz(t); p[0] += s * d[0]; p[1] += d[1]; p[2] += d[2]; }
-          const ao = fn(ring.ao ?? 1, t, p) * (innen ? 0.55 : 1);
+          const ao = fn(ring.ao ?? 1, t, p) * (innen ? 0.72 : 1);
           reihe.push(punkt(p, uvVon(reg, u0 + (u1 - u0) * j / n, ring.v), fn(ring.w, t, p), ao, g));
         }
         V.push(reihe);
