@@ -95,7 +95,7 @@ export function createWelt({ seed = 1 } = {}) {
   // Eimer durch den Sand: Rinne bis zur Eimerunterkante, ein Teil landet im Eimer.
   function graben(e, altX, altZ, unterkante) {
     const frei = e.g.kapazitaet - e.g.sand - e.g.wasser * 0.2;
-    const l = sand.ziehen(altX, altZ, e.x, e.z, EIMER_MASS.radiusUnten * 2.2, 0, { unterkante, anteil: 0.45, maxLiter: Math.max(0, frei) });
+    const l = sand.ziehen(altX, altZ, e.x, e.z, EIMER_MASS.radiusUnten * 2.2, 0, { unterkante, anteil: 0.25, maxLiter: Math.max(0, frei) });
     if (l > 0) e.g.nimm(l, 'sand');
   }
 

@@ -17,9 +17,9 @@ renderer.localClippingEnabled = true;
 const szene = new THREE.Scene();
 szene.background = new THREE.Color(0x9cc6e2);
 szene.fog = new THREE.Fog(0x9cc6e2, 12, 34);
-szene.add(new THREE.HemisphereLight(0xe4f0ff, 0x6b5a40, 1.1));
-const sonne = new THREE.DirectionalLight(0xfff0d6, 1.7);
-sonne.position.set(3, 6, 2.5);
+szene.add(new THREE.HemisphereLight(0xe4f0ff, 0x6b5a40, 0.9));
+const sonne = new THREE.DirectionalLight(0xfff0d6, 2.3);   // flach von der Seite: Mulden und Wälle werfen Licht/Schatten
+sonne.position.set(-3, 3.5, -2.5);
 szene.add(sonne);
 const kamera = new THREE.PerspectiveCamera(55, 1, 0.05, 80);
 

@@ -47,6 +47,15 @@ export function createAnsicht(szene, welt) {
     const d = 1 - 0.42 * nass;
     for (let c = 0; c < 3; c++) col[k * 3 + c] = (ERDE[c] + (SAND[c] - ERDE[c]) * s) * d;
   }
+  // Hohlraum-Schattierung: Mulden dunkler, Wälle heller – liest sich unabhängig vom Sonnenstand.
+  function mulden(p, col, nx, nz) {
+    for (let j = 1; j < nz - 1; j++) for (let i = 1; i < nx - 1; i++) {
+      const k = j * nx + i, y = p[k * 3 + 1];
+      const lap = y - (p[(k - 1) * 3 + 1] + p[(k + 1) * 3 + 1] + p[(k - nx) * 3 + 1] + p[(k + nx) * 3 + 1]) / 4;
+      const f = Math.max(0.62, Math.min(1.2, 1 + lap * 22));
+      col[k * 3] *= f; col[k * 3 + 1] *= f; col[k * 3 + 2] *= f;
+    }
+  }
   function bodenAktualisieren() {
     const p = boden.geometry.attributes.position.array, col = boden.geometry.attributes.color.array;
     for (let k = 0; k < 101 * 101; k++) {
@@ -56,6 +65,7 @@ export function createAnsicht(szene, welt) {
       p[k * 3 + 1] = y;
       faerbe(col, k, x, z, imKasten(x, z, KASTEN.brett + 0.12) ? 0 : sand.dickeAn(x, z));
     }
+    mulden(p, col, 101, 101);
     boden.geometry.attributes.position.needsUpdate = boden.geometry.attributes.color.needsUpdate = true;
     boden.geometry.computeVertexNormals();
     const q = kasten.geometry.attributes.position.array, kc = kasten.geometry.attributes.color.array;
@@ -64,6 +74,7 @@ export function createAnsicht(szene, welt) {
       q[k * 3 + 1] = sand.hoeheAn(x, z);
       faerbe(kc, k, x, z, 1);
     }
+    mulden(q, kc, 60, 60);
     kasten.geometry.attributes.position.needsUpdate = kasten.geometry.attributes.color.needsUpdate = true;
     kasten.geometry.computeVertexNormals();
   }
