@@ -40,7 +40,7 @@ export function createSpielerfigur(welt) {
   const fuss = new THREE.Vector3(), vorher = new THREE.Vector3(), quer = new THREE.Vector3(), m = new THREE.Matrix4();
   const handL = new THREE.Vector3(), handR = new THREE.Vector3();
   const richtung = new THREE.Vector3(0, 0, 1);
-  let erstes = true, vornBis = 0;
+  let erstes = true, vornBis = 0, beugen = 0, heben = 0;
   // Dienst für Kampf und Fackel (Verträge: docs/plaene/NACHT-GEGNER.md §3). Wirkt auch in der Ich-Sicht (Figur dann unsichtbar).
   // hand = 'handL' | 'handR'. axtAus = true blendet das Beil der rechten Hand aus (z. B. wenn dort eine Waffe hängt).
   const figur = {
@@ -111,13 +111,15 @@ export function createSpielerfigur(welt) {
     const eimer = welt.dienste.eimer;
     if (eimer) {
       const { knochen: k, sockel } = modell.rig;
-      if (eimer.tauchen) {
-        k.basis.position.y -= .35;
-        k.torso.rotation.x = .55;
-        k.huefteR.rotation.x = k.huefteL.rotation.x = -.87;
-        k.knieR.rotation.x = k.knieL.rotation.x = 1.6;
-      }
-      k.schulterR.rotation.set(eimer.giessen ? -1.32 : eimer.tauchen ? -.08 : -.2,0,-.39);
+      const folge = 1 - Math.exp(-13 * dt);
+      beugen += (Number(eimer.tauchen) - beugen) * folge;
+      heben += (Number(eimer.giessen) - heben) * folge;
+      // Beim Vornüberbeugen muss die Schulter die Rumpfdrehung ausgleichen.
+      k.basis.position.y -= .27 * beugen;
+      k.torso.rotation.x += .68 * beugen;
+      for (const bein of [k.huefteL, k.huefteR]) bein.rotation.x -= .87 * beugen;
+      for (const knie of [k.knieL, k.knieR]) knie.rotation.x += 1.6 * beugen;
+      k.schulterR.rotation.set(-.2 - 1.12 * heben - 1.03 * beugen,0,-.39 + .15 * beugen);
       k.ellbogenR.rotation.set(-.19,0,0);
       sockel.handR.getWorldPosition(handR).sub(welt.anker.position);
       eimer.handlage(handR);
