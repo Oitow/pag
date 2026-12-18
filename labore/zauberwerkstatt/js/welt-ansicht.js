@@ -30,7 +30,7 @@ export function createWeltAnsicht(sim, { maxFlammen = 360 } = {}) {
   const gelGeo = gitter(), wasGeo = gitter();
   const gelaende = new THREE.Mesh(gelGeo, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }));
   const wasser = new THREE.Mesh(wasGeo, new THREE.MeshPhongMaterial({ vertexColors: true, transparent: true, opacity: 0.8, shininess: 60, specular: 0x8ab4d0, depthWrite: false }));
-  wasser.renderOrder = 1;
+  wasser.renderOrder = -1;            // vor allen Effekten zeichnen, sonst legt sich das Wasser über Dampf und Ringe
   // Umland, damit der Rand der Simulation nicht in der Luft hängt
   const aussen = new THREE.Shape([new THREE.Vector2(-110, -110), new THREE.Vector2(110, -110), new THREE.Vector2(110, 110), new THREE.Vector2(-110, 110)]);
   const hb = nx * zelle / 2 - zelle * 0.6, hz = nz * zelle / 2 - zelle * 0.6;

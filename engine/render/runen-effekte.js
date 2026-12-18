@@ -151,7 +151,7 @@ export function createRunenEffekte({ seed = 1, maxPartikel = 500, wolken = 36 } 
         break;
       }
       case 'welt':
-        if (e.was === 'dampf' && e.menge > 5) wolke(e.x, (e.y ?? 0) + 0.2, e.z, Math.min(3, Math.ceil(e.menge / 60)), 1.4);
+        if (e.was === 'dampf' && e.menge > 5) wolke(e.x, (e.y ?? 0) + 0.2, e.z, Math.min(4, Math.ceil(e.menge / 150)), 2);
         else if (e.was === 'eis') fx.funken({ x: e.x, y: (e.y ?? 0) + 0.3, z: e.z }, { farbe: 0xe8fbff, anzahl: 6, tempo: 1.5, dauer: 0.7, groesse: 0.45, schwerkraft: 2, hoch: 1.5, streuung: 1.2 });
         else if (e.was === 'verweht' || e.was === 'wall' || e.was === 'krater') fx.funken({ x: e.x, y: (e.y ?? 0) + 0.3, z: e.z }, { farbe: 0xc8a870, anzahl: 8, tempo: 2.5, dauer: 0.9, groesse: 0.8, schwerkraft: 3, hoch: 2, streuung: 1 });
         break;
@@ -217,7 +217,7 @@ export function createRunenEffekte({ seed = 1, maxPartikel = 500, wolken = 36 } 
       if (u.t >= u.d) { s.visible = false; continue; }
       const k = u.t / u.d;
       s.position.y += u.v * dt; s.scale.setScalar(u.g * (0.6 + k));
-      s.material.opacity = 0.55 * Math.min(1, k * 6) * (1 - k);
+      s.material.opacity = 0.8 * Math.min(1, k * 6) * (1 - k);
     }
   }
 
