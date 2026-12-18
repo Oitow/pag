@@ -121,6 +121,6 @@ export function steinblock(ctx, x, z) {
   }
   geo.computeVertexNormals();
   setze(new THREE.Mesh(geo, mat('stein', { wdh: [2, 2] })), 0, 0.52, 0, root);
-  const kapseln = [kapsel(root, [0, 0.35, 0], [0, 0.75, 0], 0.38, 'block', 'stein', { abtrennbar: false })];
+  const kapseln = [kapsel(root, [0, 0.35, 0], [0, 0.72, 0], 0.34, 'block', 'stein', { abtrennbar: false })];
   return { id: 'stein', name: 'Steinblock', root, kapseln, blick: new THREE.Vector3(0, 0.75, 0), treffer() {} };
 }

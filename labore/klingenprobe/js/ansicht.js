@@ -10,8 +10,8 @@ export function baueSchwert() {
   const eisen = new THREE.MeshLambertMaterial({ color: 0x6a6258, flatShading: true });
   const parier = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.028, 0.04), eisen); parier.position.y = 0.14; g.add(parier);
   const griff = new THREE.Mesh(new THREE.CylinderGeometry(0.017, 0.017, 0.2, 5), mat('griff', { wdh: [1, 3] })); g.add(griff);
-  const knauf = new THREE.Mesh(new THREE.IcosahedronGeometry(0.028, 0), eisen); knauf.position.y = -0.115; g.add(knauf);
-  const hand = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.1, 0.085), mat('leder')); hand.position.y = 0.01; g.add(hand);
+  const knauf = new THREE.Mesh(new THREE.IcosahedronGeometry(0.02, 0), eisen); knauf.position.y = -0.115; g.add(knauf);
+  const hand = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.08, 0.055), mat('leder', { farbe: 0x8a7a6a })); hand.position.y = 0.0; g.add(hand);
   g.traverse((o) => { if (o.isMesh) o.frustumCulled = false; });
   return g;
 }
