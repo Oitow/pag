@@ -2,6 +2,9 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { mulberry32 } from '../../../engine/core/rng.js';
 
+import { turmstein } from './turmstein.js';
+import { stoffe } from './bildsprache.js';
+
 export const TURM_HOEHE = 280;
 const DECK_RADIUS = 15;
 const BEGEHBAR = 13.35;
@@ -19,16 +22,41 @@ export function createAussichtsturm({ radius, richtung, grund, blick, seed }) {
   objekt.position.copy(fuss);
   objekt.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(ost, oben, nord));
 
+  const karte = turmstein(seed);
   const gruppen = {
-    stein: { farbe: 0x8e8477, teile: [] },
-    fugen: { farbe: 0x504843, teile: [] },
-    beschlag: { farbe: 0x9a7045, teile: [] },
+    stein: { farbe: 0xaaa597, teile: [] },
+    fugen: { farbe: 0x535556, teile: [] },
+    beschlag: { farbe: stoffe.messing, teile: [] },
     feuer: { farbe: 0xffc478, emissive: 0xffa844, teile: [] },
   };
   function forme(art, geometrie, x, y, z, winkel = 0, ton = 1) {
+    if (art === 'stein' || art === 'fugen') {
+      const uv = geometrie.attributes.uv, p = geometrie.parameters;
+      if (geometrie.type === 'CylinderGeometry') {
+        // Mantel in Metern, waagerechte Deckfläche ohne verzerrten Radialverlauf.
+        const { position, normal } = geometrie.attributes;
+        for (let i=0; i<uv.count; i++) {
+          if (Math.abs(normal.getY(i))>.95) uv.setXY(i,position.getX(i)/4,position.getZ(i)/4);
+          else uv.setXY(i,uv.getX(i)*Math.round(Math.PI*(p.radiusTop+p.radiusBottom)/4),uv.getY(i)*p.height/4);
+        }
+      } else if (geometrie.type === 'BoxGeometry') {
+        const { normal } = geometrie.attributes;
+        const u = zufall(), v = Math.round(zufall()*8)/8;
+        for (let i=0; i<uv.count; i++) {
+          const b = normal.getX(i) ? p.depth : p.width;
+          const h = normal.getY(i) ? p.depth : p.height;
+          uv.setXY(i,u+uv.getX(i)*b/4,v+uv.getY(i)*h/4);
+        }
+      }
+    }
     geometrie.rotateY(winkel).translate(x, y, z);
     const farben = new Float32Array(geometrie.attributes.position.count * 3);
-    farben.fill(ton);
+    const pos = geometrie.attributes.position;
+    for (let i=0; i<pos.count; i++) {
+      const h = pos.getY(i) - TURM_HOEHE;
+      const schatten = h >= 0 && h < .05 ? 1-.44*THREE.MathUtils.smoothstep(Math.hypot(pos.getX(i),pos.getZ(i)),11,14) : 1;
+      farben.fill(ton*schatten,i*3,i*3+3);
+    }
     geometrie.setAttribute('color', new THREE.BufferAttribute(farben, 3));
     gruppen[art].teile.push(geometrie);
   }
@@ -55,9 +83,20 @@ export function createAussichtsturm({ radius, richtung, grund, blick, seed }) {
       quader('stein', 1.65, 20.8, 1.45, sin * r, y, cos * r, winkel, 0.72 + zufall() * 0.25);
       if (i % 2 === 0) quader('fugen', 0.42, 5.3, 0.18, sin * (r + 0.77), y + 3, cos * (r + 0.77), winkel);
     }
-    quader('stein', 1.3, 2.25, 1.4, sin * 14, TURM_HOEHE + 1.125, cos * 14, winkel, 0.77 + zufall() * 0.22);
-    quader('fugen', 4.1, 0.94, 0.72, sin * 13.98, TURM_HOEHE + 0.47, cos * 13.98, winkel);
-    quader('beschlag', 4.15, 0.15, 0.87, sin * 13.98, TURM_HOEHE + 1, cos * 13.98, winkel);
+    // Pfeiler mit Sockel, heller Abdeckung und eingelassener Messingraute.
+    const teil = (art,b,h,t,r,y,ton) => quader(art,b,h,t,sin*r,TURM_HOEHE+y,cos*r,winkel,ton);
+    teil('stein',1.18,2.1,1.26,14,1.05,.82+zufall()*.17);
+    teil('fugen',1.44,.27,1.52,14,.135);
+    teil('fugen',1.38,.13,1.46,14,2.08);
+    teil('stein',1.54,.19,1.62,14,2.23,1.17);
+    teil('beschlag',1.28,.052,1.36,14,1.99);
+    teil('fugen',.54,1.16,.045,13.35,1.27);
+    forme('beschlag',new THREE.TorusGeometry(.205,.032,4,4),sin*13.31,TURM_HOEHE+1.34,cos*13.31,winkel);
+    teil('beschlag',.048,.48,.055,13.31,.91);
+    teil('beschlag',.08,.08,.055,13.31,1.34);
+    quader('stein', 4.45, 0.94, 0.72, sin * 13.98, TURM_HOEHE + 0.47, cos * 13.98, winkel);
+    teil('beschlag',4.41,.055,.82,13.98,.89);
+    quader('fugen', 4.45, 0.15, 0.87, sin * 13.98, TURM_HOEHE + 1, cos * 13.98, winkel);
     if (i % 4 === 2) {
       quader('beschlag', 0.62, 1.42, 0.62, sin * 14, TURM_HOEHE + 2.96, cos * 14, winkel);
       quader('feuer', 0.42, 0.62, 0.63, sin * 14, TURM_HOEHE + 2.95, cos * 14, winkel);
@@ -70,7 +109,11 @@ export function createAussichtsturm({ radius, richtung, grund, blick, seed }) {
 
   for (let z = -6; z <= 6; z++) for (let x = -6; x <= 6; x++) {
     if (Math.hypot(x, z) > 6) continue;
-    quader('stein', 1.86, 0.038, 1.86, x * 1.9, TURM_HOEHE - 0.008, z * 1.9, 0, 0.85 + zufall() * 0.15);
+    // Nur die Oberseite der bündig eingelassenen Platten ist sichtbar.
+    const platte = new THREE.PlaneGeometry(1.87,1.87).rotateX(-Math.PI/2);
+    const uv = platte.attributes.uv, u = zufall(), v = zufall();
+    for(let i=0;i<uv.count;i++) uv.setXY(i,u+uv.getX(i)*.45,v+uv.getY(i)*.45);
+    forme('stein',platte,x*1.9,TURM_HOEHE+.011,z*1.9,0,.8+zufall()*.24);
   }
 
   forme('beschlag', new THREE.RingGeometry(3.9, 4, 64).rotateX(-Math.PI / 2), 0, TURM_HOEHE + 0.012, 0);
@@ -80,8 +123,9 @@ export function createAussichtsturm({ radius, richtung, grund, blick, seed }) {
     quader('beschlag', 0.09, 0.025, i % 2 ? 0.8 : 2.3, Math.sin(w) * 5.2, TURM_HOEHE + 0.02, Math.cos(w) * 5.2, w);
   }
 
-  for (const { farbe, emissive = 0, teile } of Object.values(gruppen)) {
+  for (const [art,{ farbe, emissive = 0, teile }] of Object.entries(gruppen)) {
     const mesh = new THREE.Mesh(mergeGeometries(teile), new THREE.MeshStandardMaterial({
+      map: art === 'stein' || art === 'fugen' ? karte : null,
       color: farbe, emissive, emissiveIntensity: 0.85, roughness: 0.87, vertexColors: true,
     }));
     mesh.receiveShadow = true;
@@ -107,6 +151,7 @@ export function createAussichtsturm({ radius, richtung, grund, blick, seed }) {
 
   function dispose() {
     objekt.removeFromParent();
+    karte.dispose();
     for (const mesh of objekt.children) {
       mesh.geometry.dispose();
       mesh.material.dispose();

@@ -1,4 +1,4 @@
-import { bugreport } from './bugreport.js';
+import { bugreport } from './bugreport.js?v=waldsicht1';
 import { erstelleTalprofil } from "./talprofil.js";
 import { bildstil } from './bildsprache.js';
 import { zeichenEinrichten } from './bildsprache-zeichen.js';
@@ -15,7 +15,8 @@ import { createPlanetEingabe } from './planet-eingabe.js';
 import { richteStartEin } from './planet-startorte.js?v=profil1';
 import { createPlanetGelaende } from './planet-gelaende.js?v=bio1';
 import { createPlanetMaterialien } from './planet-materialien.js';
-import { createPlanetKacheln } from './planet-kacheln.js?v=20261212-j1';
+import { createPlanetKacheln } from './planet-kacheln.js?v=waldsicht1';
+import { sichteFernpunkte } from './planet-fernwald.js?v=waldsicht1';
 import { createGehen } from './planet-gehen.js?v=20261212-s2';
 // Erde-Labor: erfundener Planet mit Detailstufen, nahtlos vom Orbit bis zum Boden – und zu Fuß begehbar.
 // Würfel-Kugel + Quadtree-Kacheln (planet-baum), Geologie/Klima/Gestein einmal beim Start (geologie),
@@ -34,7 +35,7 @@ import { createZeitWetter } from './zeit-wetter.js';
 import { setzeJahr, startTag, JAHR_ZWANG } from './jahreszeit.js';
 import { createInventar } from '../../../engine/gameplay/inventar.js';
 import { maxStufeFuer } from './planet-baum.js';
-import { ZELLEN } from './kachel-bau.js';
+import { ZELLEN } from './kachel-bau.js?v=waldsicht1';
 import { createErweiterungen } from './erweiterungen.js?v=trag1';
 import { createVulkanRauch } from './vulkan-rauch.js';
 import { createWolken } from './wolken.js';
@@ -42,7 +43,7 @@ import { createPlanetNacht } from './planet-nacht.js?v=20261212-berg1';
 import { createPlanetAktionen } from './planet-aktionen.js?v=abend1';
 import { createErsteStunde } from './erste-stunde.js';
 import { createFernSchatten } from './fernschatten.js?v=20261210-perf1';
-import { createGrasTeppich } from './gras-teppich.js';
+import { createGrasTeppich } from './gras-teppich.js?v=waldsicht1';
 import { createGrabFeld } from './graben-feld.js';
 import { MARKEN_BLENDE, STREU_FERN } from './waldmassstab.js';
 import { WALD_UEBERGANG } from './wald-lod.js';
@@ -57,7 +58,7 @@ import { createPlanetMinikarte } from './planet-minikarte.js?v=20261210-perf1';
 import { createAutoAufloesung, ZIELE } from './leistung.js?v=20261212-s2';
 import { createPlanetMesslauf } from './planet-messlauf.js';
 import { createSchattenCache } from './schatten-cache.js';
-import { createPlanetTurm } from './planet-turm.js';
+import { createPlanetTurm } from './planet-turm.js?v=waldsicht1';
 import { createPlanetKamera } from './planet-kamera.js?v=trag1';
 import { createPlanetProben } from './planet-proben.js';
 import { createPlanetSteuerung } from './planet-steuerung.js';
@@ -514,9 +515,9 @@ let alt = performance.now(), fpsT = 0, fpsN = 0, fps = 0, info = { angezeigt: 0,
 let unterTageZuletzt = false;
 let geladen = false, tempoAnzeige = 0;
 const ladeEl = document.getElementById('load');
-let ladeBeginn;
+let ladeBeginn, ladeFortschritt, ladeKacheln = -1;
 const diagnose = bugreport(() => ({
-  renderer, spieler, oben, cam, blick, info, natur, zw, fps, cpuMs, aufl,
+  renderer, spieler, oben, cam, blick, info, natur, grasTeppich, zw, fps, cpuMs, aufl,
   physik: erwWelt.dienste.physik?.info, leben: erwWelt.dienste.ueberleben,
   ort: hud.ort, tempo: tempoAnzeige, worker: kz.worker.length, radius: R,
   grafik: grafikWahl, seed: SEED, person: MENUE.person,
@@ -604,8 +605,15 @@ function bild() {
   // die Ladetafel deckt, entfällt das Zeichnen des lückenhaften Geländes.
   if (!geladen) {
     ladeBeginn ??= jetzt;
-    const bereit = info.angezeigt > 0 && info.offen + info.laufend + (info.eingang || 0) < 8;
-    if (!bereit && jetzt - ladeBeginn < (ELEMENTTEST ? 18000 : 8000)) {
+    // Solange die Kacheln eintreffen, das schnelle Startbudget behalten.
+    // Sonst bremst das Zeichnen einer halben Welt den restlichen Aufbau aus.
+    if (info.angezeigt > ladeKacheln) {
+      ladeKacheln = info.angezeigt;
+      ladeFortschritt = jetzt;
+    }
+    const bereit = info.angezeigt > 0 && !info.offen && !info.laufend && !info.eingang;
+    const baut = jetzt - ladeFortschritt < (ELEMENTTEST ? 18000 : 8000);
+    if (!bereit && baut && jetzt - ladeBeginn < 40000) {
       ladeEl.querySelector('i').textContent = info.angezeigt ? 'Landschaft · ' + info.angezeigt : 'Gelände entsteht …';
       camera.up.copy(oben);
       camera.lookAt(blick);
@@ -629,6 +637,7 @@ S.clutterTasche?.update(cam,naturAn,jetzt / 1000);
   for (const m of strom.sichtbar()) {
     const c = m.userData.mitte;
     m.position.set(c[0] - cam.x, c[1] - cam.y, c[2] - cam.z);
+    if (m.userData.fernwald) sichteFernpunkte(m.userData.fernwald, m.position, fernU.uLodPixel.value, WALD_UEBERGANG * G_OPT.natur);
     const r = 120 + (m.geometry.boundingSphere?.radius ?? 0);
     if (m.position.lengthSq() < r * r) { nahZeichen = (nahZeichen + Math.imul(m.id, 2654435761)) >>> 0; nahN++; }
   }

@@ -55,13 +55,21 @@ export function walderdeKachel(seed=5209, size=128, stil=false) {
   for (let j=0;j<124;j++) {
     const x0=rand()*size,y0=rand()*size,t=rand()*Math.PI*2,c=Math.cos(t),s=Math.sin(t);
     const l=2.2+rand()*5.6,w=l*(0.24+rand()*0.22),ton=130+rand()*120;
+    // Aus dem vorhandenen Winkel eine zweite, reproduzierbare Variation gewinnen.
+    // So ändern sich die Streuorte und die alte Vergleichskachel nicht.
+    const krumm=stil ? 0.26*Math.sin(7*t) : 0;
     const minX=Math.floor(x0-l-1),maxX=Math.ceil(x0+l+1),minY=Math.floor(y0-l-1),maxY=Math.ceil(y0+l+1);
     for(let y=minY;y<=maxY;y++)for(let x=minX;x<=maxX;x++){
-      const dx=x+0.5-x0,dy=y+0.5-y0,u=(dx*c+dy*s)/l,v=(-dx*s+dy*c)/w;
+      const dx=x+0.5-x0,dy=y+0.5-y0,u=(dx*c+dy*s)/l,v=(-dx*s+dy*c)/w - krumm*(1-u*u);
       if(Math.abs(u)>=1)continue;
-      const randBreite=0.93*Math.pow(1-Math.abs(u),0.63)*(0.94+0.06*Math.cos(23*u));
+      const randBreite=0.93*Math.pow(1-Math.abs(u),0.63)*(0.94+0.06*Math.cos(23*u))*(stil ? 1-0.25*u : 1);
       const randAlpha=1-glatt(randBreite-0.18,randBreite+0.15,Math.abs(v));
       const i=(((y%size+size)%size)*size+(x%size+size)%size)*4;
+      if(stil) {
+        // Dunkler Kontaktsaum, hellere Wölbung. Im Krümelkanal, ohne weitere Abfrage im Spiel.
+        const saum=(1-glatt(randBreite,randBreite+0.66,Math.abs(v)))*(1-randAlpha);
+        d[i+1]=Math.round(Math.min(255,d[i+1]*(1-0.40*saum)+randAlpha*24));
+      }
       if(randAlpha*ton>d[i]) {
         d[i]=Math.round(randAlpha*ton);
         d[i+2]=Math.round(randAlpha*255*(1-glatt(0.06,0.28,Math.abs(v))) * (1-Math.abs(u)));
